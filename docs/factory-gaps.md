@@ -1,0 +1,117 @@
+# Factory gaps and library replacements
+
+Advisory note for `factory-springai` 0.0.13. It names what a 2026 autonomous deployment still lacks, which hand-built pieces a Spring Boot library can take over, and which pieces should stay in this codebase. It does not migrate the project.
+
+Checked against the tree on 24 Nov 2026, and again on 29 Nov for 0.0.12. The factory is Spring Boot 4.2.0 and Spring AI 2.1.0 (`pom.xml`), the current GA releases. A 2.1 type named below is on this build and is not adopted yet.
+
+Sources for the outside comparison:
+
+- [Spring AI 2.1.0 GA](https://spring.io/blog/2026/11/20/spring-ai-2-1-0-GA-available-now/), Christian Tzolov, 20 Nov 2026
+- [Spring AI guardrails](https://docs.spring.io/spring-ai/reference/2.1-SNAPSHOT/resilience/guardrails.html) and [session memory](https://docs.spring.io/spring-ai/reference/api/session.html)
+- [Spring AI vs LangChain4j vs Embabel vs AgentScope Java](https://howtodoinjava.com/ai/java-ai-frameworks-compared/), versions checked 25 Oct 2026
+- [Embabel agent guide](https://docs.embabel.com/embabel-agent/guide/1.5.3/)
+- [Temporal Spring AI integration](https://docs.temporal.io/develop/java/integrations/spring-ai) (public preview)
+- [Agent factory guardrails checklist](https://platformprotagonist.com/templates/agent-factory-guardrails-checklist/)
+- [Responsible AI for agentic AI](https://aws.amazon.com/blogs/machine-learning/responsible-ai-for-agentic-ai-a-phased-roadmap-for-platform-and-application-teams/), AWS
+- [Beyond task success](https://arxiv.org/abs/2604.19818) (evaluation, governance, orchestration, assurance)
+- [Enterprise AI factory](https://adamwong.dev/research/enterprise-ai-factory)
+
+## Already Spring AI
+
+These behaviors already come from Spring AI. Rebuild none of them.
+
+- The tool loop is `ToolCallingAdvisor`. Per-turn caps are `spring.ai.tools.limits` in `factory-app/src/main/resources/application.yml` (5 calls per tool, 20 total, return an error to the model). A pack may also set `tool-minimums`. `ToolContractAdvisor` fails the attempt when a listed tool ran fewer times than that minimum. Spring AI still has no per-step minimum of its own.
+- JSON schema repair is `validateSchema()` in `AgentRequests`. `StructuredOutputValidationAdvisor` retries a reply that does not match the schema and accumulates token usage across those retries.
+- Chat, advisor, and tool calls are already observed. The factory adds its own `app.ai.*` meters in `AppMeters` for run status, step attempts, model route, tokens, cost, guardrail violations, and memory writes. Prompt text is not logged.
+- Provider retries sit under the step retry policy: OpenAI and Anthropic `max-retries: 1`, Ollama Spring retry `max-attempts: 1`. One extra provider call, then `ModelRouter`, then `StepRunner`.
+
+## Keep hand-built
+
+No current Spring Boot library replaces these. Spring AI Agent, the orchestration project, is planned to start incubating in December 2026. It is not a dependency yet.
+
+- `ReadinessThenDesign` and `RunCoordinator` (`factory-core/src/main/java/com/davidparry/factory/domain/run/`). Embabel 1.5.3 runs on Spring AI and Spring Boot 4.1 and can plan actions with goal-oriented action planning. Published comparisons of Spring AI, LangChain4j, Embabel, and AgentScope say a fixed, auditable sequence is clearer as ordinary Java. This policy is that sequence: judge requirements, wait for answers, then design components. Replacing it with a planner would make the path less deterministic. LangChain4j and AgentScope Java are a second model stack, not a fill for a hole next to Spring AI.
+- `MemoryStore`, the typed slices (`requirements`, `prior-qa`, `decisions`, `attempts`, `run-status`), and the optimistic head check. Spring AI 2.1 sessions are an append-only chat log with turn-boundary compaction. They are not a requirements and decisions board. A stale write is `MemoryConflictException` because the model must not land an answer on a board it never saw.
+- `AdmissionGates`, `AnswerProposer`, `DecisionProposer`, confidence decay, pinning, and `ConsolidationPass`. A completed run proposes what it learned. Gates reject, reinforce, supersede, or contradict. Three level-0 statements of one type become one level-1 summary without a model call. Nothing is deleted. Session compaction does not implement that.
+- `ModelRouter`, `CostGuard`, and `InMemoryTokenLedger`. Spring AI records tokens. It does not price a call from `models/profiles.yml`, enforce dollar windows, cool a provider, or order models as configured, cheapest, or smallest window that fits. Published LLM-gateway write-ups describe this shape as application code, not as a library.
+- `CallGuardAdvisor` and `OllamaNoTruncation`. The advisor runs inside the tool loop and schema repairs. It refuses a prompt over the agent's ceiling or the run's remaining tokens, and it fails an Ollama reply whose reported prompt is far smaller than the estimate, because Ollama drops the start of an overflowing prompt without an error. Spring AI's Ollama request type has no field for that check.
+- `ReadinessGuard`. Schema validation checks JSON shape. This guard downgrades `READY` when no acceptance criterion is cited.
+- `ContextPlanner`'s required-memory rule. Required slices go in first. If they do not fit, the step fails. Preferred and optional memory may be cut, and `memory-selector` may choose among them. Session compaction summarizes a transcript. It does not fail a step when required memory does not fit.
+- The `ChatMemoryAutoConfiguration` exclusion in `FactoryApplication`. History lives on the board. Chat memory is deprecated in 2.1, for removal in 3.0, in favor of the Session API. Turning chat memory back on would duplicate the board.
+
+Temporal's `io.temporal:spring-ai` module (public preview) records each model call as an activity so a workflow can replay it. With a shared board backend, such as the `jdbc` profile, this factory already resumes between steps from the board: a final status is returned as stored, and `WAITING` or `RUNNING` continues with the same attempt counts. Add Temporal only when a run must survive a process crash in the middle of a model call. Between steps, the board is already the resume record.
+
+## Closed
+
+These were gaps on 23 Nov 2026. The tree now does them. They are not missing.
+
+- Golden cases live under `factory-core/src/test/resources/golden/` and `GoldenSetTest` runs each one through the real readiness agent on a scripted model. A satisfying reply passes. A `READY` reply that drops a required citation fails. A case that names an unknown status fails at load. Live Ollama tests stay a development suite, not this gate. `app.ai.requirements.pending.evaluation` is still only a meter name. The harness is the golden set.
+- `PromptScreen` screens the requirements and every answer a person gives on each pass, before any agent reads them, including the answers a memory context brings in from earlier runs. It looks first for instruction overrides from a fixed list. With `factory.screen.backend: modeljars`, it then asks a model inside the JVM whether the text gives the AI instructions, asks to hurt people or systems, or asks for something outside the scope in the readiness pack's `agent.md`. A refusal escalates the run with `prompt-injection`, `harmful-request` or `out-of-scope`, and no agent reads the text. `ScreenModelJarsIT` gates the model on labelled texts, and the [test report](test-report.md#the-input-screen) has its results.
+- A caller can send a start or a clarification answer through `RunIntake`. `IntakePump` appends requirements or prior-qa and calls the existing `RunCoordinator`. `RunNotice` publishes the work id, status, and reason code, with no prompt text. `factory.messages.backend`, or `factory.cloud` when that is unset, picks the ports. `local` uses the in-memory ports. `aws` and `gcp` use SQS or Pub/Sub, and SNS or a Pub/Sub topic. `kafka` uses one topic for intake and one for notices. A direct `run(RunRequest)` call still works.
+- A waiting run resumes when a newer prior-qa answer arrives on the intake. `ReadinessThenDesign` waits for that entry. There is no clarification pack.
+- `factory.spend.backend=redis`, `dynamodb` or `firestore` shares the token ledger across instances. The default remains `memory`, so a local process still keeps its own ledger.
+- The board, contexts, long-term memory and context locks have shared backends: Postgres, Redis (on Redis 8 or Valkey), MongoDB, DynamoDB, and Azure Cosmos DB. Long-term memory can also be kept as Markdown notes in an Obsidian vault on one host. Each part is chosen on its own under `factory.memory`, so a restart keeps whatever runs on one of them. Every backend passes the same contract suites, including the head check that turns a stale write into `MemoryConflictException`. A write stays all-or-nothing on each of them. One that is too large for a DynamoDB transaction or a Cosmos DB batch is refused, not split.
+- Kafka has a defined place: run intake and notices (`factory.messages.backend=kafka`) and board-change events (`factory.memory.events.backends: [kafka]`). It is not a board backend, because the board needs a head check and a read of current state, which a log does not give. Events name the work, entry and producer. The payload holds requirement text, so it is left out unless `factory.memory.events.include-payload` is on. A failed event send is logged and counted, and it does not fail the board write.
+- Each technology is its own Maven module under `backends/`, packaged into the application only when the build asks for it. A setting that names a backend whose module is not packaged fails startup and names the build flag that fixes it. [adding-a-backend.md](adding-a-backend.md) is the guide to adding one.
+- `RunArchive` stores the completed board slices as one object (S3, GCS, or a no-op locally). The object is the board snapshot, not the prompt text.
+- A run can wait for a person. A pack's `human` block in `agent.md` asks after every try, after a result that matches a JSON Schema, after N failed tries, or where the step would otherwise fail. `HumanGate` holds the run at that step, on the board, without a second orchestrator, until the answer to the request's link approves, sends the step back with or without a note, or rejects the run. The page is its own app, `factory-hitl-ui`, and the link goes to Slack, Teams, email, a signed webhook or the status topic. The [lesson](asdlc-human-review.md) covers it.
+- `design.risks`, `design.task-plan`, and `traceability` have packs and bindings. After `READY` the policy runs `design.components`, then risks, then the task plan, then traceability. `clarification` stays reserved and unused, because the policy waits for prior-qa instead of calling that agent.
+
+## What is missing
+
+Per-step tool minimums are opt-in under a pack's `tool-minimums`. The list below is what 2026 factory practice still does not have here. Orchestration can enforce only the rules that are observable, decidable, and timely. The rest belong in review and audit, not in another runtime check.
+
+### Runtime shape
+
+- The default ledger is `InMemoryTokenLedger`. A second instance does not share token or dollar spend until `factory.spend.backend` is `redis`, `dynamodb` or `firestore`, so the default `factory.models.token-budgets` and `cost-budgets` are per JVM.
+- `RunCoordinator` runs the pass on the calling thread. `ThreadSleeper` blocks that thread for backoff. The intake poller is a daemon, and the pass it starts still runs on that thread.
+- The default memory backend is in-process. Restart drops the board unless it runs on a shared backend, such as the one the `jdbc` profile selects, or Redis, which the `redis` profile selects for the board, contexts and locks.
+- Only Postgres runs a context's locked work in one transaction, so a failure rolls all of its writes back. That holds only when the locks and long-term memory are both on `jdbc`. Any other selection keeps other writers out of the context, but writes already made are not rolled back.
+- Kafka intake is at most once, the same as SQS: a record is committed before it is handed out, so a crash between the two loses it.
+- With its model on, the input screen runs on the CPU, about 11 seconds a text on an Apple M4 Max, and screens take turns on its one open model. Ten requirements that arrive together wait about two minutes before the last one's judge starts.
+- A request for a person expires only when its run passes again. Nothing sweeps a waiting run that gets no further message, so it stays `waiting` past the expiry until one arrives.
+
+### Assurance and governance
+
+- Prompt and completion text stay out of logs on purpose (`application.yml`). `RunArchive` keeps the completed board. It does not keep the prompt, so a reviewer still cannot reconstruct the prompt from retained evidence.
+- By default the screen catches only instruction overrides on its fixed list. Its model, which also looks for requests to do harm and for work outside the readiness agent's scope, is off: on Qwen3 8B it refused 2 of 38 requirements, and let through 3 of 20 requests for something else, each a general question, and 1 of 20 requests to do harm. The [test report](test-report.md#the-input-screen) has the texts.
+- A person's decision records what was decided and when, not who decided. The request page has no sign-in, so anyone holding the link can answer it once. Only the channel or list the link goes to limits who that is.
+
+### Memory
+
+- Long-term search is word matching, not embeddings: `memorySearch` returns the propositions that contain the words it is given, most matches first. There is no vector store.
+
+### Changing a repository
+
+The factory run's tools stay read-only (`board`, `memorySearch`). A high risk tier does not add an approval step for those tools. The [improvement lesson](asdlc-improvement.md) is a separate path, off that run.
+
+After review accepts a `pack`, `code`, or `configuration` judgment, the worker can open a pull request. `factory.improvement.git.enabled` is false in the shipped settings, so the default stores the judgment and the note that git publishing is off. A local `improve/` ref can still be written, without checking out the working tree. Turning publishing on still never merges. The path has to be allowlisted: a `.java` file under `factory-core/src/main/java/`, an `application*.yml` file under `factory-app/src/main/resources/`, or a markdown file under the agent's pack. Workflow files and secrets are refused.
+
+What is still absent:
+
+- No sandbox for generated code, no per-agent identity, and no scoped short-lived credentials.
+- Write-tool approval inside a factory run. That becomes necessary when a tool the run itself calls can change a repository, a database, or a credential. The pull request publisher is not that tool.
+
+## Libraries for a named gap
+
+Use a library only for the gap named next to it.
+
+| Gap | Library | When |
+| --- | --- | --- |
+| Provider-specific finish-reason mapping in `FinishReasons` | Spring AI 2.1 `FinishReasonCategory` (`COMPLETED`, `TRUNCATED`, `TOOL_CALL`, `FILTERED`, `OTHER`, `UNSPECIFIED`) | The type is on this build. Not wired into `FinishReasons`. |
+| Hand-parsed Anthropic and OpenAI prompt-cache token counts in `AnthropicSupport` and `OpenAiSupport` | Spring AI 2.1 chat observations | On this build, and only after a check. The 2.1 notes include cache read and write tokens for Anthropic and Bedrock. OpenAI still needs a check before that parsing is deleted. |
+| Model transcript and compaction of that transcript | `spring-ai-starter-model-session-jdbc` (Session API) | The starter is not a dependency. Map the session id to the work id. Leave `MemoryStore` as the work board. |
+| Approval of a future write tool, including an MCP tool this factory does not own | Spring AI 2.1 `@Tool(requiresConfirmation = true)` and `ToolCallConfirmationPolicy` | When a tool has a side effect. The loop pauses with the prompt and the pending calls, so a restart can continue if those are stored. |
+| A model-scored replacement for `GoldenSetTest`, and a screen model that lets every requirement through, which Qwen3 8B does not | Spring AI Decision Extensions 0.5.0: `DecisionGuardrailAdvisor`, `DecisionJudge`, on the 2.1 `DecisionModel` API | Only as a replacement. The golden gate already runs, and a candidate screen model has to let every requirement in `ScreenSet`, the live labelled texts, through first. `OllamaDecisionModel` defaults to `d1-omni:600m` and needs no API key. |
+| Word-match search in `LongTermMemory` | A Spring AI 2.1 vector store, pgvector being the natural match for the existing Postgres profile | Not adopted. Admission, decay, and pinning stay here. `DecisionDocumentFilter` can screen retrieved text for injection, contradiction, and relevance before it enters the prompt. |
+| Running generated code | Spring AI Agent Utils 0.14.0 `ExecBackend` with the Docker backend | Only if agents run code. It does not replace `RunCoordinator`. |
+| Typed multi-agent graphs | Spring AI Agent, expected as a Spring experimental project in December 2026, on Spring AI 2.1, aimed at Spring AI 3.0 | Watch it before writing a second orchestrator. Runs already wait for a person on the board, so a move to it has to keep the open requests and their decisions. |
+
+`DecisionDocumentReranker` and `DecisionToolIndex` ship in Spring AI 2.1 itself. They are useful once a vector store or a large tool catalog exists. They do not replace the router or the board.
+
+## Do not add
+
+- Embabel, while the workflow remains a fixed readiness-then-design policy.
+- LangChain4j or AgentScope Java beside Spring AI. Either would be a second model stack.
+- Atmosphere's plan verifier, until tools have side effects worth proving before they run.
+- Temporal's Spring AI module, until crash recovery during a model call is a real requirement.
+- Spring AI `ChatMemory`, including after an upgrade. Use the Session API for a model transcript, or keep the board. Do not run both as two histories of the same work.

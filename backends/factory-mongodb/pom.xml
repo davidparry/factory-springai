@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-backends</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-mongodb</artifactId>
+    <name>factory-mongodb</name>
+    <description>MongoDB board, context and long-term memory and context locks</description>
+
+    <!--
+        The adapters build on Spring Boot's MongoDB auto-configuration, so spring.mongodb.* and
+        service connections work as usual. MongoModule owns that auto-configuration: it is left out
+        unless some part selects mongodb. Writes run in transactions, which need a replica set.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-data-mongodb</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.mongodb</groupId>
+            <artifactId>mongodb-driver-sync</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mongodb</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

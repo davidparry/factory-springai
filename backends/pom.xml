@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-springai</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-backends</artifactId>
+    <packaging>pom</packaging>
+    <name>factory-backends</name>
+    <description>
+        One module per technology. Each implements core's ports and proves it by extending the
+        suites in factory-test-contracts, except a model provider's, which implements ProviderSupport.
+    </description>
+
+    <modules>
+        <module>factory-jdbc</module>
+        <module>factory-aws</module>
+        <module>factory-gcp</module>
+        <module>factory-kafka</module>
+        <module>factory-redis</module>
+        <module>factory-mongodb</module>
+        <module>factory-azure</module>
+        <module>factory-obsidian</module>
+        <module>factory-modeljars</module>
+    </modules>
+
+    <properties>
+        <!-- An adapter is exercised by its contract tests, so its floor counts them too. -->
+        <jacoco.check.phase>verify</jacoco.check.phase>
+        <jacoco.check.dataFile>${project.build.directory}/jacoco-merged.exec</jacoco.check.dataFile>
+        <jacoco.check.skip>${backends.coverage.skip}</jacoco.check.skip>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.davidparry</groupId>
+            <artifactId>factory-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.davidparry</groupId>
+            <artifactId>factory-test-contracts</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>prepare-agent-integration</id>
+                        <goals>
+                            <goal>prepare-agent-integration</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>merge</id>
+                        <phase>post-integration-test</phase>
+                        <goals>
+                            <goal>merge</goal>
+                        </goals>
+                        <configuration>
+                            <fileSets>
+                                <fileSet>
+                                    <directory>${project.build.directory}</directory>
+                                    <includes>
+                                        <include>jacoco.exec</include>
+                                        <include>jacoco-it.exec</include>
+                                    </includes>
+                                </fileSet>
+                            </fileSets>
+                            <destFile>${project.build.directory}/jacoco-merged.exec</destFile>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

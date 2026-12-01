@@ -1,0 +1,16 @@
+# Memory in Postgres: boards, memory contexts and propositions survive a restart. Add it to a
+# cloud profile, for example --spring.profiles.active=local,jdbc. Boot builds the pool, Flyway
+# (db/migration), JdbcClient and transactions from spring.datasource.* and spring.flyway.*, and
+# SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD override the
+# values below.
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/factory
+    username: factory
+    password: factory
+
+factory:
+  memory:
+    backend: jdbc
+  improvement:
+    backend: jdbc

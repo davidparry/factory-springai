@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-backends</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-obsidian</artifactId>
+    <name>factory-obsidian</name>
+    <description>Long-term memory as Markdown notes in an Obsidian-compatible vault folder</description>
+
+    <!--
+        Only the JDK's file APIs and Jackson's YAML module: the factory writes the vault itself, so
+        neither the Obsidian app nor any plugin runs. Notes are Markdown with YAML properties, which
+        Obsidian, or any Markdown editor, opens as they are.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
+        </dependency>
+    </dependencies>
+</project>

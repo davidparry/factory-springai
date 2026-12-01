@@ -1,0 +1,38 @@
+package com.davidparry.factory.domain.run;
+
+import java.util.List;
+import java.util.Objects;
+
+import com.davidparry.factory.domain.memory.WorkId;
+
+/**
+ * A start or a clarification answer delivered to one work. The text is requirements or an answer.
+ * The contexts are the memory contexts the work's run starts with; a run that already started
+ * keeps its own. The owner and risk tier are optional: a message that omits them leaves both
+ * unset, and the intake fills them from the deployment.
+ */
+public record IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner,
+        RiskTier riskTier) {
+
+    public enum Kind {
+        START, ANSWER
+    }
+
+    /** A message that names no owner and no risk tier. */
+    public IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts) {
+        this(work, kind, text, contexts, null, null);
+    }
+
+    public IntakeMessage {
+        Objects.requireNonNull(work, "work");
+        Objects.requireNonNull(kind, "kind");
+        text = text == null ? "" : text;
+        contexts = contexts == null ? List.of() : List.copyOf(contexts);
+        if (owner != null) {
+            owner = owner.trim();
+            if (owner.isEmpty()) {
+                owner = null;
+            }
+        }
+    }
+}

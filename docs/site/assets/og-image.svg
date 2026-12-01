@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-labelledby="title">
+  <title id="title">factory-springai: guarded LLM factory with observability</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#292524"/>
+      <stop offset="1" stop-color="#1c1917"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="280" cy="380" r="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ea580c" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#ea580c" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="blueprint" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#f6f3ee" stroke-opacity="0.05" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f2a27"/>
+      <stop offset="1" stop-color="#1c1917"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="256" cy="352" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ea580c" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#ea580c" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#f6f3ee" stroke-opacity="0.05" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="furnace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.55" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c2410c"/>
+      <stop offset="0.5" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="0.3" y2="0">
+      <stop offset="0" stop-color="#4e8a2a"/>
+      <stop offset="0.55" stop-color="#6db33f"/>
+      <stop offset="1" stop-color="#9bd35a"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fed7aa"/>
+      <stop offset="1" stop-color="#fb923c"/>
+    </linearGradient>
+    <clipPath id="clip">
+      <rect width="512" height="512" rx="112"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#blueprint)"/>
+  <rect width="1200" height="630" fill="url(#halo)"/>
+
+  <svg x="80" y="115" width="400" height="400" viewBox="0 0 512 512">
+    <g clip-path="url(#clip)">
+      <rect width="512" height="512" fill="url(#tile)"/>
+      <rect width="512" height="512" fill="url(#grid)"/>
+      <rect width="512" height="512" fill="url(#glow)"/>
+    </g>
+    <rect width="511" height="511" x="0.5" y="0.5" rx="112" fill="none" stroke="#f6f3ee" stroke-opacity="0.08"/>
+    <g transform="translate(0 10)">
+      <g transform="translate(376 162) rotate(28)">
+        <path d="M0 0C50 -15 55 -90 0 -128C-55 -90 -50 -15 0 0Z" fill="url(#leaf)"/>
+        <g fill="none" stroke="#f6f3ee" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M0 -5V-104"/>
+          <path d="M0 -38L16 -54"/>
+          <path d="M0 -70L-15 -85"/>
+        </g>
+        <g fill="#f6f3ee">
+          <circle cx="16" cy="-54" r="6.5"/>
+          <circle cx="-15" cy="-85" r="6.5"/>
+        </g>
+        <g fill="#4e8a2a">
+          <circle cx="16" cy="-54" r="2.6"/>
+          <circle cx="-15" cy="-85" r="2.6"/>
+        </g>
+      </g>
+      <path fill="#f6f3ee" d="M96 396V276L176 220V276L256 220V276L336 220V276H354V158H398V276H416V396Z"/>
+      <g fill="url(#furnace)">
+        <rect x="112" y="304" width="48" height="64" rx="10"/>
+        <rect x="192" y="304" width="48" height="64" rx="10"/>
+        <rect x="272" y="304" width="48" height="64" rx="10"/>
+      </g>
+      <path fill="#1c1917" d="M362 396V346A14 14 0 0 1 390 346V396Z"/>
+      <rect x="80" y="416" width="352" height="16" rx="8" fill="url(#rail)"/>
+      <path fill="url(#spark)" d="M148 108Q153.4 134.6 180 140Q153.4 145.4 148 172Q142.6 145.4 116 140Q142.6 134.6 148 108Z"/>
+      <path fill="#fdba74" d="M206 82Q208.3 93.7 220 96Q208.3 98.3 206 110Q203.7 98.3 192 96Q203.7 93.7 206 82Z"/>
+    </g>
+  </svg>
+
+  <g font-family="'Iowan Old Style', Palatino, Georgia, serif">
+    <text x="540" y="262" font-size="70" font-weight="700" letter-spacing="-0.5">
+      <tspan fill="#f6f3ee">factory</tspan><tspan fill="#fdba74">-</tspan><tspan fill="#8fca5c">springai</tspan>
+    </text>
+    <rect x="543" y="292" width="120" height="8" rx="4" fill="url(#rail)"/>
+    <text x="540" y="362" font-size="34" fill="#f6f3ee">Guarded LLM factory with observability</text>
+    <text x="540" y="412" font-size="23" fill="#fdba74">JDK 25 · Spring Boot 4.2 · Spring AI 2.1 · Spring Modulith</text>
+  </g>
+  <text x="540" y="500" font-family="ui-monospace, 'SF Mono', Menlo, monospace" font-size="22" fill="#a8a29e">davidparry.github.io/factory-springai</text>
+</svg>

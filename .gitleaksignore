@@ -1,0 +1,7 @@
+# Test fixtures, not secrets: base64 of KEY_THAT_MUST_NOT_LEAK and KEY_IN_YAML, which the Cosmos tests
+# check never reach a log or an error, and the key the E2E model stub expects.
+backends/factory-azure/src/test/java/com/davidparry/factory/adapter/azure/CosmosAccountTest.java:generic-api-key:13
+backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:77
+backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:78
+backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:88
+factory-app/src/integration/java/com/davidparry/factory/e2e/ModelProviderStub.java:generic-api-key:31

@@ -1,0 +1,16 @@
+# The judge on Ollama instead of inside the JVM: qwen3:8b-q4_K_M, Ollama's build of the model the
+# in-JVM judge runs, which passed the golden set on Ollama too (ReviewOllamaIT). It needs Ollama
+# running with that model pulled, and no JVM flags, because it keeps the screen on its phrases too.
+# Add the profile to the others, for example --spring.profiles.active=local,ollama-judge. A jar
+# built with -Dwithout-modeljars needs it. The tests in factory-app read it through
+# src/test/resources/config/application.yml, because they script the Ollama judge.
+factory:
+  screen:
+    backend: phrases
+  models:
+    decision:
+      provider: ollama
+      model: "qwen3:8b-q4_K_M"
+      # Thinking on, as the golden set ran it. It counts against max-tokens.
+      think: true
+      max-tokens: 2048

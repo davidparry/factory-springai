@@ -1,0 +1,188 @@
+# What each model can hold and accept. factory.models.profiles.<model-id> overrides any field, and a
+# model with no entry here must be described there in full. Every role's model needs a profile, or
+# startup fails.
+#
+#   context-window                 tokens the provider serves (input and output together)
+#   max-output-tokens              the provider's output limit; a role's max-tokens must fit inside it
+#   num-ctx                        Ollama and modeljars: the window a model runs with, which caps context-window
+#   fill-ratio                     share of the window one call may fill (default 0.5 when no cap is set)
+#   max-prompt-tokens              hard cap on prompt plus reserved output; the tighter of the two wins
+#   token-multiplier               correction applied to the local o200k estimate for this model's tokenizer
+#   sampling                       whether temperature, top-p and top-k are accepted
+#   thinking                       none, optional, adaptive or always
+#   native-structured-output       send the JSON schema to the provider instead of format instructions
+#   deprecated                     warn at startup when a role uses it
+#   input-usd-per-mtok             US dollars per million prompt tokens; 0 for a model run locally
+#   output-usd-per-mtok            US dollars per million completion tokens; set both prices or neither
+#   cache-read-usd-per-mtok        US dollars per million prompt tokens read from the provider's prompt cache
+#   cache-write-usd-per-mtok       US dollars per million prompt tokens written to it for its default lifetime
+#   cache-write-long-usd-per-mtok  the same for the longer lifetime a request can ask for, as prompt-cache-ttl: 1h
+#   digest                         Ollama and modeljars: the build the name must serve, as sha256:<64 hex digits>
+#
+# native-structured-output stays off until a live suite has passed with it on for that model.
+# Prices are list prices, before batch discounts. A cache price left out is the input price, so a
+# model whose provider caches needs its own for cached calls to be costed right; startup refuses
+# prompt-cache on a priced model without them. A model without prices is costed at nothing, sorts
+# last for a cheapest category and cannot carry a factory.models.cost-budgets or agent-cost-budgets
+# entry.
+#
+# Models are named by the snapshot or build they are, never by an alias the provider can move.
+# Anthropic's ids are snapshots; on a model's first call the limits check disables one the Models API
+# resolves to another id. OpenAI's dated id is the snapshot behind its alias. An Ollama tag is a
+# pointer the registry can move, so each Ollama model names the most specific tag the registry
+# publishes and pins its digest: the one Ollama's /api/tags reports, whose first 12 digits ollama list
+# shows as its ID. A model whose local build differs from its pin is disabled until the pinned build
+# is pulled, or the live suite passes on the new one and it is pinned here. Startup fails for an
+# Ollama model without a digest, without a tag, or tagged latest.
+#
+# A modeljars model is named by the full Maven coordinate of its marker JAR, group:artifact:version,
+# which factory-modeljars packages. The marker pins the GGUF file it downloads by SHA-256, and digest
+# is that SHA-256. Startup fails for a modeljars model whose digest is missing or another, or that
+# has no num-ctx, because num-ctx sizes the KV cache the model opens with.
+
+claude-sonnet-5-5:
+  context-window: 1000000
+  max-output-tokens: 128000
+  # Cost and long-context degradation matter more than the window here, so the cap binds, not the ratio.
+  max-prompt-tokens: 200000
+  # Claude's tokenizer is not public; start pessimistic and let observed usage recalibrate it.
+  token-multiplier: 1.3
+  # Sonnet 5.5 answers HTTP 400 to temperature, top_p and top_k.
+  sampling: false
+  thinking: adaptive
+  native-structured-output: false
+  input-usd-per-mtok: 2.00
+  output-usd-per-mtok: 10.00
+  # Reads cost 0.05 times the input price on Sonnet 5.5, where most Claude models charge 0.1; a write
+  # costs 1.25 times for the five-minute lifetime and twice for the hour.
+  cache-read-usd-per-mtok: 0.10
+  cache-write-usd-per-mtok: 2.50
+  cache-write-long-usd-per-mtok: 4.00
+
+# Current OpenAI snapshot for coding and review. The id is the snapshot; the provider publishes
+# no separate dated pin. It always reasons, so temperature is refused and reasoning tokens count
+# as output. A prompt over 272000 input tokens is billed at the long-context rate for the whole
+# request, so the cap binds there.
+gpt-6.1-sol:
+  context-window: 1050000
+  max-output-tokens: 128000
+  max-prompt-tokens: 272000
+  token-multiplier: 1.0
+  sampling: false
+  thinking: always
+  native-structured-output: false
+  input-usd-per-mtok: 2.00
+  output-usd-per-mtok: 10.00
+  # OpenAI caches every prompt of 1024 tokens or more by itself, for 30 minutes unless a request asks
+  # for 12 hours, which nothing here does.
+  cache-read-usd-per-mtok: 0.10
+  cache-write-usd-per-mtok: 2.50
+
+"qwen3:4b-instruct-2507-q4_K_M":
+  context-window: 262144
+  max-output-tokens: 32768
+  num-ctx: 32768
+  token-multiplier: 1.15
+  sampling: true
+  thinking: none
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0
+
+"qwen3:4b-thinking-2507-q4_K_M":
+  context-window: 262144
+  max-output-tokens: 32768
+  num-ctx: 32768
+  token-multiplier: 1.15
+  sampling: true
+  thinking: always
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7
+
+# The judge the cloudfoundry and ollama-judge profiles run: Ollama's build of the Qwen3 8B that
+# ModelJars runs inside the JVM, which passed the golden set on Ollama too (ReviewOllamaIT). num-ctx
+# keeps the KV cache to the 16384 tokens a review needs, 6.5 GiB in all with the weights.
+"qwen3:8b-q4_K_M":
+  context-window: 40960
+  max-output-tokens: 32768
+  num-ctx: 16384
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:500a1f067a9f782620b40bee6f7b0c89e17ae61f686b92c24933e4ca4b2b8b41
+
+# The live suite's default judge (ReviewOllamaIT).
+"qwen3.6:35b-a3b-nvfp4":
+  context-window: 262144
+  max-output-tokens: 32768
+  num-ctx: 32768
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:4a5e082f2bd34ad799f0924d3ab5af135cf2445a17a42f34b1dfa706aa81f1cb
+
+# The design fallback, and the live suite's default design model.
+"qwen3.6:35b-a3b-coding-mtp-q4_K_M":
+  context-window: 262144
+  max-output-tokens: 32768
+  num-ctx: 32768
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:6f7983cafbe272cbdd2d3e88a55bc1ff2e7677cd304e4cecbdb05584d7a69649
+
+# Judge candidates that ModelJars runs inside the JVM, on the CPU, in every build but one with
+# -Dwithout-modeljars. Each serves a longer window than a review fills, so num-ctx keeps the KV cache
+# to the 16384 tokens one needs.
+# application.yml's judge comment has their live results.
+"org.modeljars.huggingface:unsloth.qwen3.5-4b-gguf.q4_k_m:3.5.0-q4_k_m.2":
+  context-window: 262144
+  max-output-tokens: 32768
+  num-ctx: 16384
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4
+
+"org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3":
+  context-window: 40960
+  max-output-tokens: 32768
+  num-ctx: 16384
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:d98cdcbd03e17ce47681435b5150e34c1417f50b5c0019dd560e4882c5745785
+
+"org.modeljars.huggingface:qwen.qwen3-1.7b-gguf.q8_0:3.0.0-q8_0.2":
+  context-window: 40960
+  max-output-tokens: 32768
+  num-ctx: 16384
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a
+
+# Too small to judge. Its weights download quickest, so it checks the wiring.
+"org.modeljars.huggingface:ggml-org.qwen3-0.6b-gguf.q4_0:3.0.0-q4_0.1":
+  context-window: 40960
+  max-output-tokens: 32768
+  num-ctx: 8192
+  token-multiplier: 1.15
+  sampling: true
+  thinking: optional
+  input-usd-per-mtok: 0
+  output-usd-per-mtok: 0
+  digest: sha256:da2572f16c06133561ce56accaa822216f2391ef4d37fba427801cd6736417d4

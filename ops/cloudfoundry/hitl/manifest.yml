@@ -1,0 +1,21 @@
+# The page a request link opens, as an app of its own: factory-hitl-ui's build behind nginx, on the one
+# public route. nginx forwards only the page's two calls, to the factory's internal route, and a
+# network policy lets only this app reach it. deploy.sh pushes it after the factory, from a folder
+# holding this directory's nginx.conf, page.conf and buildpack.yml, and the build in public/.
+---
+applications:
+- name: factory-hitl
+  instances: ((instances))
+  memory: 64M
+  disk_quota: 256M
+  buildpacks:
+  - nginx_buildpack
+  routes:
+  - route: ((hitl-route))
+  health-check-type: http
+  health-check-http-endpoint: /r
+  env:
+    FACTORY_HOST: factory-springai-((space)).apps.internal
+  metadata:
+    labels:
+      version: ((version))

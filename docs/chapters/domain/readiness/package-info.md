@@ -1,0 +1,26 @@
+# package-info
+
+Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/main/java/com/davidparry/factory/domain/readiness/package-info.java](../../../../factory-core/src/main/java/com/davidparry/factory/domain/readiness/package-info.java).
+
+## The type
+
+Whether the requirements are ready to design from. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`; `ReadinessGuard` downgrades READY without a cited acceptance criterion, and `DecisionProposer` turns the newest verdict into a long-term proposition that fades. `GoldenCase` is one of the saved cases a test checks verdicts against; the running factory never reads them.
+
+Types in this package:
+
+- [DecisionProposer](DecisionProposer.md)
+- [GoldenCase](GoldenCase.md)
+- [ReadinessGuard](ReadinessGuard.md)
+- [ReadinessStatus](ReadinessStatus.md)
+- [ReadinessVerdict](ReadinessVerdict.md)
+- [RequirementsDocument](RequirementsDocument.md)
+
+## Training
+
+1. What is the package `com.davidparry.factory.domain.readiness` for?
+2. Which types does it hold?
+
+### Answers
+
+1. Whether the requirements are ready to design from.
+2. `DecisionProposer`, `GoldenCase`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.

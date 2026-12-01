@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="120" height="120" role="img" aria-labelledby="title">
+  <title id="title">factory-springai: a factory whose chimney gives off a Spring leaf</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#292524"/>
+      <stop offset="1" stop-color="#1c1917"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="256" cy="352" r="260" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ea580c" stop-opacity="0.34"/>
+      <stop offset="1" stop-color="#ea580c" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#f6f3ee" stroke-opacity="0.05" stroke-width="2"/>
+    </pattern>
+    <linearGradient id="furnace" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fdba74"/>
+      <stop offset="0.55" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <linearGradient id="rail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#c2410c"/>
+      <stop offset="0.5" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#c2410c"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="0.3" y2="0">
+      <stop offset="0" stop-color="#4e8a2a"/>
+      <stop offset="0.55" stop-color="#6db33f"/>
+      <stop offset="1" stop-color="#9bd35a"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fed7aa"/>
+      <stop offset="1" stop-color="#fb923c"/>
+    </linearGradient>
+    <clipPath id="clip">
+      <rect width="512" height="512" rx="112"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#clip)">
+    <rect width="512" height="512" fill="url(#tile)"/>
+    <rect width="512" height="512" fill="url(#grid)"/>
+    <rect width="512" height="512" fill="url(#glow)"/>
+  </g>
+
+  <g transform="translate(0 10)">
+    <g class="leaf" transform="translate(376 162) rotate(28)">
+      <path d="M0 0C50 -15 55 -90 0 -128C-55 -90 -50 -15 0 0Z" fill="url(#leaf)"/>
+      <g fill="none" stroke="#f6f3ee" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M0 -5V-104"/>
+        <path d="M0 -38L16 -54"/>
+        <path d="M0 -70L-15 -85"/>
+      </g>
+      <g fill="#f6f3ee">
+        <circle cx="16" cy="-54" r="6.5"/>
+        <circle cx="-15" cy="-85" r="6.5"/>
+      </g>
+      <g fill="#4e8a2a">
+        <circle cx="16" cy="-54" r="2.6"/>
+        <circle cx="-15" cy="-85" r="2.6"/>
+      </g>
+    </g>
+
+    <path class="factory" fill="#f6f3ee"
+          d="M96 396V276L176 220V276L256 220V276L336 220V276H354V158H398V276H416V396Z"/>
+
+    <g class="windows" fill="url(#furnace)">
+      <rect x="112" y="304" width="48" height="64" rx="10"/>
+      <rect x="192" y="304" width="48" height="64" rx="10"/>
+      <rect x="272" y="304" width="48" height="64" rx="10"/>
+    </g>
+    <path fill="#1c1917" d="M362 396V346A14 14 0 0 1 390 346V396Z"/>
+
+    <rect class="rail" x="80" y="416" width="352" height="16" rx="8" fill="url(#rail)"/>
+
+    <g class="sparks">
+      <path fill="url(#spark)" d="M148 108Q153.4 134.6 180 140Q153.4 145.4 148 172Q142.6 145.4 116 140Q142.6 134.6 148 108Z"/>
+      <path fill="#fdba74" d="M206 82Q208.3 93.7 220 96Q208.3 98.3 206 110Q203.7 98.3 192 96Q203.7 93.7 206 82Z"/>
+    </g>
+  </g>
+</svg>

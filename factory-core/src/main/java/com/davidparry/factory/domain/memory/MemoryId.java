@@ -1,0 +1,42 @@
+package com.davidparry.factory.domain.memory;
+
+/**
+ * Named slice of memory an agent pack may draw from or write to.
+ *
+ * <p>The pack lists these by string ({@code requirements}, {@code prior-qa}, {@code decisions}).
+ */
+public record MemoryId(String value) {
+
+    public static final MemoryId REQUIREMENTS = new MemoryId("requirements");
+
+    public static final MemoryId PRIOR_QA = new MemoryId("prior-qa");
+
+    public static final MemoryId DECISIONS = new MemoryId("decisions");
+
+    /** One entry per attempt at a step, written by the runtime rather than by a pack. */
+    public static final MemoryId ATTEMPTS = new MemoryId("attempts");
+
+    /** The run's status; the newest entry wins. */
+    public static final MemoryId RUN_STATUS = new MemoryId("run-status");
+
+    /** Who owns the run and its risk tier. Written once, at the first start; the newest entry wins. */
+    public static final MemoryId GOVERNANCE = new MemoryId("governance");
+
+    /** What the run asked a person, and the link each request is answered through. */
+    public static final MemoryId HUMAN_REQUESTS = new MemoryId("human-requests");
+
+    /** What a person decided on each request, written by the person's answer. */
+    public static final MemoryId HUMAN_DECISIONS = new MemoryId("human-decisions");
+
+    public MemoryId {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("A memory slice needs an id");
+        }
+        value = value.trim();
+    }
+
+    @Override
+    public String toString() {
+        return this.value;
+    }
+}

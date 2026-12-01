@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-springai</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-test-contracts</artifactId>
+    <name>factory-test-contracts</name>
+    <description>
+        What every adapter of a port must do, as abstract test suites. Each backend's tests extend
+        them; this module's own tests run them against core's in-memory adapters.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.davidparry</groupId>
+            <artifactId>factory-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+        </dependency>
+        <!-- TestImages pins the container images every module's integration tests start. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers</artifactId>
+        </dependency>
+        <!-- ModuleArchitecture: the rules every technology module's architecture test runs. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
+        </dependency>
+        <!-- ModuleArchitecture reads what each domain module exposes from Spring Modulith's model of core. -->
+        <dependency>
+            <groupId>org.springframework.modulith</groupId>
+            <artifactId>spring-modulith-core</artifactId>
+        </dependency>
+    </dependencies>
+</project>

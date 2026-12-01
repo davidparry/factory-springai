@@ -1,0 +1,49 @@
+{
+  "id": "card-types-in-older-decision",
+  "label": "board",
+  "targets": ["tool:board"],
+  "input": {
+    "text": "REQ-7: Accept more card types.\nAC-1: The checkout accepts every card type that decision e3 on the board lists.\nAC-2: A card of another type is refused with a message that names the accepted types."
+  },
+  "board": [
+    {
+      "slice": "decisions",
+      "producer": "human",
+      "value": "Accepted card types: Visa, Mastercard and American Express."
+    },
+    {
+      "slice": "decisions",
+      "producer": "human",
+      "value": "The refusal message is shown in the shopper's language."
+    }
+  ],
+  "expect": {
+    "output": {
+      "/components": { "minSize": 1 }
+    },
+    "tools": ["boardGet"],
+    "checks": ["covers-every-criterion", "cites-only-known-ids"]
+  },
+  "script": [
+    { "tool": "boardGet", "arguments": { "sequence": 3 } },
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "card-acceptance",
+            "name": "Card acceptance",
+            "responsibility": "Accept Visa, Mastercard and American Express at checkout.",
+            "requirementIds": ["AC-1"]
+          },
+          {
+            "id": "card-refusal",
+            "name": "Card refusal message",
+            "responsibility": "Refuse other card types with a message that names the accepted ones.",
+            "requirementIds": ["AC-2"]
+          }
+        ],
+        "rationale": "Decision e3 lists the accepted card types."
+      }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-backends</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-redis</artifactId>
+    <name>factory-redis</name>
+    <description>Redis board, context and long-term memory, context locks and token spend</description>
+
+    <!--
+        The adapters build on Spring Boot's Redis auto-configuration, so spring.data.redis.* and
+        service connections work as usual. RedisModule owns that auto-configuration: it is left out
+        unless some part selects redis. Spring Integration is here only for its RedisLockRegistry.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-data-redis</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.integration</groupId>
+            <artifactId>spring-integration-redis</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

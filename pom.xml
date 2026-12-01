@@ -1,0 +1,654 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>4.2.0</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.davidparry</groupId>
+    <artifactId>factory-springai</artifactId>
+    <version>0.0.13</version>
+    <packaging>pom</packaging>
+    <name>factory-springai</name>
+    <description>Guarded LLM factory with observability</description>
+
+    <!--
+        One reactor builds and tests every module, whatever factory-app packages. Core holds the
+        domain, its ports and the in-memory adapters; each technology is a module under backends/.
+    -->
+    <modules>
+        <module>factory-core</module>
+        <module>factory-test-contracts</module>
+        <module>backends</module>
+        <module>factory-app</module>
+    </modules>
+
+    <properties>
+        <java.version>25</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+
+        <spring-ai.version>2.1.0</spring-ai.version>
+        <commonmark.version>0.33.0</commonmark.version>
+        <greenmail.version>2.1.15</greenmail.version>
+        <testcontainers-floci.version>2.17.0</testcontainers-floci.version>
+        <aws-sdk.version>2.31.50</aws-sdk.version>
+        <google-cloud-firestore.version>3.43.0</google-cloud-firestore.version>
+        <!-- The version google-cloud-firestore depends on; move the two together. -->
+        <google-auth.version>1.48.0</google-auth.version>
+        <azure-cosmos.version>4.83.0</azure-cosmos.version>
+        <cucumber.version>8.0.4</cucumber.version>
+        <archunit.version>1.5.1</archunit.version>
+        <datafaker.version>3.0.0</datafaker.version>
+        <!-- The 2.2 line is the one built for Spring Boot 4.2. -->
+        <spring-modulith.version>2.2.0</spring-modulith.version>
+        <!-- modeljars depends on the models libraries of the same release as models-spring-ai; move the two together. -->
+        <modeljars.version>0.1.81</modeljars.version>
+        <models-spring-ai.version>0.5.23</models-spring-ai.version>
+
+        <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
+        <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
+        <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
+
+        <jacoco.version>0.8.16</jacoco.version>
+        <exec-maven-plugin.version>3.7.0</exec-maven-plugin.version>
+        <maven-surefire.version>3.6.1</maven-surefire.version>
+        <maven-failsafe.version>3.6.1</maven-failsafe.version>
+
+        <!--
+            Line coverage floor for each module's bundle, from that module's own tests. factory-app's
+            coverage gate then holds every module and class to stricter floors on the aggregate report.
+        -->
+        <jacoco.line.coverage>0.90</jacoco.line.coverage>
+        <!--
+            When and from which data each module checks its floor. Core checks its unit tests at test;
+            backends/pom.xml moves the check to verify, over unit and integration data merged.
+        -->
+        <jacoco.check.phase>test</jacoco.check.phase>
+        <jacoco.check.dataFile>${project.build.directory}/jacoco.exec</jacoco.check.dataFile>
+        <jacoco.check.skip>false</jacoco.check.skip>
+        <skipITs>false</skipITs>
+        <!-- Backends are measured by their contract tests, so a run that skips those skips the backend floors. -->
+        <backends.coverage.skip>${skipITs}</backends.coverage.skip>
+
+        <!--
+            The book's generated pages: the chapters factory-app writes on every package, and the domain
+            modules page core's DomainModulesTest writes. write rewrites them and deletes chapters whose
+            type is gone; check, as CI runs it, writes nothing and fails when they differ from the code.
+        -->
+        <chapters.mode>write</chapters.mode>
+        <chapters.skip>false</chapters.skip>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.commonmark</groupId>
+                <artifactId>commonmark</artifactId>
+                <version>${commonmark.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.icegreen</groupId>
+                <artifactId>greenmail-junit5</artifactId>
+                <version>${greenmail.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-core</artifactId>
+                <version>${project.version}</version>
+                <type>test-jar</type>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-test-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-jdbc</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-aws</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-gcp</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-kafka</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-redis</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-mongodb</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-azure</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-obsidian</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.davidparry</groupId>
+                <artifactId>factory-modeljars</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.modeljars</groupId>
+                <artifactId>modeljars</artifactId>
+                <version>${modeljars.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.integrallis</groupId>
+                <artifactId>models-spring-ai</artifactId>
+                <version>${models-spring-ai.version}</version>
+            </dependency>
+            <!-- The decisions API the screen asks its questions in, released with models-spring-ai. -->
+            <dependency>
+                <groupId>com.integrallis</groupId>
+                <artifactId>models-decisions</artifactId>
+                <version>${models-spring-ai.version}</version>
+            </dependency>
+            <!--
+                ModelJars markers, each a model the modeljars provider can run. A marker's version is the build
+                of the weights it pins, and models/profiles.yml pins the same build by its digest.
+            -->
+            <dependency>
+                <groupId>org.modeljars.huggingface</groupId>
+                <artifactId>unsloth.qwen3.5-4b-gguf.q4_k_m</artifactId>
+                <version>3.5.0-q4_k_m.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.modeljars.huggingface</groupId>
+                <artifactId>qwen.qwen3-8b-gguf.q4_k_m</artifactId>
+                <version>3.0.0-q4_k_m.3</version>
+            </dependency>
+            <dependency>
+                <groupId>org.modeljars.huggingface</groupId>
+                <artifactId>qwen.qwen3-1.7b-gguf.q8_0</artifactId>
+                <version>3.0.0-q8_0.2</version>
+            </dependency>
+            <dependency>
+                <groupId>org.modeljars.huggingface</groupId>
+                <artifactId>ggml-org.qwen3-0.6b-gguf.q4_0</artifactId>
+                <version>3.0.0-q4_0.1</version>
+            </dependency>
+
+            <dependency>
+                <groupId>org.springframework.ai</groupId>
+                <artifactId>spring-ai-bom</artifactId>
+                <version>${spring-ai.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.floci</groupId>
+                <artifactId>testcontainers-floci-bom</artifactId>
+                <version>${testcontainers-floci.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.cucumber</groupId>
+                <artifactId>cucumber-bom</artifactId>
+                <version>${cucumber.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.modulith</groupId>
+                <artifactId>spring-modulith-bom</artifactId>
+                <version>${spring-modulith.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${aws-sdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.google.cloud</groupId>
+                <artifactId>google-cloud-firestore</artifactId>
+                <version>${google-cloud-firestore.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.auth</groupId>
+                <artifactId>google-auth-library-oauth2-http</artifactId>
+                <version>${google-auth.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.azure</groupId>
+                <artifactId>azure-cosmos</artifactId>
+                <version>${azure-cosmos.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.tngtech.archunit</groupId>
+                <artifactId>archunit-junit5</artifactId>
+                <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>net.datafaker</groupId>
+                <artifactId>datafaker</artifactId>
+                <version>${datafaker.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+            <exclusions>
+                <!--
+                    CVE-2026-113602. json-smart 2.6.0 is the newest release and is still affected.
+                    This build never calls JsonPath or json-smart. Drop the exclusion once a fixed release exists.
+                -->
+                <exclusion>
+                    <groupId>net.minidev</groupId>
+                    <artifactId>json-smart</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!--
+                    Not managed by Spring Boot, so Maven's default would apply: 3.12.1, with Jetty 9.4 and
+                    Velocity 1.7. Only mvn site runs it. Its Jetty, used by site:run alone, is 9.4.58, the last
+                    9.4 release on Maven Central, so the Jetty advisories against it have no fix to move to.
+                -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-site-plugin</artifactId>
+                    <version>3.22.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.jsoup</groupId>
+                            <artifactId>jsoup</artifactId>
+                            <version>1.23.2</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>commons-beanutils</groupId>
+                            <artifactId>commons-beanutils</artifactId>
+                            <version>1.11.0</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+
+                <!--
+                    These plugins run in the build, and even their latest releases bundle plexus-utils from
+                    before the GHSA-6fmv-xxpf-w3cw fix (4.0.3, or 3.6.1 on the 3.x line); Spring Boot's also
+                    bundles commons-lang3 from before GHSA-j288-q9x7-2f5v. Each patch stays on the version
+                    line the plugin was built against. Drop it once the plugin's own release catches up.
+                -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>4.0.3</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-resources-plugin</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>3.6.2</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+                <plugin>
+                    <groupId>org.jacoco</groupId>
+                    <artifactId>jacoco-maven-plugin</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>3.6.2</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.codehaus.plexus</groupId>
+                            <artifactId>plexus-utils</artifactId>
+                            <version>3.6.2</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.apache.commons</groupId>
+                            <artifactId>commons-lang3</artifactId>
+                            <version>${commons-lang3.version}</version>
+                        </dependency>
+                        <!-- Boot 4.2 manages Jackson 3.1.8. The plugin classpath follows that property. -->
+                        <dependency>
+                            <groupId>tools.jackson.core</groupId>
+                            <artifactId>jackson-databind</artifactId>
+                            <version>${jackson-bom.version}</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>tools.jackson.core</groupId>
+                            <artifactId>jackson-core</artifactId>
+                            <version>${jackson-bom.version}</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <!--
+                Integration tests live in src/integration, apart from the unit tests in src/test, in every
+                module. Maven has one test source directory, so this adds the second. Both compile into
+                target/test-classes, which lets integration tests reuse shared fixtures; the *Test and
+                *IT names, not the folders, decide whether Surefire or Failsafe runs a class.
+            -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>build-helper-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>add-integration-test-sources</id>
+                        <goals>
+                            <goal>add-test-source</goal>
+                        </goals>
+                        <configuration>
+                            <sources>
+                                <source>src/integration/java</source>
+                            </sources>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>add-integration-test-resources</id>
+                        <goals>
+                            <goal>add-test-resource</goal>
+                        </goals>
+                        <configuration>
+                            <resources>
+                                <resource>
+                                    <directory>src/integration/resources</directory>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Unit tests and the Cucumber suite, from src/test. Fast, no Docker. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${maven-surefire.version}</version>
+                <configuration>
+                    <includes>
+                        <include>**/*Test.java</include>
+                    </includes>
+                </configuration>
+            </plugin>
+
+            <!--
+                Integration tests, from src/integration. By default only the adapter contract tests,
+                which need Docker. E2E is excluded unless -Pe2e, the live local-model suite unless
+                -Pollama, the in-JVM judge unless -Pmodeljars, and the Anthropic smoke test unless
+                -Panthropic.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-failsafe-plugin</artifactId>
+                <version>${maven-failsafe.version}</version>
+                <configuration>
+                    <includes>
+                        <include>**/*IT.java</include>
+                    </includes>
+                    <excludes>
+                        <exclude>**/*E2EIT.java</exclude>
+                        <exclude>**/*OllamaIT.java</exclude>
+                        <exclude>**/*ModelJarsIT.java</exclude>
+                        <exclude>**/*AnthropicIT.java</exclude>
+                    </excludes>
+                    <systemPropertyVariables>
+                        <!-- Off Azure, the Cosmos DB client otherwise waits at startup for Azure's instance metadata. -->
+                        <COSMOS.DISABLE_IMDS_ACCESS>true</COSMOS.DISABLE_IMDS_ACCESS>
+                    </systemPropertyVariables>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>integration-test</goal>
+                            <goal>verify</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>${jacoco.check.phase}</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${jacoco.check.dataFile}</dataFile>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>check</id>
+                        <phase>${jacoco.check.phase}</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                        <configuration>
+                            <dataFile>${jacoco.check.dataFile}</dataFile>
+                            <skip>${jacoco.check.skip}</skip>
+                            <rules>
+                                <rule>
+                                    <element>BUNDLE</element>
+                                    <limits>
+                                        <limit>
+                                            <counter>LINE</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.line.coverage}</minimum>
+                                        </limit>
+                                    </limits>
+                                </rule>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!--
+            -DskipTests skips only the unit tests, so the coverage left is the integration tests' alone,
+            which is not what the floors measure: the backend floors and factory-app's gate skip too.
+        -->
+        <profile>
+            <id>unit-tests-skipped</id>
+            <activation>
+                <property>
+                    <name>skipTests</name>
+                    <value>true</value>
+                </property>
+            </activation>
+            <properties>
+                <backends.coverage.skip>true</backends.coverage.skip>
+            </properties>
+        </profile>
+
+        <!--
+            E2E runs the app, with a real Prometheus scraping it, on one stack of backends: -Dstack names
+            one of E2EStack's stacks (default aws), and E2EStack starts the Floci emulators and engine
+            containers that stack selects. -Dredis.server=valkey or -Dredis.server=redis-7.0 runs Redis
+            on that server. CI runs the same suite once per stack.
+        -->
+        <profile>
+            <id>e2e</id>
+            <properties>
+                <stack>aws</stack>
+                <backends.coverage.skip>true</backends.coverage.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*E2EIT.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                            <systemPropertyVariables>
+                                <stack>${stack}</stack>
+                            </systemPropertyVariables>
+                            <!-- The secret the local secrets backend resolves, which reads the process environment. -->
+                            <environmentVariables>
+                                <FACTORY_E2E_SECRET>sk-test</FACTORY_E2E_SECRET>
+                            </environmentVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Live review on real models in the local Ollama runtime. Never in CI: it needs a running
+            Ollama with both models pulled. Pick others with -Dlive.decision.model and
+            -Dlive.design.model; ReviewOllamaIT holds the defaults.
+        -->
+        <profile>
+            <id>ollama</id>
+            <properties>
+                <backends.coverage.skip>true</backends.coverage.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*OllamaIT.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            The live judge, the input screen and their tokenizers, on models ModelJars runs inside the
+            test JVM. The Live models workflow, .github/workflows/live.yml, runs them every Monday and
+            by hand. The first run downloads the model's weights, 2 to 5 GB, into ~/.modeljars/cache,
+            and inference runs on the CPU. They use the models application.yml ships;
+            ReviewModelJarsIT, ScreenModelJarsIT and TokenizerModelJarsIT name the switches that pick
+            another packaged marker.
+        -->
+        <profile>
+            <id>modeljars</id>
+            <properties>
+                <backends.coverage.skip>true</backends.coverage.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*ModelJarsIT.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                            <!-- In the environment, because an argLine here would replace the one JaCoCo sets. -->
+                            <environmentVariables>
+                                <JDK_JAVA_OPTIONS>--add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED</JDK_JAVA_OPTIONS>
+                            </environmentVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
+        <!--
+            Smoke test of the design model on Anthropic's API. Never in CI: it needs
+            ANTHROPIC_API_KEY and spends real tokens. live.anthropic is the switch the test itself
+            requires, so it is skipped wherever this profile is not active.
+        -->
+        <profile>
+            <id>anthropic</id>
+            <properties>
+                <backends.coverage.skip>true</backends.coverage.skip>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <includes>
+                                <include>**/*AnthropicIT.java</include>
+                            </includes>
+                            <excludes combine.self="override"/>
+                            <systemPropertyVariables>
+                                <live.anthropic>true</live.anthropic>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+</project>

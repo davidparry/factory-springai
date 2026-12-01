@@ -1,0 +1,1003 @@
+import { createContext, useContext, useEffect, useState } from "react";
+import { Link, Route, Routes } from "react-router-dom";
+import { deleteJson, getJson, postJson, saveToken, token, type ContextView, type HumanRequestView, type Improvement, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type TurnView, type WorkView, type FactoryEvent } from "./api";
+import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
+import { harnessPrompt } from "./harness";
+import { ChapterPage, Tip } from "./help";
+
+const TokenContext = createContext("");
+
+export function App() {
+  const [bearer, setBearer] = useState(token());
+  return (
+    <TokenContext.Provider value={bearer}>
+      <header>
+        <strong>Factory</strong>
+        <Tip help={fields.overview}><Link to="/">Overview</Link></Tip>
+        <Tip help={fields.runs}><Link to="/runs">Runs</Link></Tip>
+        <Tip help={fields.improvements}><Link to="/improvements">Improvements</Link></Tip>
+        <Tip help={fields.events}><Link to="/events">Events</Link></Tip>
+        <Tip help={fields.prometheus}><Link to="/prometheus">Prometheus</Link></Tip>
+        <Tip help={fields.token}>
+          <input
+            aria-label="Admin token"
+            placeholder="Admin token"
+            value={bearer}
+            onChange={(event) => {
+              saveToken(event.target.value);
+              setBearer(event.target.value);
+            }}
+          />
+        </Tip>
+      </header>
+      <main>
+        <Routes>
+          <Route path="/" element={<OverviewPage />} />
+          <Route path="/runs" element={<RunsPage />} />
+          <Route path="/runs/:id" element={<RunPage />} />
+          <Route path="/works/*" element={<WorkPage />} />
+          <Route path="/contexts/*" element={<ContextPage />} />
+          <Route path="/improvements" element={<ImprovementsPage />} />
+          <Route path="/events" element={<EventsPage />} />
+          <Route path="/prometheus" element={<PrometheusPage />} />
+          <Route path="/chapters/*" element={<ChapterPage />} />
+        </Routes>
+      </main>
+    </TokenContext.Provider>
+  );
+}
+
+function useLoad<T>(path: string, refreshMs = 0): { data: T | null; error: string; reload: () => void } {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState("");
+  const [tick, setTick] = useState(0);
+  const bearer = useContext(TokenContext);
+  useEffect(() => {
+    let live = true;
+    setError("");
+    getJson<T>(path).then(
+      (value) => {
+        if (live) {
+          setData(value);
+          setError("");
+        }
+      },
+      (reason: unknown) => {
+        if (live) {
+          setData(null);
+          setError(reason instanceof Error ? reason.message : "request failed");
+        }
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [path, bearer, tick]);
+  useEffect(() => {
+    if (refreshMs <= 0) {
+      return;
+    }
+    const id = window.setInterval(() => setTick((value) => value + 1), refreshMs);
+    return () => window.clearInterval(id);
+  }, [refreshMs]);
+  return { data, error, reload: () => setTick((value) => value + 1) };
+}
+
+function OverviewPage() {
+  const { data, error } = useLoad<Overview>("/api/admin/overview");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the factory.</p>;
+  }
+  const counts = Object.entries(data.runsByState);
+  const max = Math.max(1, ...counts.map(([, count]) => count));
+  return (
+    <>
+      <h1><Tip help={fields.overview}>Overview</Tip></h1>
+      <h2><Tip help={fields.links}>Run ids</Tip></h2>
+      <RunConnections />
+      <div className="bars" aria-label="Passes by state">
+        {counts.map(([state, count]) => (
+          <div className="bar" key={state}>
+            <div className="bar-label"><Tip help={stateHelp(state)}>{state}</Tip></div>
+            <div className="bar-track">
+              <div className="bar-fill" style={{ width: `${(count / max) * 100}%` }} />
+            </div>
+            <div className="bar-count"><Tip help={stateHelp(state)}>{count}</Tip></div>
+          </div>
+        ))}
+      </div>
+      <h2><Tip help={fields.backends}>Backends</Tip></h2>
+      <table className="pairs">
+        <tbody>
+          {Object.entries(data.backends).map(([component, selected]) => (
+            <tr key={component}>
+              <th><Tip help={componentHelp(component)}>{component}</Tip></th>
+              <td><Tip help={backendHelp(component, selected)}>{selected === "" ? "none" : selected}</Tip></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <h2><Tip help={fields.metersHeading}>Meters</Tip></h2>
+      <ul className="meters">
+        {data.meters.map((meter) => (
+          <li key={meter}><Tip help={meterHelp(meter)}>{meter}</Tip></li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function RunsPage() {
+  const { data, error } = useLoad<RunSummary[]>("/api/admin/runs");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading runs.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.runs}>Runs</Tip></h1>
+      <Connections runs={data} />
+      <table>
+        <thead>
+          <tr>
+            <th><Tip help={fields.links}>Run</Tip></th>
+            <th><Tip help={fields.work}>Work</Tip></th>
+            <th><Tip help={fields.status}>Status</Tip></th>
+            <th><Tip help={fields.state}>State</Tip></th>
+            <th><Tip help={fields.opened}>Opened</Tip></th>
+            <th><Tip help={fields.sessionTokens}>Session tokens</Tip></th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((run) => (
+            <tr key={run.id}>
+              <td><Tip help={fields.links}><Link to={`/runs/${run.id}`}>{run.id}</Link></Tip></td>
+              <td>
+                <Tip help={fields.work}><Link to={`/works/${encodeURIComponent(run.work)}`}>{run.work}</Link></Tip>
+              </td>
+              <td><Tip help={statusHelp(run.status)}>{run.status}</Tip></td>
+              <td><Tip help={stateHelp(run.state)}>{run.state}</Tip></td>
+              <td><Tip help={fields.opened}>{run.opened}</Tip></td>
+              <td><Tip help={fields.sessionTokens}>{run.memory.tokensSpent ?? "none yet"}</Tip></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {data.map((run) => (
+        <article className="run" key={run.id}>
+          <h2>
+            <Tip help={fields.links}><Link to={`/runs/${run.id}`}>{`Run ${run.id}`}</Link></Tip>
+          </h2>
+          <Links passId={run.id} work={run.work} contexts={run.memory.sessionContexts} />
+          <MemoryView memory={run.memory} />
+        </article>
+      ))}
+    </>
+  );
+}
+
+function RunPage() {
+  const id = window.location.pathname.split("/").pop() ?? "";
+  const { data, error, reload } = useLoad<RunDetail>(`/api/admin/runs/${id}`);
+  const runs = useLoad<RunSummary[]>("/api/admin/runs");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the run.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.links}>{`Run ${data.run.id}`}</Tip></h1>
+      <Links passId={data.run.id} work={data.run.work} contexts={data.run.memory.sessionContexts} />
+      {runs.data === null ? null : <Connections runs={runs.data} only={data.run.id} />}
+      <p>
+        <Tip help={statusHelp(data.run.status)}>{data.run.status}</Tip>
+        {" · "}
+        <Tip help={stateHelp(data.run.state)}>{data.run.state}</Tip>
+      </p>
+      <RemoteWarnings notes={data.judgments.map((judgment) => judgment.publishNote)} />
+      <p><Tip help={fields.metrics}>{data.run.metrics}</Tip></p>
+      <MemoryView memory={data.run.memory} />
+      <h2><Tip help={fields.judgments}>Judgments</Tip></h2>
+      {data.judgments.length === 0 ? <p>No suggestions on this pass.</p> : data.judgments.map((judgment) => (
+        <JudgmentBlock
+          key={judgment.agent}
+          passId={data.run.id}
+          work={data.run.work}
+          contexts={data.run.memory.sessionContexts}
+          state={data.run.state}
+          evidence={data.turns}
+          judgment={judgment}
+          onDeleted={reload}
+        />
+      ))}
+      <h2><Tip help={fields.replayHeading}>Conversation stored for learning</Tip></h2>
+      <Evidence turns={data.turns} />
+    </>
+  );
+}
+
+function ImprovementsPage() {
+  const { data, error, reload } = useLoad<Improvement[]>("/api/admin/improvements");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading improvements.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.improvements}>Improvements</Tip></h1>
+      <RemoteWarnings notes={data.map((item) => item.publishNote)} />
+      {data.length === 0 ? <p>No suggestions stored.</p> : data.map((item) => (
+        <article className="run" key={`${item.passId}-${item.agent}`}>
+          <h2>
+            <Tip help={agentHelp(item.agent)}>{item.agent}</Tip>
+            {": "}
+            <Tip help={verdictHelp(item.verdict)}>{item.verdict}</Tip>
+            {" ("}
+            <Tip help={changeHelp(item.changeKind)}>{item.changeKind}</Tip>
+            {")"}
+          </h2>
+          <Links passId={item.passId} work={item.work} contexts={item.contexts} />
+          <p><Tip help={fields.suggestion}>{item.suggestion}</Tip></p>
+          <HarnessPrompt text={harnessPrompt(item)} />
+          <Publish item={item} />
+          <LocalChange branch={item.branch} diff={item.diff} />
+          {item.edits.length === 0 ? null : item.edits.map((edit) => (
+            <section key={edit.path}>
+              <h3>{edit.path}</h3>
+              <pre>{edit.content}</pre>
+            </section>
+          ))}
+          <h3><Tip help={fields.evidence}>Evidence</Tip></h3>
+          <Evidence turns={item.evidence} />
+          {item.state === "OPEN" ? null : (
+            <DeleteSuggestion passId={item.passId} agent={item.agent} onDeleted={reload} />
+          )}
+        </article>
+      ))}
+    </>
+  );
+}
+
+function EventsPage() {
+  const { data, error } = useLoad<FactoryEvent[]>("/api/admin/events");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading events.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.events}>Events</Tip></h1>
+      <table>
+        <thead>
+          <tr>
+            <th><Tip help={fields.links}>Run</Tip></th>
+            <th><Tip help={fields.work}>Work</Tip></th>
+            <th><Tip help={fields.sequence}>Sequence</Tip></th>
+            <th><Tip help={fields.detail}>Detail</Tip></th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((event) => (
+            <tr key={`${event.passId}-${event.sequence}`}>
+              <td>
+                <Tip help={fields.links}><Link to={`/runs/${event.passId}`}>{event.passId}</Link></Tip>
+              </td>
+              <td>
+                <Tip help={fields.work}><Link to={`/works/${encodeURIComponent(event.work)}`}>{event.work}</Link></Tip>
+              </td>
+              <td><Tip help={fields.sequence}>{event.sequence}</Tip></td>
+              <td><Tip help={eventHelp(event.detail)}>{event.detail}</Tip></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+const prometheusWindows = ["5m", "15m", "1h", "6h"];
+
+const seriesColors = ["#c2410c", "#0f766e", "#1d4ed8", "#a16207", "#7c3aed", "#be123c", "#1c1917"];
+
+const metricGroups = ["Factory", "HTTP", "Process", "Prometheus", "Other"];
+
+function PrometheusPage() {
+  const [selected, setSelected] = useState("15m");
+  const [filter, setFilter] = useState("");
+  const { data, error } = useLoad<PrometheusView>(`/api/admin/prometheus?window=${selected}`, 15000);
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading Prometheus.</p>;
+  }
+  const needle = filter.trim().toLowerCase();
+  const visible = data.series.filter((series) => needle === "" || series.name.toLowerCase().includes(needle));
+  const grouped = new Map<string, Map<string, PrometheusSeries[]>>();
+  for (const series of visible) {
+    const group = metricGroup(series.name);
+    const metrics = grouped.get(group) ?? new Map<string, PrometheusSeries[]>();
+    const rows = metrics.get(series.name) ?? [];
+    rows.push(series);
+    metrics.set(series.name, rows);
+    grouped.set(group, metrics);
+  }
+  return (
+    <>
+      <h1><Tip help={fields.prometheus}>Prometheus</Tip></h1>
+      <div className="choices">
+        {prometheusWindows.map((windowName) => (
+          <button
+            key={windowName}
+            type="button"
+            aria-pressed={selected === windowName}
+            onClick={() => setSelected(windowName)}
+          >
+            {windowName}
+          </button>
+        ))}
+        <input
+          aria-label="Filter metrics"
+          placeholder="Filter metrics"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      </div>
+      {data.available ? null : <p className="error">{data.message}</p>}
+      <p>{`${data.series.length} series across ${new Set(data.series.map((series) => series.name)).size} metrics`}</p>
+      <h2><Tip help={fields.alerts}>Alerts</Tip></h2>
+      {data.alerts.length === 0 ? <p>No alerts are firing or pending.</p> : (
+        <ul className="alerts">
+          {data.alerts.map((alert) => (
+            <li key={`${alert.name}-${alert.activeAt}-${alert.summary}`} className={alert.state}>
+              <strong>{alert.name === "" ? "alert" : alert.name}</strong>
+              {" "}
+              {alert.state}
+              {alert.severity === "" ? "" : ` · ${alert.severity}`}
+              {alert.summary === "" ? "" : ` — ${alert.summary}`}
+            </li>
+          ))}
+        </ul>
+      )}
+      {metricGroups.map((group) => {
+        const metrics = grouped.get(group);
+        if (metrics === undefined) {
+          return null;
+        }
+        return (
+          <section key={group}>
+            <h2><Tip help={fields.samples}>{group}</Tip></h2>
+            <div className="metric-grid">
+              {[...metrics].map(([name, series]) => <MetricChart key={name} name={name} series={series} />)}
+            </div>
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function metricGroup(name: string): string {
+  if (name.startsWith("app_ai_") || name.startsWith("factory_")) {
+    return "Factory";
+  }
+  if (name.startsWith("http_") || name.startsWith("tomcat_") || name.startsWith("spring_")) {
+    return "HTTP";
+  }
+  if (name.startsWith("jvm_") || name.startsWith("process_") || name.startsWith("system_") || name.startsWith("disk_")) {
+    return "Process";
+  }
+  if (name.startsWith("prometheus_")) {
+    return "Prometheus";
+  }
+  return "Other";
+}
+
+function MetricChart({ name, series }: { name: string; series: PrometheusSeries[] }) {
+  const width = 320;
+  const height = 96;
+  const pad = 6;
+  const times = series.flatMap((item) => item.points.map((point) => point.time));
+  const values = series.flatMap((item) => item.points.map((point) => point.value));
+  const t0 = Math.min(...times);
+  const t1 = Math.max(...times);
+  const v0 = Math.min(...values);
+  const v1 = Math.max(...values);
+  const x = (time: number) => (t1 === t0 ? width / 2 : pad + ((time - t0) / (t1 - t0)) * (width - pad * 2));
+  const y = (value: number) => (v1 === v0 ? height / 2 : pad + (1 - (value - v0) / (v1 - v0)) * (height - pad * 2));
+  return (
+    <article className="metric">
+      <h3>{name}</h3>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={name}>
+        {series.map((item, index) => {
+          const color = seriesColors[index % seriesColors.length];
+          if (item.points.length === 1) {
+            const point = item.points[0];
+            return <circle key={`${index}-${labelText(item.labels)}`} cx={x(point.time)} cy={y(point.value)} r="2.5" fill={color} />;
+          }
+          const points = item.points.map((point) => `${x(point.time)},${y(point.value)}`).join(" ");
+          return <polyline key={`${index}-${labelText(item.labels)}`} fill="none" stroke={color} strokeWidth="1.75" points={points} />;
+        })}
+      </svg>
+      <ul className="legend">
+        {series.map((item, index) => {
+          const latest = item.points[item.points.length - 1];
+          return (
+            <li key={labelText(item.labels)}>
+              <span className="swatch" style={{ background: seriesColors[index % seriesColors.length] }} />
+              {`${labelText(item.labels)} ${formatSample(latest.value)}`}
+            </li>
+          );
+        })}
+      </ul>
+    </article>
+  );
+}
+
+function labelText(labels: Record<string, string>): string {
+  const parts = Object.entries(labels).map(([key, value]) => `${key}=${value}`);
+  return parts.length === 0 ? "no labels" : parts.join(" ");
+}
+
+function formatSample(value: number): string {
+  const abs = Math.abs(value);
+  if (abs !== 0 && (abs >= 1000 || abs < 0.01)) {
+    return value.toExponential(2);
+  }
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(value);
+}
+
+function MemoryView({ memory }: { memory: MemoryAreas }) {
+  const slices = new Map<string, MemoryAreas["board"]>();
+  for (const entry of memory.board) {
+    const list = slices.get(entry.slice) ?? [];
+    list.push(entry);
+    slices.set(entry.slice, list);
+  }
+  return (
+    <div className="levels">
+      <p>
+        <Tip help={fields.sessionTokens}>Session tokens</Tip>
+        {": "}
+        <Tip help={fields.sessionTokens}>{memory.tokensSpent ?? "none yet"}</Tip>
+      </p>
+      <section className="level">
+        <h3><Tip help={fields.board}>Board</Tip></h3>
+        {memory.board.length === 0 ? <p>No board entries.</p> : [...slices].map(([slice, entries]) => (
+          <section key={slice}>
+            <h4>{slice}</h4>
+            {entries.map((entry) => (
+              <pre key={entry.sequence} className={entry.hidden ? "hidden" : undefined}>
+                {`${entry.sequence}. ${entry.producer}${entry.hidden ? " hidden" : ""}\n${entry.payload}`}
+              </pre>
+            ))}
+          </section>
+        ))}
+      </section>
+      <section className="level">
+        <h3><Tip help={fields.contextMemory}>Context</Tip></h3>
+        {memory.contexts.length === 0 ? <p>No memory context on this session.</p> : memory.contexts.map((context) => (
+          <section key={context.id}>
+            <h4><Link to={`/contexts/${encodeURIComponent(context.id)}`}>{context.id}</Link></h4>
+            {context.entries.length === 0 ? <p>Empty.</p> : context.entries.map((entry, index) => (
+              <pre key={`${context.id}-${index}`}>{`${entry.slice} · ${entry.producer}\n${entry.payload}`}</pre>
+            ))}
+          </section>
+        ))}
+      </section>
+      <section className="level">
+        <h3><Tip help={fields.longTerm}>Long-term</Tip></h3>
+        {memory.longTerm.length === 0 ? <p>No long-term propositions.</p> : memory.longTerm.map((level) => (
+          <section className="level" key={level.level}>
+            <h4>Level {level.level}</h4>
+            {level.propositions.map((item) => (
+              <pre key={item.id} id={`p${item.id}`}>
+                <Link to={`/contexts/${encodeURIComponent(item.context)}#p${item.id}`}>{`#${item.id}`}</Link>
+                {` ${item.subject} · ${item.type} · ${item.status}\n${item.text}`}
+              </pre>
+            ))}
+          </section>
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function remoteBlocked(note: string | null): boolean {
+  if (note === null) {
+    return false;
+  }
+  const text = note.toLowerCase();
+  return text.includes("no pull request can be completed on the remote")
+    || text.includes("git publishing is off")
+    || text.includes("github token is missing")
+    || text.includes("missing configuration");
+}
+
+function RemoteWarnings({ notes }: { notes: (string | null)[] }) {
+  const seen = new Set<string>();
+  for (const note of notes) {
+    if (note !== null && remoteBlocked(note)) {
+      seen.add(note);
+    }
+  }
+  return (
+    <>
+      {[...seen].map((note) => (
+        <p className="warning" key={note}><Tip help={fields.publishNote}>{note}</Tip></p>
+      ))}
+    </>
+  );
+}
+
+function Publish({ item }: { item: { pullRequest: string | null; publishNote: string | null } }) {
+  if (item.pullRequest) {
+    return <p><Tip help={fields.pullRequest}><a href={item.pullRequest}>Pull request</a></Tip></p>;
+  }
+  const note = item.publishNote ?? "No pull request.";
+  return <p className={remoteBlocked(item.publishNote) ? "warning" : undefined}><Tip help={fields.publishNote}>{note}</Tip></p>;
+}
+
+function shown(value: string | null | undefined): string | null {
+  return value === undefined || value === null || value === "" ? null : value;
+}
+
+function LocalChange({ branch, diff }: { branch: string | null; diff: string | null }) {
+  const localBranch = shown(branch);
+  const localDiff = shown(diff);
+  if (localBranch === null && localDiff === null) {
+    return null;
+  }
+  return (
+    <>
+      {localBranch === null ? null : (
+        <p><Tip help={fields.branch}>Local branch</Tip>{" "}<code>{localBranch}</code></p>
+      )}
+      {localDiff === null ? null : (
+        <>
+          <h3><Tip help={fields.diff}>Diff</Tip></h3>
+          <pre>{localDiff}</pre>
+        </>
+      )}
+    </>
+  );
+}
+
+function JudgmentBlock({ passId, work, contexts, state, evidence, judgment, onDeleted }: {
+  passId: string;
+  work: string;
+  contexts: string[];
+  state: string;
+  evidence: TurnView[];
+  judgment: { agent: string; verdict: string; changeKind: string; suggestion: string; pullRequest: string | null; publishNote: string | null; branch: string | null; diff: string | null; edits: { path: string; content: string }[] };
+  onDeleted: () => void;
+}) {
+  return (
+    <section>
+      <h3>
+        <Tip help={agentHelp(judgment.agent)}>{judgment.agent}</Tip>
+        {": "}
+        <Tip help={verdictHelp(judgment.verdict)}>{judgment.verdict}</Tip>
+        {" ("}
+        <Tip help={changeHelp(judgment.changeKind)}>{judgment.changeKind}</Tip>
+        {")"}
+      </h3>
+      <p><Tip help={fields.suggestion}>{judgment.suggestion}</Tip></p>
+      <HarnessPrompt text={harnessPrompt({
+        passId,
+        work,
+        contexts,
+        agent: judgment.agent,
+        verdict: judgment.verdict,
+        changeKind: judgment.changeKind,
+        suggestion: judgment.suggestion,
+        pullRequest: judgment.pullRequest,
+        branch: judgment.branch,
+        diff: judgment.diff,
+        edits: judgment.edits ?? [],
+        evidence,
+      })} />
+      <Publish item={judgment} />
+      <LocalChange branch={judgment.branch} diff={judgment.diff} />
+      {state === "OPEN" ? null : <DeleteSuggestion passId={passId} agent={judgment.agent} onDeleted={onDeleted} />}
+    </section>
+  );
+}
+
+function RunConnections() {
+  const { data, error } = useLoad<RunSummary[]>("/api/admin/runs");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading runs.</p>;
+  }
+  return <Connections runs={data} />;
+}
+
+type Connection = {
+  kind: string;
+  label: string;
+  href: string;
+  runs: string[];
+};
+
+function connections(runs: RunSummary[]): Connection[] {
+  const works = new Map<string, string[]>();
+  const contexts = new Map<string, string[]>();
+  const propositions = new Map<string, Connection>();
+  for (const run of runs) {
+    const workRuns = works.get(run.work) ?? [];
+    if (!workRuns.includes(run.id)) {
+      workRuns.push(run.id);
+    }
+    works.set(run.work, workRuns);
+    for (const id of run.memory.sessionContexts) {
+      const contextRuns = contexts.get(id) ?? [];
+      if (!contextRuns.includes(run.id)) {
+        contextRuns.push(run.id);
+      }
+      contexts.set(id, contextRuns);
+    }
+    for (const level of run.memory.longTerm) {
+      for (const item of level.propositions) {
+        const key = `${item.context}#${item.id}`;
+        const found = propositions.get(key);
+        if (found) {
+          if (!found.runs.includes(run.id)) {
+            found.runs.push(run.id);
+          }
+        } else {
+          propositions.set(key, {
+            kind: "Proposition",
+            label: `${item.id} ${item.context}`,
+            href: `/contexts/${encodeURIComponent(item.context)}#p${item.id}`,
+            runs: [run.id],
+          });
+        }
+      }
+    }
+  }
+  const rows: Connection[] = [];
+  for (const [id, ids] of works) {
+    rows.push({ kind: "Work", label: id, href: `/works/${encodeURIComponent(id)}`, runs: ids });
+  }
+  for (const [id, ids] of contexts) {
+    rows.push({ kind: "Context", label: id, href: `/contexts/${encodeURIComponent(id)}`, runs: ids });
+  }
+  rows.push(...propositions.values());
+  return rows;
+}
+
+function Connections({ runs, only }: { runs: RunSummary[]; only?: string }) {
+  const rows = connections(runs).filter((row) => only === undefined || row.runs.includes(only));
+  if (rows.length === 0) {
+    return <p>No ids connect these runs yet.</p>;
+  }
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th><Tip help={fields.links}>Kind</Tip></th>
+          <th><Tip help={fields.links}>Id</Tip></th>
+          <th><Tip help={fields.links}>Runs</Tip></th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((row) => (
+          <tr key={`${row.kind}-${row.label}`}>
+            <td>{row.kind}</td>
+            <td><Link to={row.href}>{row.label}</Link></td>
+            <td>
+              {row.runs.map((id, index) => (
+                <span key={id}>
+                  {index > 0 ? ", " : ""}
+                  <Link to={`/runs/${id}`}>{`Run ${id}`}</Link>
+                </span>
+              ))}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function Links({ passId, work, contexts }: { passId: string; work: string; contexts: string[] }) {
+  return (
+    <p className="links">
+      <Tip help={fields.links}><Link to={`/runs/${passId}`}>{`Run ${passId}`}</Link></Tip>
+      <Tip help={fields.links}><Link to={`/works/${encodeURIComponent(work)}`}>{`Work ${work}`}</Link></Tip>
+      {contexts.map((id) => (
+        <Tip help={fields.contextMemory} key={id}>
+          <Link to={`/contexts/${encodeURIComponent(id)}`}>{`Context ${id}`}</Link>
+        </Tip>
+      ))}
+    </p>
+  );
+}
+
+function HarnessPrompt({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <section>
+      <h3>
+        <Tip help={fields.harness}>Harness prompt</Tip>
+        {" "}
+        <button
+          type="button"
+          onClick={() => {
+            const done = () => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            };
+            const fallback = () => {
+              const area = document.createElement("textarea");
+              area.value = text;
+              document.body.appendChild(area);
+              area.select();
+              const ok = document.execCommand("copy");
+              area.remove();
+              if (ok) {
+                done();
+              }
+            };
+            const clipboard = navigator.clipboard;
+            if (clipboard === undefined) {
+              fallback();
+              return;
+            }
+            clipboard.writeText(text).then(done, fallback);
+          }}
+        >
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </h3>
+      <pre className="prompt">{text}</pre>
+    </section>
+  );
+}
+
+function Evidence({ turns }: { turns: TurnView[] }) {
+  if (turns.length === 0) {
+    return <p>No learning conversation is stored for this pass. The board and long-term memory are unchanged.</p>;
+  }
+  return (
+    <>
+      {turns.map((turn) => (
+        <section key={turn.sequence}>
+          <h3>
+            <Tip help={fields.sequence}>{turn.sequence}</Tip>
+            {". "}
+            <Tip help={kindHelp(turn.kind)}>{turn.kind}</Tip>
+            {turn.agent ? <> <Tip help={agentHelp(turn.agent)}>{turn.agent}</Tip></> : null}
+            {turn.model ? <> <Tip help={fields.model}>{turn.model}</Tip></> : null}
+          </h3>
+          <Tip help={fields.payload}><pre>{turn.payload}</pre></Tip>
+        </section>
+      ))}
+    </>
+  );
+}
+
+function DeleteSuggestion({ passId, agent, onDeleted }: { passId: string; agent: string; onDeleted: () => void }) {
+  const [error, setError] = useState("");
+  return (
+    <p>
+      <button
+        type="button"
+        className="delete"
+        onClick={() => {
+          const confirmed = window.confirm(
+            "Delete this suggestion? If it is the last one on the pass, the conversation stored for learning is removed. The board and long-term memory stay.",
+          );
+          if (!confirmed) {
+            return;
+          }
+          deleteJson(`/api/admin/improvements/${passId}/${encodeURIComponent(agent)}`).then(onDeleted, (reason: unknown) => {
+            setError(reason instanceof Error ? reason.message : "delete failed");
+          });
+        }}
+      >
+        Delete suggestion
+      </button>
+      <Tip help={fields.deleteSuggestion}>{""}</Tip>
+      {error === "" ? null : <span className="error">{` ${error}`}</span>}
+    </p>
+  );
+}
+
+function WorkPage() {
+  const work = decodeURIComponent(window.location.pathname.replace(/^\/works\//, ""));
+  const { data, error } = useLoad<WorkView>(`/api/admin/works/${encodeURIComponent(work)}`);
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the work.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.work}>{data.work}</Tip></h1>
+      <p>The board for this work, and the passes linked to it. Long-term memory stays on the contexts.</p>
+      <RunLinks runs={data.runs} />
+      <HumanRequests work={data.work} />
+      <MemoryView memory={data.memory} />
+    </>
+  );
+}
+
+function HumanRequests({ work }: { work: string }) {
+  const { data, error, reload } = useLoad<HumanRequestView[]>(`/api/admin/works/${encodeURIComponent(work)}/human-requests`);
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the requests for a person.</p>;
+  }
+  return (
+    <section className="level">
+      <h2><Tip help={fields.humanRequests}>Requests for a person</Tip></h2>
+      {data.length === 0 ? <p>No rule has asked a person about this work.</p> : data.map((request) => (
+        <article className="run" key={request.id} aria-label={`Request ${request.id}`}>
+          <h3>
+            <Tip help={fields.humanRequest}>{request.title}</Tip>
+            {" · "}
+            <Tip help={requestStatusHelp(request.status)}>{request.status}</Tip>
+          </h3>
+          <table className="pairs">
+            <tbody>
+              <tr><th><Tip help={agentHelp(request.agent)}>Step</Tip></th><td>{request.step}</td></tr>
+              <tr><th><Tip help={fields.requestRule}>Rule</Tip></th><td>{`${request.rule}, ask[${request.position}]`}</td></tr>
+              {request.reason === "" ? null : (
+                <tr>
+                  <th><Tip help={fields.requestReason}>Reason</Tip></th>
+                  <td>{request.tries > 0 ? `${request.reason}, after ${request.tries} tries` : request.reason}</td>
+                </tr>
+              )}
+              <tr><th><Tip help={fields.requestOutcomes}>Outcomes</Tip></th><td>{request.outcomes.join(", ")}</td></tr>
+              <tr><th><Tip help={fields.requestExpires}>Open</Tip></th><td>{`${request.openedAt} until ${request.expiresAt}`}</td></tr>
+              <tr>
+                <th><Tip help={fields.requestDecision}>Decision</Tip></th>
+                <td>{request.outcome === null ? "none yet" : `${request.outcome} at ${request.decidedAt}`}</td>
+              </tr>
+            </tbody>
+          </table>
+          <Deliveries request={request} />
+          {request.status === "open" ? <NewLinkButton work={work} request={request.id} onIssued={reload} /> : null}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function Deliveries({ request }: { request: HumanRequestView }) {
+  if (request.deliveries.length === 0) {
+    return <p><Tip help={fields.deliveries}>{`No notice has been recorded yet for ${request.inboxes.join(", ")}.`}</Tip></p>;
+  }
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th><Tip help={fields.deliveries}>Inbox</Tip></th>
+          <th>Event</th>
+          <th>Outcome</th>
+          <th>Attempts</th>
+          <th>Error</th>
+          <th>At</th>
+        </tr>
+      </thead>
+      <tbody>
+        {request.deliveries.map((delivery, index) => (
+          <tr key={`${delivery.inbox}-${delivery.event}-${index}`}>
+            <td>{`${delivery.inbox} (${delivery.type})`}</td>
+            <td>{delivery.event}</td>
+            <td><Tip help={deliveryHelp(delivery.outcome)}>{delivery.outcome}</Tip></td>
+            <td>{delivery.attempts}</td>
+            <td>{delivery.error === "" ? "none" : delivery.error}</td>
+            <td>{delivery.at}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function NewLinkButton({ work, request, onIssued }: { work: string; request: string; onIssued: () => void }) {
+  const [issued, setIssued] = useState<NewLink | null>(null);
+  const [error, setError] = useState("");
+  return (
+    <p>
+      <button
+        type="button"
+        onClick={() => {
+          const confirmed = window.confirm(
+            "Make a new link for this request? The old link stops working, and the new one goes to the request's inboxes.",
+          );
+          if (!confirmed) {
+            return;
+          }
+          setError("");
+          postJson<NewLink>(`/api/admin/works/${encodeURIComponent(work)}/human-requests/${encodeURIComponent(request)}/link`)
+            .then((link) => {
+              setIssued(link);
+              onIssued();
+            }, (reason: unknown) => {
+              setError(reason instanceof Error ? reason.message : "the link was not made");
+            });
+        }}
+      >
+        New link
+      </button>
+      <Tip help={fields.newLink}>{""}</Tip>
+      {issued === null ? null : issued.link === null
+        ? <span className="warning">{` The request is ${issued.status}, so no link was made.`}</span>
+        : <input aria-label="New link" readOnly value={issued.link} onFocus={(event) => event.target.select()} />}
+      {error === "" ? null : <span className="error">{` ${error}`}</span>}
+    </p>
+  );
+}
+
+function ContextPage() {
+  const id = decodeURIComponent(window.location.pathname.replace(/^\/contexts\//, ""));
+  const { data, error } = useLoad<ContextView>(`/api/admin/contexts/${encodeURIComponent(id)}`);
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the context.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.contextMemory}>{data.id}</Tip></h1>
+      <p>Memory that outlives one board, the long-term propositions for it, and the passes whose session includes it.</p>
+      <RunLinks runs={data.runs} />
+      <section className="level">
+        <h2>Context</h2>
+        {data.entries.length === 0 ? <p>No entries stored.</p> : data.entries.map((entry, index) => (
+          <pre key={`${entry.slice}-${index}`}>{`${entry.slice} · ${entry.producer}\n${entry.payload}`}</pre>
+        ))}
+      </section>
+      <section className="level">
+        <h2><Tip help={fields.longTerm}>Long-term</Tip></h2>
+        {data.longTerm.length === 0 ? <p>No long-term propositions.</p> : data.longTerm.map((level) => (
+          <section className="level" key={level.level}>
+            <h3>Level {level.level}</h3>
+            {level.propositions.map((item) => (
+              <pre key={item.id} id={`p${item.id}`}>
+                {`#${item.id} ${item.subject} · ${item.type} · ${item.status}\n${item.text}`}
+              </pre>
+            ))}
+          </section>
+        ))}
+      </section>
+    </>
+  );
+}
+
+function RunLinks({ runs }: { runs: RunLink[] }) {
+  if (runs.length === 0) {
+    return <p>No passes are linked here.</p>;
+  }
+  return (
+    <ul className="meters">
+      {runs.map((run) => (
+        <li key={run.id}>
+          <Link to={`/runs/${run.id}`}>{`Run ${run.id}`}</Link>
+          {` · ${run.work} · ${run.status ?? "open"} · ${run.state}`}
+        </li>
+      ))}
+    </ul>
+  );
+}

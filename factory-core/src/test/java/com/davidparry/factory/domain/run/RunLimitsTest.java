@@ -1,0 +1,36 @@
+package com.davidparry.factory.domain.run;
+
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+class RunLimitsTest {
+
+    private static final Duration MINUTE = Duration.ofMinutes(1);
+
+    @Test
+    void aRunIsAllowedAtLeastOneStepTokenAndRound() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(0, 1, MINUTE, 1, List.of()))
+                .withMessageContaining("at least one step, token and round");
+        assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 0, MINUTE, 1, List.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 1, MINUTE, 0, List.of()));
+    }
+
+    @Test
+    void aRunNeedsTimeToRun() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 1, Duration.ZERO, 1, List.of()))
+                .withMessageContaining("positive maximum duration");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RunLimits(1, 1, Duration.ofSeconds(-1), 1, List.of()));
+    }
+
+    @Test
+    void noSlicesToPromoteMeansNone() {
+        assertThat(new RunLimits(1, 1, MINUTE, 1, null).promoteSlices()).isEmpty();
+        assertThat(RunLimits.defaults().promoteSlices()).containsExactly("prior-qa");
+    }
+}

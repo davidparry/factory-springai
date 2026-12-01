@@ -1,0 +1,90 @@
+package com.davidparry.factory.adapter.improvement;
+
+import java.util.List;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import com.davidparry.factory.domain.improvement.ImprovementStore;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.RunResult;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
+
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** A pass is pending when it stops or throws, and dropped when it recorded nothing. */
+class ImprovementRunObserverTest {
+
+    private final InMemoryImprovementStore store = new InMemoryImprovementStore();
+
+    @AfterEach
+    void reset() {
+        Replay.close();
+        Replay.use(ImprovementStore.none());
+    }
+
+    @Test
+    void aStoreThatKeepsNothingRunsThePassUnrecorded() {
+        RunResult result = new ImprovementRunObserver(ImprovementStore.none(), new ImprovementSignal(), null)
+                .observeRun(new WorkId("billing"), () -> result(RunStatus.COMPLETED));
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+    }
+
+    @Test
+    void aPassThatRecordedNothingIsDropped() {
+        Replay.use(this.store);
+
+        new ImprovementRunObserver(this.store, new ImprovementSignal(), null)
+                .observeRun(new WorkId("billing"), () -> result(RunStatus.COMPLETED));
+
+        assertThat(this.store.list()).isEmpty();
+    }
+
+    @Test
+    void aPassThatThrowsIsPendingAsFailedAndTheCallerSeesTheFailure() {
+        Replay.use(this.store);
+        IllegalStateException failure = new IllegalStateException("provider down");
+        ImprovementRunObserver observer = new ImprovementRunObserver(this.store, new ImprovementSignal(), null);
+
+        assertThatThrownBy(() -> observer.observeRun(new WorkId("billing"), () -> {
+            Replay.nest("readiness");
+            Replay.model("decision", "the requirements", "failed: provider down");
+            Replay.unnest(true);
+            throw failure;
+        })).isSameAs(failure);
+        assertThat(this.store.list()).singleElement().satisfies(pass -> {
+            assertThat(pass.state()).isEqualTo("PENDING");
+            assertThat(pass.status()).isEqualTo(RunStatus.FAILED);
+            assertThat(pass.metrics()).isEqualTo("IllegalStateException");
+        });
+    }
+
+    @Test
+    void theMetricsNameTheStatusAndOnlyTheModelMeters() {
+        Replay.use(this.store);
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        meters.counter("app.ai.calls").increment();
+        meters.counter("jvm.gc.pause").increment();
+
+        new ImprovementRunObserver(this.store, new ImprovementSignal(), meters).observeRun(new WorkId("billing"), () -> {
+            Replay.nest("readiness");
+            Replay.model("decision", "the requirements", "ready");
+            Replay.unnest(true);
+            return result(RunStatus.COMPLETED);
+        });
+
+        assertThat(this.store.list()).singleElement().satisfies(pass -> assertThat(pass.metrics())
+                .startsWith("status: " + RunStatus.COMPLETED.code() + "\n")
+                .contains("app.ai.calls")
+                .doesNotContain("jvm.gc.pause"));
+    }
+
+    private static RunResult result(RunStatus status) {
+        return new RunResult(new RunState(status, null, null, List.of(), 0L, 0L, 0L, 1), 1);
+    }
+}

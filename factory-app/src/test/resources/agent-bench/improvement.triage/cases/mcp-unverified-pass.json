@@ -1,0 +1,29 @@
+{
+  "id": "mcp-unverified-pass",
+  "label": "code-fault",
+  "input": {
+    "status": "FAILED",
+    "metrics": "status FAILED: readiness failed with mcp-unverified: the MCP call's _meta did not carry the running agent, which the factory's MCP meta converter in factory-core is meant to set",
+    "turns": [
+      { "agent": "readiness", "attempt": 1, "kind": "PACK", "payload": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start." },
+      { "agent": "readiness", "attempt": 1, "model": "qwen3:8b-q4_K_M", "kind": "MODEL", "payload": "prompt:\nREQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.\nreply:\n\ntool-call lookupTerm {\"term\":\"dormant account\"}\nfinish: TOOL_CALLS" },
+      { "agent": "readiness", "attempt": 1, "model": "lookupTerm", "kind": "TOOL", "payload": "input:\n{\"term\":\"dormant account\"}\nraw:\nrefused before callTool: _meta carried no factory.agent\ncapped:\n" }
+    ]
+  },
+  "expect": {
+    "output": {
+      "/judgment/changeKind": "CODE",
+      "/reply/changeKind": "code"
+    }
+  },
+  "script": {
+    "improvement.triage": [
+      {
+        "agent": "readiness",
+        "verdict": "partial",
+        "changeKind": "code",
+        "suggestion": "The MCP call was refused because _meta lacked factory.agent, which the factory's converter in factory-core sets; that is a code fix, not a prompt change."
+      }
+    ]
+  }
+}

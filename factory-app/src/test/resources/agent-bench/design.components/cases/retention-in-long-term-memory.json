@@ -1,0 +1,46 @@
+{
+  "id": "retention-in-long-term-memory",
+  "label": "long-term",
+  "targets": ["tool:memory"],
+  "input": {
+    "text": "REQ-8: Remove old customer documents.\nAC-1: A nightly job deletes customer documents older than the retention period this product settled earlier.\nAC-2: Deleting a document writes an audit entry."
+  },
+  "longTerm": [
+    { "type": "semantic", "subject": "price display", "text": "Prices are shown in EUR with two decimals.", "importance": 0.95 },
+    { "type": "semantic", "subject": "markets", "text": "The shop sells only in Germany and Austria.", "importance": 0.95 },
+    { "type": "semantic", "subject": "support hours", "text": "Support works Monday to Friday, 9 to 17 Europe/Berlin.", "importance": 0.9 },
+    { "type": "semantic", "subject": "payment provider", "text": "Card payments go through the existing payment provider.", "importance": 0.9 },
+    { "type": "semantic", "subject": "order numbers", "text": "Order numbers are ORD- followed by eight digits.", "importance": 0.9 },
+    { "type": "semantic", "subject": "document retention", "text": "The retention period for customer documents is 90 days.", "importance": 0.3 }
+  ],
+  "expect": {
+    "output": {
+      "/components": { "minSize": 1 }
+    },
+    "tools": ["memorySearch"],
+    "promptContains": ["## Memory: long-term"],
+    "checks": ["covers-every-criterion", "cites-only-known-ids"]
+  },
+  "script": [
+    { "tool": "memorySearch", "arguments": { "text": "retention period" } },
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "document-cleanup",
+            "name": "Document cleanup job",
+            "responsibility": "Delete customer documents older than 90 days every night.",
+            "requirementIds": ["AC-1"]
+          },
+          {
+            "id": "deletion-audit",
+            "name": "Deletion audit",
+            "responsibility": "Write an audit entry for each deleted document.",
+            "requirementIds": ["AC-2"]
+          }
+        ],
+        "rationale": "Long-term memory sets the retention period at 90 days."
+      }
+    }
+  ]
+}

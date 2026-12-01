@@ -1,0 +1,276 @@
+# Runs on every push to trunk and every pull request, and a newer run on the same ref cancels the
+# one in progress. verify builds and tests every module and checks that the committed docs match
+# the code, two jobs run the Redis module's tests again on Valkey and on Redis 7.0, cloudfoundry jar
+# starts the jar Cloud Foundry runs, and once verify passes, e2e runs the E2E suite once per stack.
+# When those jobs pass on a push to trunk, release increments the patch version and pushes that
+# commit, unless the commit message already starts with "Release ". ops/ci.sh runs the same jobs
+# locally and increments when they pass.
+
+name: CI
+
+on:
+  push:
+    branches: [trunk]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Unit tests, the Cucumber workflow layer, ArchUnit, the coverage gate, and the adapter
+  # contract tests against the Floci emulators.
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # all-modules packages every technology module, so the jar and the aggregate coverage report cover them all.
+      # chapters.mode=check fails the build when the committed docs differ from what the code generates.
+      # -fae keeps building the modules that do not depend on a failed one, so one failure hides no other.
+      - run: mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports/
+            **/target/failsafe-reports/
+            **/target/site/jacoco*/
+
+  # The Redis module's tests again on Valkey, the BSD-licensed fork of Redis, which verify does not
+  # run them on. The first step installs what the module builds on.
+  redis-on-valkey:
+    name: redis on valkey
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - run: mvn -B install -DskipTests -DskipITs -pl backends/factory-redis -am
+
+      - run: mvn -B verify -pl backends/factory-redis -Dredis.server=valkey
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: redis-on-valkey-reports
+          path: backends/factory-redis/target/failsafe-reports/
+
+  # The Redis module's tests again on Redis 7.0, the older engine managed Redis on GCP, Azure, and
+  # AWS still serves. 7.0 lacks the conditional SET
+  # and DELEX, so the context locks run on their Lua scripts here.
+  redis-on-redis-7:
+    name: redis on redis 7.0
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - run: mvn -B install -DskipTests -DskipITs -pl backends/factory-redis -am
+
+      - run: mvn -B verify -pl backends/factory-redis -Dredis.server=redis-7.0
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: redis-on-redis-7-reports
+          path: backends/factory-redis/target/failsafe-reports/
+
+  # The jar ops/cloudfoundry pushes, built with the flags deploy.sh builds it with and started on
+  # its own by PackagedJarIT. Every other job packages every module, so only this one sees a class
+  # that jar leaves out.
+  cloudfoundry-jar:
+    name: cloudfoundry jar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - run: >-
+          mvn -B verify -pl factory-app -am -Dchapters.skip=true -Dbackends.coverage.skip=true
+          -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka
+          -Dtest=NoSuchUnitTest -Dsurefire.failIfNoSpecifiedTests=false
+          -Dit.test=PackagedJarIT -Dfailsafe.failIfNoSpecifiedTests=false
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: cloudfoundry-jar-reports
+          path: factory-app/target/failsafe-reports/
+
+  # The same E2E suite runs once per stack, so every backend of every component runs end to end, on
+  # Floci, its own engine's container or in the application's process. The local stacks are the
+  # configurations docs/running-configurations.md runs, mix is the README's mix, and cloudfoundry
+  # is the deployment ops/cloudfoundry pushes, on the laptop's service bindings. jacoco-e2e shows
+  # which adapters each stack ran. The obsidian stack runs its Redis on Valkey and the cloudfoundry
+  # stack on Redis 7.0, the older engine those clouds still serve, while the redis stack stays on
+  # Redis 8, so each server runs end to end.
+  e2e:
+    name: e2e (${{ matrix.stack }})
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack:
+          - aws
+          - gcp
+          - azure
+          - redis
+          - obsidian
+          - mongodb
+          - local
+          - local-jdbc
+          - local-jdbc-redis
+          - local-jdbc-obsidian
+          - local-redis-obsidian
+          - local-redis
+          - local-obsidian
+          - mix
+          - cloudfoundry
+        include:
+          - stack: obsidian
+            redis-server: valkey
+          - stack: cloudfoundry
+            redis-server: redis-7.0
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - run: >-
+          mvn -B verify -Pe2e -Pall-modules -Dstack=${{ matrix.stack }}
+          -Dredis.server=${{ matrix.redis-server || 'redis' }} -Dchapters.skip=true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-reports-${{ matrix.stack }}
+          path: |
+            **/target/failsafe-reports/
+            factory-app/target/site/jacoco-e2e/
+
+  # The admin UI's production build, which type-checks it, then Microsoft Playwright against it. The
+  # suite starts Vite on 4173 and answers the API itself, so it does not need the factory on 8080.
+  admin-ui:
+    name: admin ui
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: factory-admin-ui/package-lock.json
+
+      - run: npm ci
+        working-directory: factory-admin-ui
+
+      - run: npm run build
+        working-directory: factory-admin-ui
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: factory-admin-ui
+
+      - run: npm test
+        working-directory: factory-admin-ui
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: admin-ui-playwright
+          path: factory-admin-ui/playwright-report/
+
+  # The page a request link opens, built the same way. Its suite runs the dev server on 4174, and the
+  # built page on 4175 with the headers nginx sends, so an eval or an inline script fails the job.
+  hitl-ui:
+    name: hitl ui
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: factory-hitl-ui/package-lock.json
+
+      - run: npm ci
+        working-directory: factory-hitl-ui
+
+      - run: npm run build
+        working-directory: factory-hitl-ui
+
+      - run: npx playwright install --with-deps chromium
+        working-directory: factory-hitl-ui
+
+      - run: npm test
+        working-directory: factory-hitl-ui
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hitl-ui-playwright
+          path: factory-hitl-ui/playwright-report/
+
+  # After every test job passes on a push to trunk, increment the patch version and push it.
+  # A commit whose message starts with "Release " is that push, so it does not increment again.
+  # ops/ci.sh runs the jobs locally and increments the same way when they pass. deploy.yml builds
+  # the commit and does not increment a second time.
+  release:
+    name: release
+    needs: [verify, redis-on-valkey, redis-on-redis-7, cloudfoundry-jar, e2e, admin-ui, hitl-ui]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/trunk' &&
+      !startsWith(github.event.head_commit.message, 'Release ')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Increment the patch version
+        run: ops/ci.sh --bump
+
+      - name: Push the release commit
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          git add -A
+          git -c user.name='factory-springai' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Release ${version}"
+          git push

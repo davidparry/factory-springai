@@ -1,0 +1,32 @@
+{
+  "user-provided": [
+    {
+      "name": "factory-db",
+      "label": "user-provided",
+      "credentials": {
+        "hostname": "localhost",
+        "port": "5432",
+        "dbname": "factory",
+        "username": "factory",
+        "password": "factory",
+        "sslmode": "disable"
+      }
+    },
+    {
+      "name": "factory-redis",
+      "label": "user-provided",
+      "credentials": {
+        "uri": "redis://localhost:6379",
+        "ssl": false
+      }
+    },
+    {
+      "name": "factory-kafka",
+      "label": "user-provided",
+      "credentials": {
+        "bootstrap-servers": "localhost:9092",
+        "security-protocol": "PLAINTEXT"
+      }
+    }
+  ]
+}

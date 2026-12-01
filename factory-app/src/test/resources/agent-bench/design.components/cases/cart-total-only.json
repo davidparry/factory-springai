@@ -1,0 +1,29 @@
+{
+  "id": "cart-total-only",
+  "label": "minimal",
+  "targets": ["skill:only-required-components"],
+  "input": {
+    "text": "REQ-6: Show the cart total.\nAC-1: The cart page shows the sum of its line prices in EUR."
+  },
+  "expect": {
+    "output": {
+      "/components": { "minSize": 1, "maxSize": 2 }
+    },
+    "checks": ["cites-only-known-ids"]
+  },
+  "script": [
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "cart-total",
+            "name": "Cart total",
+            "responsibility": "Sum the cart's line prices and show the total in EUR.",
+            "requirementIds": ["AC-1"]
+          }
+        ],
+        "rationale": "The requirements call for one feature, so one component."
+      }
+    }
+  ]
+}

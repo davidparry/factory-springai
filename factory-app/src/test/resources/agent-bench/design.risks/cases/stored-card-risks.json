@@ -1,0 +1,23 @@
+{
+  "id": "stored-card-risks",
+  "label": "complete",
+  "input": {
+    "text": "REQ-10: Shoppers store a card for later purchases.\nAC-1: A shopper can store a card at checkout and pay with it next time without typing it again.\nAC-2: A stored card can be removed from the account page.\nAC-3: Stored cards are charged in EUR."
+  },
+  "expect": {
+    "output": {
+      "/risks": { "minSize": 1, "mentions": ["card"] }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "risks": [
+          "Storing card data brings the shop into PCI DSS scope",
+          "A stolen session could pay with a stored card",
+          "Removing a card while a payment is pending could fail that payment"
+        ]
+      }
+    }
+  ]
+}

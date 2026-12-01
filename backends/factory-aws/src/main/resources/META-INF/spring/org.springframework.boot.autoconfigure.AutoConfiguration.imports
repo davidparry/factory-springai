@@ -1,0 +1,2 @@
+com.davidparry.factory.adapter.aws.AwsAutoConfiguration
+com.davidparry.factory.adapter.aws.DynamoMemoryAutoConfiguration

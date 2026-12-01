@@ -1,0 +1,6 @@
+{
+  "name": "ready-cited",
+  "requirements": "Must charge in EUR. AC-1: the charge is in EUR.",
+  "status": "READY",
+  "requiredCitations": ["AC-1"]
+}

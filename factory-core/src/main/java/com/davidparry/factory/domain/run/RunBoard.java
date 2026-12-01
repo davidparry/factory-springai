@@ -1,0 +1,341 @@
+package com.davidparry.factory.domain.run;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.HumanOutcome;
+import com.davidparry.factory.domain.agent.StepAttempt;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepHistory;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryConflictException;
+import com.davidparry.factory.domain.memory.MemoryEntry;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.NewEntry;
+import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
+
+/**
+ * A run's view of its work's board: the attempts made at each step, the run's status, and the
+ * slices the run policy decides on. Writes that do not depend on what the board held, such as a
+ * failed attempt's record, are retried at the new head when another writer got there first.
+ *
+ * <p>A person's decision that sends a step back, {@code proceed} or {@code needs-info}, marks the
+ * step: {@link #succeeded} and {@link #history} leave out the attempts made before it, so the step
+ * runs again with fresh counts. The attempts stay visible, so the tokens they spent still count.
+ */
+public final class RunBoard {
+
+    static final int APPEND_TRIES = 5;
+
+    public static final Producer COORDINATOR = Producer.source("run-coordinator");
+
+    private final MemoryStore memory;
+
+    private final MemoryCodec codec;
+
+    private final WorkId work;
+
+    private final BoardView view;
+
+    public RunBoard(MemoryStore memory, MemoryCodec codec, WorkId work) {
+        this.memory = Objects.requireNonNull(memory, "memory");
+        this.codec = Objects.requireNonNull(codec, "codec");
+        this.work = Objects.requireNonNull(work, "work");
+        this.view = new BoardView(memory, codec, work);
+    }
+
+    public WorkId work() {
+        return this.work;
+    }
+
+    /** Visible slice payloads, one block per entry. This is what a completed run archives. */
+    public String snapshot() {
+        StringBuilder body = new StringBuilder();
+        for (MemoryId slice : List.of(MemoryId.REQUIREMENTS, MemoryId.PRIOR_QA, MemoryId.DECISIONS,
+                MemoryId.ATTEMPTS, MemoryId.RUN_STATUS, MemoryId.GOVERNANCE, MemoryId.HUMAN_REQUESTS,
+                MemoryId.HUMAN_DECISIONS)) {
+            for (var entry : this.memory.visible(this.work, slice)) {
+                body.append(slice.value()).append('\n').append(entry.payload()).append('\n');
+            }
+        }
+        return body.toString();
+    }
+
+    /** The same board, read-only, for code that learns from a run without writing to it. */
+    public BoardView view() {
+        return this.view;
+    }
+
+    /**
+     * Every entry ever written to the slice, hidden ones included and the compactor's summaries
+     * left out, oldest first. See {@link BoardView#written(MemoryId)}.
+     */
+    public List<MemoryEntry> written(MemoryId slice) {
+        return this.view.written(slice);
+    }
+
+    /** Whether {@code producer} has written anything to this board, visible or not. */
+    public boolean hasEntriesFrom(Producer producer) {
+        return this.view.hasEntriesFrom(producer);
+    }
+
+    /** The newest requirements text, if any was posted. */
+    public Optional<String> requirements() {
+        return this.memory.latest(this.work, MemoryId.REQUIREMENTS).map(MemoryEntry::payload)
+                .filter(text -> !text.isBlank());
+    }
+
+    /** Every attempt at every step, oldest first. */
+    public List<RecordedAttempt> attempts() {
+        String type = this.codec.typeOf(StepAttempt.class);
+        List<RecordedAttempt> attempts = new ArrayList<>();
+        for (MemoryEntry entry : this.memory.visible(this.work, MemoryId.ATTEMPTS)) {
+            if (entry.type().equals(type)) {
+                attempts.add(new RecordedAttempt(entry, this.codec.decode(entry, StepAttempt.class)));
+            }
+        }
+        return attempts;
+    }
+
+    public List<RecordedAttempt> attempts(StepKey step) {
+        return attempts().stream().filter(recorded -> recorded.attempt().step().equals(step.value())).toList();
+    }
+
+    /** The step's success, unless a person sent the step back after it. */
+    public Optional<RecordedAttempt> succeeded(StepKey step) {
+        long marker = rerunMarker(step.value(), decisions());
+        return attempts(step).stream()
+                .filter(recorded -> recorded.entry().sequence() > marker && recorded.attempt().succeeded())
+                .findFirst();
+    }
+
+    /** The step's counts since a person last sent it back, numbered on from every attempt it made. */
+    public StepHistory history(StepKey step) {
+        List<RecordedAttempt> all = attempts(step);
+        long marker = rerunMarker(step.value(), decisions());
+        List<StepAttempt> since = all.stream().filter(recorded -> recorded.entry().sequence() > marker)
+                .map(RecordedAttempt::attempt).toList();
+        return StepHistory.since(since, all.size() - since.size());
+    }
+
+    /** The newest success on the board that no person sent back, if any step has succeeded. */
+    public Optional<RecordedAttempt> newestSuccess() {
+        List<RecordedDecision> decisions = decisions();
+        return attempts().reversed().stream()
+                .filter(recorded -> recorded.attempt().succeeded()
+                        && recorded.entry().sequence() > rerunMarker(recorded.attempt().step(), decisions))
+                .findFirst();
+    }
+
+    /** Every request the run asked a person, oldest first. */
+    public List<HumanRequest> humanRequests() {
+        String type = this.codec.typeOf(HumanRequest.class);
+        return this.memory.visible(this.work, MemoryId.HUMAN_REQUESTS).stream()
+                .filter(entry -> entry.type().equals(type))
+                .map(entry -> this.codec.decode(entry, HumanRequest.class))
+                .toList();
+    }
+
+    /** The request with {@code id}, if the run asked it. */
+    public Optional<HumanRequest> humanRequest(String id) {
+        return humanRequests().stream().filter(request -> request.id().equals(id)).findFirst();
+    }
+
+    /** The hash of the request's current link: the newest one issued for it. */
+    public Optional<String> currentLink(String request) {
+        String type = this.codec.typeOf(HumanLink.class);
+        return this.memory.visible(this.work, MemoryId.HUMAN_REQUESTS).stream()
+                .filter(entry -> entry.type().equals(type))
+                .map(entry -> this.codec.decode(entry, HumanLink.class))
+                .filter(link -> link.request().equals(request))
+                .reduce((older, newer) -> newer)
+                .map(HumanLink::hash);
+    }
+
+    /** Every link hash issued for the request, oldest first. */
+    public List<String> links(String request) {
+        String type = this.codec.typeOf(HumanLink.class);
+        return this.memory.visible(this.work, MemoryId.HUMAN_REQUESTS).stream()
+                .filter(entry -> entry.type().equals(type))
+                .map(entry -> this.codec.decode(entry, HumanLink.class))
+                .filter(link -> link.request().equals(request))
+                .map(HumanLink::hash)
+                .toList();
+    }
+
+    /** The decision a person made on the request; the first one counts. */
+    public Optional<HumanDecision> decision(String request) {
+        return decisions().stream().map(RecordedDecision::decision)
+                .filter(decision -> decision.request().equals(request)).findFirst();
+    }
+
+    /** The newest decision that sent {@code step} back, if a person ever did. */
+    public Optional<HumanDecision> lastRerun(StepKey step) {
+        return decisions().stream().map(RecordedDecision::decision)
+                .filter(decision -> decision.step().equals(step.value()) && reruns(decision))
+                .reduce((older, newer) -> newer);
+    }
+
+    /** How many times a person sent {@code step} back with {@code proceed} or {@code needs-info}. */
+    public int reruns(StepKey step) {
+        return (int) decisions().stream()
+                .filter(recorded -> recorded.decision().step().equals(step.value()) && reruns(recorded.decision()))
+                .count();
+    }
+
+    /**
+     * The time requests have kept the run waiting for a person, up to {@code nowMillis} for one still
+     * open. The run's deadline leaves it out.
+     */
+    public long humanWaitMillis(long nowMillis) {
+        long waited = 0;
+        for (HumanRequest request : humanRequests()) {
+            long until = decision(request.id()).map(HumanDecision::decidedAtMillis).orElse(nowMillis);
+            waited += Math.max(0, until - request.openedAtMillis());
+        }
+        return waited;
+    }
+
+    /** The note of every decision a person wrote, oldest first, for the prompt screen. */
+    public List<String> decisionNotes() {
+        String type = this.codec.typeOf(HumanDecision.class);
+        return this.view.written(MemoryId.HUMAN_DECISIONS).stream()
+                .filter(entry -> entry.type().equals(type) && entry.producer().equals(Producer.human()))
+                .map(entry -> this.codec.decode(entry, HumanDecision.class).note())
+                .filter(note -> !note.isBlank())
+                .toList();
+    }
+
+    /** Records a request with its first link, both at once. */
+    public void record(HumanRequest request, HumanLink link) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.HUMAN_REQUESTS, request),
+                this.codec.entry(MemoryId.HUMAN_REQUESTS, link)));
+    }
+
+    /** Records a new link for a request, which makes its older links stop working. */
+    public void record(HumanLink link) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.HUMAN_REQUESTS, link)));
+    }
+
+    private List<RecordedDecision> decisions() {
+        String type = this.codec.typeOf(HumanDecision.class);
+        List<RecordedDecision> decisions = new ArrayList<>();
+        Set<String> decided = new HashSet<>();
+        for (MemoryEntry entry : this.memory.visible(this.work, MemoryId.HUMAN_DECISIONS)) {
+            if (entry.type().equals(type)) {
+                HumanDecision decision = this.codec.decode(entry, HumanDecision.class);
+                if (decided.add(decision.request())) {
+                    decisions.add(new RecordedDecision(entry.sequence(), decision));
+                }
+            }
+        }
+        return decisions;
+    }
+
+    /** The sequence of the newest decision that sent {@code step} back, or 0. */
+    private static long rerunMarker(String step, List<RecordedDecision> decisions) {
+        long marker = 0;
+        for (RecordedDecision recorded : decisions) {
+            if (recorded.decision().step().equals(step) && reruns(recorded.decision())) {
+                marker = Math.max(marker, recorded.sequence());
+            }
+        }
+        return marker;
+    }
+
+    private static boolean reruns(HumanDecision decision) {
+        return HumanOutcome.of(decision.outcome()).map(HumanOutcome::reruns).orElse(false);
+    }
+
+    private record RecordedDecision(long sequence, HumanDecision decision) {
+    }
+
+    /** Distinct steps that have at least one attempt. */
+    public int stepsStarted() {
+        return (int) attempts().stream().map(recorded -> recorded.attempt().step()).distinct().count();
+    }
+
+    public long tokensSpent() {
+        return attempts().stream().mapToLong(recorded -> recorded.attempt().tokens()).sum();
+    }
+
+    /** Decodes the output a successful attempt stored with its record. */
+    public <T> T output(RecordedAttempt recorded, Class<T> type) {
+        StepAttempt attempt = recorded.attempt();
+        if (!attempt.succeeded()) {
+            throw new IllegalArgumentException("Attempt " + attempt.number() + " at " + attempt.step() + " failed");
+        }
+        MemoryEntry entry = recorded.entry();
+        return this.codec.decode(new MemoryEntry(entry.work(), entry.sequence(), entry.slice(), attempt.outputType(),
+                attempt.output(), entry.producer(), entry.recordedAt(), false), type);
+    }
+
+    /** The sequence of the newest visible entry of the slice, or 0. */
+    public long newestSequence(MemoryId slice) {
+        return this.memory.latest(this.work, slice).map(MemoryEntry::sequence).orElse(0L);
+    }
+
+    public Optional<RunState> state() {
+        String type = this.codec.typeOf(RunState.class);
+        List<MemoryEntry> states = this.memory.visible(this.work, MemoryId.RUN_STATUS).stream()
+                .filter(entry -> entry.type().equals(type))
+                .toList();
+        return states.isEmpty() ? Optional.empty() : Optional.of(this.codec.decode(states.getLast(), RunState.class));
+    }
+
+    public void record(RunState state) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.RUN_STATUS, state)));
+    }
+
+    /** The newest governance record, if a start wrote one. */
+    public Optional<RunGovernance> governance() {
+        String type = this.codec.typeOf(RunGovernance.class);
+        List<MemoryEntry> entries = this.memory.visible(this.work, MemoryId.GOVERNANCE).stream()
+                .filter(entry -> entry.type().equals(type))
+                .toList();
+        return entries.isEmpty() ? Optional.empty()
+                : Optional.of(this.codec.decode(entries.getLast(), RunGovernance.class));
+    }
+
+    /** Records who owns the run and the tier it started at. */
+    public void record(RunGovernance governance) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.GOVERNANCE, Objects.requireNonNull(governance,
+                "governance"))));
+    }
+
+    public void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure) {
+        appendAtHead(Producer.agent(agent.value()),
+                List.of(this.codec.entry(MemoryId.ATTEMPTS, StepAttempt.failed(attempt, agent, failure))));
+    }
+
+    /** For agents that do not write their own record; the output lands in the record alone. */
+    public void recordSuccess(AttemptContext attempt, AgentId agent, Object output) {
+        StepAttempt record = StepAttempt.succeeded(attempt, agent, this.codec.typeOf(output.getClass()),
+                this.codec.encode(output));
+        appendAtHead(Producer.agent(agent.value()), List.of(this.codec.entry(MemoryId.ATTEMPTS, record)));
+    }
+
+    /** Appends at whatever the head is now, for writes that do not depend on what the board held. */
+    public List<MemoryEntry> appendAtHead(Producer producer, List<NewEntry> entries) {
+        MemoryConflictException last = null;
+        for (int tries = 0; tries < APPEND_TRIES; tries++) {
+            try {
+                return this.memory.append(this.work, this.memory.head(this.work), producer, entries);
+            }
+            catch (MemoryConflictException conflict) {
+                last = conflict;
+            }
+        }
+        throw last;
+    }
+}

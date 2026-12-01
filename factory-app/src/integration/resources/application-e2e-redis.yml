@@ -1,0 +1,11 @@
+# The redis E2E stack, beside the aws profile: every memory part and spend on Redis, run messages
+# and board events on Kafka, and the archive and secrets on AWS.
+factory:
+  memory:
+    backend: redis
+    events:
+      backends: [kafka]
+  spend:
+    backend: redis
+  messages:
+    backend: kafka

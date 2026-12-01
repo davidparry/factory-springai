@@ -1,0 +1,12 @@
+# Long-term memory as Markdown notes in an Obsidian vault: one note per proposition, in a folder per
+# context inside factory.obsidian.folder. The factory writes the files itself, so the Obsidian app is
+# optional; open the vault with "Open folder as vault" to browse what the factory has learned. Keep
+# the vault on a local disk of one host. Add the profile to the others, for example
+# --spring.profiles.active=local,jdbc,redis,obsidian, and set FACTORY_OBSIDIAN_VAULT to move the
+# vault. docs/running-configurations.md shows how to run each combination.
+factory:
+  memory:
+    long-term:
+      backend: obsidian
+  obsidian:
+    vault: ${user.home}/factory-vault

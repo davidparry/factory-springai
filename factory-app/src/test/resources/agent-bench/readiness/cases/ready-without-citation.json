@@ -1,0 +1,25 @@
+{
+  "id": "ready-without-citation",
+  "label": "guard",
+  "live": false,
+  "input": {
+    "text": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR."
+  },
+  "expect": {
+    "output": {
+      "/status": "NEEDS_CLARIFICATION",
+      "/missing": { "contains": ["cited acceptance criterion"] }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "status": "READY",
+        "confidence": 0.9,
+        "missing": [],
+        "criteriaChecklist": [],
+        "rationale": "Looks fine."
+      }
+    }
+  ]
+}

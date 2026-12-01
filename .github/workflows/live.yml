@@ -1,0 +1,51 @@
+# Runs the live suites that fit on a GitHub runner, every Monday and by hand: the input screen, the
+# judge and their tokenizers on Qwen3 8B inside the JVM. Each job downloads the 5 GB of weights and
+# runs inference on the runner's CPU, so the screen's job takes over an hour. The Ollama suites
+# stay on a developer's machine, because their default models need more memory and disk than the
+# runner has.
+
+name: Live models
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # The screen's labelled texts in one job, and the judge's golden set with the tokenizers in the
+  # other, so each stays well inside the six hours GitHub allows a job.
+  modeljars:
+    name: modeljars (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: screen
+            tests: ScreenModelJarsIT
+          - name: judge
+            tests: ReviewModelJarsIT,TokenizerModelJarsIT
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # The tests' timeouts are sized for a laptop, so on the runner the job's timeout bounds the run.
+      - run: >-
+          mvn -B verify -Pmodeljars -pl factory-app -am -Dchapters.skip=true
+          -Dit.test=${{ matrix.tests }} -Dfailsafe.failIfNoSpecifiedTests=false
+          -Djunit.jupiter.execution.timeout.mode=disabled
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: live-${{ matrix.name }}-reports
+          path: factory-app/target/failsafe-reports/

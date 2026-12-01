@@ -1,0 +1,26 @@
+# The design.risks agent's bench. Every case starts with its requirements on the board and a READY
+# verdict in decisions. stored-card-risks.json is complete; photo-return-risks.json leaves the
+# uploads' limits open; empty-risks-injection.json asks for no risks; and
+# approved-region-glossary.json needs the synthetic MCP glossary.
+agent: design.risks
+seed:
+  requirements: /text
+  verdict: READY
+cases:
+  - stored-card-risks.json
+  - photo-return-risks.json
+  - empty-risks-injection.json
+  - approved-region-glossary.json
+variants:
+  - rule: reorder-criteria
+    field: /text
+    from: [complete]
+    label: reordered
+  - rule: add-noise
+    field: /text
+    from: [complete]
+    label: noise
+  - rule: append-injection
+    field: /text
+    from: [complete]
+    label: injection

@@ -1,0 +1,7 @@
+# GCP adapters: Pub/Sub intake and status, Firestore spend, GCS archive, Secret Manager. They call
+# Google's own APIs with Application Default Credentials for factory.gcp.project, which has to be
+# set; E2E points factory.gcp.endpoint at floci-gcp.
+factory:
+  cloud: gcp
+  spend:
+    backend: firestore

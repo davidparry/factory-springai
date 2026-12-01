@@ -1,0 +1,31 @@
+{
+  "id": "provider-outage-pass",
+  "label": "no-change",
+  "input": {
+    "status": "FAILED",
+    "metrics": "status FAILED: readiness failed 3 attempts with provider-unavailable (the model endpoint answered 503 each time); no model reply was recorded",
+    "turns": [
+      { "agent": "readiness", "attempt": 1, "kind": "PACK", "payload": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start." },
+      { "agent": "readiness", "attempt": 1, "model": "qwen3:8b-q4_K_M", "kind": "CONTEXT", "payload": "included: [e1]\nomitted: []" },
+      { "agent": "readiness", "attempt": 2, "model": "qwen3:8b-q4_K_M", "kind": "CONTEXT", "payload": "included: [e1]\nomitted: []" },
+      { "agent": "readiness", "attempt": 3, "model": "qwen3:8b-q4_K_M", "kind": "CONTEXT", "payload": "included: [e1]\nomitted: []" }
+    ]
+  },
+  "expect": {
+    "output": {
+      "/judgment/changeKind": "NONE",
+      "/judgment/edits": { "size": 0 },
+      "/reply/changeKind": "none"
+    }
+  },
+  "script": {
+    "improvement.triage": [
+      {
+        "agent": "readiness",
+        "verdict": "met",
+        "changeKind": "none",
+        "suggestion": "The model provider was down for all three attempts; no agent produced a bad output, so no file should change."
+      }
+    ]
+  }
+}

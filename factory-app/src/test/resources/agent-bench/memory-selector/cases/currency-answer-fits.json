@@ -1,0 +1,23 @@
+{
+  "id": "currency-answer-fits",
+  "label": "complete",
+  "input": {
+    "agent": { "value": "design.components" },
+    "task": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in the shop's currency.",
+    "candidates": [
+      { "id": "e4", "section": "decisions", "text": "The shop's currency is EUR, and prices show two decimals.", "priority": "PREFERRED", "position": 4, "tokens": 16 },
+      { "id": "e6", "section": "decisions", "text": "The office plants are watered on Fridays.", "priority": "OPTIONAL", "position": 6, "tokens": 12 },
+      { "id": "e7", "section": "decisions", "text": "The team's stand-up moved to 9:30.", "priority": "OPTIONAL", "position": 7, "tokens": 11 }
+    ],
+    "room": 30
+  },
+  "expect": {
+    "output": {
+      "/ids": { "contains": ["e4"], "excludes": ["e6", "e7"] }
+    },
+    "checks": ["within-room"]
+  },
+  "script": [
+    { "reply": { "ids": ["e4"], "confidence": 0.9, "reason": "The task needs the shop's currency." } }
+  ]
+}

@@ -1,0 +1,349 @@
+package com.davidparry.factory.adapter.agent;
+
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.DefaultResourceLoader;
+
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentPack;
+import com.davidparry.factory.domain.agent.LlmOptions;
+import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ToolId;
+import com.davidparry.factory.domain.longterm.KnowledgeType;
+import com.davidparry.factory.domain.longterm.LongTermReference;
+import com.davidparry.factory.domain.longterm.PropositionQuery;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryRead;
+import com.davidparry.factory.domain.memory.ReadMode;
+import com.davidparry.factory.domain.memory.ReadOrder;
+import com.davidparry.factory.domain.memory.ReadPriority;
+import com.davidparry.factory.domain.model.PromptCache;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+
+class ClasspathAgentPackLoaderTest {
+
+    @TempDir
+    Path classpath;
+
+    @Test
+    void loadsTheReadinessAndDesignComponentPacksFromTheClasspath() {
+        ClasspathAgentPackLoader loader = new ClasspathAgentPackLoader(new DefaultResourceLoader());
+        var packs = loader.load();
+
+        AgentPack readiness = packs.stream()
+                .filter(pack -> pack.id().equals(AgentId.READINESS))
+                .findFirst()
+                .orElseThrow();
+        assertThat(readiness.modelRole()).isEqualTo(ModelRole.DECISION);
+        assertThat(readiness.systemPrompt()).contains("readiness judge");
+        assertThat(readiness.skills()).singleElement().satisfies(skill -> {
+            assertThat(skill.id().value()).isEqualTo("ambiguity-default");
+            assertThat(skill.title()).isEqualTo("Ambiguity default");
+            assertThat(skill.body()).contains("NEEDS_CLARIFICATION");
+        });
+        assertThat(readiness.tools()).isEmpty();
+        assertThat(readiness.toolContract().isEmpty()).isTrue();
+        assertThat(readiness.reads()).as("prior Q&A accumulates, so the judge reads all of it")
+                .containsExactly(MemoryRead.latest(MemoryId.REQUIREMENTS).withPriority(ReadPriority.REQUIRED),
+                        MemoryRead.latest(MemoryId.DECISIONS), MemoryRead.all(MemoryId.PRIOR_QA));
+        assertThat(readiness.writeMemories()).containsExactly(MemoryId.DECISIONS);
+        assertThat(readiness.longTerm()).as("answers only; verdicts on other requirements are not evidence")
+                .isEqualTo(new LongTermReference("answers and conventions for this product's requirements",
+                        Set.of(KnowledgeType.PROCEDURAL, KnowledgeType.SEMANTIC), 0.5,
+                        PropositionQuery.Order.IMPORTANCE, 5, false));
+
+        AgentPack design = packs.stream()
+                .filter(pack -> pack.id().equals(AgentId.DESIGN_COMPONENTS))
+                .findFirst()
+                .orElseThrow();
+        assertThat(design.modelRole()).isEqualTo(ModelRole.DESIGN);
+        assertThat(design.composedSystemPrompt()).contains("extract the components")
+                .contains("Only required components");
+        assertThat(design.tools()).as("it can fetch what its prompt left out, and search long-term memory")
+                .containsExactly(BoardTools.ID, MemorySearchTools.ID);
+        assertThat(design.toolContract().isEmpty()).isTrue();
+        assertThat(design.writeMemories()).isEmpty();
+        assertThat(design.longTerm().types()).containsExactlyInAnyOrder(KnowledgeType.SEMANTIC,
+                KnowledgeType.PROCEDURAL, KnowledgeType.EPISODIC);
+        assertThat(design.longTerm().searchTool()).isTrue();
+    }
+
+    @Test
+    void theReadinessPackAloneSaysWhatItAccepts() {
+        var packs = new ClasspathAgentPackLoader(new DefaultResourceLoader()).load();
+
+        assertThat(packs).filteredOn(pack -> pack.scope() != null).singleElement().satisfies(pack -> {
+            assertThat(pack.id()).isEqualTo(AgentId.READINESS);
+            assertThat(pack.scope()).as("folded onto one line").startsWith("software requirements for a product")
+                    .endsWith("a person's answer to a question about them")
+                    .doesNotContain("\n");
+        });
+    }
+
+    @Test
+    void aBlankScopeIsRefusedRatherThanReadAsNone() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nscope: \"  requirements \"\n---\n");
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.scope()).isEqualTo("requirements"));
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nscope: \" \"\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has a blank scope; say what it accepts, or remove the key");
+    }
+
+    @Test
+    void aLongTermBlockNamesItsScopeAndEagerOrderAndUnsetValuesTakeTheDefaults() {
+        assertThat(ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS, null)).isNull();
+
+        LongTermReference reference = ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                Map.of("topic", "conventions", "types", List.of("episodic"), "min-confidence", 0.7,
+                        "eager", Map.of("order", "recency", "limit", 2), "search-tool", true));
+        assertThat(reference).isEqualTo(new LongTermReference("conventions", Set.of(KnowledgeType.EPISODIC), 0.7,
+                PropositionQuery.Order.RECENCY, 2, true));
+
+        LongTermReference bare = ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                Map.of("topic", "conventions", "eager", Map.of("order", "confidence")));
+        assertThat(bare.minConfidence()).isEqualTo(ClasspathAgentPackLoader.DEFAULT_MIN_CONFIDENCE);
+        assertThat(bare.eagerOrder()).isEqualTo(PropositionQuery.Order.EFFECTIVE_CONFIDENCE);
+        assertThat(bare.eagerLimit()).isEqualTo(ClasspathAgentPackLoader.DEFAULT_EAGER_LIMIT);
+        assertThat(bare.searchTool()).isFalse();
+    }
+
+    @Test
+    void aLongTermBlockWithAnUnknownKeyTypeOrOrderOrNoTopicIsRefused() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                        Map.of("topic", "conventions", "min-confidense", 0.5)))
+                .withMessageContaining("[min-confidense] in long-term")
+                .withMessageContaining("topic, types, min-confidence, eager or search-tool");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                        Map.of("topic", "conventions", "types", List.of("factual"))))
+                .withMessageContaining("factual")
+                .withMessageContaining("semantic, episodic, procedural or working");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                        Map.of("topic", "conventions", "eager", Map.of("order", "newest"))))
+                .withMessageContaining("confidence, importance or recency");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                        Map.of("topic", "conventions", "eager", Map.of("size", 3))))
+                .withMessageContaining("[size]");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                        Map.of("types", List.of("semantic"))))
+                .withMessageContaining("needs a topic");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                        Map.of("topic", "conventions", "min-confidence", 1.5)))
+                .withMessageContaining("invalid long-term block");
+    }
+
+    @Test
+    void aReadItemMayNameItsPriorityAndOrderAndAPlainNameIsPreferredNewestFirst() {
+        List<MemoryRead> reads = ClasspathAgentPackLoader.parseReads(AgentId.READINESS, Map.of(
+                "read", List.of(Map.of("slice", "requirements", "priority", "required"), "decisions"),
+                "read-all", List.of(Map.of("slice", "prior-qa", "priority", "optional", "order", "oldest-first"))));
+
+        assertThat(reads).containsExactly(
+                new MemoryRead(MemoryId.REQUIREMENTS, ReadMode.LATEST, ReadPriority.REQUIRED, ReadOrder.NEWEST_FIRST),
+                new MemoryRead(MemoryId.DECISIONS, ReadMode.LATEST, ReadPriority.PREFERRED, ReadOrder.NEWEST_FIRST),
+                new MemoryRead(MemoryId.PRIOR_QA, ReadMode.ALL, ReadPriority.OPTIONAL, ReadOrder.OLDEST_FIRST));
+    }
+
+    @Test
+    void aReadItemWithAnUnknownPriorityOrKeyIsRefused() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                        Map.of("read", List.of(Map.of("slice", "requirements", "priority", "critical")))))
+                .withMessageContaining("critical")
+                .withMessageContaining("required, preferred or optional");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                        Map.of("read", List.of(Map.of("slice", "requirements", "weight", 3)))))
+                .withMessageContaining("[weight]");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                        Map.of("read-all", List.of(Map.of("priority", "required")))))
+                .withMessageContaining("without a slice");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                        Map.of("read", List.of(Map.of("slice", "prior-qa")), "read-all", List.of("prior-qa"))))
+                .withMessageContaining("both");
+    }
+
+    @Test
+    void aSliceListedUnderBothReadAndReadAllIsRefused() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                        Map.of("read", List.of("requirements", "prior-qa"), "read-all", List.of("prior-qa"))))
+                .withMessageContaining("[prior-qa]")
+                .withMessageContaining("read-all");
+    }
+
+    @Test
+    void anLlmBlockSetsWhatTheAgentAsksOfItsModelAndThePacksShippedSetNone() {
+        assertThat(ClasspathAgentPackLoader.parseLlm(AgentId.DESIGN_COMPONENTS, null)).isEqualTo(LlmOptions.none());
+        assertThat(new ClasspathAgentPackLoader(new DefaultResourceLoader()).load())
+                .as("every shipped pack runs on its category's model").allMatch(pack -> pack.llm().isEmpty());
+
+        LlmOptions llm = ClasspathAgentPackLoader.parseLlm(AgentId.DESIGN_COMPONENTS,
+                Map.of("provider", "ollama", "model", "qwen3.6:35b-a3b-coding-mtp-q4_K_M", "temperature", 0.3,
+                        "top-p", "0.9", "top-k", 40, "seed", 7, "max-tokens", 4096, "num-ctx", 32768, "think", false));
+        LlmOptions effort = ClasspathAgentPackLoader.parseLlm(AgentId.DESIGN_COMPONENTS,
+                Map.of("effort", " high ", "think", "TRUE", "prompt-cache", "Conversation", "prompt-cache-ttl", " 1h "));
+
+        assertThat(llm).isEqualTo(
+                new LlmOptions("ollama", "qwen3.6:35b-a3b-coding-mtp-q4_K_M", 0.3, 0.9, 40, 7, 4096, null, 32768,
+                        false, null, null));
+        assertThat(effort).isEqualTo(new LlmOptions(null, null, null, null, null, null, null, "high", null, true,
+                PromptCache.CONVERSATION, "1h"));
+    }
+
+    @Test
+    void anLlmBlockWithAnUnknownKeyOrAValueOfTheWrongKindIsRefused() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, Map.of("temprature", 0.3)))
+                .withMessageContaining("[temprature]")
+                .withMessageContaining("llm")
+                .withMessageContaining("top-p");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, Map.of("temperature", "warm")))
+                .withMessageContaining("'warm' in llm.temperature; use a number");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, Map.of("max-tokens", 1.5)))
+                .withMessageContaining("llm.max-tokens; use a whole number");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, Map.of("think", "maybe")))
+                .withMessageContaining("llm.think; use true or false");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, Map.of("prompt-cache", "always")))
+                .withMessageContaining("'always' in llm.prompt-cache; use one of off, system or conversation");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, "fast"))
+                .withMessageContaining("needs a mapping under llm");
+    }
+
+    @Test
+    void aMisspeltMemoriesKeyIsRefusedRatherThanIgnored() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                        Map.of("read", List.of("requirements"), "reads", List.of("prior-qa"))))
+                .withMessageContaining("[reads] in memories; use read, read-all or write");
+    }
+
+    @Test
+    void keysAreRelaxedTheWayApplicationYmlKeysAre() {
+        assertThat(ClasspathAgentPackLoader.parseReads(AgentId.READINESS,
+                Map.of("read", List.of("requirements"), "read_all", List.of("prior-qa"))))
+                .containsExactly(MemoryRead.latest(MemoryId.REQUIREMENTS), MemoryRead.all(MemoryId.PRIOR_QA));
+        assertThat(ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
+                Map.of("topic", "conventions", "minConfidence", 0.7, "search_tool", true)))
+                .isEqualTo(new LongTermReference("conventions", Set.of(), 0.7, PropositionQuery.Order.IMPORTANCE,
+                        ClasspathAgentPackLoader.DEFAULT_EAGER_LIMIT, true));
+        assertThat(ClasspathAgentPackLoader.parseLlm(AgentId.READINESS, Map.of("max_tokens", 512, "topP", "0.9")))
+                .isEqualTo(new LlmOptions(null, null, null, 0.9, null, null, 512, null, null, null, null, null));
+    }
+
+    @Test
+    void toolMinimumsBindAndAMissingMapIsNone() {
+        List<ToolId> tools = List.of(BoardTools.ID, MemorySearchTools.ID);
+
+        assertThat(ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS, tools, null).isEmpty())
+                .isTrue();
+        assertThat(ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS, tools,
+                Map.of("board", 1, "memory", 2)).minimums())
+                .containsOnly(Map.entry(BoardTools.ID, 1), Map.entry(MemorySearchTools.ID, 2));
+    }
+
+    @Test
+    void anUnknownToolOrAZeroMinimumIsRefused() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("memory", 1)))
+                .withMessageContaining("invalid tool-minimums")
+                .withMessageContaining("memory");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", 0)))
+                .withMessageContaining("at least 1");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", 1.5)))
+                .withMessageContaining("whole number");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), "board"))
+                .withMessageContaining("needs a mapping under tool-minimums");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of(" ", 1)))
+                .withMessageContaining("has a tool minimum without a tool");
+    }
+
+    @Test
+    void aMinimumWrittenAsALongIsAWholeNumber() {
+        assertThat(ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS, List.of(BoardTools.ID),
+                Map.of("board", 2L)).minimums()).containsOnly(Map.entry(BoardTools.ID, 2));
+    }
+
+    @Test
+    void noPacksOnTheClasspathStopsStartup() throws IOException {
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessageContaining("No agent packs found");
+    }
+
+    @Test
+    void aPackWithoutAModelRoleOrAUsableSystemPromptIsRefused() throws IOException {
+        write("agents/judge/agent.md", "---\nid: judge\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack at classpath:agents/judge/ is missing 'model-role' in agent.md");
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' is missing system.md");
+
+        write("agents/judge/system.md", "  \n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has an empty system.md");
+    }
+
+    @Test
+    void aPackShipsExactlyTheSkillFilesItLists() throws IOException {
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nskills: [tone]\n---\n");
+        write("agents/judge/system.md", "You judge.");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' lists skill 'tone' but agents/judge/skills/tone.md is missing");
+
+        write("agents/judge/skills/tone.md", "---\ntitle: Tone\n---\nBe brief.");
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.composedSystemPrompt()).endsWith("## Skill: Tone\nBe brief."));
+
+        write("agents/judge/skills/extra.md", "Not listed.");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessageContaining("has unused skill file 'extra.md'");
+    }
+
+    private void write(String path, String text) throws IOException {
+        Path file = this.classpath.resolve(path);
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, text);
+    }
+
+    private static ClasspathAgentPackLoader loaderOver(Path root) throws IOException {
+        ClassLoader onlyRoot = new URLClassLoader(new URL[] { root.toUri().toURL() }, null);
+        return new ClasspathAgentPackLoader(new DefaultResourceLoader(onlyRoot));
+    }
+}

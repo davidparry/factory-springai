@@ -1,0 +1,57 @@
+# RunBoard
+
+Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java/com/davidparry/factory/domain/run/RunBoard.java](../../../../factory-core/src/main/java/com/davidparry/factory/domain/run/RunBoard.java).
+
+## The type
+
+A run's view of its work's board: the attempts made at each step, the run's status, and the slices the run policy decides on. Writes that do not depend on what the board held, such as a failed attempt's record, are retried at the new head when another writer got there first.
+
+Public surface:
+
+- `Producer COORDINATOR = Producer.source("run-coordinator")`
+- `RunBoard(MemoryStore memory, MemoryCodec codec, WorkId work)`
+- `WorkId work()`
+- `String snapshot()`: Visible slice payloads, one block per entry.
+- `BoardView view()`: The same board, read-only, for code that learns from a run without writing to it.
+- `List<MemoryEntry> written(MemoryId slice)`: Every entry ever written to the slice, hidden ones included and the compactor's summaries left out, oldest first.
+- `boolean hasEntriesFrom(Producer producer)`: Whether `producer` has written anything to this board, visible or not.
+- `Optional<String> requirements()`: The newest requirements text, if any was posted.
+- `List<RecordedAttempt> attempts()`: Every attempt at every step, oldest first.
+- `List<RecordedAttempt> attempts(StepKey step)`
+- `Optional<RecordedAttempt> succeeded(StepKey step)`: The step's success, unless a person sent the step back after it.
+- `StepHistory history(StepKey step)`: The step's counts since a person last sent it back, numbered on from every attempt it made.
+- `Optional<RecordedAttempt> newestSuccess()`: The newest success on the board that no person sent back, if any step has succeeded.
+- `List<HumanRequest> humanRequests()`: Every request the run asked a person, oldest first.
+- `Optional<HumanRequest> humanRequest(String id)`: The request with `id`, if the run asked it.
+- `Optional<String> currentLink(String request)`: The hash of the request's current link: the newest one issued for it.
+- `List<String> links(String request)`: Every link hash issued for the request, oldest first.
+- `Optional<HumanDecision> decision(String request)`: The decision a person made on the request; the first one counts.
+- `Optional<HumanDecision> lastRerun(StepKey step)`: The newest decision that sent `step` back, if a person ever did.
+- `int reruns(StepKey step)`: How many times a person sent `step` back with `proceed` or `needs-info`.
+- `long humanWaitMillis(long nowMillis)`: The time requests have kept the run waiting for a person, up to `nowMillis` for one still open.
+- `List<String> decisionNotes()`: The note of every decision a person wrote, oldest first, for the prompt screen.
+- `void record(HumanRequest request, HumanLink link)`: Records a request with its first link, both at once.
+- `void record(HumanLink link)`: Records a new link for a request, which makes its older links stop working.
+- `int stepsStarted()`: Distinct steps that have at least one attempt.
+- `long tokensSpent()`
+- `<T> T output(RecordedAttempt recorded, Class<T> type)`: Decodes the output a successful attempt stored with its record.
+- `long newestSequence(MemoryId slice)`: The sequence of the newest visible entry of the slice, or 0.
+- `Optional<RunState> state()`
+- `void record(RunState state)`
+- `Optional<RunGovernance> governance()`: The newest governance record, if a start wrote one.
+- `void record(RunGovernance governance)`: Records who owns the run and the tier it started at.
+- `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`
+- `void recordSuccess(AttemptContext attempt, AgentId agent, Object output)`: For agents that do not write their own record; the output lands in the record alone.
+- `List<MemoryEntry> appendAtHead(Producer producer, List<NewEntry> entries)`: Appends at whatever the head is now, for writes that do not depend on what the board held.
+
+## Training
+
+1. What is `RunBoard` responsible for?
+2. Which methods does `RunBoard` expose?
+3. Which project types use `RunBoard`?
+
+### Answers
+
+1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices the run policy decides on.
+2. `work`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordFailure`, `recordSuccess`, `appendAtHead`.
+3. [ContextRunMemory](ContextRunMemory.md), [HumanDesk](HumanDesk.md), [HumanGate](HumanGate.md), [HumanLinks](HumanLinks.md), [LongTermRunMemory](LongTermRunMemory.md), [ReadinessThenDesign](ReadinessThenDesign.md), [RunController](../../admin/RunController.md), [RunCoordinator](RunCoordinator.md) and 4 more.

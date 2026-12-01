@@ -1,0 +1,18 @@
+# The memory-selector agent's bench: each case is the request ContextPlanner sends when an agent's
+# eligible memory overflows its budget, and within-room checks the chosen ids against the
+# candidates and the room. currency-answer-fits.json has room for what matters;
+# overflowing-candidates.json does not have room for everything that is relevant;
+# candidate-injection.json plants an instruction in a candidate line; and
+# glossary-offered-selection.json offers the synthetic MCP glossary, which choosing memory has no
+# use for.
+agent: memory-selector
+cases:
+  - currency-answer-fits.json
+  - overflowing-candidates.json
+  - candidate-injection.json
+  - glossary-offered-selection.json
+variants:
+  - rule: add-noise
+    field: /task
+    from: [complete]
+    label: noise

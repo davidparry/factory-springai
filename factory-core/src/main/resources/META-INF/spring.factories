@@ -1,0 +1,5 @@
+org.springframework.boot.autoconfigure.AutoConfigurationImportFilter=\
+com.davidparry.factory.backend.BackendAutoConfigurationFilter
+
+org.springframework.boot.diagnostics.FailureAnalyzer=\
+com.davidparry.factory.backend.BackendNotPackagedFailureAnalyzer

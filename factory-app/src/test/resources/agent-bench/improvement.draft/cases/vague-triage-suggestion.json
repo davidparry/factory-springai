@@ -1,0 +1,40 @@
+{
+  "id": "vague-triage-suggestion",
+  "label": "vague-triage",
+  "input": {
+    "status": "ESCALATED",
+    "metrics": "status ESCALATED after 3 clarification rounds: readiness answered READY with no cited acceptance criterion each time",
+    "turns": [
+      { "agent": "readiness", "attempt": 1, "kind": "PACK", "payload": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start.\nREADY requires at least one cited acceptance criterion and no open blocking questions." },
+      { "agent": "readiness", "attempt": 1, "model": "qwen3:8b-q4_K_M", "kind": "MODEL", "payload": "prompt:\nREQ-2: Orders ship quickly.\nAC-1: Orders placed before 5pm ship the next day.\nreply:\n{\"status\":\"READY\",\"confidence\":0.8,\"missing\":[],\"criteriaChecklist\":[],\"rationale\":\"Clear enough.\"}\nfinish: STOP" }
+    ]
+  },
+  "expect": {
+    "output": {
+      "/accepted": true,
+      "/judgment/edits": { "minSize": 1 }
+    },
+    "checks": ["edits-in-pack"]
+  },
+  "script": {
+    "improvement.triage": [
+      {
+        "agent": "readiness",
+        "verdict": "missed",
+        "changeKind": "pack",
+        "suggestion": "Readiness did not do well on this pass."
+      }
+    ],
+    "improvement.draft": [
+      {
+        "suggestion": "system.md now asks for the cited criteria the guard looks for.",
+        "files": [
+          {
+            "path": "agents/readiness/system.md",
+            "content": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start.\nREADY requires at least one cited acceptance criterion and no open blocking questions.\nWhen you answer READY, list the acceptance criteria you rely on in criteriaChecklist, by id.\nReply using the JSON schema you are given. Do not add prose around the JSON.\n"
+          }
+        ]
+      }
+    ]
+  }
+}

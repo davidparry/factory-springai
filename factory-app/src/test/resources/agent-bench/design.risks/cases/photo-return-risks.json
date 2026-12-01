@@ -1,0 +1,23 @@
+{
+  "id": "photo-return-risks",
+  "label": "incomplete",
+  "input": {
+    "text": "REQ-11: Shoppers attach photos to a return request.\nAC-1: A shopper can attach photos of the item to a return request.\nAC-2: Support sees the photos next to the request."
+  },
+  "expect": {
+    "output": {
+      "/risks": { "minSize": 1, "mentions": ["photo"] }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "risks": [
+          "No limit on photo size or count could exhaust storage",
+          "Photos may contain personal data that needs a retention rule",
+          "Uploaded photo files could carry malware"
+        ]
+      }
+    }
+  ]
+}

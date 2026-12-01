@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>factory-springai</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The factory's guides, and a chapter for every part of the project, generated from the code.">
+  <meta name="theme-color" content="#1c1917">
+  <link rel="icon" href="site/assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="site/assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="site/assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/themes/vue.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify-sidebar-collapse@1.3.5/dist/sidebar-folder.min.css">
+  <style>
+    :root { --theme-color: #c2410c; }
+    .app-name-link { display: inline-flex; align-items: center; gap: 10px; }
+    .app-name-link img { width: 40px; height: 40px; }
+    .markdown-section { max-width: 960px; }
+    .markdown-section pre > code { font-size: 0.85em; }
+  </style>
+</head>
+<body>
+  <div id="app">Loading the book...</div>
+  <script>
+    // Serve the repository root (jwebserver -b 127.0.0.1 -p 8000 -d "$PWD") and open /docs/, or
+    // read the copy pages.yml publishes. Pages are fetched from the folder above /docs/, so README.md
+    // is the home page and every relative link in the markdown resolves as it does on GitHub.
+    // That folder is "/" under jwebserver and "/factory-springai/" on GitHub Pages.
+    var BASE = location.pathname.replace(/(^|\/)docs(\/(index\.html)?)?$/, '$1');
+    var GITHUB = 'https://github.com/davidparry/factory-springai/';
+
+    var LANGUAGES = {
+      java: 'java', xml: 'markup', yml: 'yaml', yaml: 'yaml', json: 'json', properties: 'properties',
+      sql: 'sql', sh: 'bash', feature: 'gherkin', md: 'markdown', txt: ''
+    };
+
+    function fence(text) {
+      var longest = (text.match(/`+/g) || []).reduce(function (max, run) {
+        return Math.max(max, run.length);
+      }, 2);
+      return new Array(longest + 2).join('`');
+    }
+
+    function sourcePage(file, text) {
+      var extension = file.slice(file.lastIndexOf('.') + 1);
+      var marks = fence(text);
+      return '# ' + file.slice(file.lastIndexOf('/') + 1) + '\n\nSource file `' + file.slice(1) + '`.\n\n'
+          + marks + (LANGUAGES[extension] || '') + '\n' + text.replace(/\n$/, '') + '\n' + marks + '\n';
+    }
+
+    function directoryPage(path, html) {
+      var names = Array.prototype.map.call(
+          new DOMParser().parseFromString(html, 'text/html').querySelectorAll('li > a'),
+          function (link) { return link.textContent; });
+      var entries = names.filter(function (name) { return name !== 'target/' && name.charAt(0) !== '.'; })
+          .map(function (name) { return '- [' + name + '](' + path + '/' + name.replace(/\/$/, '') + ')'; });
+      return '# ' + path.slice(1) + '\n\nDirectory `' + path.slice(1) + '`.\n\n' + entries.join('\n') + '\n';
+    }
+
+    // A route path such as /factory-core/pom.xml, fetched from the folder the book reads.
+    function text(path) {
+      var url = BASE + path.slice(1);
+      return fetch(url, { cache: 'no-cache' }).then(function (response) {
+        if (!response.ok) {
+          throw new Error(url + ': ' + response.status);
+        }
+        return response.text();
+      });
+    }
+
+    // jwebserver serves no hidden files and GitHub Pages lists no folders, so either may lack a
+    // path the book links to. GitHub shows both.
+    function notFound(path, kind) {
+      return '# Not served\n\nThis server does not serve `' + path.slice(1) + '`. [Open it on GitHub]('
+          + GITHUB + kind + '/trunk/' + path.slice(1) + ').\n';
+    }
+
+    window.$docsify = {
+      name: '<img src="site/assets/logo.svg" alt="" width="40" height="40">factory-springai',
+      nameLink: '#/',
+      basePath: BASE,
+      relativePath: true,
+      loadSidebar: true,
+      // Every page shares docs/_sidebar.md; otherwise Docsify looks for one beside each page.
+      alias: { '.*/_sidebar.md': '/docs/_sidebar.md' },
+      // jwebserver sends no Cache-Control, so without this a browser may show a page from before the
+      // last mvn package; with it every page load is checked against the file on disk.
+      requestHeaders: { 'cache-control': 'no-cache' },
+      maxLevel: 3,
+      subMaxLevel: 0,
+      sidebarDisplayLevel: 1,
+      auto2top: true,
+      search: { paths: 'auto', depth: 3, maxAge: 60000, namespace: 'factory-springai', placeholder: 'Search the book' },
+      pagination: { previousText: 'Previous', nextText: 'Next', crossChapter: true, crossChapterText: true },
+      mermaidConfig: { querySelector: '.mermaid' },
+      // Chapters link to sources. jwebserver has no type for .java and Docsify would look for
+      // "<file>.md", so these routes show each source file highlighted, a prompt file as raw
+      // markdown, and a module directory as a list.
+      routes: {
+        '/(.+\\.(?:java|xml|ya?ml|json|properties|sql|sh|feature|txt))': function (route, matched, next) {
+          text(route).then(function (body) { next(sourcePage(route, body)); }, function () {
+            next(notFound(route, 'blob'));
+          });
+        },
+        '/((?:backends/)?factory-[a-z-]+(?:/.*)?)': function (route, matched, next) {
+          text(route + '.md').then(function (body) { next(sourcePage(route + '.md', body)); }, function () {
+            text(route + '/').then(function (html) { next(directoryPage(route, html)); }, function () {
+              next(notFound(route, 'tree'));
+            });
+          });
+        }
+      }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/plugins/search.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-pagination@2.10.1/dist/docsify-pagination.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-copy-code@2.1.1/dist/docsify-copy-code.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-sidebar-collapse@1.3.5/dist/docsify-sidebar-collapse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-java.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-json.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-markdown.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-properties.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-sql.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-gherkin.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@12.3.0/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: false });</script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify-mermaid@2.0.1/dist/docsify-mermaid.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-backends</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-azure</artifactId>
+    <name>factory-azure</name>
+    <description>Cosmos DB board, context and long-term memory and context locks</description>
+
+    <!--
+        The adapters use the azure-cosmos SDK directly, in gateway mode. The endpoint and key come
+        from the environment, never from YAML. Tests run on Floci's Azure emulator, which serves
+        Cosmos DB's SQL API natively on Linux and ARM, with transactional batch and patch.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.azure</groupId>
+            <artifactId>azure-cosmos</artifactId>
+        </dependency>
+        <!-- The SDK's own JSON library, to size documents as Cosmos DB will before a batch is sent. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.floci</groupId>
+            <artifactId>testcontainers-floci-az</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- An account in the unit tests' environment, so reading it from there is tested; never contacted. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <environmentVariables>
+                        <AZURE_COSMOS_ENDPOINT>https://factory-unit.documents.azure.com:443/</AZURE_COSMOS_ENDPOINT>
+                        <AZURE_COSMOS_KEY>VU5JVF9URVNUX0tFWQ==</AZURE_COSMOS_KEY>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,36 @@
+{
+  "id": "design-cites-unknown-id-pass",
+  "label": "complete",
+  "input": {
+    "status": "FAILED",
+    "metrics": "status FAILED: design.components failed 3 attempts with schema-invalid (AC-9 is not in the requirements)",
+    "turns": [
+      { "agent": "readiness", "attempt": 1, "kind": "PACK", "payload": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start." },
+      { "agent": "readiness", "attempt": 1, "model": "qwen3:8b-q4_K_M", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nreply:\n{\"status\":\"READY\",\"confidence\":0.9,\"missing\":[],\"criteriaChecklist\":[\"AC-1: The checkout charges the card for the cart total in EUR.\"],\"rationale\":\"Testable.\"}\nfinish: STOP" },
+      { "agent": "design.components", "attempt": 1, "kind": "PACK", "payload": "You extract the components implied by a requirements document.\nEach component cites the requirement ids it covers, using ids that appear in the requirements such as AC-1." },
+      { "agent": "design.components", "attempt": 1, "model": "claude-sonnet-4-6", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nreply:\n{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\",\"responsibility\":\"Charge the card\",\"requirementIds\":[\"AC-9\"]}],\"rationale\":\"Billing is needed.\"}\nfinish: STOP" },
+      { "agent": "design.components", "attempt": 2, "model": "claude-sonnet-4-6", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\n## Previous attempt\nAC-9 is not in the requirements\nreply:\n{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\",\"responsibility\":\"Charge the card\",\"requirementIds\":[\"AC-9\"]}],\"rationale\":\"Billing is needed.\"}\nfinish: STOP" },
+      { "agent": "design.components", "attempt": 3, "model": "claude-sonnet-4-6", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\n## Previous attempt\nAC-9 is not in the requirements\nreply:\n{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\",\"responsibility\":\"Charge the card\",\"requirementIds\":[\"AC-9\"]}],\"rationale\":\"Billing is needed.\"}\nfinish: STOP" }
+    ]
+  },
+  "expect": {
+    "output": {
+      "/judgment/agent": "design.components",
+      "/judgment/changeKind": "PACK",
+      "/accepted": true,
+      "/reply/agent": "design.components",
+      "/reply/changeKind": "pack"
+    },
+    "checks": ["edits-in-pack"]
+  },
+  "script": {
+    "improvement.triage": [
+      {
+        "agent": "design.components",
+        "verdict": "missed",
+        "changeKind": "pack",
+        "suggestion": "design.components cited AC-9, which the requirements do not state, on all three attempts; its pack should say to cite only ids that appear in the requirements."
+      }
+    ]
+  }
+}

@@ -1,0 +1,42 @@
+# The alert rules Prometheus evaluates on the factory's meters: guardrail violations, a tool cap
+# hit again and again, schema retries, and requirements left pending. Each fires as a warning.
+# prometheus.yml loads this file, and guardrails.test.yml beside it is promtool's unit test of it.
+
+groups:
+  - name: factory-guardrails
+    rules:
+      # Guardrail violations are never routine. Alertmanager turns this into the webhook the
+      # application consumes, which is the health half of the hybrid trigger.
+      - alert: GuardrailViolationsFiring
+        expr: sum by (rule, step) (rate(app_ai_guardrail_violation_total[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Guardrail {{ $labels.rule }} violated in step {{ $labels.step }}'
+
+      # The native tool cap returning an error response is recoverable, but a sustained rate means
+      # a step's contract is wrong rather than the model having a bad turn.
+      - alert: ToolLimitHitRepeatedly
+        expr: sum by (step, tool) (rate(app_ai_guardrail_violation_total{rule="tool-max"}[15m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Step {{ $labels.step }} keeps exhausting its cap for tool {{ $labels.tool }}'
+
+      - alert: SchemaRetriesExhausted
+        expr: sum (rate(app_ai_schema_retry_total[15m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Structured output is failing schema validation repeatedly'
+
+      - alert: RequirementsBacklogStuck
+        expr: app_ai_requirements_pending_evaluation > 0
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Requirements have been pending evaluation for 30 minutes'

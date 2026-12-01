@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>factory-springai: a guarded LLM factory with observability</title>
+  <meta name="description" content="A Spring AI factory that screens requirements before any agent reads them, judges whether they are ready, designs from a ready verdict, and keeps its memory on the stores you choose. JDK 25, Spring Boot 4.2, Spring AI 2.1 and Spring Modulith.">
+  <link rel="canonical" href="https://davidparry.github.io/factory-springai/">
+  <meta name="theme-color" content="#1c1917">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="factory-springai">
+  <meta property="og:title" content="factory-springai: a guarded LLM factory with observability">
+  <meta property="og:description" content="Screens requirements, judges readiness inside the JVM, designs from a ready verdict, and judges every stopped pass. JDK 25, Spring Boot 4.2, Spring AI 2.1, Spring Modulith.">
+  <meta property="og:url" content="https://davidparry.github.io/factory-springai/">
+  <meta property="og:image" content="https://davidparry.github.io/factory-springai/assets/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The factory-springai mark, a factory whose chimney gives off a Spring leaf, beside the name and tagline">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="factory-springai: a guarded LLM factory with observability">
+  <meta name="twitter:description" content="Screens requirements, judges readiness inside the JVM, designs from a ready verdict, and judges every stopped pass.">
+  <meta name="twitter:image" content="https://davidparry.github.io/factory-springai/assets/og-image.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the content</a>
+
+  <header class="hero">
+    <nav class="wrap top" aria-label="Site">
+      <a class="brand" href="./"><img src="assets/favicon.svg" alt="" width="30" height="30">factory-springai</a>
+      <ul>
+        <li><a href="docs/">Book</a></li>
+        <li><a href="docs/#/docs/asdlc">Course</a></li>
+        <li><a href="docs/#/docs/test-report">Test report</a></li>
+        <li><a href="https://github.com/davidparry/factory-springai">GitHub</a></li>
+      </ul>
+    </nav>
+
+    <div class="wrap hero-body">
+      <div class="hero-copy">
+        <p class="eyebrow">JDK 25 · Spring Boot 4.2 · Spring AI 2.1 · Spring Modulith</p>
+        <h1>Guarded LLM factory with observability</h1>
+        <p class="lede">It takes requirements in, screens them before any agent reads them, judges whether they are ready, and designs from a ready verdict. Every pass is written to a board you can read back, its memory lives on the stores you choose, and a second pass judges each one that stopped.</p>
+        <p class="actions">
+          <a class="button primary" href="docs/">Read the book</a>
+          <a class="button" href="docs/#/docs/asdlc">Take the course</a>
+          <a class="button quiet" href="https://github.com/davidparry/factory-springai">View on GitHub</a>
+        </p>
+      </div>
+
+      <svg class="mark" viewBox="0 0 512 512" role="img" aria-labelledby="mark-title">
+        <title id="mark-title">The factory-springai mark: a factory whose chimney gives off a Spring leaf</title>
+        <defs>
+          <linearGradient id="m-tile" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#2f2a27"/>
+            <stop offset="1" stop-color="#1c1917"/>
+          </linearGradient>
+          <radialGradient id="m-glow" cx="256" cy="352" r="260" gradientUnits="userSpaceOnUse">
+            <stop offset="0" stop-color="#ea580c" stop-opacity="0.34"/>
+            <stop offset="1" stop-color="#ea580c" stop-opacity="0"/>
+          </radialGradient>
+          <pattern id="m-grid" width="32" height="32" patternUnits="userSpaceOnUse">
+            <path d="M32 0H0V32" fill="none" stroke="#f6f3ee" stroke-opacity="0.05" stroke-width="2"/>
+          </pattern>
+          <linearGradient id="m-furnace" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fdba74"/>
+            <stop offset="0.55" stop-color="#f97316"/>
+            <stop offset="1" stop-color="#c2410c"/>
+          </linearGradient>
+          <linearGradient id="m-flare" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff7ed"/>
+            <stop offset="1" stop-color="#fdba74"/>
+          </linearGradient>
+          <linearGradient id="m-rail" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#c2410c"/>
+            <stop offset="0.5" stop-color="#f97316"/>
+            <stop offset="1" stop-color="#c2410c"/>
+          </linearGradient>
+          <linearGradient id="m-leaf" x1="0" y1="1" x2="0.3" y2="0">
+            <stop offset="0" stop-color="#4e8a2a"/>
+            <stop offset="0.55" stop-color="#6db33f"/>
+            <stop offset="1" stop-color="#9bd35a"/>
+          </linearGradient>
+          <linearGradient id="m-spark" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#fed7aa"/>
+            <stop offset="1" stop-color="#fb923c"/>
+          </linearGradient>
+          <clipPath id="m-clip">
+            <rect width="512" height="512" rx="112"/>
+          </clipPath>
+        </defs>
+        <g clip-path="url(#m-clip)">
+          <rect width="512" height="512" fill="url(#m-tile)"/>
+          <rect width="512" height="512" fill="url(#m-grid)"/>
+          <rect width="512" height="512" fill="url(#m-glow)"/>
+        </g>
+        <rect x="0.5" y="0.5" width="511" height="511" rx="112" fill="none" stroke="#f6f3ee" stroke-opacity="0.08"/>
+        <g transform="translate(0 10)">
+          <g transform="translate(376 162) rotate(28)">
+            <path d="M0 0C50 -15 55 -90 0 -128C-55 -90 -50 -15 0 0Z" fill="url(#m-leaf)"/>
+            <g fill="none" stroke="#f6f3ee" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M0 -5V-104"/>
+              <path d="M0 -38L16 -54"/>
+              <path d="M0 -70L-15 -85"/>
+            </g>
+            <g fill="#f6f3ee">
+              <circle cx="16" cy="-54" r="6.5"/>
+              <circle cx="-15" cy="-85" r="6.5"/>
+            </g>
+            <g fill="#4e8a2a">
+              <circle cx="16" cy="-54" r="2.6"/>
+              <circle cx="-15" cy="-85" r="2.6"/>
+            </g>
+          </g>
+          <path fill="#f6f3ee" d="M96 396V276L176 220V276L256 220V276L336 220V276H354V158H398V276H416V396Z"/>
+          <g fill="url(#m-furnace)">
+            <rect x="112" y="304" width="48" height="64" rx="10"/>
+            <rect x="192" y="304" width="48" height="64" rx="10"/>
+            <rect x="272" y="304" width="48" height="64" rx="10"/>
+          </g>
+          <g class="flare" fill="url(#m-flare)">
+            <rect x="112" y="304" width="48" height="64" rx="10"/>
+            <rect x="192" y="304" width="48" height="64" rx="10"/>
+            <rect x="272" y="304" width="48" height="64" rx="10"/>
+          </g>
+          <path fill="#1c1917" d="M362 396V346A14 14 0 0 1 390 346V396Z"/>
+          <rect x="80" y="416" width="352" height="16" rx="8" fill="url(#m-rail)"/>
+          <path fill="url(#m-spark)" d="M148 108Q153.4 134.6 180 140Q153.4 145.4 148 172Q142.6 145.4 116 140Q142.6 134.6 148 108Z"/>
+          <path fill="#fdba74" d="M206 82Q208.3 93.7 220 96Q208.3 98.3 206 110Q203.7 98.3 192 96Q203.7 93.7 206 82Z"/>
+        </g>
+      </svg>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="band" aria-labelledby="pass-title">
+      <div class="wrap">
+        <h2 id="pass-title">One pass through the factory</h2>
+        <p class="intro">The course follows the work <code>REQ-1</code> from the moment it arrives. Each station is a lesson in the book: one worked pass, with one decision and its answer on the same page.</p>
+        <ol class="conveyor">
+          <li><a href="docs/#/docs/asdlc-factory-run"><span class="step">1</span><strong>Intake</strong><span>Requirements arrive over HTTP or a queue, with an owner and a risk tier.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-screen-and-governance"><span class="step">2</span><strong>Screen</strong><span>The screen reads the text before any agent does, and the kill switch can stop the pass.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-readiness"><span class="step">3</span><strong>Readiness</strong><span>The judge decides whether the requirements are ready to design, or asks a question.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-design"><span class="step">4</span><strong>Design</strong><span>Agents draft the components, the task plan and the traceability report.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-memory"><span class="step">5</span><strong>Memory</strong><span>The next pass sees what its context kept, on the store you chose.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-improvement"><span class="step">6</span><strong>Improvement</strong><span>A stopped pass is judged on another thread, and a change may follow.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-operate"><span class="step">7</span><strong>Operate</strong><span>The admin UI and Prometheus show each decision and what changes it.</span></a></li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="features-title">
+      <div class="wrap">
+        <h2 id="features-title">What it does</h2>
+        <ul class="cards">
+          <li>
+            <h3><a href="docs/#/?id=the-input-screen">The input screen</a></h3>
+            <p>Requirements and answers are screened before any agent reads them. A refusal escalates the run to a person and names what was found: <code>prompt-injection</code>, <code>harmful-request</code> or <code>out-of-scope</code>.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/?id=the-judge-inside-the-jvm">The judge inside the JVM</a></h3>
+            <p>Qwen3 8B decides whether requirements are ready to design. ModelJars runs it on the CPU through the JDK's Vector API, so it needs neither Ollama nor an API key.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/?id=choosing-a-backend-per-component">Memory on your stores</a></h3>
+            <p>The board, contexts, long-term memory and context locks each choose a backend, from process memory and Postgres to Redis, MongoDB, DynamoDB, Cosmos DB and an Obsidian vault.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/docs/cloud-foundry">Messages and clouds</a></h3>
+            <p>Work arrives and status notices leave on Kafka, SQS and SNS, or Pub/Sub. Archives and secrets go to AWS or GCP, and Cloud Foundry runs it on GCP, Azure or AWS.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/?id=governance">Governance</a></h3>
+            <p>Every run names an owner and a risk tier. The kill switch records a pass as terminated before its next model call, and a reviewer can overrule a refusal.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/docs/asdlc-operate">Observability</a></h3>
+            <p>Metrics at <code>/actuator/prometheus</code>, guardrail alert rules tested with <code>promtool</code>, and an admin UI that charts every series and alert.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/docs/asdlc-improvement">The improvement pass</a></h3>
+            <p>A worker leases the recording of a stopped pass, triages it, drafts a change and reviews it. The change opens a pull request, or stays a local branch with its diff.</p>
+          </li>
+          <li>
+            <h3><a href="docs/#/?id=end-to-end-one-suite-per-stack">Tested on 15 stacks</a></h3>
+            <p>Every backend passes the shared contract suites, one end-to-end suite runs on 15 stacks, and the coverage gate holds each module to 95% of lines and 85% of branches.</p>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="band" aria-labelledby="backends-title">
+      <div class="wrap">
+        <h2 id="backends-title">One backend per component</h2>
+        <p class="intro">Each component reads its own key first, then the shared key, then its default. A module under <code>backends/</code> brings each technology, and the build packages the ones you choose.</p>
+        <dl class="backends">
+          <div><dt>Board, contexts, context locks</dt><dd><span>memory</span><span>Postgres</span><span>Redis or Valkey</span><span>MongoDB</span><span>DynamoDB</span><span>Cosmos DB</span></dd></div>
+          <div><dt>Long-term memory</dt><dd><span>memory</span><span>Postgres</span><span>Redis or Valkey</span><span>MongoDB</span><span>DynamoDB</span><span>Cosmos DB</span><span>Obsidian vault</span></dd></div>
+          <div><dt>Token spend</dt><dd><span>memory</span><span>Redis</span><span>DynamoDB</span><span>Firestore</span></dd></div>
+          <div><dt>Run messages</dt><dd><span>local</span><span>Kafka</span><span>SQS and SNS</span><span>Pub/Sub</span></dd></div>
+          <div><dt>Board events</dt><dd><span>Kafka</span></dd></div>
+          <div><dt>Run archive</dt><dd><span>local</span><span>S3</span><span>Cloud Storage</span></dd></div>
+          <div><dt>Secrets</dt><dd><span>local</span><span>Secrets Manager</span><span>Secret Manager</span></dd></div>
+          <div><dt>Input screen</dt><dd><span>phrases</span><span>a model inside the JVM</span></dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="band alt" aria-labelledby="start-title">
+      <div class="wrap start">
+        <div>
+          <h2 id="start-title">Quick start</h2>
+          <p>JDK 25 builds and runs it. This keeps every memory part in process memory, so nothing else needs to run. The two flags let the judge run inside the JVM, and its first call downloads about 5 GB of weights.</p>
+          <p><a href="docs/#/docs/running-configurations">Run each configuration</a> against Postgres, Redis, MongoDB and Kafka, or <a href="docs/#/docs/cloud-foundry">deploy it to Cloud Foundry</a>.</p>
+        </div>
+        <pre><code>mvn -B clean package -Pall-modules -DskipTests
+java --add-modules=jdk.incubator.vector \
+  --enable-native-access=ALL-UNNAMED \
+  -jar factory-app/target/factory-app-*.jar \
+  --spring.profiles.active=local</code></pre>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p class="badges">
+        <a href="https://github.com/davidparry/factory-springai/actions/workflows/ci.yml"><img src="https://github.com/davidparry/factory-springai/actions/workflows/ci.yml/badge.svg?branch=trunk" alt="CI status on trunk" height="20"></a>
+        <a href="https://github.com/davidparry/factory-springai/actions/workflows/pages.yml"><img src="https://github.com/davidparry/factory-springai/actions/workflows/pages.yml/badge.svg?branch=trunk" alt="Pages status on trunk" height="20"></a>
+      </p>
+      <p id="build">Published from trunk by the Pages workflow.</p>
+      <ul class="links">
+        <li><a href="docs/#/docs/test-report">Test report</a></li>
+        <li><a href="docs/#/docs/component-catalog">Component catalog</a></li>
+        <li><a href="docs/#/docs/chapters/README">Chapters</a></li>
+        <li><a href="https://github.com/davidparry/factory-springai">GitHub</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    // pages.yml writes version.json beside this page; without it the footer keeps its default line.
+    fetch('version.json', { cache: 'no-cache' })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (build) {
+        if (!build || !build.commit) {
+          return;
+        }
+        var line = document.getElementById('build');
+        var commit = document.createElement('a');
+        commit.href = 'https://github.com/davidparry/factory-springai/commit/' + build.commit;
+        commit.textContent = build.commit.slice(0, 7);
+        line.textContent = 'Version ' + build.version + ', published ' + build.built.slice(0, 10) + ' from commit ';
+        line.appendChild(commit);
+        line.appendChild(document.createTextNode('.'));
+      })
+      .catch(function () {});
+  </script>
+</body>
+</html>

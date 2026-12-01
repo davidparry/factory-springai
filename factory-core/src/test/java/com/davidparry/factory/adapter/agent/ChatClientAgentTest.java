@@ -1,0 +1,185 @@
+package com.davidparry.factory.adapter.agent;
+
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
+
+import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.domain.agent.Agent;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.OutputGuard;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.Skill;
+import com.davidparry.factory.domain.agent.SkillId;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepFailureException;
+import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.MemoryConflictException;
+import com.davidparry.factory.domain.memory.MemoryEntry;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.testsupport.JsonFixtures;
+import com.davidparry.factory.testsupport.ScriptedChatModel;
+import com.davidparry.factory.testsupport.Sessions;
+import com.davidparry.factory.testsupport.TestAgents;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ChatClientAgentTest {
+
+    private static final WorkId WORK = new WorkId("work-1");
+
+    private final JsonMemoryCodec codec = JsonFixtures.codec();
+
+    private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
+
+    @Test
+    void mapsTypedInputOntoTheUserMessageAndStructuredOutputOntoTheReturnType() {
+        AgentSpec<String, Answer> spec = probe().build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+        Agent<String, Answer> agent = agent(spec, model);
+
+        Answer answer = agent.run("are we ready?", Sessions.fresh());
+
+        assertThat(answer.status()).isEqualTo("READY");
+        assertThat(model.lastPrompt().getSystemMessage().getText()).contains("You are a probe.")
+                .contains("Always cite a criterion.");
+        assertThat(model.lastPrompt().getUserMessage().getText()).contains("are we ready?");
+    }
+
+    @Test
+    void stringOutputIsTheRawCompletion() {
+        AgentSpec<String, String> spec = AgentSpec.of(new AgentId("echo"), String.class, String.class)
+                .modelRole(ModelRole.DESIGN)
+                .systemPrompt("Echo.")
+                .userMessage(input -> input)
+                .build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("pong");
+        Agent<String, String> agent = agent(spec, model);
+
+        assertThat(agent.run("ping", new AgentSession(WORK))).isEqualTo("pong");
+        assertThat(agent.id()).isEqualTo(new AgentId("echo"));
+        assertThat(agent.inputType()).isEqualTo(String.class);
+        assertThat(agent.outputType()).isEqualTo(String.class);
+        assertThat(this.memory.head(WORK)).as("an agent without write slices leaves the board alone").isZero();
+    }
+
+    @Test
+    void aTextAgentWhoseReplyHasNoTextFailsAsEmptyOutput() {
+        AgentSpec<String, String> spec = AgentSpec.of(new AgentId("echo"), String.class, String.class)
+                .modelRole(ModelRole.DESIGN)
+                .systemPrompt("Echo.")
+                .userMessage(input -> input)
+                .build();
+        ScriptedChatModel model = new ScriptedChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                super.call(prompt);
+                return new ChatResponse(List.of());
+            }
+        }.respondsWith("unused");
+
+        assertThatThrownBy(() -> agent(spec, model).run("ping", new AgentSession(WORK)))
+                .isInstanceOfSatisfying(StepFailureException.class, failed -> assertThat(failed.failure())
+                        .isEqualTo(new StepFailure.Semantic(ReasonCode.EMPTY_OUTPUT, "the model returned no text")));
+    }
+
+    @Test
+    void drawsNamedMemoriesIntoTheUserMessageAndWritesTheGuardedOutput() {
+        AgentSpec<String, Answer> spec = probe().readMemories(MemoryId.REQUIREMENTS)
+                .writeMemories(MemoryId.DECISIONS)
+                .guard(answer -> new Answer(answer.status() + " (checked)"))
+                .build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+        this.memory.append(WORK, 0, Producer.source("requirements-fetcher"),
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS, "Must do X.")));
+
+        Answer answer = agent(spec, model).run("are we ready?", new AgentSession(WORK));
+
+        assertThat(answer.status()).isEqualTo("READY (checked)");
+        assertThat(model.lastPrompt().getUserMessage().getText()).contains("## Memory: requirements")
+                .contains("Must do X.")
+                .contains("are we ready?");
+        MemoryEntry written = this.memory.latest(WORK, MemoryId.DECISIONS).orElseThrow();
+        assertThat(written.producer()).isEqualTo(Producer.agent("probe"));
+        assertThat(written.type()).isEqualTo("Answer");
+        assertThat(this.codec.decode(written, Answer.class)).as("the board holds what the guard let through")
+                .isEqualTo(answer);
+    }
+
+    @Test
+    void aWriteToTheSameWorkDuringTheCallRefusesTheAgentsWrite() {
+        AgentSpec<String, Answer> spec = probe().writeMemories(MemoryId.DECISIONS).build();
+        MemoryStore board = this.memory;
+        ScriptedChatModel model = new ScriptedChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                board.append(WORK, board.head(WORK), Producer.human(),
+                        List.of(ChatClientAgentTest.this.codec.entry(MemoryId.PRIOR_QA, "A: billing only")));
+                return super.call(prompt);
+            }
+        }.respondsWith("{\"status\":\"READY\"}");
+
+        assertThatThrownBy(() -> agent(spec, model).run("are we ready?", new AgentSession(WORK)))
+                .isInstanceOfSatisfying(MemoryConflictException.class,
+                        conflict -> assertThat(conflict.producer()).contains(Producer.agent("probe")));
+        assertThat(this.memory.latest(WORK, MemoryId.DECISIONS)).isEmpty();
+        assertThat(this.memory.history(WORK)).extracting(MemoryEntry::producer).containsExactly(Producer.human());
+    }
+
+    @Test
+    void theGuardSeesTheBoardIncludingSlicesThePromptNeverDrew() {
+        this.memory.append(WORK, 0, Producer.source("requirements-fetcher"),
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS, "Must do X.")));
+        List<String> seen = new ArrayList<>();
+        OutputGuard<Answer> boardGuard = new OutputGuard<>() {
+            @Override
+            public Answer verify(Answer output) {
+                throw new AssertionError("the connector must hand the guard the board");
+            }
+
+            @Override
+            public Answer verify(Answer output, BoardView board) {
+                board.latest(MemoryId.REQUIREMENTS, String.class).ifPresent(seen::add);
+                return output;
+            }
+        };
+        AgentSpec<String, Answer> spec = probe().guard(boardGuard).build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+
+        agent(spec, model).run("are we ready?", new AgentSession(WORK));
+
+        assertThat(seen).containsExactly("Must do X.");
+        assertThat(model.lastPrompt().getUserMessage().getText()).doesNotContain("Must do X.");
+    }
+
+    private <O> Agent<String, O> agent(AgentSpec<String, O> spec, ScriptedChatModel model) {
+        return new ChatClientAgent<>(spec,
+                TestAgents.unprofiled(ChatClient.builder(model).defaultSystem(spec.composedSystemPrompt()).build()),
+                this.memory, this.codec, JsonFixtures.MAPPER, TestAgents.runtime(AgentObserver.none()));
+    }
+
+    private static AgentSpec.Builder<String, Answer> probe() {
+        return AgentSpec.of(new AgentId("probe"), String.class, Answer.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("You are a probe.")
+                .skills(new Skill(new SkillId("cite"), "Cite", "Always cite a criterion."))
+                .userMessage(input -> input);
+    }
+
+    public record Answer(String status) {
+    }
+}

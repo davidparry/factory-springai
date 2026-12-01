@@ -1,0 +1,98 @@
+package com.davidparry.factory.config;
+
+import java.util.List;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.davidparry.factory.adapter.agent.AgentComposer;
+import com.davidparry.factory.adapter.agent.BoardTools;
+import com.davidparry.factory.adapter.agent.DefaultAgentCatalog;
+import com.davidparry.factory.adapter.agent.MemorySearchTools;
+import com.davidparry.factory.adapter.agent.NamedTool;
+import com.davidparry.factory.domain.agent.AgentBinding;
+import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.ContextSelection;
+import com.davidparry.factory.domain.agent.MemorySelectionRequest;
+import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignGuard;
+import com.davidparry.factory.domain.design.RequirementsAndDraft;
+import com.davidparry.factory.domain.design.RiskList;
+import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanGuard;
+import com.davidparry.factory.domain.design.TraceabilityGuard;
+import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.longterm.LongTermMemory;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.readiness.ReadinessGuard;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.RequirementsDocument;
+
+/**
+ * The Java side of each agent: its binding of typed input and output and any output guard, the
+ * {@link AgentCatalog} that joins every binding to its pack, and the board and memory-search tools
+ * a pack can ask for. Policy (model role, prompt, skills, tools, memories) is loaded from the packs
+ * under {@code classpath:agents/}.
+ */
+@Configuration(proxyBeanMethods = false)
+public class AgentConfig {
+
+    @Bean
+    AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding() {
+        return AgentBinding.of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class,
+                RequirementsDocument::text, new ReadinessGuard());
+    }
+
+    @Bean
+    AgentBinding<RequirementsDocument, ComponentDraft> designComponentsBinding() {
+        return AgentBinding.of(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class,
+                RequirementsDocument::text, new DesignGuard());
+    }
+
+    @Bean
+    AgentBinding<RequirementsDocument, RiskList> designRisksBinding() {
+        return AgentBinding.of(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
+                RequirementsDocument::text);
+    }
+
+    @Bean
+    AgentBinding<RequirementsAndDraft, TaskPlan> designTaskPlanBinding(MemoryCodec codec) {
+        return AgentBinding.of(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class,
+                RequirementsAndDraft::render, new TaskPlanGuard(codec));
+    }
+
+    @Bean
+    AgentBinding<RequirementsAndDraft, TraceabilityReport> traceabilityBinding(MemoryCodec codec) {
+        return AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
+                RequirementsAndDraft::render, new TraceabilityGuard(codec));
+    }
+
+    @Bean
+    AgentBinding<MemorySelectionRequest, ContextSelection> memorySelectorBinding() {
+        return AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
+                MemorySelectionRequest::render);
+    }
+
+    /**
+     * Joins every binding to its classpath pack; a pack or a binding left without the other fails
+     * startup.
+     */
+    @Bean
+    AgentCatalog agentCatalog(List<AgentBinding<?, ?>> bindings, AgentComposer composer) {
+        return new DefaultAgentCatalog(composer.compose(bindings));
+    }
+
+    /** Read-only board access for packs that list the {@code board} tool. */
+    @Bean
+    NamedTool boardTool(MemoryStore memory) {
+        return new NamedTool(BoardTools.ID, new BoardTools(memory));
+    }
+
+    /** Long-term memory search for packs that set {@code long-term.search-tool}. */
+    @Bean
+    NamedTool memorySearchTool(LongTermMemory longTerm) {
+        return new NamedTool(MemorySearchTools.ID, new MemorySearchTools(longTerm));
+    }
+}

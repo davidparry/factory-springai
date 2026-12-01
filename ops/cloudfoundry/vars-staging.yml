@@ -1,0 +1,5 @@
+# Staging: one instance. A rolling deployment starts a second beside it, so the space's quota needs
+# room for two. deploy.sh refuses to push unless cf targets this space.
+space: staging
+instances: 1
+memory: 2G

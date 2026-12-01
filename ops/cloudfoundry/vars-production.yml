@@ -1,0 +1,6 @@
+# Production: two instances, so one keeps taking work while the other restarts. A rolling deployment
+# starts a third beside them, so the space's quota needs room for three. deploy.sh refuses to push
+# unless cf targets this space.
+space: production
+instances: 2
+memory: 2G

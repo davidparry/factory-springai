@@ -1,0 +1,10 @@
+# The mix E2E stack, beside the local profile: the README's mix of backends, with the board, contexts
+# and long-term memory on MongoDB, the context locks on Redis and run messages on Kafka. Spend, the
+# archive and secrets stay local. The test points each client at its container.
+factory:
+  memory:
+    backend: mongodb
+    locks:
+      backend: redis
+  messages:
+    backend: kafka

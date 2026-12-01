@@ -1,0 +1,106 @@
+package com.davidparry.factory.domain.agent;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.Test;
+
+import com.davidparry.factory.domain.model.PromptUsage;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AgentObserverTest {
+
+    private static final AgentId PROBE = new AgentId("probe");
+
+    private final List<String> heard = new ArrayList<>();
+
+    @Test
+    void theFirstObserverWrapsTheRestAroundACall() {
+        AgentObserver all = AgentObserver.all(List.of(recording("outer"), recording("inner")));
+
+        String reply = all.observeCall(PROBE, "model-a", () -> {
+            this.heard.add("call");
+            return "reply";
+        });
+
+        assertThat(reply).isEqualTo("reply");
+        assertThat(this.heard).containsExactly("outer call model-a", "inner call model-a", "call", "inner call ended",
+                "outer call ended");
+    }
+
+    @Test
+    void everyObserverHearsEveryEvent() {
+        AgentObserver all = AgentObserver.all(List.of(recording("first"), recording("second")));
+
+        all.guardrailViolated(PROBE, "model-a", ReasonCode.SCHEMA);
+        all.schemaRepaired(PROBE, 2);
+        all.contextPlanned(PROBE, "model-a", 120, "fit");
+        all.modelRouted(PROBE, "model-a", "served");
+        all.modelSpent(PROBE, "model-a", 0.25);
+        all.modelTokens(PROBE, "model-a", new PromptUsage(1, 2, 3, 4), 5);
+        all.mcpCalled(PROBE, "lookup", "traced");
+
+        assertThat(this.heard).containsExactly(
+                "first guardrail schema", "second guardrail schema",
+                "first repaired 2", "second repaired 2",
+                "first planned 120 fit", "second planned 120 fit",
+                "first routed served", "second routed served",
+                "first spent 0.25", "second spent 0.25",
+                "first tokens 10 5", "second tokens 10 5",
+                "first mcp lookup traced", "second mcp lookup traced");
+    }
+
+    @Test
+    void withoutObserversTheCallStillRuns() {
+        assertThat(AgentObserver.all(List.of()).observeCall(PROBE, null, () -> "reply")).isEqualTo("reply");
+    }
+
+    private AgentObserver recording(String name) {
+        return new AgentObserver() {
+            @Override
+            public <T> T observeCall(AgentId agent, String model, Supplier<T> call) {
+                AgentObserverTest.this.heard.add(name + " call " + model);
+                T result = call.get();
+                AgentObserverTest.this.heard.add(name + " call ended");
+                return result;
+            }
+
+            @Override
+            public void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
+                AgentObserverTest.this.heard.add(name + " guardrail " + rule.code());
+            }
+
+            @Override
+            public void schemaRepaired(AgentId agent, int repairs) {
+                AgentObserverTest.this.heard.add(name + " repaired " + repairs);
+            }
+
+            @Override
+            public void contextPlanned(AgentId agent, String model, int tokens, String outcome) {
+                AgentObserverTest.this.heard.add(name + " planned " + tokens + " " + outcome);
+            }
+
+            @Override
+            public void modelRouted(AgentId agent, String model, String outcome) {
+                AgentObserverTest.this.heard.add(name + " routed " + outcome);
+            }
+
+            @Override
+            public void modelSpent(AgentId agent, String model, double usd) {
+                AgentObserverTest.this.heard.add(name + " spent " + usd);
+            }
+
+            @Override
+            public void modelTokens(AgentId agent, String model, PromptUsage prompt, long completionTokens) {
+                AgentObserverTest.this.heard.add(name + " tokens " + prompt.total() + " " + completionTokens);
+            }
+
+            @Override
+            public void mcpCalled(AgentId agent, String tool, String outcome) {
+                AgentObserverTest.this.heard.add(name + " mcp " + tool + " " + outcome);
+            }
+        };
+    }
+}

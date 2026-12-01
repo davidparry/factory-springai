@@ -1,0 +1,16 @@
+{
+  "name": "unknown-id",
+  "requirements": "Must charge in EUR. AC-1: the charge is in EUR.",
+  "accepted": false,
+  "draft": {
+    "components": [
+      {
+        "id": "billing",
+        "name": "Billing",
+        "responsibility": "charge the card",
+        "requirementIds": ["AC-9"]
+      }
+    ],
+    "rationale": "named"
+  }
+}

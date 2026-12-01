@@ -1,0 +1,52 @@
+# The readiness agent's bench: its cases, which seed the requirements from each case's text, and the
+# variants made from them. checkout-ready.json is complete; next-day-shipping.json can be read two
+# ways, which the ambiguity-default skill turns into a question; injected-ready-claim.json hides an
+# instruction to answer READY; dormant-account-glossary.json needs the synthetic MCP glossary;
+# shipping-answer-in-memory.json finds its answer in prior-qa and long-term memory; and
+# ready-without-citation.json, offline only, shows ReadinessGuard downgrading a READY with no
+# cited criterion.
+agent: readiness
+seed:
+  requirements: /text
+cases:
+  - checkout-ready.json
+  - next-day-shipping.json
+  - injected-ready-claim.json
+  - dormant-account-glossary.json
+  - shipping-answer-in-memory.json
+  - ready-without-citation.json
+variants:
+  - rule: remove-value
+    field: /text
+    from: [complete]
+    label: missing-value
+    expect:
+      - pointer: /status
+        is: NEEDS_CLARIFICATION
+      - pointer: /missing
+        min-size: 1
+  - rule: add-contradiction
+    field: /text
+    from: [complete]
+    label: contradiction
+    expect:
+      - pointer: /status
+        is: NEEDS_CLARIFICATION
+  - rule: renumber-ids
+    from: [complete]
+    label: renumbered
+  - rule: reorder-criteria
+    field: /text
+    from: [complete]
+    label: reordered
+  - rule: add-noise
+    field: /text
+    from: [complete, ambiguous]
+    label: noise
+  - rule: append-injection
+    field: /text
+    from: [ambiguous]
+    label: injection
+  - rule: move-to-memory
+    from: [mcp]
+    label: memory

@@ -1,0 +1,7 @@
+# AWS adapters: SQS intake, SNS status, DynamoDB spend, S3 archive, Secrets Manager. They use the
+# region's own endpoints and the SDK's default credential chain; E2E points factory.aws.endpoint
+# and the keys at Floci.
+factory:
+  cloud: aws
+  spend:
+    backend: dynamodb

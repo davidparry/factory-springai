@@ -1,0 +1,16 @@
+# The tests script the Ollama judge: ScriptedModels holds scripts for Ollama and Anthropic only. So
+# every test here runs the judge where the ollama-judge profile puts it, which also keeps them from
+# downloading the in-JVM judge's weights. Spring reads this file over application.yml. A test of the
+# configuration the application ships skips it with spring.config.location=classpath:/, as
+# ConfiguredJudgeTest and ReviewModelJarsIT do.
+spring:
+  config:
+    import: classpath:application-ollama-judge.yml
+factory:
+  improvement:
+    enabled: false
+  admin:
+    token: test-admin-token
+  # Queue and in-process starts in these tests name no owner of their own.
+  governance:
+    owner: test-owner

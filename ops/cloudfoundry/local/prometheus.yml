@@ -1,0 +1,18 @@
+# Scrape config for the Prometheus that runs with the laptop's Cloud Foundry stack. It stores every
+# sample for 15 days and scrapes the factory on the host, plus itself. The alert rules are the same
+# file the end-to-end suite loads.
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/rules/guardrails.yml
+
+scrape_configs:
+  - job_name: factory-springai
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['host.docker.internal:8080']
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']

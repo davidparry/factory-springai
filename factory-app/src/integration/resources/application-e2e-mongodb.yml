@@ -1,0 +1,10 @@
+# The mongodb E2E stack, beside the aws profile: memory and context locks on MongoDB, run messages
+# and board events on Kafka. Spend, the archive and secrets stay on AWS. Redis locks run on the
+# redis stack, and BackendBootIT boots the README's mix of the two.
+factory:
+  memory:
+    backend: mongodb
+    events:
+      backends: [kafka]
+  messages:
+    backend: kafka

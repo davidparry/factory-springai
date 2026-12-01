@@ -1,0 +1,45 @@
+# The factory as one app on Cloud Foundry, on GCP, Azure, AWS, or a foundation you run yourself.
+# deploy.sh pushes it with the jar, the environment's vars file and the version, as a rolling
+# deployment, after create-services.sh has created the six user-provided services it binds. Work
+# arrives on Kafka, so its one route is internal: hitl/manifest.yml's page calls it there for the
+# requests a pack's rules open, and nothing outside the foundation can. Cloud Foundry's health checks
+# call the actuator on the container's own port.
+---
+applications:
+- name: factory-springai
+  instances: ((instances))
+  memory: ((memory))
+  routes:
+  # Per space, as a route is the foundation's, and staging and production may share one.
+  - route: factory-springai-((space)).apps.internal
+  buildpacks:
+  - java_buildpack
+  # Startup, Flyway's migrations included, can take longer than the default 60 seconds.
+  timeout: 180
+  health-check-type: http
+  health-check-http-endpoint: /actuator/health/liveness
+  health-check-invocation-timeout: 5
+  readiness-health-check-type: http
+  readiness-health-check-http-endpoint: /actuator/health/readiness
+  # Readiness asks Postgres and Redis, which can take longer than the default second.
+  readiness-health-check-invocation-timeout: 5
+  env:
+    # cloudfoundry last, so the bindings replace the connections jdbc and redis set.
+    SPRING_PROFILES_ACTIVE: jdbc,redis,cloudfoundry
+    # Java 25 from the community buildpack. java-cfenv and Spring auto-reconfiguration would replace
+    # the connections application-cloudfoundry.yml reads from the bindings, so both stay off.
+    JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 25.+ } }'
+    JBP_CONFIG_JAVA_CF_ENV: '{ enabled: false }'
+    JBP_CONFIG_SPRING_AUTO_RECONFIGURATION: '{ enabled: false }'
+    # Where a request's link sends a person: the page's public route.
+    FACTORY_HITL_LINK_BASE: https://((hitl-route))/r
+  services:
+  - factory-db
+  - factory-redis
+  - factory-kafka
+  - factory-llm
+  - factory-ollama
+  - factory-admin
+  metadata:
+    labels:
+      version: ((version))

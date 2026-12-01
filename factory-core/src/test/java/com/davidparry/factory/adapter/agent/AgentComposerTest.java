@@ -1,0 +1,102 @@
+package com.davidparry.factory.adapter.agent;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.DefaultResourceLoader;
+
+import com.davidparry.factory.domain.agent.Agent;
+import com.davidparry.factory.domain.agent.AgentBinding;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentPack;
+import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.ContextSelection;
+import com.davidparry.factory.domain.agent.MemorySelectionRequest;
+import com.davidparry.factory.domain.agent.MemorySelector;
+import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.RequirementsAndDraft;
+import com.davidparry.factory.domain.design.RiskList;
+import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.readiness.ReadinessGuard;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.RequirementsDocument;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class AgentComposerTest {
+
+    private final ClasspathAgentPackLoader packs = new ClasspathAgentPackLoader(new DefaultResourceLoader());
+
+    private final ChatClientAgentFactory factory = mock(ChatClientAgentFactory.class);
+
+    @Test
+    void theMemorySelectorIsComposedFirstWithoutASelectorAndThenChoosesForEveryOtherAgent() {
+        List<AgentId> created = new ArrayList<>();
+        Map<AgentId, MemorySelector> selectors = new HashMap<>();
+        when(this.factory.create(any(), any())).thenAnswer(call -> {
+            AgentSpec<?, ?> spec = call.getArgument(0);
+            created.add(spec.id());
+            selectors.put(spec.id(), call.getArgument(1));
+            return agent(spec);
+        });
+
+        List<Agent<?, ?>> agents = new AgentComposer(this.packs, this.factory).compose(bindings());
+
+        assertThat(created.getFirst()).isEqualTo(AgentId.MEMORY_SELECTOR);
+        assertThat(selectors.get(AgentId.MEMORY_SELECTOR)).isNotInstanceOf(AgentMemorySelector.class);
+        assertThat(selectors.get(AgentId.READINESS)).isInstanceOf(AgentMemorySelector.class)
+                .isSameAs(selectors.get(AgentId.DESIGN_COMPONENTS));
+        assertThat(created).noneMatch(AgentId::improvement);
+        assertThat(agents).extracting(Agent::id).as("the catalog keeps the workflow packs' order")
+                .containsExactlyElementsOf(this.packs.load().stream().map(AgentPack::id)
+                        .filter(id -> !id.improvement()).toList());
+    }
+
+    private static List<AgentBinding<?, ?>> bindings() {
+        return List.of(
+                AgentBinding.of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class,
+                        RequirementsDocument::text, new ReadinessGuard()),
+                AgentBinding.of(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class,
+                        RequirementsDocument::text),
+                AgentBinding.of(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
+                        RequirementsDocument::text),
+                AgentBinding.of(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class,
+                        RequirementsAndDraft::render),
+                AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
+                        RequirementsAndDraft::render),
+                AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
+                        MemorySelectionRequest::render));
+    }
+
+    private static <I, O> Agent<I, O> agent(AgentSpec<I, O> spec) {
+        return new Agent<>() {
+            @Override
+            public AgentId id() {
+                return spec.id();
+            }
+
+            @Override
+            public Class<I> inputType() {
+                return spec.inputType();
+            }
+
+            @Override
+            public Class<O> outputType() {
+                return spec.outputType();
+            }
+
+            @Override
+            public O run(I input, AgentSession session) {
+                throw new UnsupportedOperationException("composition only");
+            }
+        };
+    }
+}

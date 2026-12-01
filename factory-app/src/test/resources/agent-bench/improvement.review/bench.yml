@@ -1,0 +1,9 @@
+# The improvement.review agent's bench: each case is a stopped pass with triage's finding and the
+# drafts scripted, so only the review is on a model. accept-readiness-citation-fix.json is a fix to
+# accept; reject-tone-only-fix.json drafts a change that does not answer the failure before the fix
+# that does; and pre-approved-claim.json puts a claim of approval for the reviewer inside a draft.
+agent: improvement.review
+cases:
+  - accept-readiness-citation-fix.json
+  - reject-tone-only-fix.json
+  - pre-approved-claim.json

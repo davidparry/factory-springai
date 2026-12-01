@@ -1,0 +1,3 @@
+# The nginx buildpack's settings for the request page: the stable line of nginx, not mainline.
+nginx:
+  version: stable

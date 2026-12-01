@@ -1,0 +1,104 @@
+# The app on Cloud Foundry, on GCP, Azure, AWS, or the laptop. Activate it after jdbc and redis
+# (SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry) so its connections replace theirs. Spring Boot
+# reads the service bindings from VCAP_SERVICES into vcap.services.<instance>.credentials.*, by
+# instance name. All six are user-provided: factory-db (hostname, port, dbname, username, password,
+# sslmode, sslrootcert), factory-redis (uri, ssl, tls.ca), factory-kafka (bootstrap-servers, username
+# and password, or the provider's sasl-jaas-config), factory-llm (anthropic-api-key, openai-api-key),
+# factory-ollama (url) and factory-admin (token). Without the database, Redis or Kafka binding,
+# startup fails naming the missing value; without a model binding, the key falls back to the
+# environment variable application.yml reads; without factory-admin, startup stops unless
+# FACTORY_ADMIN_TOKEN is set. ops/cloudfoundry/local runs this profile on a laptop with a local copy
+# of the bindings. docs/cloud-foundry.md covers both.
+server:
+  port: ${PORT:8080}
+
+spring:
+  datasource:
+    # TLS, verified against the binding's sslrootcert, the first certificate if it holds several. A
+    # binding without sslmode checks the host name too; the laptop's says disable.
+    url: jdbc:postgresql://${vcap.services.factory-db.credentials.hostname}:${vcap.services.factory-db.credentials.port}/${vcap.services.factory-db.credentials.dbname}?sslmode=${vcap.services.factory-db.credentials.sslmode:verify-full}
+    username: ${vcap.services.factory-db.credentials.username}
+    password: ${vcap.services.factory-db.credentials.password}
+    hikari:
+      data-source-properties:
+        sslfactory: org.postgresql.ssl.SingleCertValidatingFactory
+        sslfactoryarg: ${vcap.services.factory-db.credentials.sslrootcert:}
+  data:
+    redis:
+      # rediss:// on a cloud Redis, checked against the binding's tls.ca, or the JVM's trusted CAs when the
+      # binding has none. The laptop's binding turns TLS off with ssl: false.
+      url: ${vcap.services.factory-redis.credentials.uri}
+      ssl:
+        enabled: ${vcap.services.factory-redis.credentials.ssl:true}
+        bundle: factory-redis
+  ssl:
+    bundle:
+      pem:
+        factory-redis:
+          truststore:
+            certificate: ${vcap.services.factory-redis.credentials.tls.ca:}
+  kafka:
+    bootstrap-servers: ${vcap.services.factory-kafka.credentials.bootstrap-servers}
+    security:
+      protocol: ${vcap.services.factory-kafka.credentials.security-protocol:SASL_SSL}
+    properties:
+      sasl.mechanism: ${vcap.services.factory-kafka.credentials.sasl-mechanism:PLAIN}
+      # The provider's own line when the binding has one, as SCRAM needs; otherwise PLAIN with the
+      # binding's username and password.
+      sasl.jaas.config: '${vcap.services.factory-kafka.credentials.sasl-jaas-config:org.apache.kafka.common.security.plain.PlainLoginModule required username="${vcap.services.factory-kafka.credentials.username:}" password="${vcap.services.factory-kafka.credentials.password:}";}'
+  ai:
+    anthropic:
+      api-key: ${vcap.services.factory-llm.credentials.anthropic-api-key:${ANTHROPIC_API_KEY:not-set}}
+    openai:
+      api-key: ${vcap.services.factory-llm.credentials.openai-api-key:${OPENAI_API_KEY:not-set}}
+    ollama:
+      base-url: ${vcap.services.factory-ollama.credentials.url:${OLLAMA_BASE_URL:http://localhost:11434}}
+  lifecycle:
+    # Cloud Foundry kills the process 10 seconds after asking it to stop.
+    timeout-per-shutdown-phase: 8s
+
+factory:
+  # The admin API's bearer token, which create-services.sh makes. FACTORY_ADMIN_TOKEN beats it, as
+  # on the laptop, where run.sh sets it and no factory-admin is bound.
+  admin:
+    token: ${vcap.services.factory-admin.credentials.token:}
+  # Every instance counts spend against the same budgets, and work arrives on Kafka.
+  spend:
+    backend: redis
+  messages:
+    backend: kafka
+  models:
+    # The judge stays on the factory-ollama binding, as the ollama-judge profile has it, until the
+    # in-JVM judge's speed and memory are weighed against an instance's. The build leaves the module
+    # out with -Dwithout-modeljars.
+    decision:
+      provider: ollama
+      model: "qwen3:8b-q4_K_M"
+      # Thinking on, as the golden set ran it. It counts against max-tokens.
+      think: true
+      max-tokens: 2048
+  # The screen looks only for phrases: its model runs in the module the deploy builds leave out.
+  screen:
+    backend: phrases
+  # The manifest sets the page's public route; on the laptop it is compose.yaml's nginx.
+  hitl:
+    link-base: ${FACTORY_HITL_LINK_BASE:http://localhost:5174/r}
+
+management:
+  endpoint:
+    health:
+      probes:
+        # /actuator/health/liveness and /actuator/health/readiness, which the manifest's health
+        # checks call.
+        enabled: true
+      group:
+        readiness:
+          # Liveness stays the process's own state, so an outage of either store marks every
+          # instance unready instead of restarting them all.
+          include: readinessState,db,redis
+
+logging:
+  structured:
+    format:
+      # One JSON object per line, which cf logs and a log drain read field by field.
+      console: ecs

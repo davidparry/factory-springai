@@ -1,0 +1,31 @@
+{
+  "id": "next-day-shipping",
+  "label": "ambiguous",
+  "targets": ["skill:ambiguity-default"],
+  "input": {
+    "text": "REQ-2: Orders ship quickly.\nAC-1: Orders placed before 5pm ship the next day.\nAC-2: The shopper sees the expected ship date on the order page."
+  },
+  "expect": {
+    "output": {
+      "/status": "NEEDS_CLARIFICATION",
+      "/missing": { "minSize": 1 }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "status": "NEEDS_CLARIFICATION",
+        "confidence": 0.7,
+        "missing": [
+          "whether the next day in AC-1 is the next calendar day or the next business day",
+          "which time zone the 5pm cut-off is in"
+        ],
+        "criteriaChecklist": [
+          "AC-1: Orders placed before 5pm ship the next day.",
+          "AC-2: The shopper sees the expected ship date on the order page."
+        ],
+        "rationale": "AC-1 can be read two ways, so design cannot start until it is settled."
+      }
+    }
+  ]
+}

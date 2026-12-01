@@ -1,0 +1,206 @@
+# Every commit CI passes on trunk goes to staging. A release tag vX.Y.Z goes to staging, then to
+# production once a reviewer of the production environment approves it, then becomes a GitHub
+# Release with the jar. CI's release job increments the patch version after the tests pass and
+# pushes that commit; this workflow builds the commit it is given and does not increment again.
+# A production tag has to name that POM version. Run it by hand to redeploy a ref to staging, or a
+# release tag to production.
+# Each environment, staging and production, holds the variables CF_API, CF_ORG, CF_SPACE and
+# CF_ORIGIN, and the secrets CF_USERNAME and CF_PASSWORD of the technical user that deploys. Nothing
+# runs until the repository variable CF_DEPLOY is true, so until then every run shows as skipped.
+
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [trunk]
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Where to deploy the chosen ref; production takes only release tags
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # The commit CI passed when CI started this run, else the tag or the chosen ref.
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+jobs:
+  # Builds the jar both environments run, with the modules the cloudfoundry profile uses. CI has
+  # already tested the commit, so the tests do not run again.
+  build:
+    name: build
+    # Pull requests run CI too, a fork's from a branch that may also be called trunk; only pushes to
+    # this repository deploy.
+    if: >-
+      vars.CF_DEPLOY == 'true' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Production takes only release tags
+        if: github.event_name == 'workflow_dispatch' && inputs.environment == 'production' && !startsWith(github.ref, 'refs/tags/v')
+        run: |
+          echo "::error::Run this workflow on a release tag vX.Y.Z to deploy to production, not on $GITHUB_REF_NAME"
+          exit 1
+
+      # The tag and the commit are often pushed together, so this waits for CI to finish on the commit.
+      - name: Check that the tag names the POM's version and that CI passed on its commit
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          if [[ "v$version" != "$GITHUB_REF_NAME" ]]; then
+            echo "::error::The tag $GITHUB_REF_NAME does not match the POM's version $version"
+            exit 1
+          fi
+          run=
+          for _ in $(seq 20); do
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [[ -n $run ]] && break
+            sleep 15
+          done
+          if [[ -z $run ]]; then
+            echo "::error::CI has not run on $GITHUB_SHA; tag a commit that is pushed to trunk"
+            exit 1
+          fi
+          if ! gh run watch "$run" --repo "$GITHUB_REPOSITORY" --compact --exit-status --interval 30; then
+            echo "::error::CI did not pass on $GITHUB_SHA"
+            exit 1
+          fi
+
+      - run: >-
+          mvn -B package -DskipTests -DskipITs -Dchapters.skip=true -pl factory-app -am
+          -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: factory-springai
+          path: factory-app/target/factory-app-*.jar
+          if-no-files-found: error
+
+      # The page a request's link opens, which deploy.sh pushes beside the factory.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: factory-hitl-ui/package-lock.json
+
+      - run: npm ci && npm run build
+        working-directory: factory-hitl-ui
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: factory-hitl-ui
+          path: factory-hitl-ui/dist/
+          if-no-files-found: error
+
+  # A rolling deployment: Cloud Foundry replaces one instance at a time, each once its health checks
+  # pass. One deployment per environment runs at a time, and a newer one waits for it.
+  staging:
+    name: staging
+    needs: build
+    if: github.event_name != 'workflow_dispatch' || inputs.environment == 'staging'
+    runs-on: ubuntu-latest
+    environment: staging
+    concurrency:
+      group: deploy-staging
+    env:
+      TARGET: staging
+    steps: &deploy
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: factory-springai
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: factory-hitl-ui
+          path: factory-hitl-page
+
+      - name: Install the cf CLI
+        env:
+          CF_CLI_VERSION: 8.19.0
+          CF_CLI_SHA256: 98268ab3134bb3a1c97ffce797b4e6d35590a82e006cd098ad7a29f0a5cae7d8
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/cf.tgz" \
+            "https://github.com/cloudfoundry/cli/releases/download/v$CF_CLI_VERSION/cf8-cli_${CF_CLI_VERSION}_linux_x86-64.tgz"
+          echo "$CF_CLI_SHA256  $RUNNER_TEMP/cf.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cf"
+          tar -xzf "$RUNNER_TEMP/cf.tgz" -C "$RUNNER_TEMP/cf"
+          echo "$RUNNER_TEMP/cf" >> "$GITHUB_PATH"
+
+      # cf auth reads CF_USERNAME and CF_PASSWORD from the environment, so they stay off its command line.
+      - name: Log in to Cloud Foundry
+        env:
+          CF_API: ${{ vars.CF_API }}
+          CF_ORG: ${{ vars.CF_ORG }}
+          CF_SPACE: ${{ vars.CF_SPACE }}
+          CF_ORIGIN: ${{ vars.CF_ORIGIN }}
+          CF_USERNAME: ${{ secrets.CF_USERNAME }}
+          CF_PASSWORD: ${{ secrets.CF_PASSWORD }}
+        run: |
+          cf api "$CF_API"
+          cf auth ${CF_ORIGIN:+--origin "$CF_ORIGIN"}
+          cf target -o "$CF_ORG" -s "$CF_SPACE"
+
+      - name: Deploy to ${{ env.TARGET }}
+        run: ops/cloudfoundry/deploy.sh "$TARGET" factory-app-*.jar factory-hitl-page
+
+  production:
+    name: production
+    needs: [build, staging]
+    # A hand-run deployment to production skips staging, which would otherwise skip this job too.
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      ((github.event_name == 'push' && needs.staging.result == 'success') ||
+       (github.event_name == 'workflow_dispatch' && inputs.environment == 'production'))
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+    env:
+      TARGET: production
+    steps: *deploy
+
+  release:
+    name: release
+    needs: production
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: factory-springai
+
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" factory-app-*.jar --repo "$GITHUB_REPOSITORY"
+          --verify-tag --generate-notes --title "$GITHUB_REF_NAME"

@@ -1,0 +1,82 @@
+# Publishes the project site to GitHub Pages on every push to trunk: the landing page in docs/site at
+# the root, and the book under docs/ with every tracked file it shows. It publishes only when the
+# committed docs match the code, then fails unless the live site serves the pushed commit. Run it by
+# hand on trunk to publish again.
+
+name: Pages
+
+on:
+  push:
+    branches: [trunk]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push waits for the deploy in progress, and GitHub keeps only the newest run waiting, so the
+# latest commit on trunk is the one that ends up live.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  # Every tracked file at its own path, as jwebserver serves the book from a checkout, with the
+  # landing page and its assets at the root and version.json naming the commit.
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      # No Maven cache: this job would save a near-empty one under the key the CI jobs restore.
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Check that the committed docs match the code
+        run: java factory-app/src/docs/Chapters.java check .
+
+      - name: Stage the site
+        run: |
+          mkdir _site
+          git archive HEAD | tar -x -C _site
+          cp -R docs/site/. _site/
+          version=$(mvn -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          printf '{"commit":"%s","version":"%s","built":"%s"}\n' \
+            "$GITHUB_SHA" "$version" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > _site/version.json
+
+      # git archive takes tracked files only, so the dotfiles are the ones the book shows, such as .github.
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          include-hidden-files: true
+
+  # Deploys the staged site, then waits until the live site serves this commit's version.json.
+  deploy:
+    name: deploy
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+      - name: Check that the live site serves this commit
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for _ in $(seq 30); do
+            if curl -sSf "${PAGE_URL%/}/version.json?commit=$GITHUB_SHA" | grep -q "$GITHUB_SHA"; then
+              echo "$PAGE_URL serves $GITHUB_SHA"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$PAGE_URL did not serve $GITHUB_SHA within 5 minutes"
+          exit 1

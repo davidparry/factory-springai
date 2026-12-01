@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-backends</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-modeljars</artifactId>
+    <name>factory-modeljars</name>
+    <description>The modeljars model provider: GGUF models run inside the JVM, named by their marker's Maven coordinate</description>
+
+    <!--
+        modeljars resolves a model from its marker JAR, which carries no weights: it names the GGUF file
+        on Hugging Face, pins its SHA-256 and records the chat templates the model was qualified with.
+        The weights download into ~/.modeljars/cache on a model's first call. A model needs its marker on
+        the classpath and a profile in models/profiles.yml whose digest is the marker's, so each marker
+        below is a model this module can run. The JVM needs the Vector API and native access:
+        add-modules=jdk.incubator.vector and enable-native-access=ALL-UNNAMED.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.modeljars</groupId>
+            <artifactId>modeljars</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.integrallis</groupId>
+            <artifactId>models-spring-ai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.integrallis</groupId>
+            <artifactId>models-decisions</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.modeljars.huggingface</groupId>
+            <artifactId>unsloth.qwen3.5-4b-gguf.q4_k_m</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.modeljars.huggingface</groupId>
+            <artifactId>qwen.qwen3-8b-gguf.q4_k_m</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.modeljars.huggingface</groupId>
+            <artifactId>qwen.qwen3-1.7b-gguf.q8_0</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.modeljars.huggingface</groupId>
+            <artifactId>ggml-org.qwen3-0.6b-gguf.q4_0</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+    </dependencies>
+</project>

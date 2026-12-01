@@ -1,0 +1,184 @@
+package com.davidparry.factory.adapter.agent;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.converter.BeanOutputConverter;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.davidparry.factory.adapter.llm.CalibratedTokenEstimator;
+import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
+import com.davidparry.factory.adapter.llm.ModelRouter;
+import com.davidparry.factory.adapter.llm.Providers;
+import com.davidparry.factory.adapter.llm.ResolvedModel;
+import com.davidparry.factory.adapter.llm.TokenEstimators;
+import com.davidparry.factory.domain.agent.Agent;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.ContextPlanner;
+import com.davidparry.factory.domain.agent.MemorySelector;
+import com.davidparry.factory.domain.agent.ToolId;
+import com.davidparry.factory.domain.longterm.LongTermMemory;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.model.ContextBudget;
+
+/**
+ * Turns an {@link AgentSpec} into a {@link ChatClientAgent}: a model client for each model the
+ * agent may run on, plus the board and its codec.
+ *
+ * <p>Composition is also where the agent's fixed cost is measured on each model: system prompt with
+ * skills, tool schemas and output format instructions. An agent whose fixed cost plus reserved room
+ * does not fit its own model's usable window fails here, at startup, instead of on its first
+ * request. A fallback it does not fit is left out for that agent, with a warning.
+ */
+@Component
+public class ChatClientAgentFactory {
+
+    private static final Logger log = LoggerFactory.getLogger(ChatClientAgentFactory.class);
+
+    private final GuardedChatClientFactory chatClients;
+
+    private final Providers providers;
+
+    private final ToolBinder toolBinder;
+
+    private final MemoryStore memory;
+
+    private final MemoryCodec codec;
+
+    private final JsonMapper json;
+
+    private final TokenEstimators estimators;
+
+    private final ContextSettings settings;
+
+    private final AgentRuntime runtime;
+
+    private final FactoryMcpMetaConverter mcpMeta;
+
+    private final SyncMcpToolCallbackProvider mcpTools;
+
+    ChatClientAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
+            MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
+            List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
+            SyncMcpToolCallbackProvider mcpTools) {
+        this.chatClients = Objects.requireNonNull(chatClients, "chatClients");
+        this.providers = Objects.requireNonNull(providers, "providers");
+        this.toolBinder = Objects.requireNonNull(toolBinder, "toolBinder");
+        this.memory = Objects.requireNonNull(memory, "memory");
+        this.codec = Objects.requireNonNull(codec, "codec");
+        this.json = Objects.requireNonNull(json, "json");
+        this.estimators = Objects.requireNonNull(estimators, "estimators");
+        this.settings = Objects.requireNonNull(settings, "settings");
+        this.runtime = new AgentRuntime(settings, AgentObserver.all(observers), longTerm, router);
+        this.mcpMeta = Objects.requireNonNull(mcpMeta, "mcpMeta");
+        this.mcpTools = mcpTools;
+    }
+
+    /**
+     * The agent for {@code spec}, with its pack tools and every MCP tool, on each of its models it
+     * fits; {@code selector} chooses its memory when more is eligible than its budget holds.
+     */
+    public <I, O> Agent<I, O> create(AgentSpec<I, O> spec, MemorySelector selector) {
+        Objects.requireNonNull(selector, "selector");
+        List<Object> toolObjects = this.toolBinder.bind(spec.tools());
+        List<ToolCallback> mcp = this.mcpCallbacks();
+        List<ResolvedModel> models = this.chatClients.candidates(spec.id(), spec.modelRole(), spec.llm());
+        List<ModelCandidate> candidates = new ArrayList<>();
+        for (ResolvedModel model : models) {
+            CalibratedTokenEstimator estimator = this.estimators.forModel(model);
+            List<ToolCallback> tools = new ArrayList<>();
+            for (int i = 0; i < toolObjects.size(); i++) {
+                ToolId toolId = spec.tools().get(i);
+                for (ToolCallback callback : ToolCallbacks.from(toolObjects.get(i))) {
+                    tools.add(new CountedToolCallback(
+                            new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()), toolId));
+                }
+            }
+            for (ToolCallback callback : mcp) {
+                tools.add(new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()));
+            }
+            ContextBudget budget;
+            try {
+                budget = budget(spec, model, estimator, tools, this.settings);
+            }
+            catch (IllegalStateException doesNotFit) {
+                if (candidates.isEmpty()) {
+                    throw doesNotFit;
+                }
+                log.warn("Agent '{}' leaves out fallback model '{}': {}", spec.id(), model.model(),
+                        doesNotFit.getMessage());
+                continue;
+            }
+            this.runtime.router().requireAffordable(spec.id(), model, budget.fixed());
+            List<Advisor> advisors = new ArrayList<>();
+            advisors.add(new CallGuardAdvisor(this.providers.require(model.provider())));
+            if (!spec.toolContract().isEmpty()) {
+                advisors.add(new ToolContractAdvisor(spec.toolContract()));
+            }
+            ChatClient.Builder builder = this.chatClients.builderFor(model)
+                    .defaultSystem(spec.composedSystemPrompt())
+                    .defaultAdvisors(advisors);
+            if (!tools.isEmpty()) {
+                builder.defaultToolCallbacks(tools);
+            }
+            candidates.add(new ModelCandidate(model, builder.build(), budget, estimator,
+                    new ContextPlanner(estimator, selector)));
+        }
+        this.runtime.router().requireRunsOn(spec.id(), candidates.stream().map(ModelCandidate::model).toList());
+        return new ChatClientAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime);
+    }
+
+    /**
+     * MCP tools the client discovered, each wrapped so a call is refused before {@code callTool}
+     * unless {@code _meta} carries the running agent. Empty when no server is configured.
+     * {@code mcpTools} is null in tests that build the factory by hand.
+     */
+    private List<ToolCallback> mcpCallbacks() {
+        if (this.mcpTools == null) {
+            return List.of();
+        }
+        return Arrays.stream(this.mcpTools.getToolCallbacks())
+                .map(callback -> (ToolCallback) new TracedMcpToolCallback(callback, this.mcpMeta))
+                .toList();
+    }
+
+    /**
+     * Fails when {@code factory.models.agents} overrides, or {@code factory.models.agent-cost-budgets}
+     * limits, an agent that no pack defines.
+     */
+    public void requireKnownAgents(Collection<AgentId> agents) {
+        this.chatClients.requireKnownAgents(agents);
+        this.runtime.router().requireKnownAgents(agents);
+    }
+
+    static ContextBudget budget(AgentSpec<?, ?> spec, ResolvedModel model, CalibratedTokenEstimator estimator,
+            List<ToolCallback> tools, ContextSettings settings) {
+        int fixed = 2 * PromptTokens.PER_MESSAGE + estimator.estimate(spec.composedSystemPrompt())
+                + PromptTokens.tools(estimator, tools) + estimator.estimate(formatOf(spec, model));
+        int reserved = model.maxTokens() + (tools.isEmpty() ? 0
+                : settings.reservedToolCalls() * settings.toolResultMaxTokens()) + settings.safetyMarginTokens();
+        return ContextBudget.plan(spec.id().value(), model.model(), model.profile().usable(), fixed, reserved);
+    }
+
+    /** The format instructions appended to the user message; none for text or native structured output. */
+    static String formatOf(AgentSpec<?, ?> spec, ResolvedModel model) {
+        if (spec.outputType().equals(String.class) || model.profile().nativeStructuredOutput()) {
+            return "";
+        }
+        return new BeanOutputConverter<>(spec.outputType()).getFormat();
+    }
+}

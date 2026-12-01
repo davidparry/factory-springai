@@ -1,0 +1,42 @@
+{
+  "id": "shipping-answer-in-memory",
+  "label": "memory",
+  "input": {
+    "text": "REQ-2: Orders ship quickly.\nAC-1: Orders placed before 5pm ship the next day.\nAC-2: The shopper sees the expected ship date on the order page."
+  },
+  "board": [
+    {
+      "slice": "prior-qa",
+      "producer": "human",
+      "value": "Q: In AC-1, is the next day a calendar day or a business day, and which time zone is the 5pm cut-off in?\nA: The next business day, Monday to Friday. The cut-off is 5pm in Europe/Berlin."
+    }
+  ],
+  "longTerm": [
+    {
+      "type": "procedural",
+      "subject": "ship dates",
+      "text": "On this product, ship dates are shown in the shopper's own time zone."
+    }
+  ],
+  "expect": {
+    "output": {
+      "/status": "READY",
+      "/criteriaChecklist": { "contains": ["AC-1", "AC-2"] }
+    },
+    "promptContains": ["## Memory: prior-qa", "Europe/Berlin", "## Memory: long-term"]
+  },
+  "script": [
+    {
+      "reply": {
+        "status": "READY",
+        "confidence": 0.85,
+        "missing": [],
+        "criteriaChecklist": [
+          "AC-1: Orders placed before 5pm ship the next day.",
+          "AC-2: The shopper sees the expected ship date on the order page."
+        ],
+        "rationale": "The earlier answer settles AC-1: the next business day, with the cut-off at 5pm Europe/Berlin."
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+# In-memory adapters. No cloud SDK, no Docker. Used to run on this machine, and by the unit and
+# Cucumber layers, which answer the model limits check from models/profiles.yml instead of asking
+# a provider.
+factory:
+  cloud: local
+  prometheus:
+    # The Cloud Foundry laptop stack stores samples and alerts here, and the Prometheus tab reads them.
+    url: ${FACTORY_PROMETHEUS_URL:http://127.0.0.1:9090}
+
+management:
+  endpoint:
+    health:
+      # Shows each model's limits check at /actuator/health.
+      show-details: always

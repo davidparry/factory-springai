@@ -1,0 +1,15 @@
+<!--
+    Logging for the Kafka module's integration tests, which Logback finds on the test classpath:
+    Spring Boot's console appender at INFO, with the Kafka clients held to warnings.
+-->
+<configuration>
+    <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
+    <include resource="org/springframework/boot/logging/logback/console-appender.xml"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+
+    <!-- Kafka clients print their whole configuration each time one starts. -->
+    <logger name="org.apache.kafka" level="WARN"/>
+</configuration>

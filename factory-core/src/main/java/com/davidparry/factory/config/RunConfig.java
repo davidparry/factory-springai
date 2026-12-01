@@ -1,0 +1,109 @@
+package com.davidparry.factory.config;
+
+import java.time.Clock;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+
+import com.davidparry.factory.adapter.agent.ThreadSleeper;
+import com.davidparry.factory.adapter.llm.ProviderFailureClassifier;
+import com.davidparry.factory.adapter.llm.Providers;
+import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.domain.agent.FailureClassifier;
+import com.davidparry.factory.domain.agent.Sleeper;
+import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.memory.Compactor;
+import com.davidparry.factory.domain.memory.ContextRepository;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.run.ContextRunMemory;
+import com.davidparry.factory.domain.run.HumanGate;
+import com.davidparry.factory.domain.run.KillSwitch;
+import com.davidparry.factory.domain.run.PromptScreen;
+import com.davidparry.factory.domain.run.ReadinessThenDesign;
+import com.davidparry.factory.domain.run.RunArchive;
+import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunMemory;
+import com.davidparry.factory.domain.run.RunNotice;
+import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.run.RunPolicy;
+import com.davidparry.factory.domain.run.ScreenOverride;
+
+/**
+ * Runs: how a step's failures are classified and retried, what a run may spend, the
+ * {@link RunPolicy} that picks each next step, the {@link RunCoordinator} that drives the run, and
+ * the memory contexts a run reads and adds to.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties({ RunProperties.class, GovernanceProperties.class })
+public class RunConfig {
+
+    /**
+     * The order the {@link RunMemory} beans act in. A run's contexts are promoted first, because one
+     * memory's failure stops the ones after it until the run resumes.
+     */
+    static final int CONTEXT_MEMORY = 1;
+
+    static final int LONG_TERM_MEMORY = 2;
+
+    @Bean
+    FailureClassifier failureClassifier(Providers providers) {
+        return new ProviderFailureClassifier(providers);
+    }
+
+    @Bean
+    Sleeper sleeper() {
+        return new ThreadSleeper();
+    }
+
+    @Bean
+    StepRunner stepRunner(FailureClassifier classifier, RunProperties properties, Clock clock, Sleeper sleeper) {
+        return new StepRunner(classifier, properties.toRetryPolicy(), clock, sleeper);
+    }
+
+    /**
+     * Copies each memory context onto a run's board at its first start, and adds the entries of the
+     * {@code factory.runs.promote-slices} slices to every context when the run completes.
+     */
+    @Bean
+    @Order(CONTEXT_MEMORY)
+    RunMemory contextRunMemory(ContextRepository contexts, Clock clock, RunProperties properties) {
+        return new ContextRunMemory(contexts, clock,
+                properties.toLimits().promoteSlices().stream().map(MemoryId::new).toList());
+    }
+
+    /**
+     * Readiness first, with clarification rounds until the requirements are ready, then design and
+     * traceability.
+     */
+    @Bean
+    RunPolicy runPolicy() {
+        return new ReadinessThenDesign();
+    }
+
+    /** This process's kill switch, engaged at startup when {@code factory.governance.kill-switch} is set. */
+    @Bean
+    KillSwitch killSwitch(GovernanceProperties governance) {
+        return new KillSwitch(governance.killSwitchEngaged());
+    }
+
+    @Bean
+    RunCoordinator runCoordinator(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunPolicy policy, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
+            ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
+            RunArchive archive, KillSwitch killSwitch, HumanGate gate) {
+        return new RunCoordinator(catalog, memory, codec, runner, policy, properties.toLimits(), clock,
+                RunObserver.all(observers.orderedStream().toList()), RunMemory.all(memories.orderedStream().toList()),
+                compactor, screen, notice, archive, killSwitch, gate);
+    }
+
+    /** A reviewer's allowance of texts the screen refused, then one more pass of the run. */
+    @Bean
+    ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunCoordinator runs) {
+        return new ScreenOverride(memory, codec, screen, runs);
+    }
+}

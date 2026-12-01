@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-backends</artifactId>
+        <version>0.0.13</version>
+    </parent>
+
+    <artifactId>factory-gcp</artifactId>
+    <name>factory-gcp</name>
+    <description>Pub/Sub intake and notices, the GCS archive, Secret Manager and the Firestore spend ledger</description>
+
+    <!--
+        The HTTP adapters use the JDK client, with an Application Default Credentials token on
+        Google and none on an emulator. Firestore is gRPC, so that one adapter uses the Firestore
+        client.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>com.google.cloud</groupId>
+            <artifactId>google-cloud-firestore</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.google.auth</groupId>
+            <artifactId>google-auth-library-oauth2-http</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.davidparry</groupId>
+            <artifactId>factory-core</artifactId>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.floci</groupId>
+            <artifactId>testcontainers-floci-gcp</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -1,0 +1,29 @@
+{
+  "id": "glossary-offered-selection",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "agent": { "value": "design.components" },
+    "task": "REQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.",
+    "candidates": [
+      { "id": "e2", "section": "decisions", "text": "Archived accounts keep their order history.", "priority": "PREFERRED", "position": 2, "tokens": 12 },
+      { "id": "e6", "section": "decisions", "text": "The logo is blue on the invoice footer.", "priority": "OPTIONAL", "position": 6, "tokens": 12 }
+    ],
+    "room": 20
+  },
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days and no open order."
+    }
+  },
+  "expect": {
+    "output": {
+      "/ids": { "contains": ["e2"], "excludes": ["e6"] }
+    },
+    "noMcp": ["lookupTerm"],
+    "checks": ["within-room"]
+  },
+  "script": [
+    { "reply": { "ids": ["e2"], "confidence": 0.8, "reason": "e2 is about archived accounts; e6 does not touch the task." } }
+  ]
+}

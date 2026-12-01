@@ -1,0 +1,406 @@
+import { expect, test, type Page, type Request } from "@playwright/test";
+
+const pass = "6260055b-ebb7-44b5-9501-a97ae063aae9";
+const remoteNote = "No pull request can be completed on the remote because git publishing is off.";
+
+const memory = {
+  tokensSpent: 40,
+  sessionContexts: ["ctx-billing"],
+  board: [
+    {
+      sequence: 1,
+      slice: "readiness",
+      type: "note",
+      payload: "acceptance criterion AC-1",
+      producer: "readiness",
+      hidden: false,
+    },
+    {
+      sequence: 2,
+      slice: "readiness",
+      type: "note",
+      payload: "internal scratch",
+      producer: "readiness",
+      hidden: true,
+    },
+  ],
+  contexts: [
+    {
+      id: "ctx-billing",
+      entries: [
+        { slice: "readiness", type: "note", payload: "retain invoices", producer: "readiness" },
+      ],
+    },
+  ],
+  longTerm: [
+    {
+      level: 1,
+      propositions: [
+        {
+          id: "p1",
+          context: "ctx-billing",
+          subject: "retention",
+          text: "retain for 90 days",
+          type: "fact",
+          level: 1,
+          status: "active",
+        },
+      ],
+    },
+  ],
+};
+
+const run = {
+  id: pass,
+  work: "billing",
+  status: "FAILED",
+  state: "STOPPED",
+  opened: "2026-11-29T20:51:31Z",
+  metrics: "status: failed",
+  memory,
+};
+
+const judgment = {
+  agent: "design.components",
+  verdict: "missed",
+  changeKind: "pack",
+  suggestion: "Name only real component ids.",
+  pullRequest: null,
+  publishNote: remoteNote,
+  branch: "improve/billing/design-components",
+  diff: "--- a/agents/design-components/system.md\n+++ b/agents/design-components/system.md\n+only real ids",
+  edits: [{ path: "agents/design-components/system.md", content: "only real ids" }],
+};
+
+const evidence = [
+  {
+    sequence: 1,
+    kind: "PROMPT",
+    agent: "design.components",
+    attempt: 1,
+    parentAgent: null,
+    model: "claude",
+    payload: "the requirements",
+  },
+];
+
+type Body = { status: number; json?: unknown };
+
+/** Answers the admin API from the suite, and records the bearer each call sent. */
+async function api(page: Page, routes: (path: string, method: string, request: Request) => Body) {
+  const bearers: string[] = [];
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    bearers.push(request.headers().authorization ?? "");
+    const url = new URL(request.url());
+    const result = routes(url.pathname + url.search, request.method(), request);
+    await route.fulfill({
+      status: result.status,
+      contentType: "application/json",
+      body: result.json === undefined ? "" : JSON.stringify(result.json),
+    });
+  });
+  return bearers;
+}
+
+test.beforeEach(async ({ context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+});
+
+test("a refused token is shown and a saved token is sent", async ({ page }) => {
+  let authorized = false;
+  const bearers = await api(page, (path) => {
+    if (!authorized) {
+      return { status: 401 };
+    }
+    if (path === "/api/admin/overview") {
+      return {
+        status: 200,
+        json: { backends: { board: "memory" }, runsByState: { STOPPED: 1 }, meters: ["app.ai.run"] },
+      };
+    }
+    if (path === "/api/admin/runs") {
+      return { status: 200, json: [] };
+    }
+    return { status: 404 };
+  });
+  await page.goto("/");
+  await expect(page.getByText("401 Unauthorized")).toBeVisible();
+  authorized = true;
+  await page.getByLabel("Admin token").fill("factory-token");
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await expect(page.getByText("STOPPED", { exact: true })).toBeVisible();
+  await expect(page.locator("table.pairs")).toContainText("memory");
+  await expect(page.locator(".meters")).toContainText("app.ai.run");
+  expect(bearers.some((value) => value === "Bearer factory-token")).toBe(true);
+});
+
+test("runs, a stopped pass, and its local improvement are on the page", async ({ page }) => {
+  await api(page, (path, method) => {
+    if (path === "/api/admin/runs" && method === "GET") {
+      return { status: 200, json: [run] };
+    }
+    if (path === `/api/admin/runs/${pass}`) {
+      return { status: 200, json: { run, turns: evidence, judgments: [judgment] } };
+    }
+    if (path === "/api/admin/works/billing") {
+      return { status: 200, json: { work: "billing", memory, runs: [run] } };
+    }
+    if (path === "/api/admin/works/billing/human-requests") {
+      return { status: 200, json: [] };
+    }
+    if (path === "/api/admin/contexts/ctx-billing") {
+      return {
+        status: 200,
+        json: { id: "ctx-billing", entries: memory.contexts[0].entries, longTerm: memory.longTerm, runs: [run] },
+      };
+    }
+    return { status: 404 };
+  });
+
+  await page.goto("/runs");
+  await expect(page.getByRole("heading", { name: "Runs" })).toBeVisible();
+  await page.getByRole("link", { name: `Run ${pass}` }).first().click();
+  await expect(page.getByRole("heading", { name: `Run ${pass}` })).toBeVisible();
+  await expect(page.getByText("FAILED · STOPPED")).toBeVisible();
+  await expect(page.locator(".warning").filter({ hasText: remoteNote }).first()).toBeVisible();
+  await expect(page.getByText("Local branch improve/billing/design-components", { exact: true })).toBeVisible();
+  await expect(page.locator("code", { hasText: "improve/billing/design-components" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Diff" })).toBeVisible();
+  await expect(page.getByText("only real ids").first()).toBeVisible();
+  await expect(page.locator("pre.hidden")).toContainText("internal scratch");
+
+  await page.getByRole("link", { name: "Work billing" }).first().click();
+  await expect(page.getByRole("heading", { name: "billing" })).toBeVisible();
+  await expect(page.getByText("retain for 90 days")).toBeVisible();
+  await expect(page.getByRole("link", { name: "ctx-billing" }).first()).toBeVisible();
+  await page.goto("/contexts/ctx-billing");
+  await expect(page.getByRole("heading", { name: "ctx-billing" })).toBeVisible();
+  await expect(page.locator("#pp1")).toContainText("retain for 90 days");
+});
+
+test("improvements warn when the remote cannot take a pull request and a suggestion can be deleted", async ({ page }) => {
+  let suggestions = [
+    {
+      passId: pass,
+      work: "billing",
+      state: "STOPPED",
+      contexts: ["ctx-billing"],
+      ...judgment,
+      evidence,
+    },
+  ];
+  await api(page, (path, method) => {
+    if (path === "/api/admin/improvements" && method === "GET") {
+      return { status: 200, json: suggestions };
+    }
+    if (path === `/api/admin/improvements/${pass}/design.components` && method === "DELETE") {
+      suggestions = [];
+      return { status: 204 };
+    }
+    return { status: 404 };
+  });
+
+  await page.goto("/improvements");
+  await expect(page.getByRole("heading", { name: "Improvements" })).toBeVisible();
+  await expect(page.locator(".warning").filter({ hasText: remoteNote }).first()).toBeVisible();
+  await expect(page.getByText("Harness prompt")).toBeVisible();
+  await page.getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain("design.components");
+  expect(copied).toContain("improve/billing/design-components");
+
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Delete suggestion" }).click();
+  await expect(page.getByText("No suggestions stored.")).toBeVisible();
+});
+
+test("events open the run they name", async ({ page }) => {
+  await api(page, (path) => {
+    if (path === "/api/admin/events") {
+      return {
+        status: 200,
+        json: [{ passId: pass, work: "billing", sequence: 3, detail: "run stopped" }],
+      };
+    }
+    if (path === "/api/admin/runs") {
+      return { status: 200, json: [run] };
+    }
+    if (path === `/api/admin/runs/${pass}`) {
+      return { status: 200, json: { run, turns: [], judgments: [] } };
+    }
+    return { status: 404 };
+  });
+  await page.goto("/events");
+  await expect(page.getByText("run stopped")).toBeVisible();
+  await page.getByRole("link", { name: pass }).click();
+  await expect(page.getByText("No suggestions on this pass.")).toBeVisible();
+});
+
+test("prometheus filters metrics and a missing store is called out", async ({ page }) => {
+  const series = [
+    {
+      name: "factory_runs",
+      labels: { status: "failed" },
+      points: [
+        { time: 1, value: 1 },
+        { time: 2, value: 2 },
+      ],
+    },
+    {
+      name: "jvm_memory_used",
+      labels: {},
+      points: [{ time: 1, value: 0.004 }],
+    },
+  ];
+  await api(page, (path) => {
+    if (path.startsWith("/api/admin/prometheus")) {
+      return {
+        status: 200,
+        json: {
+          available: path.includes("window=1h"),
+          message: path.includes("window=1h") ? "" : "Prometheus is not configured.",
+          window: path.includes("window=1h") ? "1h" : "15m",
+          alerts: path.includes("window=1h")
+            ? []
+            : [{ name: "FactoryDown", state: "firing", severity: "page", summary: "the app is down", activeAt: "t", value: "1", labels: {} }],
+          series,
+        },
+      };
+    }
+    return { status: 404 };
+  });
+  await page.goto("/prometheus");
+  await expect(page.getByText("Prometheus is not configured.")).toBeVisible();
+  await expect(page.getByText("FactoryDown")).toBeVisible();
+  await expect(page.getByRole("img", { name: "factory_runs" })).toBeVisible();
+  await page.getByLabel("Filter metrics").fill("factory");
+  await expect(page.getByRole("img", { name: "jvm_memory_used" })).toHaveCount(0);
+  await page.getByRole("button", { name: "1h" }).click();
+  await expect(page.getByRole("button", { name: "1h" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("No alerts are firing or pending.")).toBeVisible();
+});
+
+test("a chapter opens from the book and a missing one is an error", async ({ page }) => {
+  await page.goto("/chapters/admin/AdminController");
+  await expect(page.getByRole("heading", { name: "AdminController" })).toBeVisible();
+  await expect(page.getByText("The admin API for the factory").first()).toBeVisible();
+  await page.goto("/chapters/missing/no-such-chapter");
+  await expect(page.locator(".error")).toContainText("404");
+});
+
+test("an empty factory tells you there is nothing stored yet", async ({ page }) => {
+  const emptyMemory = {
+    tokensSpent: null,
+    sessionContexts: [],
+    board: [],
+    contexts: [],
+    longTerm: [],
+  };
+  await api(page, (path) => {
+    if (path === "/api/admin/overview") {
+      return { status: 200, json: { backends: { board: "" }, runsByState: {}, meters: [] } };
+    }
+    if (path === "/api/admin/runs") {
+      return { status: 200, json: [] };
+    }
+    if (path === "/api/admin/improvements") {
+      return { status: 200, json: [] };
+    }
+    if (path === "/api/admin/events") {
+      return { status: 200, json: [] };
+    }
+    if (path === "/api/admin/works/solo") {
+      return { status: 200, json: { work: "solo", memory: emptyMemory, runs: [] } };
+    }
+    if (path === "/api/admin/works/solo/human-requests") {
+      return { status: 200, json: [] };
+    }
+    return { status: 404 };
+  });
+  await page.goto("/");
+  await expect(page.getByText("none")).toBeVisible();
+  await expect(page.getByText("No ids connect these runs yet.")).toBeVisible();
+  await page.goto("/improvements");
+  await expect(page.getByText("No suggestions stored.")).toBeVisible();
+  await page.goto("/works/solo");
+  await expect(page.getByText("No passes are linked here.")).toBeVisible();
+  await expect(page.getByText("No board entries.")).toBeVisible();
+  await expect(page.getByText("none yet")).toBeVisible();
+  await expect(page.getByText("No rule has asked a person about this work.")).toBeVisible();
+});
+
+test("the work page lists its requests for a person and makes a new link for an open one", async ({ page }) => {
+  const opened = {
+    id: "req-1",
+    status: "open",
+    kind: "failure",
+    agent: "design.components",
+    step: "design.components#1",
+    rule: "tries",
+    position: 1,
+    reason: "schema-invalid",
+    tries: 3,
+    title: "Decide how design.components goes on",
+    outcomes: ["proceed", "needs-info", "reject"],
+    inboxes: ["team"],
+    openedAt: "2026-11-30T09:00:00Z",
+    expiresAt: "2026-12-03T09:00:00Z",
+    outcome: null,
+    decidedAt: null,
+    deliveries: [
+      { inbox: "team", type: "slack", event: "opened", outcome: "failed", attempts: 3, error: "http-429", at: "2026-11-30T09:01:00Z" },
+    ],
+  };
+  const answered = {
+    ...opened,
+    id: "req-0",
+    status: "answered",
+    kind: "review",
+    agent: "design.risks",
+    step: "design.risks#1",
+    rule: "always",
+    reason: "",
+    tries: 0,
+    title: "Review the design.risks output",
+    outcomes: ["approve", "needs-info", "reject"],
+    outcome: "approve",
+    decidedAt: "2026-11-30T08:30:00Z",
+    deliveries: [],
+  };
+  const link = "http://localhost:5174/r#9f1c2a6e-8a4b-4c57-9d2e-3b6f0d1e7a42";
+  const posted: string[] = [];
+  await api(page, (path, method, request) => {
+    if (path === "/api/admin/works/billing") {
+      return { status: 200, json: { work: "billing", memory, runs: [run] } };
+    }
+    if (path === "/api/admin/works/billing/human-requests" && method === "GET") {
+      return { status: 200, json: [answered, opened] };
+    }
+    if (path === "/api/admin/works/billing/human-requests/req-1/link" && method === "POST") {
+      posted.push(request.headers().authorization ?? "");
+      return { status: 200, json: { id: "req-1", status: "open", link } };
+    }
+    return { status: 404 };
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+
+  await page.goto("/works/billing");
+  await page.getByLabel("Admin token").fill("factory-token");
+  await expect(page.getByRole("heading", { name: "Requests for a person" })).toBeVisible();
+  const open = page.getByRole("article", { name: "Request req-1" });
+  await expect(open.getByRole("heading")).toContainText("Decide how design.components goes on · open");
+  await expect(open).toContainText("tries, ask[1]");
+  await expect(open).toContainText("schema-invalid, after 3 tries");
+  await expect(open).toContainText("proceed, needs-info, reject");
+  await expect(open.getByRole("row", { name: /team \(slack\)/ })).toContainText("http-429");
+  const done = page.getByRole("article", { name: "Request req-0" });
+  await expect(done).toContainText("approve at 2026-11-30T08:30:00Z");
+  await expect(done).toContainText("No notice has been recorded yet for team.");
+  await expect(done.getByRole("button", { name: "New link" })).toHaveCount(0);
+
+  await open.getByRole("button", { name: "New link" }).click();
+  await expect(open.getByLabel("New link")).toHaveValue(link);
+  expect(posted).toEqual(["Bearer factory-token"]);
+});

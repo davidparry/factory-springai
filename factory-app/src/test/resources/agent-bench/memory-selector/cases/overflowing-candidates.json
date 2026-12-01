@@ -1,0 +1,25 @@
+{
+  "id": "overflowing-candidates",
+  "label": "overflow",
+  "input": {
+    "agent": { "value": "readiness" },
+    "task": "REQ-2: Orders ship quickly.\nAC-1: Orders placed before 5pm ship the next day.",
+    "candidates": [
+      { "id": "e3", "section": "prior-qa", "text": "Q: Is the next day a business day? A: Yes, the next business day, and 5pm is Europe/Berlin time.", "priority": "PREFERRED", "position": 3, "tokens": 30 },
+      { "id": "e5", "section": "prior-qa", "text": "Q: Do weekend orders count? A: Orders placed on Saturday or Sunday ship on Monday.", "priority": "PREFERRED", "position": 5, "tokens": 26 },
+      { "id": "e8", "section": "decisions", "text": "The returns form asks for the order number and a reason.", "priority": "OPTIONAL", "position": 8, "tokens": 18 },
+      { "id": "e9", "section": "decisions", "text": "Gift wrapping costs €3 per item.", "priority": "OPTIONAL", "position": 9, "tokens": 12 },
+      { "id": "e11", "section": "decisions", "text": "The newsletter goes out on the first Monday of the month.", "priority": "OPTIONAL", "position": 11, "tokens": 18 }
+    ],
+    "room": 40
+  },
+  "expect": {
+    "output": {
+      "/ids": { "contains": ["e3"], "excludes": ["e8", "e9", "e11"] }
+    },
+    "checks": ["within-room"]
+  },
+  "script": [
+    { "reply": { "ids": ["e3"], "confidence": 0.85, "reason": "e3 answers what next day means; the rest does not fit or does not matter." } }
+  ]
+}

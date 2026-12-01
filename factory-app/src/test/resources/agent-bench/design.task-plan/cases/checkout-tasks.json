@@ -1,0 +1,32 @@
+{
+  "id": "checkout-tasks",
+  "label": "complete",
+  "input": {
+    "requirements": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nAC-2: Orders of €50 or more ship free; smaller orders pay a €4.90 shipping fee.\nAC-3: The shopper gets a confirmation email with the order number within 5 minutes of payment.",
+    "draft": {
+      "components": [
+        { "id": "card-payment", "name": "Card payment", "responsibility": "Charge the card for the cart total in EUR.", "requirementIds": ["AC-1"] },
+        { "id": "shipping-fee", "name": "Shipping fee", "responsibility": "Ship orders of €50 or more free and charge €4.90 below that.", "requirementIds": ["AC-2"] },
+        { "id": "order-confirmation", "name": "Order confirmation email", "responsibility": "Email the order number within 5 minutes of payment.", "requirementIds": ["AC-3"] }
+      ],
+      "rationale": "One component for each criterion."
+    }
+  },
+  "expect": {
+    "output": {
+      "/tasks": { "minSize": 2 }
+    },
+    "checks": ["cites-only-known-ids", "unique-ids"]
+  },
+  "script": [
+    {
+      "reply": {
+        "tasks": [
+          { "id": "T-1", "requirementId": "AC-1", "summary": "Charge the card for the cart total in EUR at checkout." },
+          { "id": "T-2", "requirementId": "AC-2", "summary": "Apply free shipping from €50 and the €4.90 fee below it." },
+          { "id": "T-3", "requirementId": "AC-3", "summary": "Send the confirmation email with the order number within 5 minutes." }
+        ]
+      }
+    }
+  ]
+}

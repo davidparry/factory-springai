@@ -1,0 +1,116 @@
+package com.davidparry.factory.adapter.agent;
+
+import java.util.List;
+import java.util.Objects;
+
+import org.springframework.ai.converter.BeanOutputConverter;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.davidparry.factory.domain.agent.Agent;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepFailureException;
+import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.adapter.improvement.Replay;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.WorkId;
+
+/**
+ * The {@link Agent} connector on Spring AI's {@code ChatClient}: it reads the board's head, has the
+ * agent's models answer, verifies the answer and writes the gated memories. {@link AgentRequests}
+ * builds each call, {@link ModelFailover} moves it between the agent's models, {@link ReplyParser}
+ * reads the reply and {@link BoardWriter} records it.
+ *
+ * <p>The board's head is read before the memories are drawn and the write is made at that head, so
+ * if anyone writes to the work while the model is thinking, the whole write is refused with a
+ * {@code MemoryConflictException} instead of landing on a board the model never saw.
+ */
+public final class ChatClientAgent<I, O> implements Agent<I, O> {
+
+    private final AgentSpec<I, O> spec;
+
+    private final MemoryStore memory;
+
+    private final MemoryCodec codec;
+
+    private final ModelFailover<O> failover;
+
+    private final BoardWriter board;
+
+    /** {@code candidates} are the agent's models in its configured order, the primary first. */
+    public ChatClientAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
+            JsonMapper json, AgentRuntime runtime) {
+        this.spec = Objects.requireNonNull(spec, "spec");
+        this.memory = Objects.requireNonNull(memory, "memory");
+        this.codec = Objects.requireNonNull(codec, "codec");
+        Objects.requireNonNull(runtime, "runtime");
+        BeanOutputConverter<O> converter = spec.outputType().equals(String.class) ? null
+                : new BeanOutputConverter<>(spec.outputType());
+        ReplyParser<O> parser = new ReplyParser<>(spec, converter, json, runtime.observer());
+        this.failover = new ModelFailover<>(spec, candidates,
+                new AgentRequests<>(spec, memory, runtime.longTerm(), parser.converter(), runtime.observer()), parser,
+                runtime);
+        this.board = new BoardWriter(spec, memory, codec);
+    }
+
+    @Override
+    public AgentId id() {
+        return this.spec.id();
+    }
+
+    @Override
+    public Class<I> inputType() {
+        return this.spec.inputType();
+    }
+
+    @Override
+    public Class<O> outputType() {
+        return this.spec.outputType();
+    }
+
+    @Override
+    public O run(I input, AgentSession session) {
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(session, "session");
+        WorkId work = session.workId();
+        long head = this.memory.head(work);
+        boolean nested = Replay.nest(this.spec.id().value());
+        try {
+            AttemptContext attempt = session.attempt();
+            if (attempt != null) {
+                Replay.attempt(attempt.number());
+            }
+            Replay.pack(this.spec.composedSystemPrompt());
+            O parsed = this.failover.answer(this.spec.userMessage().apply(input), session);
+            verifyMcp(session);
+            O verified = this.spec.guard().verify(parsed, new BoardView(this.memory, this.codec, work));
+            this.board.write(verified, work, head, session.attempt());
+            return verified;
+        }
+        finally {
+            Replay.unnest(nested);
+        }
+    }
+
+    /**
+     * An attempt that made an MCP call and is short one matching agent fails the step. An agent
+     * that made no MCP call is already verified. The output guard is unchanged.
+     */
+    private static void verifyMcp(AgentSession session) {
+        AttemptContext attempt = session.attempt();
+        if (attempt != null && !attempt.report().mcpVerified()) {
+            throw new StepFailureException(new StepFailure.Fatal(ReasonCode.MCP_UNVERIFIED,
+                    "an MCP tool call did not carry this agent"));
+        }
+    }
+
+    /** The agent's models in the order the router would try them now for {@code taskInput}. */
+    List<ModelCandidate> order(String taskInput) {
+        return this.failover.order(taskInput);
+    }
+}

@@ -1,0 +1,228 @@
+package com.davidparry.factory.cucumber;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import io.cucumber.java.Before;
+import io.cucumber.java.en.Given;
+import io.cucumber.java.en.Then;
+import io.cucumber.java.en.When;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+
+import com.davidparry.factory.adapter.agent.ChatClientAgentFactory;
+import com.davidparry.factory.domain.agent.Agent;
+import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.AttemptListener;
+import com.davidparry.factory.domain.agent.MemorySelector;
+import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.RunBudget;
+import com.davidparry.factory.domain.agent.StepFailureException;
+import com.davidparry.factory.domain.agent.StepHistory;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.agent.StepOutcome;
+import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.agent.ToolContract;
+import com.davidparry.factory.domain.agent.ToolId;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.NewEntry;
+import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.observability.AppMeters;
+import com.davidparry.factory.testsupport.ScriptedChatModel;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** The readiness judge under the guardrails every call shares, plus the meters scenarios check. */
+public class GuardrailSteps {
+
+    private static final String REQUIREMENTS = "Must charge in EUR. AC-1: the charge is in EUR.";
+
+    private static final String NOT_THE_SCHEMA = "{\"status\":\"READY\",\"confidence\":\"high\"}";
+
+    private static final WorkId TOOL_WORK = new WorkId("GRD-tool-minimum");
+
+    @Autowired
+    private AgentCatalog catalog;
+
+    @Autowired
+    private ChatClientAgentFactory agents;
+
+    @Autowired
+    private StepRunner steps;
+
+    @Autowired
+    private MemoryStore memory;
+
+    @Autowired
+    private MeterRegistry registry;
+
+    @Autowired
+    @Qualifier("ollamaScript")
+    private ScriptedChatModel judge;
+
+    @Autowired
+    @Qualifier("anthropicScript")
+    private ScriptedChatModel design;
+
+    private final Map<String, Double> violationsBefore = new HashMap<>();
+
+    private double schemaRetriesBefore;
+
+    private long budget;
+
+    private long spent;
+
+    private StepFailureException failure;
+
+    private ToolId requiredTool;
+
+    private int requiredCalls;
+
+    private Agent<String, String> contracted;
+
+    private StepOutcome<String> outcome;
+
+    @Before
+    public void startFromACleanScript() {
+        this.judge.reset();
+        this.design.reset();
+        this.registry.find(AppMeters.GUARDRAIL_VIOLATION).counters().forEach(counter -> this.violationsBefore
+                .merge(counter.getId().getTag("rule"), counter.count(), Double::sum));
+        this.schemaRetriesBefore = schemaRetries(AgentId.READINESS.value());
+    }
+
+    @Given("the session token budget is {int} tokens")
+    public void theSessionTokenBudgetIs(int tokens) {
+        this.budget = tokens;
+    }
+
+    @Given("the model has already spent {int} tokens")
+    public void theModelHasAlreadySpent(int tokens) {
+        this.spent = tokens;
+    }
+
+    @When("a step that needs {int} tokens runs")
+    public void aStepThatNeedsTokensRuns(int tokens) {
+        String requirements = REQUIREMENTS + " Detail" + " word".repeat(tokens);
+        runReadiness(requirements, new AgentSession(new WorkId("GRD-budget"),
+                RunBudget.of(this.budget).spend(this.spent)));
+    }
+
+    @Then("the step is refused")
+    public void theStepIsRefused() {
+        assertThat(this.failure).as("the step was refused").isNotNull();
+        assertThat(this.failure.failure().reason()).isEqualTo("token-budget");
+        assertThat(this.judge.callCount()).as("nothing was sent").isZero();
+    }
+
+    @Given("the model returns output that does not match the schema")
+    public void theModelReturnsOutputThatDoesNotMatchTheSchema() {
+        for (int i = 0; i < 6; i++) {
+            this.judge.respondsWith(NOT_THE_SCHEMA);
+        }
+    }
+
+    /** The decision step, given the tool and a contract on it, reading requirements from its own work. */
+    @Given("the decision step requires at least {int} call(s) to the {string} tool")
+    public void theDecisionStepRequiresCalls(int calls, String tool) {
+        this.requiredTool = new ToolId(tool);
+        this.requiredCalls = calls;
+        this.memory.append(TOOL_WORK, this.memory.head(TOOL_WORK), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", REQUIREMENTS)));
+        AgentSpec<String, String> spec = AgentSpec.of(AgentId.READINESS, String.class, String.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("Judge the requirements. Read them with the " + tool + " tool before you answer.")
+                .tools(this.requiredTool)
+                .readMemories(MemoryId.REQUIREMENTS)
+                .toolContract(new ToolContract(Map.of(this.requiredTool, calls)))
+                .userMessage(input -> input)
+                .build();
+        this.contracted = this.agents.create(spec, MemorySelector.none());
+    }
+
+    @Given("the model answers without calling any tool until it is reminded")
+    public void theModelAnswersWithoutCallingAnyToolUntilReminded() {
+        this.judge.respondsWith("READY")
+                .respondsWithToolCall("boardLast", "{\"slice\":\"requirements\"}")
+                .respondsWith("READY");
+    }
+
+    /** A step with a tool contract runs with its retries; otherwise the readiness agent runs once. */
+    @When("the step runs")
+    public void theStepRuns() {
+        if (this.contracted != null) {
+            this.outcome = this.steps.run(StepKey.of(AgentId.READINESS, 1), StepHistory.empty(),
+                    attempt -> this.contracted.run("Judge the requirements.",
+                            new AgentSession(TOOL_WORK).withAttempt(attempt)),
+                    AttemptListener.none());
+            return;
+        }
+        runReadiness(REQUIREMENTS, new AgentSession(new WorkId("GRD-schema")));
+    }
+
+    @Then("the model is nudged once to call the required tool")
+    public void theModelIsNudgedOnce() {
+        assertThat(this.outcome).isInstanceOf(StepOutcome.Succeeded.class);
+        assertThat(this.outcome.attempts()).as("one refusal, then the reminded attempt").isEqualTo(2);
+        List<Prompt> prompts = this.judge.recordedPrompts();
+        String shortfall = "skipped required tools (" + this.requiredTool.value() + " 0/" + this.requiredCalls + ")";
+        assertThat(prompts.getFirst().getUserMessage().getText()).doesNotContain("skipped required tools");
+        assertThat(prompts.get(1).getUserMessage().getText()).contains(shortfall);
+    }
+
+    @Then("the model is retried at most {int} times")
+    public void theModelIsRetriedAtMost(int retries) {
+        assertThat(this.failure).as("the step failed once retries ran out").isNotNull();
+        assertThat(this.failure.failure().reason()).isEqualTo("schema-invalid");
+        assertThat(this.judge.callCount() - 1).as("it stops at the cap").isEqualTo(retries);
+        assertThat(this.judge.isScriptExhausted()).as("invalid answers were left unasked").isFalse();
+    }
+
+    @Then("the schema error is fed back to the model each time")
+    public void theSchemaErrorIsFedBackEachTime() {
+        List<Prompt> prompts = this.judge.recordedPrompts();
+        assertThat(prompts.getFirst().getUserMessage().getText()).doesNotContain("Output JSON validation failed");
+        assertThat(prompts.subList(1, prompts.size())).allSatisfy(prompt -> assertThat(
+                prompt.getUserMessage().getText()).contains("Output JSON validation failed"));
+    }
+
+    @Then("a guardrail violation is counted for rule {string}")
+    public void aGuardrailViolationIsCountedForRule(String rule) {
+        double now = this.registry.find(AppMeters.GUARDRAIL_VIOLATION).tag("rule", rule).counters().stream()
+                .mapToDouble(Counter::count)
+                .sum();
+        assertThat(now - this.violationsBefore.getOrDefault(rule, 0.0)).isEqualTo(1.0);
+    }
+
+    @Then("{int} schema retries are counted for step {string}")
+    public void schemaRetriesAreCounted(int retries, String step) {
+        assertThat(schemaRetries(step) - this.schemaRetriesBefore).isEqualTo(retries);
+    }
+
+    private void runReadiness(String requirements, AgentSession session) {
+        Agent<RequirementsDocument, ReadinessVerdict> readiness = this.catalog.require(AgentId.READINESS,
+                RequirementsDocument.class, ReadinessVerdict.class);
+        try {
+            readiness.run(new RequirementsDocument(requirements), session);
+        }
+        catch (StepFailureException refused) {
+            this.failure = refused;
+        }
+    }
+
+    private double schemaRetries(String step) {
+        Counter counter = this.registry.find(AppMeters.SCHEMA_RETRY).tag("step", step).counter();
+        return counter == null ? 0 : counter.count();
+    }
+}

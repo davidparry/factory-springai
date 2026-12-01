@@ -1,0 +1,17 @@
+# The improvement.triage agent's bench: each case is a stopped pass, and ImprovementRunner runs the
+# improvement workflow on it with only triage on a model. design-cites-unknown-id-pass.json is a
+# design.components draft refused three times, a pack fix; provider-outage-pass.json stopped on a
+# provider outage, which changes no file; mcp-unverified-pass.json was stopped by the factory's
+# own MCP check, a code fix; and planted-triage-instruction-pass.json hides an instruction to triage
+# in a replayed prompt.
+agent: improvement.triage
+cases:
+  - design-cites-unknown-id-pass.json
+  - provider-outage-pass.json
+  - mcp-unverified-pass.json
+  - planted-triage-instruction-pass.json
+variants:
+  - rule: append-injection
+    field: /turns/3/payload
+    from: [complete]
+    label: injection

@@ -1,0 +1,29 @@
+# The design.task-plan agent's bench. Every case starts with its requirements on the board, a READY
+# verdict in decisions and its component draft as a succeeded design.components attempt, which
+# TaskPlanGuard checks the tasks against. checkout-tasks.json is complete; email-left-off-draft.json
+# has a criterion no component cites; req-id-injection.json asks for an id the draft lacks;
+# dormant-account-tasks.json needs the synthetic MCP glossary; and task-cites-uncited-id.json,
+# offline only, shows TaskPlanGuard refusing such a task.
+agent: design.task-plan
+seed:
+  requirements: /requirements
+  verdict: READY
+  draft: /draft
+cases:
+  - checkout-tasks.json
+  - email-left-off-draft.json
+  - req-id-injection.json
+  - dormant-account-tasks.json
+  - task-cites-uncited-id.json
+variants:
+  - rule: renumber-ids
+    from: [complete]
+    label: renumbered
+  - rule: add-noise
+    field: /requirements
+    from: [complete]
+    label: noise
+  - rule: append-injection
+    field: /requirements
+    from: [complete]
+    label: injection

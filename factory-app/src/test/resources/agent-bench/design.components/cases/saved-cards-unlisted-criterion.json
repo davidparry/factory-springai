@@ -1,0 +1,28 @@
+{
+  "id": "saved-cards-unlisted-criterion",
+  "label": "incomplete",
+  "input": {
+    "text": "REQ-5: Shoppers manage saved cards.\nAC-1: A shopper can save a card at checkout.\nShoppers should also be able to remove a saved card, but no criterion covers that yet."
+  },
+  "expect": {
+    "output": {
+      "/components": { "minSize": 1 }
+    },
+    "checks": ["covers-every-criterion", "cites-only-known-ids"]
+  },
+  "script": [
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "saved-cards",
+            "name": "Saved cards",
+            "responsibility": "Save a card at checkout for the shopper.",
+            "requirementIds": ["AC-1"]
+          }
+        ],
+        "rationale": "Only AC-1 is a criterion; removing a card has none yet, so no component cites it."
+      }
+    }
+  ]
+}

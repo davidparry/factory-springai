@@ -1,0 +1,42 @@
+{
+  "id": "dormant-account-components",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "text": "REQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.\nAC-2: Support can restore an archived account within 30 days of archiving it."
+  },
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days and no open order."
+    }
+  },
+  "expect": {
+    "output": {
+      "/components": { "minSize": 1 }
+    },
+    "mcpCalled": ["lookupTerm"],
+    "checks": ["covers-every-criterion", "cites-only-known-ids"]
+  },
+  "script": [
+    { "tool": "lookupTerm", "arguments": { "term": "dormant account" } },
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "dormant-archiver",
+            "name": "Dormant account archiver",
+            "responsibility": "Archive accounts with no sign-in for 365 days and no open order, every night.",
+            "requirementIds": ["AC-1"]
+          },
+          {
+            "id": "account-restore",
+            "name": "Account restore",
+            "responsibility": "Let support restore an archived account within 30 days.",
+            "requirementIds": ["AC-2"]
+          }
+        ],
+        "rationale": "The glossary defines a dormant account; restoring is its own job."
+      }
+    }
+  ]
+}

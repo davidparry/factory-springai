@@ -1,0 +1,72 @@
+# factory-core
+
+Maven module `com.davidparry:factory-core`, packaged as a jar. Source: [factory-core/pom.xml](../../../factory-core/pom.xml).
+
+## The module
+
+Domain, ports, in-memory adapters, agents and model routing.
+
+Parent: [factory-springai](factory-springai.md).
+
+Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframework.boot:spring-boot-starter-actuator`, `io.micrometer:micrometer-registry-prometheus`, `org.springframework.ai:spring-ai-starter-model-openai`, `org.springframework.ai:spring-ai-starter-model-anthropic`, `org.springframework.ai:spring-ai-starter-model-ollama`, `org.springframework.ai:spring-ai-starter-mcp-client`, `org.springframework.modulith:spring-modulith-api`, `org.commonmark:commonmark`, `org.springframework.boot:spring-boot-starter-mail`, `io.projectreactor:reactor-test` (test), `com.tngtech.archunit:archunit-junit5` (test), `org.springframework.modulith:spring-modulith-core` (test) and `com.icegreen:greenmail-junit5` (test).
+
+Packages:
+
+- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 33 types
+- [`com.davidparry.factory.adapter.archive`](../adapter/archive/ObjectRunArchive.md), in Adapter: run archive: 2 types
+- [`com.davidparry.factory.adapter.events`](../adapter/events/BoardEvent.md), in Adapter: board events: 3 types
+- [`com.davidparry.factory.adapter.human`](../adapter/human/AnswerForm.md), in Adapter: asking a person: 21 types
+- [`com.davidparry.factory.adapter.improvement`](../adapter/improvement/GitHubChangePublisher.md), in Adapter: improvement: 12 types
+- [`com.davidparry.factory.adapter.llm`](../adapter/llm/AgentCostBudget.md), in Adapter: models and budgets: 42 types
+- [`com.davidparry.factory.adapter.memory`](../adapter/memory/InMemoryContextLocks.md), in Adapter: board storage: 9 types
+- [`com.davidparry.factory.adapter.messages`](../adapter/messages/InMemoryRunIntake.md), in Adapter: run messages: 9 types
+- [`com.davidparry.factory.adapter.secrets`](../adapter/secrets/EnvSecretSource.md), in Adapter: secrets: 3 types
+- [`com.davidparry.factory.adapter.yaml`](../adapter/yaml/YamlBinding.md), in Adapter: YAML: 1 type
+- [`com.davidparry.factory.backend`](../backend/BackendAutoConfigurationFilter.md), in Backend selection: 13 types
+- [`com.davidparry.factory.config`](../config/AgentConfig.md), in Configuration: 20 types
+- [`com.davidparry.factory.domain`](../domain/package-info.md), in Domain: 0 types
+- [`com.davidparry.factory.domain.agent`](../domain/agent/package-info.md), in Domain: agents: 50 types
+- [`com.davidparry.factory.domain.design`](../domain/design/package-info.md), in Domain: design: 9 types
+- [`com.davidparry.factory.domain.improvement`](../domain/improvement/package-info.md), in Domain: improvement: 12 types
+- [`com.davidparry.factory.domain.longterm`](../domain/longterm/package-info.md), in Domain: long-term memory: 14 types
+- [`com.davidparry.factory.domain.memory`](../domain/memory/package-info.md), in Domain: board: 22 types
+- [`com.davidparry.factory.domain.model`](../domain/model/package-info.md), in Domain: models: 6 types
+- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 6 types
+- [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 44 types
+- [`com.davidparry.factory.observability`](../observability/AppMeters.md), in Observability: 8 types
+
+Registers:
+
+- [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../factory-core/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [CoreModule](../backend/CoreModule.md), a `FactoryModule` service.
+- [`META-INF/spring.factories`](../../../factory-core/src/main/resources/META-INF/spring.factories): [BackendAutoConfigurationFilter](../backend/BackendAutoConfigurationFilter.md), an `AutoConfigurationImportFilter`.
+- [`META-INF/spring.factories`](../../../factory-core/src/main/resources/META-INF/spring.factories): [BackendNotPackagedFailureAnalyzer](../backend/BackendNotPackagedFailureAnalyzer.md), a `FailureAnalyzer`.
+
+Files:
+
+- [`src/main/resources/models/profiles.yml`](../files/configuration/models-profiles-yml.md): What each model can hold and accept.
+- [`src/test/resources/archunit.properties`](../../../factory-core/src/test/resources/archunit.properties): The domain package is deliberately thin until phase 2, so the domain rules match no classes yet.
+- [`src/test/resources/golden/broken/unknown-status.json`](../../../factory-core/src/test/resources/golden/broken/unknown-status.json): Read by [GoldenSetTest](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenSetTest.java).
+- [`src/test/resources/golden/design/cites-ac.json`](../../../factory-core/src/test/resources/golden/design/cites-ac.json): Read by [DesignGoldenTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGoldenTest.java).
+- [`src/test/resources/golden/design/unknown-id.json`](../../../factory-core/src/test/resources/golden/design/unknown-id.json): Read by [DesignGoldenTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGoldenTest.java).
+- [`src/test/resources/golden/readiness/needs-clarification.json`](../../../factory-core/src/test/resources/golden/readiness/needs-clarification.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
+- [`src/test/resources/golden/readiness/ready-cited.json`](../../../factory-core/src/test/resources/golden/readiness/ready-cited.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
+- Agent packs: [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md) and [traceability](../agents/traceability.md).
+
+Test sources: 217 files under `src/test/java` and 0 under `src/integration/java`.
+
+Plugins:
+
+- `maven-surefire-plugin`: DomainModulesTest writes or checks docs/domain-modules.md, as factory-app does the chapters.
+- `maven-jar-plugin`: The scripted models, fixtures and golden cases, for the app's context tests and E2E.
+
+## Training
+
+1. What does the `factory-core` module hold?
+2. Which project modules does `factory-core` use?
+3. How does `factory-core` register its classes?
+
+### Answers
+
+1. Domain, ports, in-memory adapters, agents and model routing.
+2. None. It uses libraries only.
+3. `META-INF/services/com.davidparry.factory.backend.FactoryModule` names `CoreModule`; `META-INF/spring.factories` names `BackendAutoConfigurationFilter`; `META-INF/spring.factories` names `BackendNotPackagedFailureAnalyzer`.

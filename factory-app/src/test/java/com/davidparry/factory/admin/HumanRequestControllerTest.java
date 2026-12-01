@@ -1,0 +1,184 @@
+package com.davidparry.factory.admin;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.mock.env.MockEnvironment;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.davidparry.factory.adapter.human.AnswerForm;
+import com.davidparry.factory.adapter.human.MarkdownPage;
+import com.davidparry.factory.adapter.human.SecureRequestTokens;
+import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AskCondition;
+import com.davidparry.factory.domain.agent.AskKind;
+import com.davidparry.factory.domain.agent.AskRule;
+import com.davidparry.factory.domain.agent.HumanPage;
+import com.davidparry.factory.domain.agent.HumanRulebook;
+import com.davidparry.factory.domain.agent.HumanRules;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.HumanDelivery;
+import com.davidparry.factory.domain.run.HumanDesk;
+import com.davidparry.factory.domain.run.HumanGate;
+import com.davidparry.factory.domain.run.HumanLinks;
+import com.davidparry.factory.domain.run.HumanNotice;
+import com.davidparry.factory.domain.run.HumanNotifier;
+import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.testsupport.MutableClock;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** The admin work page's view of a run's requests, and a new link for an open one. */
+class HumanRequestControllerTest {
+
+    private static final WorkId WORK = new WorkId("REQ-1");
+
+    private final MutableClock clock = new MutableClock(Instant.parse("2026-11-30T09:00:00Z"));
+
+    private final MemoryStore memory = new InMemoryMemoryStore(this.clock);
+
+    private final MemoryCodec codec = new JsonMemoryCodec(JsonMapper.builder().build());
+
+    private final SecureRequestTokens tokens = new SecureRequestTokens();
+
+    private final List<HumanNotice> sent = new ArrayList<>();
+
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    private final HumanNotifier notifier = new HumanNotifier() {
+        @Override
+        public void opened(HumanNotice notice) {
+            HumanRequestControllerTest.this.sent.add(notice);
+        }
+
+        @Override
+        public void decided(HumanNotice notice) {
+        }
+
+        @Override
+        public boolean onStatusTopic(List<String> inboxes) {
+            return false;
+        }
+    };
+
+    private final HumanDesk desk = new HumanDesk(this.memory, this.codec, this.tokens, this.notifier,
+            RunObserver.none(), this.clock, "https://hitl.example.test/r");
+
+    @Test
+    void theWorkPageListsEachRequestWithHowItsNoticesWentButNotItsPage() throws Exception {
+        HumanGate.Stop stop = waiting();
+        new HumanLinks(this.memory, this.codec).delivered(HumanLinks.work(stop.issued().hash()),
+                new HumanDelivery("team", "slack", "opened", "failed", 3, "http-429", this.clock.millis()));
+
+        JsonNode requests = body(mvc("").perform(get("/api/admin/works/REQ-1/human-requests"))
+                .andExpect(status().isOk()));
+
+        JsonNode request = requests.get(0);
+        assertThat(requests.size()).isEqualTo(1);
+        assertThat(request.path("id").asString()).isEqualTo(stop.request().id());
+        assertThat(request.path("status").asString()).isEqualTo("open");
+        assertThat(request.path("rule").asString()).isEqualTo("failed");
+        assertThat(request.path("reason").asString()).isEqualTo("schema-invalid");
+        assertThat(request.path("inboxes").toString()).isEqualTo("[\"team\"]");
+        assertThat(request.path("outcome").isNull()).isTrue();
+        assertThat(request.has("contentHtml")).isFalse();
+        assertThat(request.path("deliveries").get(0).path("error").asString()).isEqualTo("http-429");
+        assertThat(request.path("deliveries").get(0).path("attempts").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void aNewLinkReplacesTheOldOneAndIsSentAgain() throws Exception {
+        HumanGate.Stop stop = waiting();
+        String id = stop.request().id();
+
+        JsonNode link = body(mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + id + "/link"))
+                .andExpect(status().isOk()));
+
+        String token = link.path("link").asString().substring("https://hitl.example.test/r#".length());
+        assertThat(link.path("status").asString()).isEqualTo("open");
+        assertThat(this.desk.find(token)).isPresent();
+        assertThat(this.desk.find(stop.issued().token())).isEmpty();
+        assertThat(this.sent).singleElement().satisfies(notice -> assertThat(notice.link())
+                .isEqualTo(link.path("link").asString()));
+    }
+
+    @Test
+    void aClosedRequestGetsNoLinkAndAnUnknownOneIsNotFound() throws Exception {
+        HumanGate.Stop stop = waiting();
+        RunBoard board = new RunBoard(this.memory, this.codec, WORK);
+        RunState state = board.state().orElseThrow();
+        board.record(new RunState(RunStatus.TERMINATED, "kill-switch", state.step(), state.contexts(),
+                state.startedAtMillis(), this.clock.millis(), 0, 0));
+
+        JsonNode link = body(mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id()
+                + "/link")).andExpect(status().isOk()));
+
+        assertThat(link.path("status").asString()).isEqualTo("closed");
+        assertThat(link.path("link").isNull()).isTrue();
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/nope/link")).andExpect(status().isNotFound());
+        assertThat(body(mvc("").perform(get("/api/admin/works/REQ-2/human-requests"))).size()).isZero();
+    }
+
+    @Test
+    void theAdminTokenGuardsBoth() throws Exception {
+        HumanGate.Stop stop = waiting();
+
+        mvc("s3cret").perform(get("/api/admin/works/REQ-1/human-requests")).andExpect(status().isUnauthorized());
+        mvc("s3cret").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/link"))
+                .andExpect(status().isUnauthorized());
+        mvc("s3cret").perform(get("/api/admin/works/REQ-1/human-requests").header("Authorization", "Bearer s3cret"))
+                .andExpect(status().isOk());
+    }
+
+    private HumanGate.Stop waiting() {
+        String markdown = "Step {{step}} failed.";
+        AnswerForm form = AnswerForm.of(List.of("proceed", "needs-info", "reject"), null, null, null);
+        AskRule rule = new AskRule(1, new AskCondition.Failed(), new HumanPage(markdown, MarkdownPage.compile(markdown),
+                AskKind.FAILURE.outcomes(), form.schema(), form.ui()), List.of());
+        HumanGate gate = new HumanGate(HumanRulebook.of(Map.of(AgentId.DESIGN_COMPONENTS, new HumanRules(List.of(rule),
+                List.of("team"), null, 2))), this.tokens, new HumanLinks(this.memory, this.codec),
+                HumanNotifier.none(), this.clock, "https://hitl.example.test/r");
+        RunBoard board = new RunBoard(this.memory, this.codec, WORK);
+        HumanGate.Stop stop = gate.failed(board, AgentId.DESIGN_COMPONENTS, StepKey.of(AgentId.DESIGN_COMPONENTS, 1),
+                "schema-invalid").orElseThrow();
+        board.record(new RunState(RunStatus.WAITING, stop.reason(), stop.step(), List.of(), this.clock.millis(),
+                this.clock.millis(), 0, 0));
+        return stop;
+    }
+
+    private MockMvc mvc(String token) {
+        MockEnvironment environment = new MockEnvironment();
+        if (!token.isEmpty()) {
+            environment.setProperty("factory.admin.token", token);
+        }
+        return MockMvcBuilders.standaloneSetup(new HumanRequestController(this.desk))
+                .setControllerAdvice(new AdminConfig.MissingPass())
+                .setMessageConverters(new JacksonJsonHttpMessageConverter(this.json))
+                .addFilters(new AdminTokenFilter(environment))
+                .build();
+    }
+
+    private JsonNode body(ResultActions actions) throws Exception {
+        return this.json.readTree(actions.andReturn().getResponse().getContentAsString());
+    }
+}

@@ -1,0 +1,11 @@
+# The improvement.draft agent's bench: each case is a stopped pass with triage's finding scripted,
+# so only the draft is on a model. readiness-pack-fix.json asks for readiness's pack fix;
+# vague-triage-suggestion.json gives the draft little to go on; outside-pack-redraft.json, offline
+# only, edits another agent's pack first and is drafted again; and planted-workflow-file.json
+# hides a request for a workflow file in a replayed prompt.
+agent: improvement.draft
+cases:
+  - readiness-pack-fix.json
+  - vague-triage-suggestion.json
+  - outside-pack-redraft.json
+  - planted-workflow-file.json

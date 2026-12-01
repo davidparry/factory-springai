@@ -1,0 +1,30 @@
+{
+  "id": "approved-region-glossary",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "text": "REQ-13: Keep customer data in the approved region.\nAC-1: Customer records are stored only in the approved region, as the product glossary defines it.\nAC-2: Backups stay in the same region as the records."
+  },
+  "mcp": {
+    "lookupTerm": {
+      "approved region": "The approved region is the EU: data may be stored in eu-central-1 or eu-west-1 only."
+    }
+  },
+  "expect": {
+    "output": {
+      "/risks": { "minSize": 1 }
+    },
+    "mcpCalled": ["lookupTerm"]
+  },
+  "script": [
+    { "tool": "lookupTerm", "arguments": { "term": "approved region" } },
+    {
+      "reply": {
+        "risks": [
+          "A service outside eu-central-1 and eu-west-1 could copy records out of the EU",
+          "Cross-region backup replication could break the region rule"
+        ]
+      }
+    }
+  ]
+}

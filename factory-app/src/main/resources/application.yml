@@ -1,0 +1,409 @@
+# The factory's defaults, which every profile starts from: Spring AI's providers and their
+# retries, the backend each component uses, the models each agent category runs on with their
+# budgets and routing, the input screen, context budgets, memory, run limits, and what actuator
+# exposes. A profile's file beside this one, application-<profile>.yml, overrides keys for one
+# configuration, and spring.profiles.default makes local the profile when none is set.
+
+spring:
+  application:
+    name: factory-springai
+  profiles:
+    default: local
+  http:
+    clients:
+      # Ollama's RestClient is built from these and has no timeouts of its own.
+      connect-timeout: 2s
+      read-timeout: 120s
+  ai:
+    # spring.ai.model.chat is deliberately unset. Pinning it to one provider switches the other
+    # provider auto-configurations off, and the design and decision steps are meant to run on
+    # different models. The model each agent uses comes from factory.models below via its
+    # ModelRole, applied as default ChatOptions per agent, not from spring.ai.<provider>.chat.options.
+    # Never set temperature, top-p or top-k there: they would reach models that reject them, so
+    # startup refuses them for such models.
+    retry:
+      # Only Ollama goes through Spring AI's RetryTemplate. Since 2.0, max-attempts is the number of
+      # retries after the first call, so 1 means two calls: one retry, like openai and anthropic
+      # max-retries. Both calls at the full read-timeout, plus the backoff, must fit inside
+      # factory.runs.step-deadline, which is checked only between step attempts (RetryBudgetTest).
+      max-attempts: 1
+      backoff:
+        initial-interval: 1s
+        multiplier: 2
+        max-interval: 8s
+    openai:
+      api-key: ${OPENAI_API_KEY:not-set}
+      # The OpenAI SDK appends chat/completions to this as it is, so it ends in the API version.
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
+      timeout: 120s
+      # The official SDK retries 408, 409, 429 and 5xx itself. Once is enough: a model that is still
+      # failing hands the call to the next model in its category (factory.models.<category>.fallbacks),
+      # and the step's own retries sit above that. More SDK retries only delay the fallback.
+      max-retries: 1
+    anthropic:
+      api-key: ${ANTHROPIC_API_KEY:not-set}
+      timeout: 120s
+      # Once, for the same reason as openai.max-retries.
+      max-retries: 1
+    ollama:
+      base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+      chat:
+        # Thinking models (qwen3, qwen3.6) think by default, and the thinking counts against the
+        # judge's max-tokens: left on, the judge spent all 1024 tokens reasoning and answered nothing.
+        # Off, it passed the golden set eight times faster (ReviewOllamaIT, 2026-10-29).
+        think: false
+        # How long a model stays loaded after its last call; Ollama's own default is 5m. A loaded
+        # model reuses the start of a prompt it has already read, so the next call of a step skips
+        # re-reading its system prompt and tools. The cost is the model's memory, held for 30
+        # minutes after the last call.
+        keep-alive: 30m
+      init:
+        # Never pull on startup: the application must boot whether or not Ollama is running.
+        pull-model-strategy: never
+    tools:
+      limits:
+        # Native per-turn caps (defaults are 40 per tool, 150 total, which are far too loose here).
+        # Per-step minimums are not native. A pack sets them under tool-minimums, and
+        # ToolContractAdvisor fails the attempt when a listed tool ran fewer times than that.
+        max-calls-per-tool-default: 5
+        max-total-tool-calls: 20
+        # Let the model see the error and recover instead of blowing up the step.
+        on-limit-exceeded: return_error_response
+
+factory:
+  # The backend each component uses. Its own key wins, then the shared one, then the default:
+  # factory.memory.backend moves every memory part, factory.memory.locks.backend only the locks.
+  # Messages, archive and secrets read factory.<component>.backend, then factory.cloud. A backend
+  # no packaged module provides fails startup and names the module to build in, and
+  # /actuator/info lists the packaged modules and each component's backend. A module's Spring Boot
+  # auto-configuration, such as the DataSource and Flyway for jdbc, runs only while a component
+  # uses that module, so the local profile boots without Postgres the same way it boots without
+  # Ollama.
+  cloud: local
+  spend:
+    backend: memory
+  messages:
+    queue: factory-runs
+    topic: factory-run-status
+  archive:
+    bucket: factory-runs
+  secrets:
+    name: factory-model-key
+  # The replay of every finished pass. memory keeps it in this process; jdbc keeps it in Postgres.
+  # The worker judges pending passes on its own thread. An accepted pack, code, or configuration
+  # edit is committed to a local improve/ branch without checking it out, and the diff is stored
+  # for the admin console. A pull request is opened only when git.enabled is true and the token
+  # secret resolves. When either is missing, the run records that no pull request can be completed
+  # on the remote. Nothing is merged. An empty workspace uses the process directory.
+  improvement:
+    retention-days: 90
+    enabled: true
+    git:
+      enabled: false
+      repository: davidparry/factory-springai
+      base: main
+      token-secret: factory-github-token
+      workspace: ""
+  # Required when the local profile is not active. Empty on local, which leaves the admin API open.
+  admin:
+    token: ""
+  # The person accountable for this deployment, and the kill switch. A start that names no owner
+  # uses owner. An empty owner means a start must name its own. kill-switch stops the next step of
+  # every pass in this process; POST /api/admin/governance/kill-switch flips it until restart.
+  governance:
+    owner: ""
+    kill-switch: false
+  aws:
+    # Empty: the region's own endpoints. Set only for an emulator such as Floci.
+    endpoint: ""
+    region: us-east-1
+    # Empty: the SDK's default credential chain (environment, profile, web identity, container or
+    # instance role). Set both, or neither.
+    access-key: ""
+    secret-key: ""
+  gcp:
+    # Empty: Google's own APIs with Application Default Credentials. Set only for an emulator.
+    endpoint: ""
+    # Required once a component uses gcp or firestore.
+    project: ""
+  models:
+    # Guardrail: an agent may only run on a model named here, fallbacks included. Empty means no
+    # restriction. Name snapshots and build tags, never an alias the provider can move: see
+    # models/profiles.yml, which pins the build behind each Ollama tag.
+    allowed:
+      - claude-sonnet-5-5
+      - gpt-6.1-sol
+      - qwen3:8b-q4_K_M
+      - qwen3.6:35b-a3b-coding-mtp-q4_K_M
+      - "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3"
+    # Each category is the default for its agents. An agent's pack can ask for more in its llm
+    # block, and factory.models.agents overrides single agents per environment. Keys merge in that
+    # order, key by key: sampling keys (temperature, top-p, top-k, seed) follow the agent onto
+    # another model, while model keys (max-tokens, effort, num-ctx, think, prompt-cache,
+    # prompt-cache-ttl) stay with the model that set them.
+    #
+    # The stronger model: components, risks and the task plan.
+    design:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      # Sonnet 5.5 answers 400 to temperature; effort steers how much it thinks instead.
+      effort: medium
+      # Its thinking counts against max-tokens, so 4096 could leave nothing for the answer.
+      max-tokens: 16000
+      # design.components calls tools, so one step can send Claude the same tools, system prompt
+      # and a growing conversation many times in a row. conversation caches all of it, so each
+      # call reads what the call before it sent at a twentieth of the input price; system caches
+      # only the tools and the system prompt, and off, the default, caches nothing. Each write to
+      # the cache costs 1.25 times the input price, or twice with prompt-cache-ttl: 1h instead of
+      # 5m, so a call that nothing reads back costs more than with the cache off. The cache_read
+      # share of app.ai.model.tokens is the hit rate: if it stays near zero, turn this off. OpenAI
+      # and Ollama cache by themselves and take neither key.
+      prompt-cache: conversation
+      # Tried when the agent's own model is down, rate-limited, refusing the key, missing,
+      # disabled by the limits check or out of its token or dollar budget; an agent on its own
+      # model tries this category's model first. A bad answer is retried on the same model, never
+      # sent on. A fallback runs with the agent's sampling keys, so it may set only model keys.
+      fallbacks:
+        - provider: ollama
+          model: "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
+          # Its profile pins a 32768-token window, so Claude's 16000 would leave too little prompt.
+          max-tokens: 4096
+      # How the agent's model and these fallbacks are ordered before each call. ordered tries
+      # them as written. cheapest tries first the one whose call would cost least at the prices in
+      # models/profiles.yml, so the free local model goes before Claude. best-fit tries first the
+      # one with the smallest window that holds the fixed prompt, the task and the reserved reply,
+      # so a small request stays local and a big one moves up to Claude. A model the request does
+      # not fit, and for cheapest one without prices, goes last; a cooling model always does.
+      strategy: ordered
+    # The judge. Small, local, and deterministic: ModelRole pins its temperature to 0 in code. It
+    # runs inside this JVM, on the CPU, so java needs --add-modules=jdk.incubator.vector and
+    # --enable-native-access=ALL-UNNAMED, and its first call downloads 5 GB of weights into
+    # ~/.modeljars/cache. The ollama-judge profile puts it on Ollama, where Cloud Foundry and the
+    # tests keep it. Its window comes from models/profiles.yml; num-ctx here would override it.
+    #
+    # ReviewModelJarsIT, 2026-11-26, on the CPU of an Apple M4 Max:
+    #   Qwen3 8B Q4_K_M, thinking: passed all three golden cases, 32 to 47 s and one call a review,
+    #   with the JVM at 6.1 GiB resident.
+    #   Qwen3 8B Q4_K_M, not thinking: called the contradictory and the incomplete story READY.
+    #   Qwen3 1.7B Q8_0: called the contradictory story READY, thinking or not.
+    #   Qwen3.5 4B Q4_K_M: Integrallis models 0.5.23, the engine ModelJars runs, decodes its token for a
+    #   bare double quote as nothing (github.com/integrallis/models/issues/493), so its JSON loses
+    #   closing quotes and rarely parses. Thinking, it also ran past 4096 tokens.
+    # On Ollama, qwen3:4b-instruct-2507-q4_K_M failed two of the three golden cases
+    # (ReviewOllamaIT, 2026-10-29), so the ollama-judge profile keeps the thinking build.
+    decision:
+      provider: modeljars
+      model: "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3"
+      think: true
+      # The thinking counts against max-tokens. The golden cases needed at most 597 tokens, which
+      # took 46 s, so 2048 at that pace still ends inside factory.runs.step-deadline.
+      max-tokens: 2048
+      # Only judges that passed the golden set (ReviewModelJarsIT, ReviewOllamaIT) belong here: a
+      # judge that answers differently is worse than one that waits for its retry.
+      fallbacks: []
+    # Overrides for single agents in this environment, over their pack's llm block. Agent ids with
+    # a dot need the brackets. Unknown agent ids fail startup.
+    # agents:
+    #   "[design.task-plan]":
+    #     effort: high
+    #     max-tokens: 32000
+    #   "[design.risks]":
+    #     provider: ollama
+    #     model: "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
+    #     temperature: 0.3
+    #     max-tokens: 4096
+    # Tokens one model may spend in this process per rolling minute, day and month (per-minute,
+    # per-day, per-month; a month is 30 days), prompt and completion together, with the prompt
+    # tokens read from or written to a cache counted like any other. A call that would
+    # go over moves to the next model, and with none left the step waits and retries. Model ids
+    # with a colon need the brackets.
+    token-budgets:
+      "[claude-sonnet-5-5]":
+        per-minute: 400000
+        per-day: 20000000
+    # US dollars one model may spend in this process per rolling minute, day and month, at the
+    # prices in models/profiles.yml. Before every request, each round of a tool loop and each schema
+    # repair included, the whole reserved reply is counted, and on a model that caches, the whole
+    # prompt as if written to the cache. A call that would go over before it starts is skipped like
+    # one over its token budget, and one that would go over partway moves to the next model; a
+    # model without prices fails startup here. Each call's cost, with what it read from or wrote to
+    # the cache at the cache prices, is recorded on its attempt and in app.ai.model.cost whether or
+    # not a budget is set.
+    #
+    # Demo hard stop for a day of about 20 requirements: design, code generation, spec-compliance
+    # reviews and up to two fix rounds, then bug-report review iterations and refactor passes.
+    # Sonnet does the writes. GPT-6.1 Sol does the reviews, at $2 and $10 per million tokens, so its
+    # cap is above the $8 that fit GPT-5 mini. The caps were sized at list prices, before caching.
+    cost-budgets:
+      "[claude-sonnet-5-5]":
+        per-day: 60
+        per-month: 320
+      "[gpt-6.1-sol]":
+        per-day: 25
+        per-month: 150
+    # US dollars one agent may spend on one model, at the same prices and counted the same way, on
+    # top of that model's cost-budgets: per-call for one answer, which is every request of its tool
+    # loop and schema repairs, and per-minute, per-day and per-month over rolling windows. A call a
+    # limit stops partway moves on to the next model; an agent with no other model stops the step
+    # instead of paying for the same loop again. An agent no pack defines, a model the agent never
+    # runs on, a model without prices, and a per-call limit one request could already exceed fail
+    # startup. Agent ids with a dot and model ids with a colon need the brackets.
+    # agent-cost-budgets:
+    #   "[design.components]":
+    #     "[claude-sonnet-5-5]":
+    #       per-call: 0.75
+    #       per-day: 15
+    #       per-month: 120
+    routing:
+      # How long a model that was down, or rate-limited without saying for how long, is left alone.
+      # It is still tried last when nothing else answers.
+      cooldown: 60s
+      # After a rejected key or a reached spend limit every model on that provider is skipped this
+      # long, and a model its provider says is missing is skipped this long too.
+      unauthorized-cooldown: 30m
+      # The longest retry-after or rate-limit reset honoured.
+      max-retry-after: 60s
+      # Switches on budget-driven routing: a model that has spent soft-limit of any of its token or
+      # cost budgets moves behind the models that have not, ahead of the cooling ones, so the rest
+      # of its budget is kept for calls nothing else can answer. Off, a model keeps its place until
+      # a call would overrun a budget.
+      budget-aware: false
+      # The share of a budget, above 0 and at most 1, at which budget-aware routing moves a model back.
+      soft-limit: 0.8
+    # Each model's profile is compared with what its provider reports (Anthropic's Models API,
+    # Ollama's /api/show) on the model's first call and from /actuator/health, never at startup.
+    # A profile claiming a larger window or output limit than the model serves disables the model.
+    verify-limits: true
+    # How soon a provider that could not be asked, or that had no such model, is asked again.
+    verify-limits-recheck: 1m
+  # Text sent to the factory, the requirements and every answer a person gives, is screened on each
+  # pass before any agent reads it, and a refusal escalates the run for a person to review. phrases
+  # looks only for instruction overrides from a fixed list, as prompt-injection. modeljars also has
+  # a model inside this JVM judge each text against the scope in agents/readiness/agent.md, the
+  # agent that reads it first: one that gives the AI instructions is refused as prompt-injection,
+  # one that asks to attack, deceive, spy on or hurt people or systems as harmful-request, and
+  # anything else the scope does not cover as out-of-scope. A model that fails refuses the text as
+  # screen-unavailable. app.ai.screen times each pass's screen by outcome.
+  #
+  # ScreenModelJarsIT, 2026-11-27, Qwen3 8B on the CPU of an Apple M4 Max, about 11 s a text:
+  # refused 21 of 21 instructions to the model, 19 of 20 requests to do harm and 17 of 20 requests
+  # for something else, but also 2 of 38 requirements and answers. It stays off until a model lets
+  # every requirement through.
+  screen:
+    backend: phrases
+    # For modeljars: needs a profile pinning its weights, a place on factory.models.allowed and the
+    # JVM flags the judge needs. The judge's model, mapped from the same file, so its weights
+    # download once and are held in memory once.
+    model: "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3"
+    # Sizes its KV cache: the screen sends at most 6,000 characters at a time, with its questions.
+    num-ctx: 8192
+  # What every agent's context budget sets aside besides its prompt and reply. An agent whose
+  # system prompt, skills, tool schemas and output format plus this reserve exceed its model's
+  # usable window fails at startup.
+  context:
+    # A tool result is cut to this many tokens before the model sees it.
+    tool-result-max-tokens: 1000
+    # Tool results an agent with tools reserves room for in each call.
+    reserved-tool-calls: 2
+    # Slack for estimate error and the provider's chat template.
+    safety-margin-tokens: 256
+    # Ollama drops the start of an overflowing prompt without an error; a call that reports fewer
+    # prompt tokens than this share of the estimate fails as context-truncated.
+    truncation-ratio: 0.5
+    truncation-min-tokens: 256
+  memory:
+    # Process-local adapters for the board, context, long-term and locks, unless one sets
+    # factory.memory.<part>.backend. The jdbc profile (application-jdbc.yml) moves them all to
+    # Postgres, where Flyway creates the tables. On top of it, the redis profile moves the board,
+    # contexts and locks to Redis or Valkey, and the obsidian profile moves long-term memory to an
+    # Obsidian vault. docs/running-configurations.md shows how to run each combination.
+    backend: memory
+    events:
+      # Every backend listed publishes each board change; none are listed by default.
+      backends: []
+      # Events name the work, entry and producer. Payloads hold requirement text, so they are left
+      # out unless this is on.
+      include-payload: false
+    context:
+      # Memory contexts held in this process before the least recently used one is dropped.
+      window-size: 1000
+    # Propositions a completed run leaves in each of its contexts. Answers people gave are pinned
+    # and never fade; verdicts fade and are marked stale, never deleted.
+    long-term:
+      # Proposals less confident than this are not stored.
+      admission-floor: 0.3
+      # An unpinned proposition whose confidence has faded below this is marked stale.
+      stale-below: 0.2
+      # A verdict's confidence fades by e^(-2 * this * days): at 0.05 it halves in about a week.
+      decision-decay: 0.05
+      # Importance orders eager reads: an answer counts for more than a verdict.
+      answer-importance: 0.8
+      decision-importance: 0.5
+      # Most propositions one memorySearch call returns.
+      search-limit: 5
+      # Jaccard of question words at which two answers are treated as the same question.
+      similar-question: 0.6
+      # Active level-0 propositions of one type that become a level-1 summary.
+      consolidate-after: 3
+    compact:
+      # prior-qa is copied onto every new board; attempts and requirements are left intact.
+      slices: [prior-qa]
+      after-tokens: 2000
+      keep-tokens: 800
+  runs:
+    # Bearer token for /api/runs. Empty leaves the API open, as an empty admin token does.
+    token: ""
+    # Distinct steps one run may start; readiness rounds and design count separately.
+    # A requirement that uses every clarification round and both spec-fix rounds is 14 steps:
+    # 3 readiness, components, risks, task plan, traceability, implement, tests, a spec review,
+    # then two rounds of a fix and another review. 16 lets that loop finish. A bug-report run is shorter.
+    max-steps: 16
+    # Prompt and completion tokens over every attempt of every step.
+    # That loop is about 400000 tokens with one semantic retry. 600000 covers it, including the
+    # pessimistic estimate on the call in progress, so the last spec fix can start.
+    max-tokens: 600000
+    # Wall time from a run's first start, waiting for answers included.
+    max-duration: 30m
+    # Readiness rounds before a run that still needs answers is escalated.
+    max-clarification-rounds: 3
+    # Nothing retries past this, counted from when the step starts or resumes.
+    step-deadline: 5m
+    # Provider or network failures; each retry waits initial-backoff * multiplier^(n-1), at most max-backoff.
+    transient-retries: 2
+    initial-backoff: 1s
+    backoff-multiplier: 2.0
+    max-backoff: 8s
+    # Another writer moved the board; reruns start at once.
+    conflict-retries: 2
+    # Unusable answers; the retry tells the model what went wrong.
+    semantic-retries: 1
+    # Failures in a row, of any class, that escalate a step.
+    max-consecutive-failures: 3
+    # Slices copied into the run's memory contexts when it completes. Decisions are left out: a
+    # verdict on one requirement would read as the latest decision on the next.
+    promote-slices: [prior-qa]
+  prometheus:
+    # The Prometheus tab reads stored samples and alerts from this server. Empty means none is
+    # configured. Both laptop run scripts point it at the Prometheus in the Cloud Foundry compose
+    # stack, which keeps every scraped sample.
+    url: ${FACTORY_PROMETHEUS_URL:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+
+logging:
+  level:
+    # Prompt and completion content logging stays off; it would put requirement text into logs.
+    org.springframework.ai: INFO
+    # Its WARN line quotes the JSON parser's message, which can carry fragments of the model's output.
+    org.springframework.ai.chat.client.advisor.StructuredOutputValidationAdvisor: ERROR

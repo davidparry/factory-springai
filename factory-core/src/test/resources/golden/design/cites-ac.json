@@ -1,0 +1,16 @@
+{
+  "name": "cites-ac",
+  "requirements": "Must charge in EUR. AC-1: the charge is in EUR.",
+  "accepted": true,
+  "draft": {
+    "components": [
+      {
+        "id": "billing",
+        "name": "Billing",
+        "responsibility": "charge the card",
+        "requirementIds": ["AC-1"]
+      }
+    ],
+    "rationale": "named in the requirements"
+  }
+}
