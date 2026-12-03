@@ -468,6 +468,11 @@ public class Chapters {
                             + " for it to every ChatClient it builds. A contract advisor sits at a higher order so its"
                             + " after-step runs once the tool rounds return.",
                     "org.springframework.ai.chat.client.advisor.ToolCallingAdvisor"),
+            library("Spring AI `StructuredOutputValidationAdvisor`", "Spring AI",
+                    "Checks a typed reply against its JSON schema and asks the model to fix an invalid one, up to"
+                            + " three times. AgentRequests places it outside the tool loop, so it reads the reply the"
+                            + " loop ends with.",
+                    "org.springframework.ai.chat.client.advisor.StructuredOutputValidationAdvisor"),
             library("Spring AI `Advisor`", "Spring AI",
                     "The list of hooks attached to a ChatClient. The factory passes one list so a second call does not"
                             + " replace the first.",

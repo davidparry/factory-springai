@@ -7,7 +7,13 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ChatClientRequest;
+import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.ResponseEntity;
+import org.springframework.ai.chat.client.advisor.StructuredOutputValidationAdvisor;
+import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
+import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
+import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.converter.StructuredOutputConverter;
@@ -21,6 +27,7 @@ import com.davidparry.factory.domain.agent.ContextPlan;
 import com.davidparry.factory.domain.agent.ContextRequest;
 import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.agent.LongTermCandidates;
+import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryRead;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -32,6 +39,12 @@ import com.davidparry.factory.domain.memory.MemoryStore;
  * and the validation advisor, which asks the model to fix an invalid reply up to three times.
  */
 final class AgentRequests<O> {
+
+    /**
+     * Outside the tool loop, so the validator reads the reply the loop ends with. Spring AI 2.0's own
+     * {@code validateSchema()} places it inside, where a tool-call reply fails as invalid JSON.
+     */
+    static final int VALIDATION_ORDER = ToolCallingAdvisor.DEFAULT_ORDER - 2;
 
     private final AgentSpec<?, O> spec;
 
@@ -83,12 +96,20 @@ final class AgentRequests<O> {
         }
         else {
             boolean nativeOutput = candidate.model() != null && candidate.model().profile().nativeStructuredOutput();
-            answer = request.call().responseEntity(this.converter, output -> {
-                output.validateSchema();
-                if (nativeOutput) {
-                    output.useProviderStructuredOutput();
-                }
-            });
+            request.advisors(StructuredOutputValidationAdvisor.builder()
+                    .outputJsonSchema(this.converter.getJsonSchema())
+                    .advisorOrder(VALIDATION_ORDER)
+                    .build(), new ToolLimitStop());
+            try {
+                answer = request.call().responseEntity(this.converter, output -> {
+                    if (nativeOutput) {
+                        output.useProviderStructuredOutput();
+                    }
+                });
+            }
+            catch (ToolLimitReached reached) {
+                throw trace.fail(reached.failure);
+            }
         }
         finishReason(answer.response()).flatMap(FinishReasons::toolLoop).ifPresent(failure -> {
             throw trace.fail(failure);
@@ -122,6 +143,39 @@ final class AgentRequests<O> {
     }
 
     record PreparedCall(ToolCallLedger ledger, Map<String, Object> toolContext, Map<String, Object> advisorContext) {
+    }
+
+    /** Ends the call on the reply the tool loop writes for a spent call limit, which no repair can fix. */
+    private static final class ToolLimitStop implements CallAdvisor {
+
+        @Override
+        public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
+            ChatClientResponse response = chain.nextCall(request);
+            finishReason(response.chatResponse()).flatMap(FinishReasons::toolLoop).ifPresent(failure -> {
+                throw new ToolLimitReached(failure);
+            });
+            return response;
+        }
+
+        @Override
+        public String getName() {
+            return "factory-tool-limit-stop";
+        }
+
+        @Override
+        public int getOrder() {
+            return VALIDATION_ORDER + 1;
+        }
+    }
+
+    private static final class ToolLimitReached extends RuntimeException {
+
+        private final transient StepFailure failure;
+
+        ToolLimitReached(StepFailure failure) {
+            super(failure.detail(), null, false, false);
+            this.failure = failure;
+        }
     }
 
     /** The tool loop answers a spent call limit itself, so that reply never passes the call guard. */
