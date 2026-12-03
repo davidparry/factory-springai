@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.redis`. Source: [backends/factory-redis/
 
 ## The type
 
-`factory.redis.*`: how the factory names its keys and leases its locks.
+`factory.redis.*`: how the factory names its keys.
 
 Annotations: `@ConfigurationProperties("factory.redis")`.
 
@@ -12,8 +12,6 @@ Public surface:
 
 - `String getKeyPrefix()`
 - `void setKeyPrefix(String keyPrefix)`
-- `Duration getLockLease()`
-- `void setLockLease(Duration lockLease)`
 
 ## Libraries in this chapter
 
@@ -29,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. `factory.redis.*`: how the factory names its keys and leases its locks.
-2. `getKeyPrefix`, `setKeyPrefix`, `getLockLease`, `setLockLease`.
+1. `factory.redis.*`: how the factory names its keys.
+2. `getKeyPrefix`, `setKeyPrefix`.
 3. [RedisMemoryAutoConfiguration](RedisMemoryAutoConfiguration.md).

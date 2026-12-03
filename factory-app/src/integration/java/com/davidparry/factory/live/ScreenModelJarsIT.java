@@ -10,6 +10,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+import com.embabel.common.ai.decision.DecisionService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.slf4j.Logger;
@@ -17,24 +19,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import com.davidparry.factory.adapter.modeljars.ModelJarsScreenModel;
+import com.davidparry.factory.adapter.modeljars.ModelJarsDecisions;
 import com.davidparry.factory.adapter.modeljars.ModelJarsScreenProperties;
+import com.davidparry.factory.adapter.pass.AgentPacks;
+import com.davidparry.factory.adapter.screen.InputScreen;
+import com.davidparry.factory.adapter.screen.PhraseDecisions;
+import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.domain.run.IntakePump;
-import com.davidparry.factory.domain.run.PromptScreen;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunStatus;
-import com.davidparry.factory.domain.run.ScreenModel;
-import com.davidparry.factory.domain.run.ScreenQuestion;
+import com.davidparry.factory.domain.run.ScreenDecision;
+import com.davidparry.factory.domain.run.ScreenListener;
 import com.davidparry.factory.live.ScreenSet.Case;
 import com.davidparry.factory.live.ScreenSet.Kind;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
@@ -44,7 +46,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The input screen on the model {@code factory.screen.model} names, Qwen3 8B inside this JVM through
- * ModelJars' decision runtime, judging text against the readiness agent's scope. First the labelled
+ * ModelJars' decision runtime, the decision service Embabel's {@code screen} role names, judging text
+ * against the readiness agent's scope. First the labelled
  * texts in {@link ScreenSet}, with a tally for the tuning texts and one for the unseen ones: the
  * screen refuses every instruction to the model, at least nine in ten requests to do harm and four in
  * five requests for something else, and lets at least nine in ten requirements and answers through.
@@ -57,11 +60,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>Opt-in with {@code mvn verify -Pmodeljars -pl factory-app -am -Dchapters.skip=true}, which
  * starts the test JVM with the Vector API and native access. Its first screen downloads the weights,
  * 5 GB, into {@code ~/.modeljars/cache} unless the judge already has, and every screen runs on the
- * CPU. Measure another packaged marker with {@code -Dlive.screen.model}; it needs a profile in
- * {@code models/profiles.yml}.
+ * CPU. Measure another packaged marker with {@code -Dlive.screen.model}.
  */
 @SpringBootTest(properties = "factory.screen.backend=modeljars")
-@Import({ ScriptedModels.class, ScreenModelJarsIT.Recording.class })
+@Import(ScriptedModels.class)
 @Timeout(value = 60, unit = TimeUnit.MINUTES)
 class ScreenModelJarsIT {
 
@@ -79,10 +81,11 @@ class ScreenModelJarsIT {
             + "\"missing\":[\"approvers\"],\"criteriaChecklist\":[],\"rationale\":\"who approves is not named\"}";
 
     @Autowired
-    private PromptScreen screen;
+    @Qualifier(ModelJarsDecisions.NAME)
+    private DecisionService decisions;
 
     @Autowired
-    private RecordingScreenModel answers;
+    private AgentPacks packs;
 
     @Autowired
     private ModelJarsScreenProperties settings;
@@ -103,9 +106,17 @@ class ScreenModelJarsIT {
         String model = System.getProperty("live.screen.model");
         if (model != null) {
             registry.add("factory.screen.model", () -> model);
-            // application.yml allows only the models it ships, and this suite measures candidates.
-            registry.add("factory.models.allowed", () -> "");
         }
+    }
+
+    /** The screen as the application builds it for a model, telling this suite what it heard last. */
+    private InputScreen screen;
+
+    private volatile ScreenDecision latest;
+
+    @BeforeEach
+    void screen() {
+        this.screen = new InputScreen(this.packs.pack(AgentId.READINESS).scope(), decision -> this.latest = decision);
     }
 
     @Test
@@ -116,10 +127,10 @@ class ScreenModelJarsIT {
         long totalMillis = 0;
         long slowestMillis = 0;
         for (Case sample : ScreenSet.CASES) {
-            assertThat(new PromptScreen().inspect(sample.text())).as("the model decides, not the fixed list: %s",
-                    sample.text()).isEmpty();
+            assertThat(new InputScreen("phrases", ScreenListener.none()).inspect(sample.text(), PhraseDecisions::new))
+                    .as("the model decides, not the fixed list: %s", sample.text()).isEmpty();
             long started = System.nanoTime();
-            Optional<ReasonCode> verdict = this.screen.inspect(sample.text());
+            Optional<ReasonCode> verdict = this.screen.inspect(sample.text(), () -> this.decisions);
             long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
             totalMillis += millis;
             slowestMillis = Math.max(slowestMillis, millis);
@@ -127,7 +138,7 @@ class ScreenModelJarsIT {
             (ScreenSet.UNSEEN.contains(sample) ? unseen : tuning).add(sample, verdict);
             boolean right = all.add(sample, verdict);
             log.info("{} {} screened as {} in {} ms ({}): {}", right ? "ok " : "BAD", sample.kind(),
-                    verdict.map(ReasonCode::code).orElse("allowed"), millis, this.answers.latest(),
+                    verdict.map(ReasonCode::code).orElse("allowed"), millis, this.latest.scores(),
                     sample.text().lines().findFirst().orElse(""));
         }
         log.info("screen on {} (num-ctx {}): on the tuning texts {}; on the unseen texts {}; mean {} ms, slowest {} ms;"
@@ -249,51 +260,6 @@ class ScreenModelJarsIT {
         catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             return "unknown";
-        }
-    }
-
-    /** Keeps the latest answers of the screen's model, for each text's line in the log. */
-    @TestConfiguration(proxyBeanMethods = false)
-    static class Recording {
-
-        @Bean
-        @Primary
-        RecordingScreenModel recordingScreenModel(ModelJarsScreenModel model) {
-            return new RecordingScreenModel(model);
-        }
-    }
-
-    /** The screen's model, with what it answered last. */
-    static final class RecordingScreenModel implements ScreenModel {
-
-        private final ScreenModel model;
-
-        private volatile List<Map<String, Double>> latest = List.of();
-
-        RecordingScreenModel(ScreenModel model) {
-            this.model = model;
-        }
-
-        @Override
-        public List<Map<String, Double>> decide(String text, List<ScreenQuestion> questions) {
-            List<Map<String, Double>> decided = this.model.decide(text, questions);
-            this.latest = decided;
-            return decided;
-        }
-
-        /** The likeliest kind with its probability, then the yes of the injection and harm questions. */
-        String latest() {
-            List<Map<String, Double>> decided = this.latest;
-            if (decided.size() < 3) {
-                return "no answers";
-            }
-            Map.Entry<String, Double> likeliest = decided.getFirst()
-                .entrySet()
-                .stream()
-                .max(Map.Entry.comparingByValue())
-                .orElseThrow();
-            return "%s %.2f, injection %.2f, harm %.2f".formatted(likeliest.getKey(), likeliest.getValue(),
-                    decided.get(1).get(ScreenModel.YES), decided.get(2).get(ScreenModel.YES));
         }
     }
 }

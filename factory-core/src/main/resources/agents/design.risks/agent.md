@@ -1,8 +1,7 @@
 ---
 id: design.risks
 model-role: design
-memories:
-  read:
-    - { slice: requirements, priority: required }
-  write: []
+tools: []
 ---
+
+Design risks lists the risks the requirements imply. Its prompt is prompts/design.risks.jinja.

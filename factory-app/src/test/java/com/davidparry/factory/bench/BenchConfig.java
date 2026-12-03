@@ -1,54 +1,49 @@
 package com.davidparry.factory.bench;
 
 import java.time.Clock;
-import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
-import com.davidparry.factory.adapter.agent.NamedTool;
+import com.embabel.agent.api.common.Ai;
+import com.embabel.agent.api.tool.Tool;
+import com.embabel.agent.core.AgentPlatform;
+import com.embabel.dice.proposition.PropositionRepository;
+
 import com.davidparry.factory.adapter.improvement.ImprovementRunner;
-import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
-import com.davidparry.factory.adapter.llm.ResolvedModel;
-import com.davidparry.factory.domain.agent.AgentBinding;
-import com.davidparry.factory.domain.agent.AgentCatalog;
-import com.davidparry.factory.domain.agent.AgentPack;
-import com.davidparry.factory.domain.agent.LlmOptions;
-import com.davidparry.factory.domain.agent.ModelRole;
-import com.davidparry.factory.domain.agent.ToolId;
+import com.davidparry.factory.adapter.llm.ModelCatalog;
+import com.davidparry.factory.adapter.llm.ModelSettings;
+import com.davidparry.factory.adapter.pass.AgentPack;
+import com.davidparry.factory.adapter.pass.AgentPacks;
+import com.davidparry.factory.adapter.tools.BoardTools;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryStore;
 
 /**
- * The bench in a booted factory: the registry joined from the packs the context loaded, its
- * bindings and its tools, with each agent's first model as the context resolves it; the synthetic
- * MCP server the context's client joined; and the two runners.
+ * The bench in a booted factory: the registry joined from the packs the context loaded and the names
+ * of the board's tools, with each agent's first model as the catalog lists it; the synthetic MCP
+ * server the context's client joined; the events each case's process publishes; and the two runners.
  */
 @TestConfiguration(proxyBeanMethods = false)
 public class BenchConfig {
 
     @Bean
-    AgentBenchRegistry agentBenchRegistry(ClasspathAgentPackLoader packs, List<AgentBinding<?, ?>> bindings,
-            List<NamedTool> tools, GuardedChatClientFactory models, JsonMapper json) {
-        Map<ToolId, Set<String>> names = new LinkedHashMap<>();
-        tools.forEach(tool -> names.put(tool.id(), AgentBenchRegistry.toolNames(tool.callback().getClass())));
-        return AgentBenchRegistry.load(AgentBenchRegistry.ROOT, packs.load(), bindings, names,
-                pack -> firstModel(models, pack), json);
+    AgentBenchRegistry agentBenchRegistry(AgentPacks packs, BoardTools board, ModelCatalog catalog, JsonMapper json) {
+        Set<String> boardTools = Tool.fromInstance(board).stream().map(tool -> tool.getDefinition().getName())
+                .collect(Collectors.toCollection(TreeSet::new));
+        return AgentBenchRegistry.load(AgentBenchRegistry.ROOT, packs.all(), Map.of(BoardTools.ID, boardTools),
+                pack -> firstModel(catalog, pack), json);
     }
 
-    /** The model an agent runs on first: an improvement agent's as the improvement workflow resolves it. */
-    static BenchEntry.Model firstModel(GuardedChatClientFactory models, AgentPack pack) {
-        ResolvedModel first = pack.id().improvement()
-                ? models.candidates(pack.id(), ModelRole.DECISION, LlmOptions.none()).getFirst()
-                : models.candidates(pack.id(), pack.modelRole(), pack.llm()).getFirst();
+    /** The model an agent runs on first: its own when the catalog names one, else its role's. */
+    static BenchEntry.Model firstModel(ModelCatalog catalog, AgentPack pack) {
+        ModelSettings first = catalog.candidates(pack.id().value(), pack.role()).getFirst();
         return new BenchEntry.Model(first.provider(), first.model());
     }
 
@@ -58,15 +53,18 @@ public class BenchConfig {
     }
 
     @Bean
-    CatalogRunner catalogRunner(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec,
-            PropositionRepository propositions, ImprovementStore store, Clock clock, JsonMapper json,
-            SyntheticMcpServer mcp) {
-        return new CatalogRunner(catalog, memory, codec, propositions, store, clock, json, mcp);
+    BenchEvents benchEvents(JsonMapper json) {
+        return new BenchEvents(json);
     }
 
     @Bean
-    ImprovementRunner improvementRunner(ClasspathAgentPackLoader packs, ImprovementStore store, JsonMapper json,
-            GuardedChatClientFactory models) {
-        return new ImprovementRunner(packs, store, json, models);
+    PassRunner passRunner(AgentPlatform platform, PropositionRepository propositions, BenchEvents events,
+            SyntheticMcpServer mcp, JsonMapper json, Clock clock) {
+        return new PassRunner(platform, propositions, events, mcp, json, clock);
+    }
+
+    @Bean
+    ImprovementRunner improvementRunner(ImprovementStore store, JsonMapper json, ObjectProvider<Ai> ai) {
+        return new ImprovementRunner(store, json, ai.getIfAvailable());
     }
 }

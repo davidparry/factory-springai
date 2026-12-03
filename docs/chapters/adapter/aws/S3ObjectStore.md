@@ -17,9 +17,9 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **AWS SDK `RequestBody`.** The bytes of one S3 put. The archive stores the board snapshot as that body. S3ObjectStore uses `RequestBody` in this file.
+- **AWS SDK `RequestBody`.** The bytes of one S3 put. The archive stores a finished run's summary as that body. S3ObjectStore uses `RequestBody` in this file.
 - **AWS SDK `Region`.** An AWS region by its id. AwsEndpoint gives each client its region, and S3ObjectStore creates a bucket outside us-east-1 with its region as the location constraint. S3ObjectStore uses `Region` in this file.
-- **AWS SDK `S3Client`.** One bucket, addressed by its DNS name on AWS and path-style on an emulator such as Floci. Outside us-east-1 a new bucket is created with the region as its location constraint, which S3 requires. The object is the completed board snapshot for one work. S3ObjectStore uses `S3Client` in this file.
+- **AWS SDK `S3Client`.** One bucket, addressed by its DNS name on AWS and path-style on an emulator such as Floci. Outside us-east-1 a new bucket is created with the region as its location constraint, which S3 requires. The object is one finished run's summary. S3ObjectStore uses `S3Client` in this file.
 - **AWS SDK `S3Configuration`.** Turns on path-style access when the client has an endpoint override. S3ObjectStore uses `S3Configuration` in this file.
 
 ## Training

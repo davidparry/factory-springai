@@ -29,7 +29,7 @@ class MetricTagGuardTest {
     @Test
     void rejectsASessionIdLabel() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> MetricTagGuard.requireLowCardinality(AppMeters.VERDICT,
+                .isThrownBy(() -> MetricTagGuard.requireLowCardinality(AppMeters.RUN_STATUS,
                         Tags.of("status", "READY", "sessionId", "c0ffee")))
                 .withMessageContaining("sessionId")
                 .withMessageContaining("high-cardinality");
@@ -44,7 +44,7 @@ class MetricTagGuardTest {
 
     @Test
     void reportsEveryOffendingKeyNotJustTheFirst() {
-        assertThat(MetricTagGuard.disallowedTagKeys(AppMeters.VERDICT,
+        assertThat(MetricTagGuard.disallowedTagKeys(AppMeters.RUN_STATUS,
                 Tags.of("sessionId", "1", "requirementId", "2", "step", "decision")))
                 .containsExactlyInAnyOrder("sessionId", "requirementId");
     }
@@ -61,10 +61,10 @@ class MetricTagGuardTest {
         SimpleMeterRegistry registry = new SimpleMeterRegistry();
         registry.config().meterFilter(MetricTagGuard.denyHighCardinality());
 
-        Counter.builder(AppMeters.VERDICT).tag("sessionId", "c0ffee").register(registry).increment();
-        Counter.builder(AppMeters.VERDICT).tag("status", "READY").register(registry).increment();
+        Counter.builder(AppMeters.RUN_STATUS).tag("sessionId", "c0ffee").register(registry).increment();
+        Counter.builder(AppMeters.RUN_STATUS).tag("status", "READY").register(registry).increment();
 
-        assertThat(registry.find(AppMeters.VERDICT).tag("sessionId", "c0ffee").counter()).isNull();
-        assertThat(registry.find(AppMeters.VERDICT).tag("status", "READY").counter()).isNotNull();
+        assertThat(registry.find(AppMeters.RUN_STATUS).tag("sessionId", "c0ffee").counter()).isNull();
+        assertThat(registry.find(AppMeters.RUN_STATUS).tag("status", "READY").counter()).isNotNull();
     }
 }

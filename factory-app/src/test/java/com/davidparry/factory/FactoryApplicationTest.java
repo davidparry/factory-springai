@@ -7,8 +7,6 @@ import javax.sql.DataSource;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.ai.chat.client.advisor.ToolCallingAdvisor;
-import org.springframework.ai.mcp.ToolContextToMcpMetaConverter;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,88 +17,73 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.ProducerFactory;
 
-import com.davidparry.factory.adapter.agent.FactoryMcpMetaConverter;
+import com.embabel.agent.core.Action;
+import com.embabel.agent.core.Agent;
+import com.embabel.agent.core.AgentPlatform;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+
 import com.davidparry.factory.adapter.azure.CosmosMemoryContainers;
-import com.davidparry.factory.adapter.llm.ChatModelRegistry;
 import com.davidparry.factory.adapter.llm.ModelProvider;
-import com.davidparry.factory.adapter.memory.ObservedMemoryStore;
-import com.davidparry.factory.adapter.obsidian.ObsidianPropositionRepository;
-import com.davidparry.factory.domain.agent.Agent;
-import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.adapter.llm.ProviderModels;
+import com.davidparry.factory.adapter.longterm.LongTermLearning;
+import com.davidparry.factory.adapter.memory.InMemoryContexts;
+import com.davidparry.factory.adapter.memory.InMemorySnapshots;
+import com.davidparry.factory.adapter.obsidian.ObsidianPropositions;
+import com.davidparry.factory.adapter.pass.AgentPack;
+import com.davidparry.factory.adapter.pass.AgentPacks;
+import com.davidparry.factory.adapter.pass.FactoryPass;
+import com.davidparry.factory.adapter.pass.RunLearning;
 import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.design.ComponentDraft;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.readiness.ReadinessVerdict;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
-import com.davidparry.factory.domain.run.ContextRunMemory;
-import com.davidparry.factory.domain.run.LongTermRunMemory;
-import com.davidparry.factory.domain.run.RunMemory;
 import com.mongodb.client.MongoClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** The application boots on the local profile with every module packaged, and builds only what it uses. */
 @SpringBootTest
 class FactoryApplicationTest {
 
     @Autowired
-    private AgentCatalog catalog;
-
-    @Autowired
-    private ChatModelRegistry registry;
+    private AgentPlatform platform;
 
     @Autowired
     private ApplicationContext context;
 
     @Test
-    void contextLoadsWithATypedAgentPerTask() {
-        Agent<RequirementsDocument, ReadinessVerdict> readiness = this.catalog.require(AgentId.READINESS,
-                RequirementsDocument.class, ReadinessVerdict.class);
-        Agent<RequirementsDocument, ComponentDraft> design = this.catalog.require(AgentId.DESIGN_COMPONENTS,
-                RequirementsDocument.class, ComponentDraft.class);
+    void theFactoryPassIsDeployedAndEveryPackLoaded() {
+        Agent pass = this.platform.agents().stream()
+                .filter(agent -> agent.getName().equals(FactoryPass.NAME))
+                .findFirst()
+                .orElseThrow();
 
-        assertThat(readiness).isNotSameAs(design);
-        assertThat(this.catalog.registered()).containsExactlyInAnyOrder(AgentId.READINESS, AgentId.DESIGN_COMPONENTS,
-                AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.MEMORY_SELECTOR);
+        assertThat(pass.getActions()).extracting(Action::getName).contains(FactoryPass.class.getName() + ".judge",
+                FactoryPass.class.getName() + ".design");
+        assertThat(this.context.getBean(AgentPacks.class).all()).extracting(AgentPack::id).containsExactlyInAnyOrder(
+                AgentId.READINESS, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
+                AgentId.TRACEABILITY, AgentId.IMPROVEMENT_TRIAGE, AgentId.IMPROVEMENT_DRAFT,
+                AgentId.IMPROVEMENT_REVIEW);
     }
 
     /**
-     * The whole point of the multi-provider wiring: every provider auto-configures together, without
-     * Anthropic or Ollama needing to be reachable for the context to start, or modeljars loading a
-     * model.
+     * Every provider builds its models together, without Anthropic or Ollama needing to be
+     * reachable for the context to start, or modeljars loading a model.
      */
     @Test
     void everyProviderIsAvailableSimultaneously() {
-        assertThat(this.registry.available()).containsExactlyInAnyOrder(ModelProvider.OPENAI, ModelProvider.ANTHROPIC,
-                ModelProvider.OLLAMA, ModelProvider.MODELJARS);
+        assertThat(this.context.getBeanProvider(ProviderModels.class).stream()).extracting(ProviderModels::provider)
+                .containsExactlyInAnyOrder(ModelProvider.OPENAI, ModelProvider.ANTHROPIC, ModelProvider.OLLAMA,
+                        ModelProvider.MODELJARS);
     }
 
     @Test
-    void mcpCallsUseTheFactoryMetaConverter() {
-        assertThat(this.context.getBean(ToolContextToMcpMetaConverter.class)).isInstanceOf(FactoryMcpMetaConverter.class);
-    }
-
-    /**
-     * Declaring our own {@code ChatClient.Builder} is what lets several providers coexist, and it
-     * works only because Spring AI's builder bean is the one piece that backs off. If someone
-     * reaches for {@code spring.ai.chat.client.enabled=false} instead, the whole auto-configuration
-     * goes, taking the tool-call limits with it. This fails if that ever happens.
-     */
-    @Test
-    void theToolCallingAdvisorIsStillAutoConfigured() {
-        assertThat(this.context.getBeanNamesForType(ToolCallingAdvisor.Builder.class)).isNotEmpty();
-    }
-
-    @Test
-    void springAiChatMemoryIsNotConfiguredBecauseAgentsRememberOnTheBoard() {
+    void springAiChatMemoryIsNotConfiguredBecauseRunsRememberOnTheBlackboard() {
         assertThat(this.context.getBeanNamesForType(ChatMemory.class)).isEmpty();
         assertThat(this.context.getBeanNamesForType(ChatMemoryRepository.class)).isEmpty();
     }
 
     @Test
-    void aCompletedRunPromotesItsContextsBeforeItsLongTermMemoryLearns() {
-        assertThat(this.context.getBeanProvider(RunMemory.class).orderedStream())
-                .extracting(Object::getClass)
-                .containsExactly(ContextRunMemory.class, LongTermRunMemory.class);
+    void aCompletedRunLeavesWhatItLearnedInLongTermMemory() {
+        assertThat(this.context.getBean(RunLearning.class)).isInstanceOf(LongTermLearning.class);
     }
 
     /**
@@ -116,12 +99,13 @@ class FactoryApplicationTest {
         assertThat(this.context.getBeanNamesForType(RedisConnectionFactory.class)).isEmpty();
         assertThat(this.context.getBeanNamesForType(MongoClient.class)).isEmpty();
         assertThat(this.context.getBeanNamesForType(CosmosMemoryContainers.class)).isEmpty();
-        assertThat(this.context.getBeanNamesForType(ObsidianPropositionRepository.class)).isEmpty();
+        assertThat(this.context.getBeanNamesForType(ObsidianPropositions.class)).isEmpty();
     }
 
     @Test
-    void theBoardStoreIsObservedWhicheverBackendBuiltIt() {
-        assertThat(this.context.getBean(MemoryStore.class)).isInstanceOf(ObservedMemoryStore.class);
+    void onTheLocalProfileRunsAndContextsStayInTheProcess() {
+        assertThat(this.context.getBean(AgentProcessSnapshotStore.class)).isInstanceOf(InMemorySnapshots.class);
+        assertThat(this.context.getBean(ContextRepository.class)).isInstanceOf(InMemoryContexts.class);
     }
 
     @Test
@@ -135,11 +119,11 @@ class FactoryApplicationTest {
                 .containsEntry("board", "memory")
                 .containsEntry("context", "memory")
                 .containsEntry("long-term", "memory")
-                .containsEntry("locks", "memory")
                 .containsEntry("spend", "memory")
                 .containsEntry("messages", "local")
                 .containsEntry("events", List.of())
                 .containsEntry("screen", "phrases")
-                .containsEntry("improvement", "memory");
+                .containsEntry("improvement", "memory")
+                .doesNotContainKey("locks");
     }
 }

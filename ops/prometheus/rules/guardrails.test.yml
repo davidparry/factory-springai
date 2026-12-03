@@ -14,9 +14,9 @@ tests:
   # counter that stopped rising does not fire.
   - interval: 1m
     input_series:
-      - series: 'app_ai_guardrail_violation_total{rule="schema", step="readiness", model="qwen3:8b-q4_K_M", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="traceability", step="design.traceability", model="none", outcome="refused"}'
         values: '0+1x10'
-      - series: 'app_ai_guardrail_violation_total{rule="token-budget", step="design.components", model="claude-sonnet-5-5", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="context-budget", step="design.components", model="none", outcome="refused"}'
         values: '4x10'
     alert_rule_test:
       - eval_time: 1m
@@ -27,18 +27,18 @@ tests:
         exp_alerts:
           - exp_labels:
               severity: warning
-              rule: schema
-              step: readiness
+              rule: traceability
+              step: design.traceability
             exp_annotations:
-              summary: 'Guardrail schema violated in step readiness'
+              summary: 'Guardrail traceability violated in step design.traceability'
 
-  # More than one tool-cap refusal every ten seconds, for five minutes, per step and tool. Ten a
-  # minute crosses the threshold at 10m, as the 15m window fills, so it fires at 15m.
+  # More than one tool-limit failure every ten seconds, for five minutes, per step. Ten a minute
+  # crosses the threshold at 10m, as the 15m window fills, so it fires at 15m.
   - interval: 1m
     input_series:
-      - series: 'app_ai_guardrail_violation_total{rule="tool-max", step="readiness", tool="searchRequirements", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="tool-limit", step="readiness", model="none", outcome="refused"}'
         values: '0+10x40'
-      - series: 'app_ai_guardrail_violation_total{rule="tool-max", step="design.components", tool="board", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="tool-limit", step="design.components", model="none", outcome="refused"}'
         values: '0+3x40'
     alert_rule_test:
       - eval_time: 13m
@@ -50,9 +50,8 @@ tests:
           - exp_labels:
               severity: warning
               step: readiness
-              tool: searchRequirements
             exp_annotations:
-              summary: 'Step readiness keeps exhausting its cap for tool searchRequirements'
+              summary: 'Step readiness keeps exhausting its tool calls'
 
   # More than one schema retry every ten seconds summed across steps, for five minutes: two steps
   # at four a minute fire together, and one alone does not.
@@ -79,29 +78,26 @@ tests:
         alertname: SchemaRetriesExhausted
         exp_alerts: []
 
-  # The backlog empties at 10m and fills again at 11m: the alert fires 30 minutes after that,
-  # not before.
+  # More than one failed call every twenty seconds, by model, for ten minutes: six a minute has
+  # fired by 25m, and not at 5m. Retries are not failures, and a model failing two a minute does
+  # not fire.
   - interval: 1m
     input_series:
-      - series: 'app_ai_requirements_pending_evaluation{application="factory-springai"}'
-        values: '2x9 0 2x80'
+      - series: 'embabel_llm_errors_total{model="claude-sonnet-5-5", agent="factory-pass", outcome="failed"}'
+        values: '0+6x40'
+      - series: 'embabel_llm_errors_total{model="claude-sonnet-5-5", agent="factory-pass", outcome="retry"}'
+        values: '0+60x40'
+      - series: 'embabel_llm_errors_total{model="qwen3:8b", agent="factory-pass", outcome="failed"}'
+        values: '0+2x40'
     alert_rule_test:
-      - eval_time: 35m
-        alertname: RequirementsBacklogStuck
+      - eval_time: 5m
+        alertname: ModelCallsFailing
         exp_alerts: []
-      - eval_time: 42m
-        alertname: RequirementsBacklogStuck
+      - eval_time: 25m
+        alertname: ModelCallsFailing
         exp_alerts:
           - exp_labels:
               severity: warning
-              application: factory-springai
+              model: claude-sonnet-5-5
             exp_annotations:
-              summary: 'Requirements have been pending evaluation for 30 minutes'
-  - interval: 1m
-    input_series:
-      - series: 'app_ai_requirements_pending_evaluation{application="factory-springai"}'
-        values: '2x20 0 2x20 0 2x20'
-    alert_rule_test:
-      - eval_time: 60m
-        alertname: RequirementsBacklogStuck
-        exp_alerts: []
+              summary: 'Calls to model claude-sonnet-5-5 keep failing'

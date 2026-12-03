@@ -25,7 +25,7 @@ class GitHubChangePublisherTest {
     @Test
     void anAllowlistedEditOpensAPullRequest() {
         PublishResult opened = publisher(true, "token", false).open("billing",
-                code("agents/readiness/system.md", "narrower"));
+                code("factory-core/src/main/resources/prompts/readiness.jinja", "narrower"));
 
         assertThat(opened.url()).isEqualTo("https://github.com/davidparry/factory-springai/pull/9");
         assertThat(opened.note()).isNull();
@@ -36,7 +36,7 @@ class GitHubChangePublisherTest {
     @Test
     void anOpenPullRequestForTheSameBranchIsLinked() {
         PublishResult opened = publisher(true, "token", true).open("billing",
-                code("agents/readiness/system.md", "narrower"));
+                code("factory-core/src/main/resources/prompts/readiness.jinja", "narrower"));
 
         assertThat(opened.url()).isEqualTo("https://github.com/davidparry/factory-springai/pull/4");
         assertThat(opened.note()).isNull();
@@ -45,7 +45,7 @@ class GitHubChangePublisherTest {
 
     @Test
     void publishingOffAMissingTokenOrAForbiddenPathStoresNothing() {
-        Judgment edit = code("agents/readiness/system.md", "narrower");
+        Judgment edit = code("factory-core/src/main/resources/prompts/readiness.jinja", "narrower");
 
         assertThat(publisher(false, "token", false).open("billing", edit).note()).isEqualTo(GitHubChangePublisher.GIT_OFF);
         assertThat(publisher(true, null, false).open("billing", edit).note())
@@ -60,10 +60,10 @@ class GitHubChangePublisherTest {
     @Test
     void aPacksAgentMdIsRefusedSoNoModelChangesWhenAPersonIsAsked() {
         assertThat(publisher(true, "token", false).open("billing",
-                pack("agents/design.components/agent.md", "human: {}")).note())
+                pack("factory-core/src/main/resources/agents/design.components/agent.md", "human: {}")).note())
                 .isEqualTo("a path is outside the allowlist");
         assertThat(publisher(true, "token", false).open("billing",
-                pack("agents/design.components/Agent.MD", "human: {}")).note())
+                pack("factory-core/src/main/resources/agents/design.components/Agent.MD", "human: {}")).note())
                 .isEqualTo("a path is outside the allowlist");
         assertThat(this.calls).isEmpty();
     }
@@ -71,10 +71,10 @@ class GitHubChangePublisherTest {
     @Test
     void aPackEditOpensAPullRequestWhenPublishingIsOn() {
         PublishResult opened = publisher(true, "token", false).open("billing",
-                pack("agents/design.components/system.md", "only real ids"));
+                pack("factory-core/src/main/resources/prompts/design.components.jinja", "only real ids"));
 
         assertThat(opened.url()).contains("/pull/9");
-        assertThat(this.calls).anyMatch(call -> call.contains("agents/design.components/system.md"));
+        assertThat(this.calls).anyMatch(call -> call.contains("factory-core/src/main/resources/prompts/design.components.jinja"));
     }
 
     private GitHubChangePublisher publisher(boolean enabled, String token, boolean existing) {

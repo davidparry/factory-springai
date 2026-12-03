@@ -24,12 +24,15 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 
+import com.davidparry.factory.adapter.pass.StepFailedException;
+
 /**
  * One Spring AI chat model for every model ModelJars runs, picked by the marker coordinate each
  * request names. A model opens on its first call with the window its {@code num-ctx} sets, which
  * sizes its KV cache, and stays open until shutdown; asked for another window, it opens again.
  * {@code think} picks the chat template with or without the thinking block, and a reply that thinks
- * first comes back with the block removed. Calls on an open model take turns,
+ * first comes back with the block removed. A ModelJars failure is thrown as the
+ * {@link StepFailedException} {@link ModelJarsFailures} makes of it. Calls on an open model take turns,
  * {@code factory.modeljars.calls-per-model} at a time and in the order they came; ModelJars itself
  * runs one call at a time on an open model, so steps running together queue whatever that setting is.
  */
@@ -87,8 +90,15 @@ public final class ModelJarsChatModel implements ChatModel, AutoCloseable {
             throw new IllegalArgumentException(
                     "modeljars needs ModelJarsChatOptions naming the model's marker coordinate and its window, num-ctx");
         }
-        return this.models.computeIfAbsent(new Window(options.getModel(), options.getNumCtx()), OpenModel::new)
-            .call(prompt, options);
+        try {
+            return this.models.computeIfAbsent(new Window(options.getModel(), options.getNumCtx()), OpenModel::new)
+                .call(prompt, options);
+        }
+        catch (RuntimeException ex) {
+            throw ModelJarsFailures.classify(ex)
+                .<RuntimeException>map(failure -> new StepFailedException(failure, ex))
+                .orElse(ex);
+        }
     }
 
     /** Closes every open model no call is running on; one still answering is left to the JVM's exit. */

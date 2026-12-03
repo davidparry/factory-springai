@@ -12,19 +12,14 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.core.io.DefaultResourceLoader;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.improvement.ChangeKind;
 import com.davidparry.factory.domain.improvement.FileEdit;
-import com.davidparry.factory.domain.improvement.ImprovementStore;
 import com.davidparry.factory.domain.improvement.ImprovementWorkflow;
 import com.davidparry.factory.domain.improvement.Judgment;
 import com.davidparry.factory.domain.improvement.PublishResult;
@@ -32,8 +27,6 @@ import com.davidparry.factory.domain.improvement.TurnDraft;
 import com.davidparry.factory.domain.improvement.TurnKind;
 import com.davidparry.factory.domain.improvement.Verdict;
 import com.davidparry.factory.domain.memory.WorkId;
-import com.davidparry.factory.domain.run.RunResult;
-import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,53 +41,15 @@ class ImprovementWorkerTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
 
-    private final ClasspathAgentPackLoader packs = new ClasspathAgentPackLoader(new DefaultResourceLoader());
-
-    @AfterEach
-    void reset() {
-        Replay.close();
-        Replay.use(ImprovementStore.none());
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = RunStatus.class, names = { "FAILED", "ESCALATED", "TERMINATED", "WAITING", "COMPLETED" })
-    void aStoppedPassIsPending(RunStatus status) {
-        Replay.use(this.store);
-        ImprovementRunObserver observer = new ImprovementRunObserver(this.store, new ImprovementSignal(), null);
-
-        RunResult result = observer.observeRun(new WorkId("billing"), () -> {
-            Replay.nest("readiness");
-            Replay.pack("judge the requirements");
-            Replay.model("decision", "the requirements", "ready");
-            Replay.unnest(true);
-            return result(status);
-        });
-
-        assertThat(result.status()).isEqualTo(status);
-        assertThat(this.store.list()).singleElement().satisfies(pass -> {
-            assertThat(pass.state()).isEqualTo("PENDING");
-            assertThat(pass.status()).isEqualTo(status);
-        });
-    }
-
     @Test
-    void finishReturnsBeforeThePassIsJudged() {
-        Replay.use(this.store);
+    void aFinishedPassIsPendingUntilTheWorkerJudgesIt() {
         AtomicBoolean judged = new AtomicBoolean();
         ImprovementWorker worker = worker((pass, turns) -> {
             judged.set(true);
             return new ImprovementWorkflow.Decision(
                     Judgment.instruction("readiness", Verdict.PARTIAL, "ask one question"), true);
         }, (work, judgment) -> PublishResult.skipped(GitHubChangePublisher.GIT_OFF));
-        ImprovementRunObserver observer = new ImprovementRunObserver(this.store, new ImprovementSignal(), null);
-
-        observer.observeRun(new WorkId("billing"), () -> {
-            Replay.nest("readiness");
-            Replay.pack("judge the requirements");
-            Replay.model("decision", "the requirements", "ready");
-            Replay.unnest(true);
-            return result(RunStatus.COMPLETED);
-        });
+        UUID pass = finished("billing", RunStatus.COMPLETED);
 
         assertThat(judged).isFalse();
         assertThat(this.store.list().getFirst().state()).isEqualTo("PENDING");
@@ -102,45 +57,18 @@ class ImprovementWorkerTest {
         assertThat(worker.judgeOne(NOON)).isEqualTo(1);
         assertThat(judged).isTrue();
         assertThat(this.store.list().getFirst().state()).isEqualTo("JUDGED");
-        assertThat(this.store.judgments(this.store.list().getFirst().id())).singleElement()
+        assertThat(this.store.judgments(pass)).singleElement()
                 .satisfies(judgment -> assertThat(judgment.suggestion()).isEqualTo("ask one question"));
     }
 
     @Test
-    void aFailedWakeLeavesThePassToBePolled() {
-        Replay.use(this.store);
-        ImprovementSignal signal = new ImprovementSignal() {
-            @Override
-            public void wake() {
-                throw new IllegalStateException("broker down");
-            }
-        };
-        new ImprovementRunObserver(this.store, signal, null).observeRun(new WorkId("billing"), () -> {
-            Replay.nest("readiness");
-            Replay.model("decision", "prompt", "reply");
-            Replay.unnest(true);
-            return result(RunStatus.FAILED);
-        });
-
-        assertThat(this.store.lease(NOON, Duration.ofMinutes(1))).isPresent();
-    }
-
-    @Test
     void aCodeJudgmentKeepsItsEditsWhenNoPullRequestIsOpened() {
-        Replay.use(this.store);
         ImprovementWorker worker = worker((pass, turns) -> new ImprovementWorkflow.Decision(
                 new Judgment("readiness", Verdict.MISSED, ChangeKind.CODE, "narrow the pack",
-                        List.of(new FileEdit("agents/readiness/system.md", "narrower")), null),
+                        List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "narrower")), null),
                 true),
                 (work, judgment) -> PublishResult.skipped(GitHubChangePublisher.GIT_OFF));
-        var pass = this.store.open(new WorkId("billing"), NOON);
-        Replay.open(pass);
-        Replay.nest("readiness");
-        Replay.pack("the pack");
-        Replay.model("decision", "prompt", "reply");
-        Replay.unnest(true);
-        Replay.close();
-        this.store.finish(pass, RunStatus.COMPLETED, "tokens=1");
+        UUID pass = finished("billing", RunStatus.COMPLETED);
 
         worker.judgeOne(NOON);
 
@@ -149,7 +77,7 @@ class ImprovementWorkerTest {
             assertThat(judgment.pullRequest()).isNull();
             assertThat(judgment.publishNote()).isEqualTo(GitHubChangePublisher.GIT_OFF);
             assertThat(judgment.edits()).singleElement()
-                    .satisfies(edit -> assertThat(edit.path()).isEqualTo("agents/readiness/system.md"));
+                    .satisfies(edit -> assertThat(edit.path()).isEqualTo("factory-core/src/main/resources/prompts/readiness.jinja"));
         });
     }
 
@@ -159,9 +87,9 @@ class ImprovementWorkerTest {
         List<Judgment> published = new ArrayList<>();
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/readiness/system.md", "no"),
+                draft("factory-core/src/main/resources/prompts/readiness.jinja", "no"),
                 review(true, "looks fine"),
-                draft("agents/design.components/system.md", "only real ids"),
+                draft("factory-core/src/main/resources/prompts/design.components.jinja", "only real ids"),
                 review(true, "the pack now refuses invented ids"))),
                 (work, judgment) -> {
                     published.add(judgment);
@@ -171,13 +99,13 @@ class ImprovementWorkerTest {
         worker.judgeOne(NOON);
 
         assertThat(published).singleElement().satisfies(judgment -> assertThat(judgment.edits()).singleElement()
-                .satisfies(edit -> assertThat(edit.path()).isEqualTo("agents/design.components/system.md")));
+                .satisfies(edit -> assertThat(edit.path()).isEqualTo("factory-core/src/main/resources/prompts/design.components.jinja")));
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.agent()).isEqualTo("design.components");
             assertThat(judgment.changeKind()).isEqualTo(ChangeKind.PACK);
             assertThat(judgment.pullRequest()).contains("/pull/9");
             assertThat(judgment.publishNote()).isNull();
-            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly("agents/design.components/system.md");
+            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly("factory-core/src/main/resources/prompts/design.components.jinja");
         });
     }
 
@@ -192,7 +120,7 @@ class ImprovementWorkerTest {
                 }, this.json);
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/design.components/system.md", "only real ids"),
+                draft("factory-core/src/main/resources/prompts/design.components.jinja", "only real ids"),
                 review(true, "the pack now refuses invented ids"))), publisher);
 
         worker.judgeOne(NOON);
@@ -201,7 +129,7 @@ class ImprovementWorkerTest {
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.pullRequest()).isNull();
             assertThat(judgment.publishNote()).isEqualTo(GitHubChangePublisher.GIT_OFF);
-            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly("agents/design.components/system.md");
+            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly("factory-core/src/main/resources/prompts/design.components.jinja");
         });
     }
 
@@ -211,9 +139,9 @@ class ImprovementWorkerTest {
         AtomicBoolean called = new AtomicBoolean();
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/design.components/system.md", "still invents ids"),
+                draft("factory-core/src/main/resources/prompts/design.components.jinja", "still invents ids"),
                 review(false, "does not refuse invented ids"),
-                draft("agents/design.components/system.md", "still invents ids"),
+                draft("factory-core/src/main/resources/prompts/design.components.jinja", "still invents ids"),
                 review(false, "still wrong"))),
                 (work, judgment) -> {
                     called.set(true);
@@ -268,7 +196,7 @@ class ImprovementWorkerTest {
                 }, this.json);
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/design.components/system.md", "only real ids"),
+                draft("factory-core/src/main/resources/prompts/design.components.jinja", "only real ids"),
                 review(true, "the pack now refuses invented ids"))), publisher, new LocalChangeBranch(repository));
 
         worker.judgeOne(NOON);
@@ -277,7 +205,7 @@ class ImprovementWorkerTest {
         assertThat(gitOut(repository, "rev-parse", "HEAD")).isEqualTo(head);
         assertThat(gitOut(repository, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/main");
         assertThat(Files.readString(repository.resolve("README"))).isEqualTo("start\ndirty\n");
-        assertThat(Files.exists(repository.resolve("agents/design.components/system.md"))).isFalse();
+        assertThat(Files.exists(repository.resolve("factory-core/src/main/resources/prompts/design.components.jinja"))).isFalse();
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.pullRequest()).isNull();
             assertThat(judgment.publishNote()).isEqualTo(GitHubChangePublisher.GIT_OFF);
@@ -362,7 +290,7 @@ class ImprovementWorkerTest {
     private static ImprovementWorkflow acceptedPackEdit() {
         return (pass, turns) -> new ImprovementWorkflow.Decision(new Judgment("design.components", Verdict.MISSED,
                 ChangeKind.PACK, "name only real ids",
-                List.of(new FileEdit("agents/design.components/system.md", "only real ids")), null), true);
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/design.components.jinja", "only real ids")), null), true);
     }
 
     private static void git(Path repository, String... args) throws Exception {
@@ -395,10 +323,26 @@ class ImprovementWorkerTest {
 
     private ImprovementWorkflow scripted(List<String> replies) {
         List<String> pending = new ArrayList<>(replies);
-        return new ModelImprovementWorkflow(this.packs, this.store, this.json, (agent, system, user) -> {
-            assertThat(pending).as("reply for " + agent).isNotEmpty();
-            return pending.removeFirst();
-        });
+        ImprovementSteps steps = new ImprovementSteps(this.store);
+        ImprovementSteps.Model model = new ImprovementSteps.Model() {
+
+            @Override
+            public <T> T ask(AgentId agent, Class<T> type, String message) {
+                assertThat(pending).as("reply for " + agent).isNotEmpty();
+                return ImprovementWorkerTest.this.json.readValue(pending.removeFirst(), type);
+            }
+        };
+        return (pass, turns) -> steps.judge(new ImprovementCase(pass.id().toString(),
+                AgentImprovementWorkflow.transcript(turns, pass.metrics()), AgentImprovementWorkflow.fallback(turns)),
+                model, ImprovementSteps.DraftLoop.upTo(ImprovementAgent.DRAFTS));
+    }
+
+    private UUID finished(String work, RunStatus status) {
+        UUID pass = this.store.open(new WorkId(work), NOON);
+        this.store.append(pass, new TurnDraft("readiness", 1, null, "qwen3:8b", TurnKind.MODEL,
+                "prompt:\nthe requirements\nreply:\nready"));
+        this.store.finish(pass, status, "tokens=1");
+        return pass;
     }
 
     private UUID failedDesignPass() {
@@ -438,9 +382,5 @@ class ImprovementWorkerTest {
             LocalChanges local) {
         return new ImprovementWorker(this.store, workflow, publisher, local, new ImprovementSignal(),
                 Clock.fixed(NOON, ZoneOffset.UTC), Duration.ofDays(90));
-    }
-
-    private static RunResult result(RunStatus status) {
-        return new RunResult(new RunState(status, null, null, List.of(), 0L, 0L, 0L, 1), 1);
     }
 }

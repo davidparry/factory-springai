@@ -1,6 +1,161 @@
 # Test report
 
-The latest validation is [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013). Before it, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [3 Dec 2026, Embabel replaces the orchestration](#3-dec-2026-embabel-replaces-the-orchestration), on the `embable` branch. Before it, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) released 0.0.13, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 3 Dec 2026, Embabel replaces the orchestration
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16, Docker 29.9.3, and Node 24.13.0 with npm 11.6.2. The change is on the `embable` branch, on top of `88f9d2d`, the commit that aligned the build to Embabel's baseline (Spring Boot 4.1.3, Spring AI 2.0.1 and Spring Modulith 2.1.3, with Embabel agent 1.5.4 and DICE 0.4.0). The change path is the plan that replaces the factory's hand-built orchestration with Embabel. It covers the pass as an Embabel agent, with its packs as Jinja templates; the model services and roles; tools and limits; run snapshots and contexts on every backend; the waits for people; DICE for long-term memory; the input screen and the improvement agent; the event listeners and the Prometheus rules; the admin and request endpoints and the admin UI; the tests and contract suites; and the guides that describe them. [Factory gaps](factory-gaps.md) records what Embabel took over and where it behaves differently. Files changed outside that path were tested on their own and are listed under [Outside the Embabel path](#outside-the-embabel-path).
+
+The last of seven reactor verifies passed every unit test, every Cucumber scenario that is not `@wip`, every integration test, the coverage gate and the chapters check. Five of the six runs before it failed, and [Seven reactor runs](#seven-reactor-runs) says what each one found. The E2E suite then passed on all 15 stacks, `cloudfoundry` on Redis 7.0 first. A first pass, on an earlier tree, failed on four stacks, and [End to end on Embabel](#end-to-end-on-embabel) records those failures and their fixes. Playwright passed the admin UI's 8 tests. Nothing was pushed, so CI has not run this change.
+
+### Seven reactor runs
+
+Each run was `mvn -o -B -fae clean verify -Pall-modules -Dchapters.mode=check`.
+
+- **The first run, finished at 08:12, failed in `factory-app`'s integration tests.** `BackendBootIT` had 5 errors. Embabel's observability registers its OpenTelemetry SDK as the JVM-wide instance, which a JVM allows only once, and the tests start one application after another. `GlobalOpenTelemetryReset`, registered in the integration tests' `META-INF/spring.factories`, now clears it as each application starts. `PackagedJarIT` failed because Embabel listed no service for `qwen3.6:35b-a3b-coding-mtp-q4_K_M`, design's Ollama fallback. `LlmConfig` now registers an Embabel service for every model in the catalog and reports them to Embabel as a `ProviderInitialization`.
+- **The second run, at 08:26, failed `PackagedJarIT`.** The jar's health check did not yet answer 200 when the test asked. The test now waits up to 90 seconds for `UP`, and fails at once if the jar exits.
+- **The third run, at 08:32, failed the coverage gate.** Every test passed. The gate named 52 classes under 90% of lines, nine of them at 0%, and four module figures: `factory-core` at 94.1% of lines and 83.5% of branches, `factory-mongodb` at 83.3% of branches and `factory-redis` at 73.2%.
+- **The fourth run, at 09:00, did not compile.** `FactoryStackE2EIT` and the live suites call `RunResult.reason()`, which had been deleted after the third run because no unit test reached it. It is back, and `RunResultTest` covers it.
+- **The fifth run, at 09:04, failed the coverage gate on six figures.** `DreamLoop` was at 89.5% of lines, `ImprovementSteps` at 79.7%, `DynamoItems` at 88.5% and `MongoMemoryCollections` at 85.7%. The branches of `factory-mongodb` were at 83.3% and those of `factory-redis` at 73.2%.
+- **The sixth run, at 09:15, passed,** in 3 min 10 s. The first E2E pass ran on this tree.
+- **The seventh run, at 13:59, passed,** in 3 min 9 s. It ran on the final tree: the sixth run's, with the three fixes the first E2E pass led to and `RunEventsTest`. [The last verify](#the-last-verify) gives its figures.
+
+Between the third run and the sixth, tests were written for every class and module the gate named. Code that no caller reached was deleted rather than tested: `RunNotice.none`, `StepTools.none`, `RunStatus.isFinal`, `AskKind.waitingReason`, `AgentPacks.find`, `RedisDocuments` and a default branch in `LongTermLearning`. `DreamLoop` now handles a failed reflective call in one catch. The new tests include `RunResultTest`, `ImprovementAgentTest`, `ImprovementStepsTest`, `ReplayRecorderTest` and `MongoMemoryCollectionsTest`. `RedisContextsTest`, `RedisSnapshotsTest`, `RedisSpendStoreTest` and `RedisPropositionsTest` run the Redis adapters on a mocked template. `DynamoItemsTest`, `RedisKeysTest` and `RedisPersistenceCheckTest` have more cases, and `SnapshotStoreContract` checks that every snapshot store forgets a deleted child. `ImprovementAgentTest` runs the agent on Embabel's platform. It found that Embabel 1.5.4's planner could draft again once the review loop had finished, and return a draft that no review had seen. The draft step now returns the best reviewed draft at that point, as [Factory gaps](factory-gaps.md#improvement) records.
+
+### The last verify
+
+The seventh run passed in 3 min 9 s, finished at 13:59:07. Surefire, then Failsafe. None failed. Cucumber is inside `factory-app`'s unit tests: 44 scenarios passed and 5 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests. Against [1 Dec, version 0.0.13](#the-reactor-verify), there are 465 fewer unit tests and 107 fewer integration tests. The tests of the code Embabel replaced went with it. `factory-core` has 433 fewer, and the contract suites for the board, the context locks and the leases are gone, along with each backend's runs of them.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 195 | 29 | 0 | 5 |
+| `factory-aws` | 43 | 63 | 0 | 0 |
+| `factory-azure` | 34 | 35 | 0 | 0 |
+| `factory-core` | 526 | 0 | 0 | 0 |
+| `factory-gcp` | 37 | 29 | 0 | 0 |
+| `factory-jdbc` | 11 | 42 | 0 | 0 |
+| `factory-kafka` | 23 | 16 | 0 | 0 |
+| `factory-modeljars` | 80 | 0 | 0 | 0 |
+| `factory-mongodb` | 16 | 31 | 0 | 0 |
+| `factory-obsidian` | 135 | 12 | 0 | 2 |
+| `factory-redis` | 30 | 38 | 0 | 0 |
+| `factory-test-contracts` | 93 | 0 | 0 | 0 |
+| **Total** | **1,223** | **295** | **0** | **7** |
+
+Five scenarios that were `@wip` in 0.0.13 now run. Two kept their names: `a clarification round is counted` and `READY without a citation is downgraded by code, not by the model`. Three were rewritten for what Embabel does. They are `questions are asked when the verdict needs clarification`; `a step that calls a tool more often than its cap fails its try`, where the model had been meant to recover from the cap's error; and `a READY run counts its readiness attempt and its completion`. The five still `@wip` are the three in `intake.feature`, `contradictory requirements never return READY` and `a question already asked is not asked twice`. Twelve more scenarios were rewritten where Embabel does the job differently. One of them, the restart in `retries.feature`, became two: a run stopped before it waited starts over, and one waiting for answers goes on from its checkpoint. Two scenarios were removed with what they tested. One is a product's compacted board of prior answers, since nothing is compacted now. The other is a call costed at Anthropic's cache prices, since Embabel prices the tokens the provider reports. That makes 49 Cucumber tests, one fewer than in 0.0.13.
+
+### Coverage on Embabel
+
+The gate passed. It needs 95% of lines and 85% of branches in each module, and 90% of lines in each class. It printed:
+
+```text
+coverage gate: factory-aws        line 99.2%  branch 91.1%
+coverage gate: factory-azure      line 100.0%  branch 96.3%
+coverage gate: factory-core       line 98.3%  branch 90.3%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 97.8%  branch 90.5%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.6%
+coverage gate: factory-mongodb    line 100.0%  branch 97.2%
+coverage gate: factory-obsidian   line 97.6%  branch 91.3%
+coverage gate: factory-redis      line 100.0%  branch 98.8%
+```
+
+This run covers 98.5% of lines (7,976 of 8,097) and 91.0% of branches (3,255 of 3,576). 380 of 426 classes have every line covered. The lowest are `GoldenCase`, `InMemorySpendStore`, `Judgment` and `LocalChangeBackfill`, at the 90% floor. Against 0.0.13's gate, `factory-jdbc` fell from 98.1% to 97.8% of lines and from 90.8% to 90.5% of branches, and `factory-obsidian` fell from 91.9% to 91.3% of branches. Every other figure is the same or higher. The gate measures 121 fewer classes and 4,215 fewer lines than on [the rebased tree of 30 Nov](#coverage-of-the-rebased-tree), the last table, most of them hand-built orchestration in `factory-core`, which has 115 fewer classes.
+
+| Module | Classes | At 100% of lines | Line | Branch | Lines missed |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `factory-core` | 329 | 294 | 98.3% | 90.3% | 95 |
+| `factory-aws` | 17 | 15 | 99.2% | 91.1% | 4 |
+| `factory-azure` | 9 | 9 | 100% | 96.3% | 0 |
+| `factory-gcp` | 11 | 8 | 98.6% | 88.0% | 3 |
+| `factory-jdbc` | 6 | 4 | 97.8% | 90.5% | 7 |
+| `factory-kafka` | 8 | 7 | 98.5% | 100% | 2 |
+| `factory-modeljars` | 20 | 20 | 100% | 97.6% | 0 |
+| `factory-mongodb` | 6 | 6 | 100% | 97.2% | 0 |
+| `factory-obsidian` | 11 | 8 | 97.6% | 91.3% | 10 |
+| `factory-redis` | 9 | 9 | 100% | 98.8% | 0 |
+| **Total** | **426** | **380** | **98.5%** | **91.0%** | **121** |
+
+### Outside the Embabel path
+
+Each test run named here ran on its own, after the seventh reactor verify, on the final tree.
+
+| Change | Test run | Result |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` caches `~/.embabel/models`, where Embabel's ONNX starter downloads the embedding model, in the `verify` and `cloudfoundry-jar` jobs. The Redis 7.0 job's comment names the scripts that now run there | `actionlint` on the four workflows, then the `cloudfoundry-jar` job's command | actionlint 1.7.12 reported nothing. `PackagedJarIT` passed, 1 test, in 4.812 s. |
+| `application-cloudfoundry.yml` turns on virtual threads and gives the judge Ollama's 16,384-token window | `CloudFoundryProfileTest`, `BackendBootIT`, and the `cloudfoundry` stack, which runs the `jdbc`, `redis` and `cloudfoundry` profiles | Passed: 15 tests, 26, and 15 with 4 skipped. |
+| `application-ollama-judge.yml` gives the judge the same window | `RunCucumberTest` and `CloudFoundryProfileTest`, whose `config/application.yml` imports the profile, and `PackagedJarIT`, which starts the jar on `local,ollama-judge` | Passed: 49 tests with the 5 `@wip` skipped, 15, and 1. |
+| `application-redis.yml` drops `factory.memory.locks.backend`, since there are no context locks now. Its comments, and those in `application-jdbc.yml` and `application-local.yml`, name process snapshots and health | `BackendBootIT`, which boots the `jdbc` and `redis` profiles as they are written, then `JdbcProfileIT` and `RunCucumberTest` | Passed: 26 tests, 2, and 49 with 5 skipped. |
+| `GlobalOpenTelemetryReset` and the integration tests' `META-INF/spring.factories` clear OpenTelemetry's JVM-wide instance as each application starts | `BackendBootIT`, where the second application had failed | Passed, 26 tests, in 20.49 s. |
+| `PackagedJarIT` waits up to 90 s for `UP`, fails at once if the jar exits, and checks that Embabel lists every model the profiles name | The `cloudfoundry-jar` job's command | Passed, 1 test, in 4.812 s. |
+| `ModelProviderStub` expects Anthropic's key in `x-api-key`, the header the Anthropic SDK sends an API key in | The `aws` stack, the only one that runs `ModelProvidersE2EIT` | Passed, 3 of 3. |
+| `docs/domain-modules.md` lists six domain modules where there were eight, since `domain.longterm` and `domain.model` are gone, and calls `memory` Memory rather than Board | `DomainModulesTest`, which holds the page to the package-info declarations | Passed, 4 tests. |
+| `Chapters.java` titles the new adapter packages, names Embabel, DICE and Jakarta Validation among the libraries, and reads each pack's Jinja template. The generated chapters and `docs/_sidebar.md` follow | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 467 generated pages match the code. |
+
+### End to end on Embabel
+
+Each stack ran once, one stack at a time, on the Redis server CI gives it. Unit tests were skipped (`-DskipTests -DskipITs=false`), and so were the chapters; the `e2e` profile skips the coverage gate. The script ran every stack offline (`-o`) and went on past a failure.
+
+The first pass, on the sixth run's tree from 09:20 to about 11:00, passed on 11 of the 15 stacks and failed on four:
+
+- **`aws`.** `ModelProvidersE2EIT` failed all 3 tests, and each run ended `FAILED` as `not-found`. The stub answered Anthropic only when the key came as `Authorization: Bearer`. The Anthropic SDK that Embabel builds sends an API key in `x-api-key`, so each Anthropic call got a 404, and the Ollama fallback had no stub for that step.
+- **`redis`, `obsidian` and `mongodb`,** the three stacks that send board events to Kafka. `FactoryStackE2EIT.aQueuedRunWithAContextIsJudgedAnsweredAndRemembered` failed at line 442, because no board event carried the run's `RequirementsDocument` within 30 seconds. Embabel's platform puts the bindings a process is created with onto its blackboard without an event, so no listener heard them. `EmbabelRuns` now binds the requirements through the process once it is created. `RunEventsTest` checks that a listener hears them, and it fails without the fix.
+- **Five stacks took 401 to 1,637 seconds,** where the second pass took 23 to 36. The Mac was asleep for much of that time. `pmset -g log` shows clamshell sleep on battery at 09:27:10, then 18 maintenance sleeps before noon. The runs after it were on AC power under `caffeinate -dims`.
+
+With the stub fixed, `aws` ran again, and 2 of its 3 tests still failed. `aProviderAnswering5xxHandsTheStepToTheNextModel` and `aRateLimitedModelHandsTheStepToItsFallback` found no model on the try that failed. Embabel records only the calls that answered, so a try whose call failed had none to name. `PassSteps` now names the model the step's role chose for that try, and `ModelFailoverTest` checks it. The next `aws` run passed all 3.
+
+The second pass, on the final tree after the runs under [Outside the Embabel path](#outside-the-embabel-path), passed on all 15 stacks. `cloudfoundry` ran first, on Redis 7.0.15. Then the validation rule's command ran once more as it is written, without `-o` or `-B`, and passed: 15 tests, 4 skipped, in 29.952 s.
+
+| Stack | Redis server | `FactoryStackE2EIT` | `ModelProvidersE2EIT` | Time |
+| --- | --- | --- | --- | ---: |
+| `cloudfoundry` | Redis 7.0 | 11 passed, 1 skipped | Skipped | 33 s |
+| `aws` | Redis | 12 passed | 3 passed | 36 s |
+| `gcp` | Redis | 11 passed, 1 skipped | Skipped | 29 s |
+| `azure` | Redis | 12 passed | Skipped | 29 s |
+| `redis` | Redis | 12 passed | Skipped | 32 s |
+| `obsidian` | Valkey | 12 passed | Skipped | 33 s |
+| `mongodb` | Redis | 12 passed | Skipped | 34 s |
+| `local` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `local-jdbc` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `local-jdbc-redis` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `local-jdbc-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `local-redis-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 24 s |
+| `local-redis` | Redis | 11 passed, 1 skipped | Skipped | 25 s |
+| `local-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 23 s |
+| `mix` | Redis | 11 passed, 1 skipped | Skipped | 31 s |
+
+`FactoryStackE2EIT` has 12 tests, one fewer than in 0.0.13: the scenario where a skipped tool was nudged went with the nudge. `ModelProvidersE2EIT` has 3, one fewer, because startup no longer checks each model against what its provider reports. On the ten stacks that start no AWS service, `FactoryStackE2EIT` skips `awsRefusesARequestSignedWithAnotherKey`, which needs one. `ModelProvidersE2EIT` runs on `aws` only.
+
+### Redis 7.0, the rules, the admin UI and the book
+
+- **Redis.** CI's two Redis jobs ran here, each after `mvn -o -B install -DskipTests -DskipITs -pl backends/factory-redis -am`. `factory-redis` passed 30 unit and 38 integration tests on `redis:7.0.15-alpine`, and the same on `valkey/valkey:9.2.0-alpine`, with none failed or skipped.
+- **The Prometheus rules.** In `prom/prometheus:v3.15.1`, `promtool check rules guardrails.yml` found 4 rules, and `promtool test rules guardrails.test.yml` passed.
+- **The admin UI.** `npm ci` and `npm run build` (`tsc -b`, then Vite 7.3.8) passed, and Playwright 1.65.1 passed all 8 tests against Vite's dev server on 4173. The Prometheus tab groups the `embabel_` and `gen_ai_` meters with the factory's, and the help text and chapter links name the Embabel types. `factory-hitl-ui` is not in the change, and its tests did not run.
+- **The live suites did not run.** They call Ollama, the ModelJars model in the JVM, or Anthropic, which `DesignAnthropicIT` pays for. They compiled in each verify.
+- **The book.** `java factory-app/src/docs/Chapters.java write .`, then `check .`, on JDK 25.0.1: all 467 generated pages match the code.
+
+```bash
+mvn -o -B -fae clean verify -Pall-modules -Dchapters.mode=check
+mvn -o -B -pl factory-core test -Dtest=DomainModulesTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true
+skip='-Dchapters.skip=true -Dbackends.coverage.skip=true -Djacoco.check.skip=true'
+only_it='-Dtest=NoSuchUnitTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false'
+mvn -o -B -pl factory-app -am test -Dtest='CloudFoundryProfileTest,RunCucumberTest' -Dsurefire.failIfNoSpecifiedTests=false $skip
+mvn -o -B -pl factory-app -am verify -Pall-modules $only_it -Dit.test=BackendBootIT $skip
+mvn -o -B -pl factory-app -am verify -Pall-modules $only_it -Dit.test=JdbcProfileIT $skip
+mvn -o -B verify -pl factory-app -am -Dchapters.skip=true -Dbackends.coverage.skip=true -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka -Dtest=NoSuchUnitTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PackagedJarIT -Dfailsafe.failIfNoSpecifiedTests=false
+mvn -o -B install -DskipTests -DskipITs -pl backends/factory-redis -am
+mvn -o -B verify -pl backends/factory-redis -Dredis.server=redis-7.0
+mvn -o -B verify -pl backends/factory-redis -Dredis.server=valkey
+docker run --rm --entrypoint promtool -v "$PWD/ops/prometheus/rules:/rules:ro" -w /rules prom/prometheus:v3.15.1 check rules guardrails.yml
+docker run --rm --entrypoint promtool -v "$PWD/ops/prometheus/rules:/rules:ro" -w /rules prom/prometheus:v3.15.1 test rules guardrails.test.yml
+actionlint .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/live.yml .github/workflows/pages.yml
+cd factory-admin-ui && npm ci && npm run build && npx playwright test
+mvn -o -B verify -Pe2e -Pall-modules -Dstack=<stack> -Dredis.server=<redis-7.0|valkey|redis> -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
 
 ## 1 Dec 2026, version 0.0.13
 

@@ -4,43 +4,31 @@ import java.util.List;
 import java.util.Objects;
 
 import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
 
 /**
- * Turns an intake message into a board write and one pass of the {@link RunCoordinator}. A start
- * appends requirements and an answer appends prior-qa from a human; blank text appends nothing but
- * the pass still runs. A start with no owner, and no deployment owner, is refused before that
- * write. A start that omits its risk tier uses {@code low}. It does not choose the next step. A
- * work id with the prefix of a link's index work, {@code human-link-}, is refused before anything
- * is written.
+ * Turns an intake message into a start or an answer of the work's run. A start with no owner, and
+ * no deployment owner, is refused before anything runs. A start that omits its risk tier uses
+ * {@code low}. It does not choose the next step: the run does.
  */
 public final class IntakePump {
 
-    private static final Producer INTAKE = Producer.source("run-intake");
-
     private final RunIntake intake;
 
-    private final MemoryStore memory;
-
-    private final RunCoordinator runs;
+    private final Runs runs;
 
     private final String deploymentOwner;
 
     /** Uses no deployment owner, so a start must name its own. */
-    public IntakePump(RunIntake intake, MemoryStore memory, RunCoordinator runs) {
-        this(intake, memory, runs, "");
+    public IntakePump(RunIntake intake, Runs runs) {
+        this(intake, runs, "");
     }
 
     /**
      * {@code deploymentOwner} is the person accountable for this deployment. A start that names no
-     * owner uses it. When both are blank the start is refused and nothing is written.
+     * owner uses it. When both are blank the start is refused.
      */
-    public IntakePump(RunIntake intake, MemoryStore memory, RunCoordinator runs, String deploymentOwner) {
+    public IntakePump(RunIntake intake, Runs runs, String deploymentOwner) {
         this.intake = Objects.requireNonNull(intake, "intake");
-        this.memory = Objects.requireNonNull(memory, "memory");
         this.runs = Objects.requireNonNull(runs, "runs");
         this.deploymentOwner = deploymentOwner == null ? "" : deploymentOwner.trim();
     }
@@ -57,31 +45,15 @@ public final class IntakePump {
 
     public RunResult accept(IntakeMessage message) {
         Objects.requireNonNull(message, "message");
-        if (HumanLinks.reserved(message.work())) {
-            throw new IllegalArgumentException("Work ids starting with " + HumanLinks.PREFIX + " are reserved");
+        if (message.kind() == IntakeMessage.Kind.ANSWER) {
+            return this.runs.answer(message.work(), message.text());
         }
-        String owner = owner(message);
-        if (message.kind() == IntakeMessage.Kind.START && owner.isBlank()) {
+        String owner = message.owner() != null ? message.owner() : this.deploymentOwner;
+        if (owner.isBlank()) {
             throw new UnownedStart();
         }
-        if (!message.text().isBlank()) {
-            MemoryId slice = message.kind() == IntakeMessage.Kind.START ? MemoryId.REQUIREMENTS : MemoryId.PRIOR_QA;
-            Producer producer = message.kind() == IntakeMessage.Kind.START ? INTAKE : Producer.human();
-            this.memory.append(message.work(), this.memory.head(message.work()), producer,
-                    List.of(new NewEntry(slice, "String", message.text())));
-        }
         List<ContextId> contexts = message.contexts().stream().map(ContextId::new).toList();
-        RiskTier tier = message.riskTier();
-        if (message.kind() == IntakeMessage.Kind.START && tier == null) {
-            tier = RiskTier.LOW;
-        }
-        return this.runs.run(new RunRequest(message.work(), contexts, owner, tier));
-    }
-
-    private String owner(IntakeMessage message) {
-        if (message.owner() != null && !message.owner().isBlank()) {
-            return message.owner().trim();
-        }
-        return this.deploymentOwner;
+        RiskTier tier = message.riskTier() != null ? message.riskTier() : RiskTier.LOW;
+        return this.runs.start(new RunRequest(message.work(), contexts, owner, tier), message.text());
     }
 }

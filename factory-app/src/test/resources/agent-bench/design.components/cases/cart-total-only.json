@@ -1,7 +1,7 @@
 {
   "id": "cart-total-only",
   "label": "minimal",
-  "targets": ["skill:only-required-components"],
+  "targets": ["only-required-components"],
   "input": {
     "text": "REQ-6: Show the cart total.\nAC-1: The cart page shows the sum of its line prices in EUR."
   },

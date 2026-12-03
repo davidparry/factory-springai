@@ -1,191 +1,148 @@
 package com.davidparry.factory.contract;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.OptionalInt;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.domain.memory.ContextEntry;
-import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryContext;
-import com.davidparry.factory.domain.memory.MemoryId;
+import com.embabel.agent.core.Context;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.support.InMemoryContext;
 
+import com.davidparry.factory.adapter.memory.ContextConflictException;
+import com.davidparry.factory.adapter.memory.ContextUpdates;
+import com.davidparry.factory.adapter.memory.FactoryContext;
+import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.WorkId;
+
+import static com.davidparry.factory.contract.ContractNames.unique;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * What every {@link ContextRepository} adapter must do: store a created context empty under a fresh
- * id and refuse an id that is taken, give back what was saved but no unsaved edit, add each new entry
- * once and in order without touching the bindings, keep every concurrent addition, and keep a context
- * until it is deleted, or until an adapter with a window drops it as the least recently used. Each
- * adapter's test extends this class and supplies an empty repository through {@link #newRepository},
- * and an adapter with a window says how many contexts it holds through {@link #window}.
+ * What every store of Embabel contexts must do: keep a context's objects in order with their types,
+ * save a factory context only at the version it was read at, so a writer that lost a race is
+ * refused and reads again, and save any other context over whatever is stored. Each backend's test
+ * extends this class and supplies a repository on a reachable backend through {@link #newContexts()}.
  */
 public abstract class ContextRepositoryContract {
 
-    protected static final ContextId BILLING = new ContextId("product:billing");
+    /** A repository on a reachable backend. */
+    protected abstract ContextRepository newContexts();
 
-    private ContextRepository repository;
+    @Test
+    void createsAnEmptyContextOnce() {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
 
-    /** A repository that holds no contexts. */
-    protected abstract ContextRepository newRepository();
+        Context created = contexts.createWithId(id);
 
-    /**
-     * How many contexts the adapter keeps before it drops the one used least recently; empty for an
-     * adapter that keeps every context until it is deleted.
-     */
-    protected OptionalInt window() {
-        return OptionalInt.empty();
-    }
-
-    @BeforeEach
-    void newRepositoryPerTest() {
-        this.repository = newRepository();
+        assertThat(created.getId()).isEqualTo(id);
+        assertThat(created.getObjects()).isEmpty();
+        assertThat(((FactoryContext) contexts.findById(id)).version()).isEqualTo(1);
+        assertThatThrownBy(() -> contexts.createWithId(id)).isInstanceOf(ContextConflictException.class);
+        assertThat(contexts.create().getId()).isNotBlank().isNotEqualTo(id);
     }
 
     @Test
-    void aCreatedContextIsStoredEmptyUnderAFreshId() {
-        MemoryContext first = this.repository.create();
-        MemoryContext second = this.repository.create();
+    void keepsObjectsInOrderWithTheirTypes() {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
+        FactoryContext context = FactoryContext.empty(id);
+        context.addObject(new WorkId("work-1"));
+        context.addObject(new ContextId("product:billing"));
+        context.bind("work", new WorkId("work-2"));
 
-        assertThat(first.id()).isNotEqualTo(second.id());
-        assertThat(this.repository.findById(first.id())).get()
-                .satisfies(found -> assertThat(found.entries()).isEmpty());
+        contexts.save(context);
+
+        assertThat(contexts.findById(id).getObjects()).containsExactly(new WorkId("work-1"),
+                new ContextId("product:billing"), new WorkId("work-2"));
     }
 
     @Test
-    void aSavedContextComesBackWithItsEntriesAndBindings() {
-        MemoryContext context = this.repository.createWithId(BILLING);
-        context.add(answer("Q: currency? A: EUR"));
-        context.bind("currency", answer("Q: currency? A: EUR"));
+    void savesAFactoryContextOnlyAtTheVersionItWasReadAt() {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
+        contexts.createWithId(id);
+        Context first = contexts.findById(id);
+        Context second = contexts.findById(id);
+        first.addObject(new WorkId("first"));
+        second.addObject(new WorkId("second"));
 
-        this.repository.save(context);
+        Context saved = contexts.save(first);
 
-        MemoryContext found = this.repository.findById(BILLING).orElseThrow();
-        assertThat(found.entries()).extracting(ContextEntry::payload).containsExactly("Q: currency? A: EUR");
-        assertThat(found.get("currency")).isPresent();
-        assertThat(found.last(MemoryId.PRIOR_QA)).isPresent();
+        assertThat(((FactoryContext) saved).version()).isEqualTo(2);
+        assertThatThrownBy(() -> contexts.save(second)).isInstanceOf(ContextConflictException.class);
+        assertThat(contexts.findById(id).getObjects()).containsExactly(new WorkId("first"));
+        Context reread = contexts.findById(id);
+        reread.addObject(new WorkId("second"));
+        contexts.save(reread);
+        assertThat(contexts.findById(id).getObjects()).containsExactly(new WorkId("first"), new WorkId("second"));
     }
 
     @Test
-    void anEditCountsOnlyOnceItIsSaved() {
-        this.repository.createWithId(BILLING);
-        MemoryContext found = this.repository.findById(BILLING).orElseThrow();
+    void refusesANewContextWhoseIdIsTaken() {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
+        contexts.save(FactoryContext.empty(id));
 
-        found.add(answer("Q: scope? A: invoices"));
-
-        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).isEmpty();
+        assertThatThrownBy(() -> contexts.save(FactoryContext.empty(id))).isInstanceOf(ContextConflictException.class);
     }
 
     @Test
-    void anIdThatIsTakenIsRefusedSoNoMemoryIsReplaced() {
-        MemoryContext context = this.repository.createWithId(BILLING);
-        context.add(answer("Q: currency? A: EUR"));
-        this.repository.save(context);
+    void savesAnyOtherContextOverWhatIsStored() {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
+        contexts.createWithId(id);
+        InMemoryContext embabel = new InMemoryContext(id);
+        embabel.addObject(new WorkId("over"));
 
-        assertThatThrownBy(() -> this.repository.createWithId(BILLING)).isInstanceOf(IllegalStateException.class);
-        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).hasSize(1);
+        contexts.save(embabel);
+        contexts.save(embabel);
+
+        FactoryContext found = (FactoryContext) contexts.findById(id);
+        assertThat(found.getObjects()).containsExactly(new WorkId("over"));
+        assertThat(found.version()).isEqualTo(3);
     }
 
     @Test
-    void addedEntriesAreKeptOnceInOrderAndTheContextIsStoredForThem() {
-        List<ContextEntry> learned = List.of(answer("Q: currency? A: EUR"), answer("Q: scope? A: invoices"),
-                answer("Q: currency? A: EUR"));
-
-        assertThat(this.repository.addEntries(BILLING, learned)).isEqualTo(2);
-        assertThat(this.repository.addEntries(BILLING, learned)).as("repeating a completion adds nothing").isZero();
-
-        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).extracting(ContextEntry::payload)
-                .containsExactly("Q: currency? A: EUR", "Q: scope? A: invoices");
-    }
-
-    @Test
-    void addedEntriesFollowTheSavedOnesAndLeaveTheBindingsAlone() {
-        MemoryContext context = this.repository.createWithId(BILLING);
-        context.add(answer("Q: currency? A: EUR"));
-        context.bind("currency", answer("Q: currency? A: EUR"));
-        this.repository.save(context);
-
-        this.repository.addEntries(BILLING, List.of(answer("Q: currency? A: EUR"), answer("Q: scope? A: invoices")));
-
-        MemoryContext found = this.repository.findById(BILLING).orElseThrow();
-        assertThat(found.entries()).extracting(ContextEntry::payload)
-                .containsExactly("Q: currency? A: EUR", "Q: scope? A: invoices");
-        assertThat(found.get("currency")).isPresent();
-    }
-
-    @Test
-    void concurrentAdditionsToOneContextAreAllKept() throws Exception {
-        int writers = 4;
-        int each = 10;
+    void keepsEveryWriterOfAContextThatUpdatesIt() throws Exception {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
+        int writers = 6;
         ExecutorService pool = Executors.newFixedThreadPool(writers);
         try {
-            CountDownLatch start = new CountDownLatch(1);
-            List<Future<Integer>> added = new ArrayList<>();
-            for (int writer = 0; writer < writers; writer++) {
-                int id = writer;
-                added.add(pool.submit(() -> {
-                    start.await();
-                    int count = 0;
-                    for (int i = 0; i < each; i++) {
-                        count += this.repository.addEntries(BILLING, List.of(answer("Q: w%d-%d? A: yes".formatted(id, i))));
-                    }
-                    return count;
-                }));
-            }
-            start.countDown();
-            for (Future<Integer> future : added) {
-                assertThat(future.get(30, TimeUnit.SECONDS)).isEqualTo(each);
+            List<Future<?>> done = IntStream.range(0, writers)
+                .mapToObj(writer -> pool.submit(() -> ContextUpdates.update(contexts, id, context -> {
+                    context.addObject(new WorkId("writer-" + writer));
+                    return true;
+                })))
+                .<Future<?>>map(future -> future)
+                .toList();
+            for (Future<?> each : done) {
+                each.get();
             }
         }
         finally {
             pool.shutdownNow();
         }
 
-        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).hasSize(writers * each);
+        assertThat(contexts.findById(id).getObjects()).hasSize(writers);
     }
 
     @Test
-    void contextsAreKeptUntilDeletedUnlessTheAdapterHasAWindowWhichDropsTheLeastRecentlyUsed() {
-        int held = window().orElse(3);
-        for (int i = 0; i < held; i++) {
-            this.repository.createWithId(numbered(i));
-        }
-        this.repository.findById(numbered(0));
+    void forgetsADeletedContext() {
+        ContextRepository contexts = newContexts();
+        String id = unique("context");
+        Context created = contexts.createWithId(id);
 
-        this.repository.createWithId(numbered(held));
+        contexts.delete(created);
+        contexts.delete(created);
 
-        assertThat(this.repository.findById(numbered(held))).isPresent();
-        assertThat(this.repository.findById(numbered(0))).as("used since it was created").isPresent();
-        assertThat(this.repository.findById(numbered(1)).isPresent())
-                .as("the context used least recently is kept unless the adapter has a window")
-                .isEqualTo(window().isEmpty());
-    }
-
-    @Test
-    void aDeletedContextIsGoneAndDeletingAgainDoesNothing() {
-        MemoryContext context = this.repository.createWithId(BILLING);
-
-        this.repository.delete(context);
-        this.repository.delete(context);
-
-        assertThat(this.repository.findById(BILLING)).isEmpty();
-    }
-
-    /** A person's answer, {@code text}, as an entry of the {@link MemoryId#PRIOR_QA} slice. */
-    protected static ContextEntry answer(String text) {
-        return new ContextEntry(MemoryId.PRIOR_QA, "String", text, "human:human", 0);
-    }
-
-    private static ContextId numbered(int i) {
-        return new ContextId("product:" + i);
+        assertThat((Object) contexts.findById(id)).isNull();
+        assertThat((Object) contexts.findById(unique("context"))).isNull();
     }
 }

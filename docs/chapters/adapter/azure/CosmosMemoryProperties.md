@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.azure`. Source: [backends/factory-azure/
 
 ## The type
 
-`factory.cosmos.*`: the database the memory containers live in and how the factory leases its context locks. The account's endpoint and key are not here: see `CosmosAccount`.
+`factory.cosmos.*`: the database the memory containers live in. The account's endpoint and key are not here: see `CosmosAccount`.
 
 Annotations: `@ConfigurationProperties("factory.cosmos")`.
 
@@ -12,8 +12,6 @@ Public surface:
 
 - `String getDatabase()`
 - `void setDatabase(String database)`
-- `Duration getLockLease()`
-- `void setLockLease(Duration lockLease)`
 
 ## Libraries in this chapter
 
@@ -29,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. `factory.cosmos.*`: the database the memory containers live in and how the factory leases its context locks.
-2. `getDatabase`, `setDatabase`, `getLockLease`, `setLockLease`.
+1. `factory.cosmos.*`: the database the memory containers live in.
+2. `getDatabase`, `setDatabase`.
 3. [CosmosMemoryAutoConfiguration](CosmosMemoryAutoConfiguration.md).

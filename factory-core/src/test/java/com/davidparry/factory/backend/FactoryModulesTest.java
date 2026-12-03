@@ -28,7 +28,7 @@ class FactoryModulesTest {
         assertThat(this.modules.backends(BackendComponent.BOARD)).containsExactly("memory", "jdbc");
         assertThat(this.modules.backends(BackendComponent.MESSAGES)).containsExactly("local", "kafka");
         assertThat(this.modules.backends(BackendComponent.EVENTS)).containsExactly("kafka");
-        assertThat(this.modules.provides(BackendComponent.LOCKS, "jdbc")).isTrue();
+        assertThat(this.modules.provides(BackendComponent.LONG_TERM, "jdbc")).isTrue();
         assertThat(this.modules.provides(BackendComponent.SPEND, "jdbc")).isFalse();
         assertThat(this.modules.components("kafka")).containsExactly(BackendComponent.EVENTS, BackendComponent.MESSAGES);
         assertThat(this.modules.components("mongodb")).isEmpty();

@@ -4,11 +4,10 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-Whether the requirements are ready to design from. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`; `ReadinessGuard` downgrades READY without a cited acceptance criterion, and `DecisionProposer` turns the newest verdict into a long-term proposition that fades. `GoldenCase` is one of the saved cases a test checks verdicts against; the running factory never reads them.
+Whether the requirements are ready to design from. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`, and `ReadinessGuard` downgrades READY without a cited acceptance criterion. `GoldenCase` is one of the saved cases a test checks verdicts against; the running factory never reads them.
 
 Types in this package:
 
-- [DecisionProposer](DecisionProposer.md)
 - [GoldenCase](GoldenCase.md)
 - [ReadinessGuard](ReadinessGuard.md)
 - [ReadinessStatus](ReadinessStatus.md)
@@ -23,4 +22,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from.
-2. `DecisionProposer`, `GoldenCase`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.
+2. `GoldenCase`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.

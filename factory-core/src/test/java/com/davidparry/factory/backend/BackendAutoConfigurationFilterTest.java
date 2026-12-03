@@ -37,7 +37,7 @@ class BackendAutoConfigurationFilterTest {
 
     @Test
     void oneComponentUsingTheModuleBringsAllOfIt() throws IOException {
-        boolean[] matches = filter(new MockEnvironment().withProperty("factory.memory.locks.backend", "jdbc"))
+        boolean[] matches = filter(new MockEnvironment().withProperty("factory.spend.backend", "jdbc"))
             .match(new String[] { DATA_SOURCE, FLYWAY, WEB_MVC }, mock(AutoConfigurationMetadata.class));
 
         assertThat(matches).containsExactly(true, true, true);
@@ -56,7 +56,7 @@ class BackendAutoConfigurationFilterTest {
     /** What the jdbc module lists, loaded the way the application loads it. */
     public static final class PackagedJdbc implements FactoryModule {
 
-        private final FactoryModule module = new TestModule("jdbc", Map.of(BackendComponent.LOCKS, Set.of("jdbc")),
+        private final FactoryModule module = new TestModule("jdbc", Map.of(BackendComponent.SPEND, Set.of("jdbc")),
                 TestModule.JDBC.autoConfigurations());
 
         @Override

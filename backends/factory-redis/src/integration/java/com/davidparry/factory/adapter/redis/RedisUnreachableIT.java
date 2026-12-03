@@ -1,15 +1,17 @@
 package com.davidparry.factory.adapter.redis;
 
-import java.time.Clock;
-
 import org.junit.jupiter.api.AfterAll;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.contract.UnreachableBackendContract;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
 
 class RedisUnreachableIT extends UnreachableBackendContract {
 
@@ -23,17 +25,17 @@ class RedisUnreachableIT extends UnreachableBackendContract {
     }
 
     @Override
-    protected MemoryStore unreachableMemoryStore() {
-        return new RedisMemoryStore(TEMPLATE, "factory", Clock.systemUTC());
+    protected CheckedSnapshots unreachableSnapshots() {
+        return CheckedSnapshots.of(new RedisSnapshots(TEMPLATE, "factory"));
     }
 
     @Override
     protected ContextRepository unreachableContexts() {
-        return new RedisContextRepository(TEMPLATE, "factory");
+        return new CheckedContexts(new RedisContexts(TEMPLATE, "factory", new ContextCodec(JsonMapper.builder().build())));
     }
 
     @Override
     protected PropositionRepository unreachablePropositions() {
-        return new RedisPropositionRepository(TEMPLATE, "factory");
+        return new RedisPropositions(TEMPLATE, "factory", null);
     }
 }

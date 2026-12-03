@@ -8,8 +8,6 @@ import java.util.Map;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.NullNode;
 
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-
 /**
  * One synthetic case of one agent, read from {@code cases/<id>.json} or made from such a case by a
  * {@link CaseVariants} rule: the input, what the board and long-term memory hold before the agent
@@ -55,16 +53,15 @@ public record AgentCase(String id, String label, List<String> targets, boolean l
     }
 
     /**
-     * An entry the board holds before the agent runs: a slice entry by {@code producer}, or, with
-     * {@code attempt}, a succeeded step attempt of that agent; {@code type} is the codec's name of
-     * the value's type.
+     * What the run's blackboard holds before the agent runs: an earlier answer ({@code prior-qa}) or a
+     * person's decision note ({@code decisions}) by {@code producer}, or, with {@code attempt}, the
+     * output of a succeeded try of that agent; {@code type} is the simple name of the value's type.
      */
     public record BoardSeed(String slice, String producer, String type, JsonNode value, String attempt) {
     }
 
-    /** A proposition in the case's long-term memory context. */
-    public record LongTermSeed(KnowledgeType type, String subject, String text, double confidence, double importance,
-            boolean pinned) {
+    /** A DICE proposition in the case's long-term memory context, about {@code subject}. */
+    public record LongTermSeed(String subject, String text, double confidence, double importance) {
     }
 
     /**

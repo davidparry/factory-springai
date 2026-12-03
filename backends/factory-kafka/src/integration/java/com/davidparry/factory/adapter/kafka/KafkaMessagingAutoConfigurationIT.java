@@ -12,15 +12,16 @@ import org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.events.BoardEventCodec;
+import com.davidparry.factory.adapter.events.BoardEventPublisher;
 import com.davidparry.factory.adapter.messages.IntakeCodec;
 import com.davidparry.factory.adapter.messages.MessageQueue;
 import com.davidparry.factory.adapter.messages.MessageTopic;
 import com.davidparry.factory.adapter.messages.QueueRunIntake;
 import com.davidparry.factory.config.CloudProperties;
 import com.davidparry.factory.config.MemoryProperties;
-import com.davidparry.factory.domain.memory.MemoryListener;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.domain.run.RunIntake;
@@ -51,7 +52,7 @@ class KafkaMessagingAutoConfigurationIT {
                 .run(context -> {
                     assertThat(context.getBean(MessageQueue.class)).isInstanceOf(KafkaMessageQueue.class);
                     assertThat(context.getBean(MessageTopic.class)).isInstanceOf(KafkaMessageTopic.class);
-                    assertThat(context).doesNotHaveBean(MemoryListener.class);
+                    assertThat(context).doesNotHaveBean(BoardEventPublisher.class);
                     assertThat(KafkaBroker.topics()).contains(queue, topic);
                     assertThat(context.getBean(KafkaBackendProperties.class)).satisfies(kafka -> {
                         assertThat(kafka.getSendTimeout()).hasSeconds(3);
@@ -71,7 +72,7 @@ class KafkaMessagingAutoConfigurationIT {
         String events = unique("board-events");
         this.contexts.withPropertyValues("factory.memory.events.backends=kafka", "factory.kafka.events-topic=" + events)
                 .run(context -> {
-                    assertThat(context.getBean(MemoryListener.class)).isInstanceOf(KafkaBoardEvents.class);
+                    assertThat(context.getBean(BoardEventPublisher.class)).isInstanceOf(KafkaBoardEvents.class);
                     assertThat(context).doesNotHaveBean(MessageQueue.class).doesNotHaveBean(MessageTopic.class);
                     assertThat(KafkaBroker.topics()).contains(events);
                 });
@@ -83,7 +84,7 @@ class KafkaMessagingAutoConfigurationIT {
                 .doesNotHaveBean(KafkaBackendProperties.class)
                 .doesNotHaveBean(KafkaSender.class)
                 .doesNotHaveBean(MessageQueue.class)
-                .doesNotHaveBean(MemoryListener.class));
+                .doesNotHaveBean(BoardEventPublisher.class));
     }
 
     private static List<IntakeMessage> poll(RunIntake intake) {
@@ -107,6 +108,11 @@ class KafkaMessagingAutoConfigurationIT {
         @Bean
         MeterRegistry meterRegistry() {
             return new SimpleMeterRegistry();
+        }
+
+        @Bean
+        JsonMapper jsonMapper() {
+            return JsonFixtures.MAPPER;
         }
     }
 }

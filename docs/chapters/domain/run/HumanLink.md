@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-A link issued for a request, in the `human-requests` slice. The newest link of a request is its current one; issuing another makes the older ones stop working.
+A link issued for a request, kept on the run's blackboard beside the `HumanRequest`. The newest link of a request is its current one; issuing another makes the older ones stop working.
 
 Public surface:
 
@@ -18,6 +18,6 @@ Public surface:
 
 ### Answers
 
-1. A link issued for a request, in the `human-requests` slice.
+1. A link issued for a request, kept on the run's blackboard beside the `HumanRequest`.
 2. `HumanLink(String request, String hash, long issuedAtMillis)`
 3. `aLinkNeedsAnIssueTime` in [factory-core/src/test/java/com/davidparry/factory/domain/run/HumanLinkTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/HumanLinkTest.java) is the first test of `HumanLink`. It exercises the behavior named by that method: a link needs an issue time.

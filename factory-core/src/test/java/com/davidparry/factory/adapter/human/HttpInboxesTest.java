@@ -20,7 +20,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.domain.memory.WorkId;
-import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotice;
 import com.davidparry.factory.testsupport.MutableClock;
 import tools.jackson.databind.JsonNode;
@@ -261,13 +260,13 @@ class HttpInboxesTest {
 
     private static HumanNotice opened(String title) {
         return new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components", "design.components#1",
-                "always", title, NOW.plus(Duration.ofHours(72)).toEpochMilli(), HumanLinks.work("hash-1"),
+                "always", title, NOW.plus(Duration.ofHours(72)).toEpochMilli(), new WorkId(HumanLinks.context("hash-1")),
                 "https://hitl.example.test/r#token-1", "", List.of("design-review"));
     }
 
     private static HumanNotice decided(String title) {
         return new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components", "design.components#1",
-                "always", title, NOW.plus(Duration.ofHours(72)).toEpochMilli(), HumanLinks.work("hash-1"), "",
+                "always", title, NOW.plus(Duration.ofHours(72)).toEpochMilli(), new WorkId(HumanLinks.context("hash-1")), "",
                 "approve", List.of());
     }
 

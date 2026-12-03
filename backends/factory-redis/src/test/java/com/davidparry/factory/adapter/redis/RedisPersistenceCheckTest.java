@@ -39,6 +39,12 @@ class RedisPersistenceCheckTest {
     }
 
     @Test
+    void aRedisThatAnswersWithNoInfoIsLeftAlone(CapturedOutput output) {
+        assertThat(this.check.check()).isFalse();
+        assertThat(output).doesNotContain("persistence off");
+    }
+
+    @Test
     void aRedisThatWillNotSayIsLeftAlone(CapturedOutput output) {
         when(this.redis.execute(any(RedisCallback.class))).thenThrow(new RedisConnectionFailureException("INFO is off"));
 

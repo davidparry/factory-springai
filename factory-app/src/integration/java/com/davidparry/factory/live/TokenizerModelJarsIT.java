@@ -25,9 +25,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
+import com.davidparry.factory.adapter.llm.ModelCatalog;
 import com.davidparry.factory.adapter.llm.ModelProvider;
-import com.davidparry.factory.adapter.llm.ResolvedModel;
+import com.davidparry.factory.adapter.llm.ModelSettings;
 import com.davidparry.factory.domain.agent.ModelRole;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -74,7 +74,7 @@ class TokenizerModelJarsIT {
             }""";
 
     @Autowired
-    private GuardedChatClientFactory models;
+    private ModelCatalog models;
 
     @Value("${factory.screen.model}")
     private String screenModel;
@@ -120,7 +120,7 @@ class TokenizerModelJarsIT {
     /** {@code check} on the judge's model as its chat runtime opens it, then on the screen's as its decision runtime does. */
     private void eachTokenizer(BiConsumer<String, Tokenizer> check) {
         String chosen = System.getProperty("live.tokenizer.model");
-        ResolvedModel judge = this.models.resolve(ModelRole.DECISION);
+        ModelSettings judge = this.models.role(ModelRole.DECISION).primary();
         String screen = chosen != null ? chosen : this.screenModel;
         ModelLoadOptions options = ModelLoadOptions.builder().maxContextLength(WINDOW).build();
         if (chosen != null || judge.provider() == ModelProvider.MODELJARS) {

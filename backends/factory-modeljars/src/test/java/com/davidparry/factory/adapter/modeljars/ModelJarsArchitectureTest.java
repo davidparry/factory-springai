@@ -23,11 +23,11 @@ class ModelJarsArchitectureTest {
 
     @ArchTest
     static final ArchRule onlyTheChatModelOpensModels = noClasses().that()
-        .doNotBelongToAnyOf(ModelJarsChatModel.class, ModelJarsScreenModel.class)
+        .doNotBelongToAnyOf(ModelJarsChatModel.class, ModelJarsDecisions.class)
         .should().callMethodWhere(openAModel())
-        .because("the chat model opens a model once for each window and the screen's model opens its one decision "
-                + "runtime once; each makes its calls take turns and closes what it opened at shutdown, and any other "
-                + "open would load the weights again outside all three");
+        .because("the chat model opens a model once for each window and the screen's decision service opens its one "
+                + "decision runtime once; each makes its calls take turns and closes what it opened at shutdown, and "
+                + "any other open would load the weights again outside both");
 
     @ArchTest
     static final ArchRule onlyTheCatalogReadsMarkers = noClasses().that().doNotBelongToAnyOf(ModelJarsCatalog.class)

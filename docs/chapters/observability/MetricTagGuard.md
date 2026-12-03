@@ -16,7 +16,7 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Micrometer.** MeterRegistry, Counter, Timer, DistributionSummary, and Observation. AppMeters names the factory's own meters and the only tag keys they may carry, and the Prometheus registry publishes them. Spring AI's chat client observations go through the same ObservationRegistry under Spring AI's own names. `MetricTagGuard.disallowedTagKeys` uses `Tag`.
+- **Micrometer.** MeterRegistry, Counter, Timer, MeterFilter, and ObservationRegistry. AppMeters names the factory's own meters and the only tag keys they may carry, MetricTagGuard keeps unbounded tags off them, and the Prometheus registry publishes them beside Embabel's embabel.* meters. The model services are built with the application's ObservationRegistry, so each chat call is also timed under Spring AI's own name. `MetricTagGuard.disallowedTagKeys` uses `Tag`.
 
 ## Training
 

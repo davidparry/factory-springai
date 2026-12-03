@@ -4,7 +4,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.config`. Sou
 
 ## The suite
 
-The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and every memory port gets its Postgres adapter.
+The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and Embabel's snapshot store, its context repository and DICE's proposition repository each get their Postgres adapter.
 
 Annotations: `@SpringBootTest`, `@ActiveProfiles({ "local", "jdbc" })`, `@Testcontainers`, `@Timeout(value = 2, unit = TimeUnit.MINUTES)`.
 
@@ -13,7 +13,7 @@ How it runs: every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/
 Tests:
 
 - `bootsOnBootsPoolAndMigrations`: Boots on boots pool and migrations.
-- `aBoardWriteLandsInPostgres`: A board write lands in postgres.
+- `aRunsSnapshotAndAContextLandInPostgres`: The screen escalates the run before any model is chosen; its finished snapshot is a row.
 
 Helpers it uses:
 
@@ -28,6 +28,6 @@ Helpers it uses:
 
 ### Answers
 
-1. The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and every memory port gets its Postgres adapter.
-2. `bootsOnBootsPoolAndMigrations`, `aBoardWriteLandsInPostgres`.
+1. The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and Embabel's snapshot store, its context repository and DICE's proposition repository each get their Postgres adapter.
+2. `bootsOnBootsPoolAndMigrations`, `aRunsSnapshotAndAContextLandInPostgres`.
 3. every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/*E2EIT.java`, `**/*OllamaIT.java`, `**/*ModelJarsIT.java`, `**/*AnthropicIT.java`.

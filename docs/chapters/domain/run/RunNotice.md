@@ -9,7 +9,6 @@ Publishes a run's status when it waits for answers, completes or escalates. The 
 Public surface:
 
 - `void publish(StatusNotice notice)`: Publishes one status change.
-- `static RunNotice none()`: A notice that publishes nothing.
 
 Implemented by [InMemoryRunNotice](../../adapter/messages/InMemoryRunNotice.md) and [TopicRunNotice](../../adapter/messages/TopicRunNotice.md).
 
@@ -22,5 +21,5 @@ Implemented by [InMemoryRunNotice](../../adapter/messages/InMemoryRunNotice.md) 
 ### Answers
 
 1. Publishes a run's status when it waits for answers, completes or escalates.
-2. `publish`, `none`.
+2. `publish`.
 3. `InMemoryRunNotice`, `TopicRunNotice`.

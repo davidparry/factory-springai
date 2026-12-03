@@ -16,14 +16,14 @@ Libraries: `org.springframework.boot:spring-boot-data-mongodb`, `org.mongodb:mon
 
 Packages:
 
-- [`com.davidparry.factory.adapter.mongodb`](../adapter/mongodb/MongoBackendProperties.md), in Adapter: MongoDB: 8 types
+- [`com.davidparry.factory.adapter.mongodb`](../adapter/mongodb/MongoContexts.md), in Adapter: MongoDB: 6 types
 
 Registers:
 
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-mongodb/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [MongoModule](../adapter/mongodb/MongoModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-mongodb/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [MongoMemoryAutoConfiguration](../adapter/mongodb/MongoMemoryAutoConfiguration.md), an auto-configuration.
 
-Test sources: 3 files under `src/test/java` and 8 under `src/integration/java`.
+Test sources: 4 files under `src/test/java` and 6 under `src/integration/java`.
 
 ## Training
 

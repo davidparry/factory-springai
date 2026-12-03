@@ -1,21 +1,21 @@
 package com.davidparry.factory.adapter.obsidian;
 
 import java.time.Instant;
-import java.util.UUID;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.embabel.dice.proposition.EntityMention;
+import com.embabel.dice.proposition.MentionRole;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionStatus;
+import com.embabel.dice.temporal.TemporalMetadata;
+
 import com.davidparry.factory.adapter.obsidian.ObsidianNotes.UnreadableNote;
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.PropositionStatus;
-import com.davidparry.factory.domain.longterm.SourceRef;
-import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
@@ -28,15 +28,19 @@ class ObsidianNotesTest {
 
     private static final String SECRET = "SECRET_PAYLOAD";
 
-    private static final UUID ID = UUID.fromString("00000000-0000-0000-0000-00000000002a");
+    private static final String ID = "3f6c1d2e-0000-4000-8000-00000000002a";
 
     @Test
     void everyFieldComesBackExactly() {
-        Proposition proposition = new Proposition(ID, new ContextId("product:billing"), "qa:currency",
+        Proposition proposition = Proposition.create(ID, "product:billing",
                 "Invoices are issued in EUR.\n---\nfactory-id: 7\n\n  indented\ttabbed, Grüße 🚀 日本語\n",
-                KnowledgeType.PROCEDURAL, 0.123456789, 0.5, 0.25, 3, PropositionStatus.SUPERSEDED, true, 7,
-                List.of(new SourceRef(new WorkId("W-17#draft"), 3), new SourceRef(new WorkId("REQ 2"), 9)),
-                "llm:design", CREATED, REVISED, null);
+                List.of(new EntityMention("Which currency?", "Question", "qa:which currency?", MentionRole.SUBJECT,
+                        Map.of("source", "answer"))),
+                0.123456789, 0.25, 0.5, "A person answered run W-17", List.of("W-17", "REQ 2"), CREATED, REVISED,
+                REVISED.plusSeconds(60), PropositionStatus.SUPERSEDED, 1, List.of("p-1", "p-2"), 7,
+                Map.of("work", "W-17"), "dice://billing/42",
+                new TemporalMetadata(CREATED, CREATED, REVISED, null, List.of("p-0"), List.of()), List.of(), REVISED,
+                REVISED.plusSeconds(1), true);
 
         assertThat(ObsidianNotes.read(ObsidianNotes.write(proposition))).isEqualTo(proposition);
     }
@@ -46,85 +50,94 @@ class ObsidianNotesTest {
             "'single'", "\"double\"", "[list]", "{map: 1}", "@at", "`tick`", "%percent", "*alias", "&anchor", "!tag",
             "|", ">", "2026-11-25", "0x1F", "1e3", ".inf", "---", "line one\n---\nline two", "\\back\\slash" })
     void stringsYamlCouldMisreadStayStrings(String value) {
-        Proposition proposition = new Proposition(ID, new ContextId("ctx " + value), value, value,
-                KnowledgeType.SEMANTIC, 0.9, 0.5, 0, 0, PropositionStatus.ACTIVE, false, 0,
-                List.of(new SourceRef(new WorkId("W " + value), 1)), "producer " + value, CREATED, REVISED, null);
+        Proposition proposition = Proposition.create("id " + value, "ctx " + value, value,
+                List.of(new EntityMention(value, "Question", "qa:" + value, MentionRole.SUBJECT, Map.of())), 0.9, 0.0,
+                0.5, "reasoning " + value, List.of("W " + value), CREATED, REVISED, REVISED,
+                PropositionStatus.ACTIVE, 0, List.of(), 0, Map.of("note", value), null, null, List.of(), REVISED,
+                REVISED, false);
 
         assertThat(ObsidianNotes.read(ObsidianNotes.write(proposition))).isEqualTo(proposition);
     }
 
     @Test
     void theNoteShowsItsPropertiesThenTheStatementAsItsBody() {
-        Proposition proposition = proposition(ID, "Invoices are issued in EUR.");
+        String note = ObsidianNotes.write(proposition("Invoices are issued in EUR."));
 
+        assertThat(note).startsWith("---\n")
+            .endsWith("\n---\nInvoices are issued in EUR.\n")
+            .contains("factory-id: \"" + ID + "\"\n", "factory-context: \"product:billing\"\n",
+                    "factory-status: \"active\"\n", "factory-confidence: 0.9\n", "factory-importance: 0.8\n",
+                    "factory-decay: 0.0\n", "factory-level: 0\n", "factory-pinned: false\n",
+                    "factory-created: \"2026-11-25T18:04:05.123456789Z\"\n",
+                    "factory-revised: \"2026-11-26T07:00:00.000000001Z\"\n", "factory-dice: \"{",
+                    "aliases:\n- \"Which currency?\"\n", "tags:\n- \"factory/active\"\n- \"factory/level-0\"\n");
+    }
+
+    @Test
+    void propertiesEditedInObsidianCountAndTheRestKeepsWhatDiceWrote() {
+        Proposition proposition = proposition("Invoices are issued in EUR.");
+        String note = ObsidianNotes.write(proposition)
+            .replace("factory-status: \"active\"", "factory-status: SUPERSEDED")
+            .replace("factory-confidence: 0.9", "factory-confidence: \"0.7\"")
+            .replace("factory-importance: 0.8", "factory-importance: 0.25")
+            .replace("factory-decay: 0.0", "factory-decay: \" 0.1 \"")
+            .replace("factory-pinned: false", "factory-pinned: \"TRUE\"")
+            .replace("factory-level: 0", "factory-level: 3")
+            .replace("- \"Which currency?\"", "- anything")
+            .replace("Invoices are issued in EUR.\n", "Invoices are issued in euros, since March.\n")
+            .replace("---\nInvoices", "rating: 5\n---\nInvoices");
+
+        Proposition read = ObsidianNotes.read(note);
+
+        assertThat(read.getText()).isEqualTo("Invoices are issued in euros, since March.");
+        assertThat(read.getStatus()).isEqualTo(PropositionStatus.SUPERSEDED);
+        assertThat(read.getConfidence()).isEqualTo(0.7);
+        assertThat(read.getImportance()).isEqualTo(0.25);
+        assertThat(read.getDecay()).isEqualTo(0.1);
+        assertThat(read.getPinned()).isTrue();
+        assertThat(read.getLevel()).as("only the properties a person may change are read").isZero();
+        assertThat(read.getMentions()).isEqualTo(proposition.getMentions());
+        assertThat(read.getId()).isEqualTo(ID);
+        assertThat(read.getContextIdValue()).isEqualTo("product:billing");
+        assertThat(read.getGrounding()).isEqualTo(proposition.getGrounding());
+        assertThat(read.getCreated()).isEqualTo(CREATED);
+        assertThat(read.getLastAccessed()).isEqualTo(proposition.getLastAccessed());
+    }
+
+    @Test
+    void propertiesLeftOutKeepWhatDiceWrote() {
+        Proposition proposition = proposition("Invoices are issued in EUR.");
+        String note = ObsidianNotes.write(proposition)
+            .replaceAll("(?m)^factory-(status|confidence|importance|decay|pinned|level|created|revised): .*\n", "");
+
+        assertThat(ObsidianNotes.read(note)).isEqualTo(proposition);
+    }
+
+    @Test
+    void aByteOrderMarkWindowsLineBreaksAndNoFinalLineBreakAreFine() {
+        Proposition proposition = proposition("Invoices are issued in EUR.");
         String note = ObsidianNotes.write(proposition);
 
-        assertThat(note).startsWith("---\n").endsWith("\n---\nInvoices are issued in EUR.\n")
-            .contains("factory-id: \"" + ID + "\"\n", "factory-context: \"product:billing\"\n", "factory-type: \"semantic\"\n",
-                    "factory-created: \"2026-11-25T18:04:05.123456789Z\"\n", "- \"W-17#3\"\n",
-                    "aliases:\n- \"qa:currency\"\n", "tags:\n- \"factory/semantic\"\n- \"factory/active\"\n");
+        assertThat(ObsidianNotes.read("\uFEFF" + note.replace("\n", "\r\n"))).isEqualTo(proposition);
+        assertThat(ObsidianNotes.read(note.substring(0, note.length() - 1))).isEqualTo(proposition);
+        assertThat(ObsidianNotes.read(note.replace("\n---\nInvoices", "\n---  \nInvoices"))).isEqualTo(proposition);
     }
 
     @Test
-    void propertiesObsidianRewroteAreStillRead() {
-        String note = """
-                ---
-                factory-id: "00000000-0000-0000-0000-00000000002a"
-                factory-context: product:billing
-                factory-subject: qa:currency
-                factory-type: Semantic
-                factory-status: ACTIVE
-                factory-confidence: "0.9"
-                factory-importance: 0.5
-                factory-decay: 0
-                factory-level: " 1 "
-                factory-pinned: "TRUE"
-                factory-reinforced: 2
-                factory-producer: human:human
-                factory-created: 2026-11-25T18:04
-                factory-revised: 2026-11-26
-                factory-sources: W-17#3
-                aliases: [anything]
-                tags: [factory/whatever]
-                rating: 5
-                ---
-                Invoices are issued in EUR.
-                """;
+    void readingAgainLaterKeepsEverythingButTheAccessTime() {
+        Proposition proposition = proposition("Invoices are issued in EUR.");
+        Instant later = REVISED.plusSeconds(3600);
 
-        Proposition read = ObsidianNotes.read(note);
+        Proposition accessed = ObsidianNotes.accessed(proposition, later);
 
-        assertThat(read.id()).isEqualTo(ID);
-        assertThat(read.context()).isEqualTo(new ContextId("product:billing"));
-        assertThat(read.type()).isEqualTo(KnowledgeType.SEMANTIC);
-        assertThat(read.status()).isEqualTo(PropositionStatus.ACTIVE);
-        assertThat(read.confidence()).isEqualTo(0.9);
-        assertThat(read.decay()).isZero();
-        assertThat(read.level()).isEqualTo(1);
-        assertThat(read.pinned()).isTrue();
-        assertThat(read.reinforceCount()).isEqualTo(2);
-        assertThat(read.created()).isEqualTo(Instant.parse("2026-11-25T18:04:00Z"));
-        assertThat(read.revised()).isEqualTo(Instant.parse("2026-11-26T00:00:00Z"));
-        assertThat(read.lastAccessed()).isEqualTo(read.revised());
-        assertThat(read.sources()).containsExactly(new SourceRef(new WorkId("W-17"), 3));
-        assertThat(read.text()).isEqualTo("Invoices are issued in EUR.");
-    }
-
-    @Test
-    void aByteOrderMarkWindowsLineBreaksAndNoSourcesAreFine() {
-        String note = "\uFEFF---\r\n" + properties("").replace("\n", "\r\n") + "---  \r\nNo final line break";
-
-        Proposition read = ObsidianNotes.read(note);
-
-        assertThat(read.sources()).isEmpty();
-        assertThat(read.text()).isEqualTo("No final line break");
-        assertThat(ObsidianNotes.read(note("factory-sources", "factory-sources: null")).sources()).isEmpty();
-        assertThat(ObsidianNotes.read(note("factory-pinned", "factory-pinned: false")).pinned()).isFalse();
+        assertThat(accessed.getLastAccessed()).isEqualTo(later);
+        assertThat(ObsidianNotes.accessed(accessed, proposition.getLastAccessed())).isEqualTo(proposition);
     }
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
             SECRET_PAYLOAD without properties                   | it does not start with properties
-            ---\\nfactory-id: "00000000-0000-0000-0000-000000000001"\\nSECRET_PAYLOAD                | no closing --- line
+            ---\\nfactory-id: "p-1"\\nSECRET_PAYLOAD             | no closing --- line
             ---\\nfactory-id: [1\\n---\\nSECRET_PAYLOAD          | not valid YAML
             ---\\n- SECRET_PAYLOAD\\n---\\nbody                  | not a set of names and values
             ---\\n---\\nSECRET_PAYLOAD                           | not a set of names and values
@@ -135,34 +148,42 @@ class ObsidianNotesTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
-            factory-id                                  | factory-id is missing
-            factory-id: [1, 2]                          | factory-id is not a single value
-            factory-id: abc                             | factory-id is not a GUID
+            factory-dice                                | factory-dice is missing
+            factory-dice: [1, 2]                        | factory-dice is not a single value
+            factory-dice: SECRET_PAYLOAD                | factory-dice is not a DICE proposition
+            factory-dice: '{}'                          | factory-dice is not a DICE proposition
             factory-confidence: high                    | factory-confidence is not a number
-            factory-confidence: 1.5                     | confidence lies in [0, 1]
+            factory-confidence: [0.5]                   | factory-confidence is not a single value
+            factory-confidence: 1.5                     | factory-confidence lies in [0, 1], not 1.5
+            factory-importance: -0.1                    | factory-importance lies in [0, 1], not -0.1
+            factory-decay: NaN                          | factory-decay lies in [0, 1], not NaN
             factory-pinned: maybe                       | factory-pinned is neither true nor false
-            factory-type: fact                          | factory-type is not one of [semantic, episodic, procedural, working]
-            factory-status: gone                        | factory-status is not one of
-            factory-created: yesterday                  | factory-created is not a date and time
-            factory-sources: {work: W-17}               | factory-sources is not a list
-            factory-sources: ['#3']                     | factory-sources holds an entry that is not work#sequence
-            factory-sources: [W-17]                     | factory-sources holds an entry that is not work#sequence
-            factory-sources: [W-17#three]               | factory-sources holds an entry that is not work#sequence
-            factory-sources: [W-17#0]                   | Board sequences start at 1
-            factory-level: 99999999999                  | a count in its properties is too large
-            factory-context: ' '                        | A memory context needs an id
+            factory-status: gone                        | factory-status is not one of [active, superseded, contradicted, promoted, stale, quarantined]
+            factory-status: null                        | factory-status is missing
             """)
     void aPropertyThatMakesNoPropositionIsNamedButNotQuoted(String property, String reason) {
         int colon = property.indexOf(':');
+        String name = colon < 0 ? property : property.substring(0, colon);
+        String note = ObsidianNotes.write(proposition(SECRET))
+            .replaceFirst("(?m)^" + name + ": .*\n", colon < 0 ? "" : property.replace("\\", "\\\\").replace("$", "\\$") + "\n");
 
-        refused(note(colon < 0 ? property : property.substring(0, colon), colon < 0 ? "" : property)
-            .replace("Invoices are issued in EUR.", SECRET), reason);
+        refused(note, reason);
+    }
+
+    @Test
+    void aPropositionDiceWouldNotMakeIsRefused() {
+        String note = ObsidianNotes.write(proposition(SECRET));
+        assertThat(note).contains("\\\"confidence\\\":0.9");
+
+        refused(note.replace("\\\"confidence\\\":0.9", "\\\"confidence\\\":7.0"), "factory-dice is not a DICE proposition");
     }
 
     @Test
     void aNoteWithoutAStatementIsRefused() {
-        refused(note("factory-id", "factory-id: \"00000000-0000-0000-0000-000000000001\"").replace("Invoices are issued in EUR.\n", ""),
-                "A proposition needs a text");
+        String note = ObsidianNotes.write(proposition("Invoices are issued in EUR."));
+
+        refused(note.replace("Invoices are issued in EUR.\n", ""), "it has no statement");
+        refused(note.replace("Invoices are issued in EUR.\n", " \n"), "it has no statement");
     }
 
     private static void refused(String note, String reason) {
@@ -171,35 +192,11 @@ class ObsidianNotesTest {
             .withMessageNotContaining(SECRET);
     }
 
-    /** A valid note whose property {@code name} is replaced by {@code line}, or removed when it is empty. */
-    private static String note(String name, String line) {
-        String others = properties("").replaceFirst("(?m)^" + name + ":.*\n", "");
-        return "---\n" + others + (line.isEmpty() ? "" : line + "\n") + "---\nInvoices are issued in EUR.\n";
-    }
-
-    /** The properties of a valid note, with {@code extra} lines added at the end. */
-    private static String properties(String extra) {
-        return """
-                factory-id: "00000000-0000-0000-0000-000000000001"
-                factory-context: "product:billing"
-                factory-subject: "qa:currency"
-                factory-type: "semantic"
-                factory-status: "active"
-                factory-confidence: 0.9
-                factory-importance: 0.5
-                factory-decay: 0.0
-                factory-level: 0
-                factory-pinned: true
-                factory-reinforced: 0
-                factory-producer: "human:human"
-                factory-created: "2026-11-25T18:04:05Z"
-                factory-revised: "2026-11-25T18:04:05Z"
-                """ + extra;
-    }
-
-    private static Proposition proposition(UUID id, String text) {
-        return new Proposition(id, new ContextId("product:billing"), "qa:currency", text, KnowledgeType.SEMANTIC, 0.9,
-                0.5, 0, 0, PropositionStatus.ACTIVE, false, 0, List.of(new SourceRef(new WorkId("W-17"), 3)),
-                "human:human", CREATED, REVISED, null);
+    private static Proposition proposition(String text) {
+        return Proposition.create(ID, "product:billing", text,
+                List.of(new EntityMention("Which currency?", "Question", "qa:which currency?", MentionRole.SUBJECT,
+                        Map.of())),
+                0.9, 0.0, 0.8, "A person answered run W-17", List.of("W-17"), CREATED, REVISED, REVISED,
+                PropositionStatus.ACTIVE, 0, List.of(), 0, Map.of(), null, null, List.of(), REVISED, REVISED, false);
     }
 }

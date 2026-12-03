@@ -24,4 +24,4 @@ Public surface:
 
 1. The model providers an agent can run on: OpenAI, Anthropic and Ollama, whose support core brings, and ModelJars, whose support is in the `modeljars` module.
 2. `module`.
-3. [AnthropicLimitsSource](AnthropicLimitsSource.md), [AnthropicSupport](AnthropicSupport.md), [ChatModelConfig](../../config/ChatModelConfig.md), [ChatModelRegistry](ChatModelRegistry.md), [GuardedChatClientFactory](GuardedChatClientFactory.md), [ModelHealth](ModelHealth.md), [ModelJarsLimitsSource](../modeljars/ModelJarsLimitsSource.md), [ModelJarsSupport](../modeljars/ModelJarsSupport.md) and 10 more.
+3. [AnthropicModels](AnthropicModels.md), [ModelJarsModels](../modeljars/ModelJarsModels.md), [ModelServices](ModelServices.md), [ModelSettings](ModelSettings.md), [ModelsProperties](../../config/ModelsProperties.md), [OllamaModels](OllamaModels.md), [OpenAiModels](OpenAiModels.md) and [ProviderModels](ProviderModels.md).

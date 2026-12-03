@@ -33,10 +33,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `ImprovementWorker` responsible for?
 2. Which methods does `ImprovementWorker` expose?
-3. What does the test `aStoppedPassIsPending` cover?
+3. What does the test `aFinishedPassIsPendingUntilTheWorkerJudgesIt` cover?
 
 ### Answers
 
 1. Runs the improvement workflow on one daemon thread, off the factory run.
 2. `judgeOne`, `start`, `stop`, `isRunning`, `isAutoStartup`.
-3. `aStoppedPassIsPending` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementWorkerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementWorkerTest.java) is the first test of `ImprovementWorker`. It exercises the behavior named by that method: a stopped pass is pending. Other tests in that file: `finishReturnsBeforeThePassIsJudged`, `aFailedWakeLeavesThePassToBePolled`, `aCodeJudgmentKeepsItsEditsWhenNoPullRequestIsOpened`, `aSmokeFailureDraftsTheFailingAgentsPackAndDoesNotPublishReadiness`, `anAcceptedPackEditWithGitDisabledStoresTheReason`, `aRejectedDraftDoesNotCallGitHub`, `aProviderOutageWithNoBadOutputPublishesNothing`, `anAcceptedEditIsBranchedLocallyWhenTheRemoteCannotTakeAPullRequest`, `aWorkflowThatFailsLeavesThePassToBeLeasedAgain`, `aPassWithNoTurnsIsJudgedWithoutAskingTheWorkflow`, `aPullRequestThatCannotBeOpenedLeavesTheJudgmentWithTheReason`, `aRemoteNoteAndALocalNoteAreBothKept`, `aDisabledWorkerStartsNoThread`.
+3. `aFinishedPassIsPendingUntilTheWorkerJudgesIt` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementWorkerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementWorkerTest.java) is the first test of `ImprovementWorker`. It exercises the behavior named by that method: a finished pass is pending until the worker judges it. Other tests in that file: `aCodeJudgmentKeepsItsEditsWhenNoPullRequestIsOpened`, `aSmokeFailureDraftsTheFailingAgentsPackAndDoesNotPublishReadiness`, `anAcceptedPackEditWithGitDisabledStoresTheReason`, `aRejectedDraftDoesNotCallGitHub`, `aProviderOutageWithNoBadOutputPublishesNothing`, `anAcceptedEditIsBranchedLocallyWhenTheRemoteCannotTakeAPullRequest`, `aWorkflowThatFailsLeavesThePassToBeLeasedAgain`, `aPassWithNoTurnsIsJudgedWithoutAskingTheWorkflow`, `aPullRequestThatCannotBeOpenedLeavesTheJudgmentWithTheReason`, `aRemoteNoteAndALocalNoteAreBothKept`, `aDisabledWorkerStartsNoThread`.

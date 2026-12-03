@@ -5,13 +5,13 @@ import java.util.Objects;
 /**
  * Why one attempt at a step failed, classified by what a retry can do about it.
  *
- * <p>{@code reason} is a {@link ReasonCode}'s code, or {@code http-<status>}; {@code detail} is a
- * sanitised explanation. Neither may carry prompt or completion text, because both are stored on
- * the board and may be logged.
+ * <p>{@code reason} is a {@link ReasonCode}'s code; {@code detail} is a sanitised explanation.
+ * Neither may carry prompt or completion text, because both are kept on the run's blackboard and
+ * may be logged.
  */
 public sealed interface StepFailure {
 
-    /** A {@link ReasonCode}'s code, or {@code http-<status>}. */
+    /** A {@link ReasonCode}'s code. */
     String reason();
 
     /** A sanitised explanation, never prompt or completion text; empty when there is none. */
@@ -35,20 +35,7 @@ public sealed interface StepFailure {
         }
     }
 
-    /** Someone wrote to the board while the step ran; rerunning on the new board can succeed at once. */
-    record Conflict(String reason, String detail) implements StepFailure {
-
-        public Conflict {
-            requireReason(reason);
-            detail = detail == null ? "" : detail;
-        }
-
-        public Conflict(ReasonCode reason, String detail) {
-            this(reason.code(), detail);
-        }
-    }
-
-    /** The model answered, but not usably; a retry with a note about what went wrong may fix it. */
+    /** The model answered, but not usably; a retry told what went wrong may fix it. */
     record Semantic(String reason, String detail) implements StepFailure {
 
         public Semantic {
@@ -74,11 +61,10 @@ public sealed interface StepFailure {
         }
     }
 
-    /** {@code transient}, {@code conflict}, {@code semantic} or {@code fatal}. */
+    /** {@code transient}, {@code semantic} or {@code fatal}. */
     default String kind() {
         return switch (this) {
             case Transient t -> "transient";
-            case Conflict c -> "conflict";
             case Semantic s -> "semantic";
             case Fatal f -> "fatal";
         };
@@ -88,7 +74,6 @@ public sealed interface StepFailure {
     static StepFailure of(String kind, String reason, String detail) {
         return switch (kind == null ? "" : kind) {
             case "transient" -> new Transient(reason, detail);
-            case "conflict" -> new Conflict(reason, detail);
             case "semantic" -> new Semantic(reason, detail);
             default -> new Fatal(reason, detail);
         };

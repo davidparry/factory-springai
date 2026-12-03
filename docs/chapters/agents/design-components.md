@@ -1,47 +1,39 @@
 # design-components
 
-Project prompt pack. Files: [factory-core/src/main/resources/agents/design-components/agent.md](../../../factory-core/src/main/resources/agents/design-components/agent.md), [factory-core/src/main/resources/agents/design-components/system.md](../../../factory-core/src/main/resources/agents/design-components/system.md) and [factory-core/src/main/resources/agents/design-components/skills/only-required-components.md](../../../factory-core/src/main/resources/agents/design-components/skills/only-required-components.md).
+Project prompt pack. Files: [factory-core/src/main/resources/agents/design-components/agent.md](../../../factory-core/src/main/resources/agents/design-components/agent.md) and [factory-core/src/main/resources/prompts/design.components.jinja](../../../factory-core/src/main/resources/prompts/design.components.jinja).
 
 ## The type
 
-Agent id `design.components`. Model role `design`. The loader reads `agent.md`, which must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack has none, so its step never waits for one.
+Agent id `design.components`. Model role `design`. `AgentPacks` reads `agent.md`, which must set `id` and `model-role`, and requires the prompt template `prompts/design.components.jinja`, which Embabel renders with Jinja for each try of the step, from the requirements, people's answers, a reviewer's note and the components drafted before it. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack has none, so its step never waits for one.
 
 Front matter:
 
 ```yaml
 id: design.components
 model-role: design
-# board: fetch an entry the prompt had to leave out.
+# board: fetch an entry of the run's blackboard the prompt left out.
 tools:
   - board
-skills:
-  - only-required-components
-memories:
-  read:
-    - { slice: requirements, priority: required }
-    - decisions
-  write: []
-# search-tool adds the memory tool, which searches beyond the propositions listed up front.
+# search-tool adds DICE's memory tool, which searches beyond the propositions listed up front.
 long-term:
   topic: "what earlier requirements for this product settled"
-  types: [semantic, procedural, episodic]
   min-confidence: 0.5
-  eager: { order: importance, limit: 5 }
+  eager: 5
   search-tool: true
 ```
 
-System prompt, first line:
+Prompt template, first line:
 
 You extract the components implied by a requirements document.
 
 ## Training
 
 1. What model role does the `design-components` pack use?
-2. What is the first line of the system prompt?
+2. What is the first line of the prompt template?
 3. Who loads this pack?
 
 ### Answers
 
 1. `design`.
 2. You extract the components implied by a requirements document.
-3. `ClasspathAgentPackLoader` reads every `classpath*:agents/*/agent.md`, its sibling `system.md` and the `skills/*.md` files it lists; `AgentComposer` joins each pack to its `AgentBinding` from `AgentConfig` when the agent catalog is built at startup.
+3. `AgentPacks` reads every `classpath*:agents/*/agent.md` at startup and checks that its template `prompts/<id>.jinja` exists; each try of the step asks Embabel for the agent's object through that template, on the model the agent's role resolves to.

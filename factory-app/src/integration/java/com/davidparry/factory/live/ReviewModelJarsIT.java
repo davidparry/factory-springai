@@ -1,11 +1,14 @@
 package com.davidparry.factory.live;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import com.embabel.agent.api.common.Ai;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.slf4j.Logger;
@@ -15,32 +18,31 @@ import org.springframework.ai.chat.observation.DefaultChatModelObservationConven
 import org.springframework.ai.observation.conventions.AiObservationMetricAttributes;
 import org.springframework.ai.observation.conventions.AiObservationMetricNames;
 import org.springframework.ai.observation.conventions.AiTokenType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
-import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
+import com.davidparry.factory.adapter.llm.ModelCatalog;
 import com.davidparry.factory.adapter.llm.ModelProvider;
-import com.davidparry.factory.adapter.llm.ResolvedModel;
-import com.davidparry.factory.domain.agent.Agent;
-import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.adapter.llm.ModelSettings;
+import com.davidparry.factory.adapter.pass.AgentPacks;
 import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.ModelRole;
-import com.davidparry.factory.domain.design.RequirementsAndDraft;
+import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.design.TraceabilityReport;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.run.RunRequest;
+import com.davidparry.factory.domain.run.RunResult;
+import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.run.Runs;
 import com.davidparry.factory.observability.AppMeters;
-import com.davidparry.factory.testsupport.Sessions;
+import com.davidparry.factory.testsupport.Unreachable;
 
+import static com.davidparry.factory.contract.ContractNames.unique;
 import static com.davidparry.factory.live.GoldenSet.COMPLETE_STORY;
 import static com.davidparry.factory.live.GoldenSet.COMPLETE_STORY_DRAFT;
 import static com.davidparry.factory.live.GoldenSet.CONTRADICTORY_SHIPPING;
@@ -51,59 +53,60 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The readiness review and the traceability report on the judge as {@code application.yml} ships
  * it, inside this JVM: the golden set a model passes before it may judge. Every other test reads
  * {@code src/test/resources/config/application.yml} too, which moves the judge to Ollama, so this one
- * reads only the application's own configuration.
+ * reads only the application's own configuration, with a run owner, no embedding model to download,
+ * and design's provider refused so that no call leaves the machine.
  *
  * <p>Opt-in with {@code mvn verify -Pmodeljars -pl factory-app -am -Dchapters.skip=true}, which
  * starts the test JVM with the Vector API and native access. The first review downloads the model's
  * weights, 2 to 5 GB, into {@code ~/.modeljars/cache}, and every call runs on the CPU. Measure
  * another packaged marker with {@code -Dlive.decision.model}, with its thinking on or off with
  * {@code -Dlive.decision.think}, and with room for that thinking with
- * {@code -Dlive.decision.max-tokens}. Design keeps its configured model, which this suite never calls.
+ * {@code -Dlive.decision.max-tokens}.
  */
-@SpringBootTest(properties = "spring.config.location=classpath:/")
+@SpringBootTest(properties = { "spring.config.location=classpath:/", "factory.governance.owner=live-suite",
+        "embabel.agent.platform.models.onnx.embeddings.enabled=false" })
 @Timeout(value = 30, unit = TimeUnit.MINUTES)
 class ReviewModelJarsIT {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewModelJarsIT.class);
 
     @Autowired
-    private AgentCatalog catalog;
+    private ObjectProvider<Ai> ais;
 
     @Autowired
-    private MemoryStore memory;
+    private AgentPacks packs;
 
     @Autowired
-    private MemoryCodec codec;
+    private Runs runs;
 
     @Autowired
     private MeterRegistry meters;
 
     @Autowired
-    private ModelLimitsVerifier limits;
+    private ModelCatalog models;
 
-    @Autowired
-    private GuardedChatClientFactory models;
+    private LiveSteps steps;
 
     @DynamicPropertySource
     static void judgeOnTheChosenMarker(DynamicPropertyRegistry registry) {
         String model = System.getProperty("live.decision.model");
         if (model != null) {
             registry.add("factory.models.decision.model", () -> model);
-            // application.yml allows only the judge it ships, and this suite measures candidates.
-            registry.add("factory.models.allowed", () -> "");
         }
         overrideIfSet(registry, "live.decision.think", "factory.models.decision.think");
         overrideIfSet(registry, "live.decision.max-tokens", "factory.models.decision.max-tokens");
-        registry.add("factory.models.verify-limits", () -> true);
+        registry.add("spring.ai.anthropic.base-url", Unreachable::baseUrl);
+        registry.add("spring.ai.openai.base-url", Unreachable::baseUrl);
+    }
+
+    @BeforeEach
+    void steps() {
+        this.steps = new LiveSteps(this.ais, this.packs);
     }
 
     @Test
-    void theJudgeRunsInsideTheJvmOnAMarkerThatAgreesWithItsProfile() {
-        ModelLimitsVerifier.RoleLimits limits = this.limits.check(ModelRole.DECISION);
-
-        log.info("{} on {}: {} ({})", ModelRole.DECISION, limits.model(), limits.status(), limits.detail());
+    void theJudgeRunsInsideTheJvm() {
         assertThat(judge().provider()).isEqualTo(ModelProvider.MODELJARS);
-        assertThat(limits.status()).as(limits.detail()).isEqualTo(ModelLimitsVerifier.Status.VERIFIED);
     }
 
     @Test
@@ -129,22 +132,27 @@ class ReviewModelJarsIT {
         assertThat(verdict.status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
     }
 
+    /**
+     * A run of the story that leaves its retention period open: the judge's verdict and its attempt
+     * are on the run's blackboard while it waits for the answer, and the one call in this JVM is
+     * timed and its tokens counted.
+     */
     @Test
-    void theReviewIsWrittenToTheBoardAndReported() {
+    void theReviewIsWrittenToTheBlackboardAndReported() {
         String model = judge().model();
-        AgentSession session = Sessions.fresh();
+        WorkId work = new WorkId(unique("live-review"));
         double appendedBefore = counter(AppMeters.MEMORY_WRITE, "step", AgentId.READINESS.value(), "outcome",
                 "appended");
         long callsBefore = modelCalls(model);
         double tokensBefore = tokens(model, AiTokenType.TOTAL);
 
-        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(COMPLETE_STORY), session);
+        RunResult result = this.runs.start(RunRequest.of(work), UNDEFINED_RETENTION);
 
-        assertThat(this.memory.history(session.workId())).singleElement().satisfies(entry -> {
-            assertThat(entry.slice()).isEqualTo(MemoryId.DECISIONS);
-            assertThat(entry.producer()).isEqualTo(Producer.agent(AgentId.READINESS.value()));
-            assertThat(this.codec.decode(entry, ReadinessVerdict.class)).isEqualTo(verdict);
-        });
+        assertThat(result.status()).as(result.reason()).isEqualTo(RunStatus.WAITING);
+        List<Object> board = this.runs.board(work).orElseThrow();
+        assertThat(board).filteredOn(ReadinessVerdict.class::isInstance).hasSize(1);
+        assertThat(board).filteredOn(StepAttempt.class::isInstance).singleElement()
+                .satisfies(attempt -> assertThat(((StepAttempt) attempt).succeeded()).isTrue());
         assertThat(counter(AppMeters.MEMORY_WRITE, "step", AgentId.READINESS.value(), "outcome", "appended")
                 - appendedBefore).isEqualTo(1);
         assertThat(modelCalls(model) - callsBefore).as("Spring AI times the call in this JVM").isEqualTo(1);
@@ -153,14 +161,11 @@ class ReviewModelJarsIT {
 
     @Test
     void theTraceabilityReportListsTheIdsTheDraftCites() {
-        ResolvedModel judge = judge();
-        AgentSession session = Sessions.fresh();
-        GoldenSet.drafted(this.memory, this.codec, session.workId());
+        ModelSettings judge = judge();
         long started = System.nanoTime();
 
-        TraceabilityReport report = this.catalog
-                .require(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class)
-                .run(new RequirementsAndDraft(COMPLETE_STORY, COMPLETE_STORY_DRAFT), session);
+        TraceabilityReport report = this.steps.ask(AgentId.TRACEABILITY, TraceabilityReport.class, COMPLETE_STORY,
+                COMPLETE_STORY_DRAFT);
 
         log.info("traceability on {} (think {}, max-tokens {}) listed {} in {} s", judge.model(), judge.think(),
                 judge.maxTokens(), report.coveredRequirementIds(),
@@ -176,11 +181,11 @@ class ReviewModelJarsIT {
     }
 
     private ReadinessVerdict review(String requirements) {
-        ResolvedModel judge = judge();
+        ModelSettings judge = judge();
         double outputBefore = tokens(judge.model(), AiTokenType.OUTPUT);
         long started = System.nanoTime();
 
-        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(requirements), Sessions.fresh());
+        ReadinessVerdict verdict = this.steps.review(requirements);
 
         log.info("readiness on {} (think {}, max-tokens {}) judged {} as {} in {} s with {} output tokens "
                 + "(confidence {}, missing {}, cited {}): {}", judge.model(), judge.think(), judge.maxTokens(),
@@ -191,12 +196,8 @@ class ReviewModelJarsIT {
         return verdict;
     }
 
-    private ResolvedModel judge() {
-        return this.models.resolve(ModelRole.DECISION);
-    }
-
-    private Agent<RequirementsDocument, ReadinessVerdict> readiness() {
-        return this.catalog.require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class);
+    private ModelSettings judge() {
+        return this.models.role(ModelRole.DECISION).primary();
     }
 
     /** The timer is named after the observation, not after {@code AiObservationMetricNames.OPERATION_DURATION}. */

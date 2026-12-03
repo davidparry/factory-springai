@@ -1,9 +1,8 @@
 ---
 id: traceability
 model-role: decision
-memories:
-  read:
-    - { slice: requirements, priority: required }
-    - decisions
-  write: []
+tools: []
 ---
+
+Traceability lists every requirement id the component draft cites. Its prompt is
+prompts/traceability.jinja.

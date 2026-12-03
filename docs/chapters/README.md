@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 469. Agent packs: 9. Project files, suites and build tools: 76.
+Modules: 14. Project types: 371. Agent packs: 8. Project files, suites and build tools: 71.
 
 ## Modules
 
@@ -41,55 +41,22 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.agent` in `factory-core`
 
-- [Agent](domain/agent/Agent.md)
-- [AgentBinding](domain/agent/AgentBinding.md)
-- [AgentCatalog](domain/agent/AgentCatalog.md)
 - [AgentId](domain/agent/AgentId.md)
-- [AgentObserver](domain/agent/AgentObserver.md)
-- [AgentPack](domain/agent/AgentPack.md)
-- [AgentSession](domain/agent/AgentSession.md)
-- [AgentSpec](domain/agent/AgentSpec.md)
 - [AskCondition](domain/agent/AskCondition.md)
 - [AskKind](domain/agent/AskKind.md)
 - [AskRule](domain/agent/AskRule.md)
-- [AttemptContext](domain/agent/AttemptContext.md)
-- [AttemptListener](domain/agent/AttemptListener.md)
-- [AttemptReport](domain/agent/AttemptReport.md)
-- [ContextCandidate](domain/agent/ContextCandidate.md)
-- [ContextPlan](domain/agent/ContextPlan.md)
-- [ContextPlanner](domain/agent/ContextPlanner.md)
-- [ContextRequest](domain/agent/ContextRequest.md)
-- [ContextSelection](domain/agent/ContextSelection.md)
-- [FailureClassifier](domain/agent/FailureClassifier.md)
 - [HumanOutcome](domain/agent/HumanOutcome.md)
 - [HumanPage](domain/agent/HumanPage.md)
 - [HumanRulebook](domain/agent/HumanRulebook.md)
 - [HumanRules](domain/agent/HumanRules.md)
-- [LlmOptions](domain/agent/LlmOptions.md)
-- [LongTermCandidates](domain/agent/LongTermCandidates.md)
-- [MemorySelectionRequest](domain/agent/MemorySelectionRequest.md)
-- [MemorySelector](domain/agent/MemorySelector.md)
 - [ModelRole](domain/agent/ModelRole.md)
 - [OutputCheck](domain/agent/OutputCheck.md)
-- [OutputGuard](domain/agent/OutputGuard.md)
 - [PageValues](domain/agent/PageValues.md)
 - [ReasonCode](domain/agent/ReasonCode.md)
-- [RetryNotes](domain/agent/RetryNotes.md)
-- [RetryPolicy](domain/agent/RetryPolicy.md)
-- [RunBudget](domain/agent/RunBudget.md)
-- [Skill](domain/agent/Skill.md)
-- [SkillId](domain/agent/SkillId.md)
 - [Sleeper](domain/agent/Sleeper.md)
 - [StepAttempt](domain/agent/StepAttempt.md)
 - [StepFailure](domain/agent/StepFailure.md)
-- [StepFailureException](domain/agent/StepFailureException.md)
-- [StepHistory](domain/agent/StepHistory.md)
 - [StepKey](domain/agent/StepKey.md)
-- [StepOptions](domain/agent/StepOptions.md)
-- [StepOutcome](domain/agent/StepOutcome.md)
-- [StepRunner](domain/agent/StepRunner.md)
-- [ToolContract](domain/agent/ToolContract.md)
-- [ToolId](domain/agent/ToolId.md)
 - [TryLimit](domain/agent/TryLimit.md)
 - [package-info](domain/agent/package-info.md)
 
@@ -97,13 +64,9 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.run` in `factory-core`
 
-- [ContextRunMemory](domain/run/ContextRunMemory.md)
 - [HumanDecision](domain/run/HumanDecision.md)
 - [HumanDelivery](domain/run/HumanDelivery.md)
-- [HumanDesk](domain/run/HumanDesk.md)
-- [HumanGate](domain/run/HumanGate.md)
 - [HumanLink](domain/run/HumanLink.md)
-- [HumanLinks](domain/run/HumanLinks.md)
 - [HumanNotice](domain/run/HumanNotice.md)
 - [HumanNotifier](domain/run/HumanNotifier.md)
 - [HumanRequest](domain/run/HumanRequest.md)
@@ -112,32 +75,19 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [IntakePump](domain/run/IntakePump.md)
 - [KillSwitch](domain/run/KillSwitch.md)
 - [LinkTarget](domain/run/LinkTarget.md)
-- [LongTermRunMemory](domain/run/LongTermRunMemory.md)
-- [NextStep](domain/run/NextStep.md)
-- [PromptScreen](domain/run/PromptScreen.md)
-- [ReadinessThenDesign](domain/run/ReadinessThenDesign.md)
-- [RecordedAttempt](domain/run/RecordedAttempt.md)
 - [RequestTokens](domain/run/RequestTokens.md)
 - [RiskTier](domain/run/RiskTier.md)
 - [RunArchive](domain/run/RunArchive.md)
-- [RunBoard](domain/run/RunBoard.md)
-- [RunCoordinator](domain/run/RunCoordinator.md)
 - [RunGovernance](domain/run/RunGovernance.md)
 - [RunIntake](domain/run/RunIntake.md)
-- [RunLimits](domain/run/RunLimits.md)
-- [RunMemory](domain/run/RunMemory.md)
 - [RunNotice](domain/run/RunNotice.md)
-- [RunObserver](domain/run/RunObserver.md)
-- [RunPolicy](domain/run/RunPolicy.md)
 - [RunRequest](domain/run/RunRequest.md)
 - [RunResult](domain/run/RunResult.md)
 - [RunState](domain/run/RunState.md)
 - [RunStatus](domain/run/RunStatus.md)
+- [Runs](domain/run/Runs.md)
 - [ScreenDecision](domain/run/ScreenDecision.md)
 - [ScreenListener](domain/run/ScreenListener.md)
-- [ScreenModel](domain/run/ScreenModel.md)
-- [ScreenOverride](domain/run/ScreenOverride.md)
-- [ScreenQuestion](domain/run/ScreenQuestion.md)
 - [SecretSource](domain/run/SecretSource.md)
 - [StatusNotice](domain/run/StatusNotice.md)
 - [UnownedStart](domain/run/UnownedStart.md)
@@ -147,22 +97,22 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.design` in `factory-core`
 
+- [CitesRequirements](domain/design/CitesRequirements.md)
 - [ComponentDraft](domain/design/ComponentDraft.md)
+- [CoversDraft](domain/design/CoversDraft.md)
 - [DesignGuard](domain/design/DesignGuard.md)
-- [DesignOutputs](domain/design/DesignOutputs.md)
-- [RequirementsAndDraft](domain/design/RequirementsAndDraft.md)
 - [RiskList](domain/design/RiskList.md)
 - [TaskPlan](domain/design/TaskPlan.md)
 - [TaskPlanGuard](domain/design/TaskPlanGuard.md)
 - [TraceabilityGuard](domain/design/TraceabilityGuard.md)
 - [TraceabilityReport](domain/design/TraceabilityReport.md)
+- [TracesToDraft](domain/design/TracesToDraft.md)
 - [package-info](domain/design/package-info.md)
 
 ## Domain: readiness
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
 
-- [DecisionProposer](domain/readiness/DecisionProposer.md)
 - [GoldenCase](domain/readiness/GoldenCase.md)
 - [ReadinessGuard](domain/readiness/ReadinessGuard.md)
 - [ReadinessStatus](domain/readiness/ReadinessStatus.md)
@@ -170,65 +120,14 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RequirementsDocument](domain/readiness/RequirementsDocument.md)
 - [package-info](domain/readiness/package-info.md)
 
-## Domain: board
+## Domain: work and context ids
 
 `com.davidparry.factory.domain.memory` in `factory-core`
 
-- [BoardCompactor](domain/memory/BoardCompactor.md)
-- [BoardView](domain/memory/BoardView.md)
-- [CompactSettings](domain/memory/CompactSettings.md)
-- [Compactor](domain/memory/Compactor.md)
-- [ContextEntry](domain/memory/ContextEntry.md)
 - [ContextId](domain/memory/ContextId.md)
-- [ContextLocks](domain/memory/ContextLocks.md)
-- [ContextRepository](domain/memory/ContextRepository.md)
-- [MemoryCodec](domain/memory/MemoryCodec.md)
-- [MemoryConflictException](domain/memory/MemoryConflictException.md)
-- [MemoryContext](domain/memory/MemoryContext.md)
-- [MemoryEntry](domain/memory/MemoryEntry.md)
-- [MemoryId](domain/memory/MemoryId.md)
-- [MemoryListener](domain/memory/MemoryListener.md)
-- [MemoryRead](domain/memory/MemoryRead.md)
-- [MemoryStore](domain/memory/MemoryStore.md)
-- [NewEntry](domain/memory/NewEntry.md)
 - [Producer](domain/memory/Producer.md)
-- [ReadMode](domain/memory/ReadMode.md)
-- [ReadOrder](domain/memory/ReadOrder.md)
-- [ReadPriority](domain/memory/ReadPriority.md)
 - [WorkId](domain/memory/WorkId.md)
 - [package-info](domain/memory/package-info.md)
-
-## Domain: models
-
-`com.davidparry.factory.domain.model` in `factory-core`
-
-- [ContextBudget](domain/model/ContextBudget.md)
-- [ModelProfile](domain/model/ModelProfile.md)
-- [PromptCache](domain/model/PromptCache.md)
-- [PromptUsage](domain/model/PromptUsage.md)
-- [Thinking](domain/model/Thinking.md)
-- [TokenEstimator](domain/model/TokenEstimator.md)
-- [package-info](domain/model/package-info.md)
-
-## Domain: long-term memory
-
-`com.davidparry.factory.domain.longterm` in `factory-core`
-
-- [AdmissionGates](domain/longterm/AdmissionGates.md)
-- [AnswerProposer](domain/longterm/AnswerProposer.md)
-- [ConsolidationPass](domain/longterm/ConsolidationPass.md)
-- [KnowledgeType](domain/longterm/KnowledgeType.md)
-- [LongTermMemory](domain/longterm/LongTermMemory.md)
-- [LongTermReference](domain/longterm/LongTermReference.md)
-- [LongTermSettings](domain/longterm/LongTermSettings.md)
-- [Proposer](domain/longterm/Proposer.md)
-- [Proposition](domain/longterm/Proposition.md)
-- [PropositionQuery](domain/longterm/PropositionQuery.md)
-- [PropositionRepository](domain/longterm/PropositionRepository.md)
-- [PropositionStatus](domain/longterm/PropositionStatus.md)
-- [Questions](domain/longterm/Questions.md)
-- [SourceRef](domain/longterm/SourceRef.md)
-- [package-info](domain/longterm/package-info.md)
 
 ## Domain: improvement
 
@@ -248,60 +147,92 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [Verdict](domain/improvement/Verdict.md)
 - [package-info](domain/improvement/package-info.md)
 
-## Adapter: agents and Spring AI
+## Adapter: the factory pass on Embabel
 
-`com.davidparry.factory.adapter.agent` in `factory-core`
+`com.davidparry.factory.adapter.pass` in `factory-core`
 
-- [AgentComposer](adapter/agent/AgentComposer.md)
-- [AgentMemorySelector](adapter/agent/AgentMemorySelector.md)
-- [AgentRequests](adapter/agent/AgentRequests.md)
-- [AgentRuntime](adapter/agent/AgentRuntime.md)
-- [BoardTools](adapter/agent/BoardTools.md)
-- [BoardWriter](adapter/agent/BoardWriter.md)
-- [CallGuardAdvisor](adapter/agent/CallGuardAdvisor.md)
-- [CallTrace](adapter/agent/CallTrace.md)
-- [CappedToolCallback](adapter/agent/CappedToolCallback.md)
-- [ChatClientAgent](adapter/agent/ChatClientAgent.md)
-- [ChatClientAgentFactory](adapter/agent/ChatClientAgentFactory.md)
-- [ClasspathAgentPackLoader](adapter/agent/ClasspathAgentPackLoader.md)
-- [ContextSettings](adapter/agent/ContextSettings.md)
-- [CountedToolCallback](adapter/agent/CountedToolCallback.md)
-- [DefaultAgentCatalog](adapter/agent/DefaultAgentCatalog.md)
-- [FactoryMcpMetaConverter](adapter/agent/FactoryMcpMetaConverter.md)
-- [FrontMatter](adapter/agent/FrontMatter.md)
-- [HumanBlock](adapter/agent/HumanBlock.md)
-- [MappingToolBinder](adapter/agent/MappingToolBinder.md)
-- [McpCallLedger](adapter/agent/McpCallLedger.md)
-- [McpCallOutcome](adapter/agent/McpCallOutcome.md)
-- [MemorySearchTools](adapter/agent/MemorySearchTools.md)
-- [ModelCandidate](adapter/agent/ModelCandidate.md)
-- [ModelFailover](adapter/agent/ModelFailover.md)
-- [NamedTool](adapter/agent/NamedTool.md)
-- [OutputValidator](adapter/agent/OutputValidator.md)
-- [PromptTokens](adapter/agent/PromptTokens.md)
-- [ReplyParser](adapter/agent/ReplyParser.md)
-- [ThreadSleeper](adapter/agent/ThreadSleeper.md)
-- [ToolBinder](adapter/agent/ToolBinder.md)
-- [ToolCallLedger](adapter/agent/ToolCallLedger.md)
-- [ToolContractAdvisor](adapter/agent/ToolContractAdvisor.md)
-- [TracedMcpToolCallback](adapter/agent/TracedMcpToolCallback.md)
+- [AgentPack](adapter/pass/AgentPack.md)
+- [AgentPacks](adapter/pass/AgentPacks.md)
+- [ContextPromotion](adapter/pass/ContextPromotion.md)
+- [DesignChecks](adapter/pass/DesignChecks.md)
+- [EmbabelRuns](adapter/pass/EmbabelRuns.md)
+- [FactoryPass](adapter/pass/FactoryPass.md)
+- [FrontMatter](adapter/pass/FrontMatter.md)
+- [HumanBlock](adapter/pass/HumanBlock.md)
+- [HumanDesk](adapter/pass/HumanDesk.md)
+- [HumanRequests](adapter/pass/HumanRequests.md)
+- [LongTermReference](adapter/pass/LongTermReference.md)
+- [Outcome](adapter/pass/Outcome.md)
+- [PassEvents](adapter/pass/PassEvents.md)
+- [PassLimits](adapter/pass/PassLimits.md)
+- [PassListener](adapter/pass/PassListener.md)
+- [PassSettings](adapter/pass/PassSettings.md)
+- [PassSteps](adapter/pass/PassSteps.md)
+- [PersonRequest](adapter/pass/PersonRequest.md)
+- [PriorAnswer](adapter/pass/PriorAnswer.md)
+- [QuestionsRequest](adapter/pass/QuestionsRequest.md)
+- [RunLearning](adapter/pass/RunLearning.md)
+- [RunLocks](adapter/pass/RunLocks.md)
+- [RunOwner](adapter/pass/RunOwner.md)
+- [RunStart](adapter/pass/RunStart.md)
+- [RunStates](adapter/pass/RunStates.md)
+- [ScreenOverride](adapter/pass/ScreenOverride.md)
+- [Stage](adapter/pass/Stage.md)
+- [StepFailedException](adapter/pass/StepFailedException.md)
+- [StepFailures](adapter/pass/StepFailures.md)
+- [StepMemory](adapter/pass/StepMemory.md)
+- [StepModels](adapter/pass/StepModels.md)
+- [StepTools](adapter/pass/StepTools.md)
+- [WaitSweeper](adapter/pass/WaitSweeper.md)
+- [WorkIdProcessIds](adapter/pass/WorkIdProcessIds.md)
 
-## Adapter: improvement
+## Adapter: models and budgets
 
-`com.davidparry.factory.adapter.improvement` in `factory-core`
+`com.davidparry.factory.adapter.llm` in `factory-core`
 
-- [GitHubChangePublisher](adapter/improvement/GitHubChangePublisher.md)
-- [HttpGitHubClient](adapter/improvement/HttpGitHubClient.md)
-- [ImprovementRunObserver](adapter/improvement/ImprovementRunObserver.md)
-- [ImprovementSignal](adapter/improvement/ImprovementSignal.md)
-- [ImprovementWorker](adapter/improvement/ImprovementWorker.md)
-- [InMemoryImprovementStore](adapter/improvement/InMemoryImprovementStore.md)
-- [LocalChangeBackfill](adapter/improvement/LocalChangeBackfill.md)
-- [LocalChangeBranch](adapter/improvement/LocalChangeBranch.md)
-- [LocalChanges](adapter/improvement/LocalChanges.md)
-- [ModelImprovementWorkflow](adapter/improvement/ModelImprovementWorkflow.md)
-- [Replay](adapter/improvement/Replay.md)
-- [ReplayTexts](adapter/improvement/ReplayTexts.md)
+- [AgentCostBudget](adapter/llm/AgentCostBudget.md)
+- [AnthropicModels](adapter/llm/AnthropicModels.md)
+- [CostBudget](adapter/llm/CostBudget.md)
+- [FactoryRoleResolver](adapter/llm/FactoryRoleResolver.md)
+- [InMemorySpendStore](adapter/llm/InMemorySpendStore.md)
+- [JTokkitTokenEstimator](adapter/llm/JTokkitTokenEstimator.md)
+- [ModelCatalog](adapter/llm/ModelCatalog.md)
+- [ModelCooldowns](adapter/llm/ModelCooldowns.md)
+- [ModelEvents](adapter/llm/ModelEvents.md)
+- [ModelPrices](adapter/llm/ModelPrices.md)
+- [ModelProvider](adapter/llm/ModelProvider.md)
+- [ModelServices](adapter/llm/ModelServices.md)
+- [ModelSettings](adapter/llm/ModelSettings.md)
+- [OllamaModels](adapter/llm/OllamaModels.md)
+- [OpenAiModels](adapter/llm/OpenAiModels.md)
+- [PromptCache](adapter/llm/PromptCache.md)
+- [ProviderModels](adapter/llm/ProviderModels.md)
+- [RoleStepModels](adapter/llm/RoleStepModels.md)
+- [SpendGuardRail](adapter/llm/SpendGuardRail.md)
+- [SpendLedger](adapter/llm/SpendLedger.md)
+- [SpendStore](adapter/llm/SpendStore.md)
+- [SpendWindow](adapter/llm/SpendWindow.md)
+- [TokenBudget](adapter/llm/TokenBudget.md)
+
+## Adapter: tools
+
+`com.davidparry.factory.adapter.tools` in `factory-core`
+
+- [BoardTools](adapter/tools/BoardTools.md)
+- [CountedTool](adapter/tools/CountedTool.md)
+- [FactoryMcpMeta](adapter/tools/FactoryMcpMeta.md)
+- [FactoryTools](adapter/tools/FactoryTools.md)
+- [GuardedMcpTool](adapter/tools/GuardedMcpTool.md)
+- [ToolCalls](adapter/tools/ToolCalls.md)
+- [ToolTrace](adapter/tools/ToolTrace.md)
+
+## Adapter: the input screen
+
+`com.davidparry.factory.adapter.screen` in `factory-core`
+
+- [InputScreen](adapter/screen/InputScreen.md)
+- [PhraseDecisions](adapter/screen/PhraseDecisions.md)
+- [ScreenQuestions](adapter/screen/ScreenQuestions.md)
 
 ## Adapter: asking a person
 
@@ -313,6 +244,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [EmailInbox](adapter/human/EmailInbox.md)
 - [EntraTokens](adapter/human/EntraTokens.md)
 - [HttpSend](adapter/human/HttpSend.md)
+- [HumanLinks](adapter/human/HumanLinks.md)
 - [Inbox](adapter/human/Inbox.md)
 - [InboxNotifier](adapter/human/InboxNotifier.md)
 - [InboxSettings](adapter/human/InboxSettings.md)
@@ -329,66 +261,53 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [TeamsInbox](adapter/human/TeamsInbox.md)
 - [WebhookInbox](adapter/human/WebhookInbox.md)
 
-## Adapter: models and budgets
-
-`com.davidparry.factory.adapter.llm` in `factory-core`
-
-- [AgentCostBudget](adapter/llm/AgentCostBudget.md)
-- [AnthropicLimitsSource](adapter/llm/AnthropicLimitsSource.md)
-- [AnthropicSupport](adapter/llm/AnthropicSupport.md)
-- [CalibratedTokenEstimator](adapter/llm/CalibratedTokenEstimator.md)
-- [CallEstimate](adapter/llm/CallEstimate.md)
-- [ChatModelRegistry](adapter/llm/ChatModelRegistry.md)
-- [CostBudget](adapter/llm/CostBudget.md)
-- [CostGuard](adapter/llm/CostGuard.md)
-- [DiscoveredLimits](adapter/llm/DiscoveredLimits.md)
-- [FinishReasons](adapter/llm/FinishReasons.md)
-- [GuardedChatClientFactory](adapter/llm/GuardedChatClientFactory.md)
-- [InMemoryTokenLedger](adapter/llm/InMemoryTokenLedger.md)
-- [JTokkitTokenEstimator](adapter/llm/JTokkitTokenEstimator.md)
-- [ModelGate](adapter/llm/ModelGate.md)
-- [ModelHealth](adapter/llm/ModelHealth.md)
-- [ModelLimitsException](adapter/llm/ModelLimitsException.md)
-- [ModelLimitsHealthIndicator](adapter/llm/ModelLimitsHealthIndicator.md)
-- [ModelLimitsListener](adapter/llm/ModelLimitsListener.md)
-- [ModelLimitsSource](adapter/llm/ModelLimitsSource.md)
-- [ModelLimitsVerifier](adapter/llm/ModelLimitsVerifier.md)
-- [ModelProfileOverride](adapter/llm/ModelProfileOverride.md)
-- [ModelProfiles](adapter/llm/ModelProfiles.md)
-- [ModelProvider](adapter/llm/ModelProvider.md)
-- [ModelRoleCatalog](adapter/llm/ModelRoleCatalog.md)
-- [ModelRouter](adapter/llm/ModelRouter.md)
-- [ModelSettings](adapter/llm/ModelSettings.md)
-- [OllamaLimitsSource](adapter/llm/OllamaLimitsSource.md)
-- [OllamaNoTruncation](adapter/llm/OllamaNoTruncation.md)
-- [OllamaSupport](adapter/llm/OllamaSupport.md)
-- [OpenAiSupport](adapter/llm/OpenAiSupport.md)
-- [ProviderFailureClassifier](adapter/llm/ProviderFailureClassifier.md)
-- [ProviderSupport](adapter/llm/ProviderSupport.md)
-- [Providers](adapter/llm/Providers.md)
-- [ResolvedModel](adapter/llm/ResolvedModel.md)
-- [RoutingSettings](adapter/llm/RoutingSettings.md)
-- [RoutingStrategy](adapter/llm/RoutingStrategy.md)
-- [SpendStore](adapter/llm/SpendStore.md)
-- [SpendWindow](adapter/llm/SpendWindow.md)
-- [StoreTokenLedger](adapter/llm/StoreTokenLedger.md)
-- [TokenBudget](adapter/llm/TokenBudget.md)
-- [TokenEstimators](adapter/llm/TokenEstimators.md)
-- [TokenLedger](adapter/llm/TokenLedger.md)
-
-## Adapter: board storage
+## Adapter: run snapshots and contexts
 
 `com.davidparry.factory.adapter.memory` in `factory-core`
 
-- [InMemoryContextLocks](adapter/memory/InMemoryContextLocks.md)
-- [InMemoryContextRepository](adapter/memory/InMemoryContextRepository.md)
-- [InMemoryMemoryStore](adapter/memory/InMemoryMemoryStore.md)
-- [InMemoryPropositionRepository](adapter/memory/InMemoryPropositionRepository.md)
-- [JsonMemoryCodec](adapter/memory/JsonMemoryCodec.md)
-- [LeaseContextLocks](adapter/memory/LeaseContextLocks.md)
-- [MemoryDocuments](adapter/memory/MemoryDocuments.md)
-- [ObservedMemoryStore](adapter/memory/ObservedMemoryStore.md)
-- [ObservedMemoryStorePostProcessor](adapter/memory/ObservedMemoryStorePostProcessor.md)
+- [CheckedContexts](adapter/memory/CheckedContexts.md)
+- [CheckedSnapshots](adapter/memory/CheckedSnapshots.md)
+- [ContextCodec](adapter/memory/ContextCodec.md)
+- [ContextConflictException](adapter/memory/ContextConflictException.md)
+- [ContextUpdates](adapter/memory/ContextUpdates.md)
+- [FactoryContext](adapter/memory/FactoryContext.md)
+- [InMemoryContexts](adapter/memory/InMemoryContexts.md)
+- [InMemorySnapshots](adapter/memory/InMemorySnapshots.md)
+- [SnapshotFields](adapter/memory/SnapshotFields.md)
+- [SnapshotIndex](adapter/memory/SnapshotIndex.md)
+
+## Adapter: long-term memory on DICE
+
+`com.davidparry.factory.adapter.longterm` in `factory-core`
+
+- [AnswerProposer](adapter/longterm/AnswerProposer.md)
+- [DecisionProposer](adapter/longterm/DecisionProposer.md)
+- [DreamLoop](adapter/longterm/DreamLoop.md)
+- [FreshAi](adapter/longterm/FreshAi.md)
+- [LongTermEmbeddings](adapter/longterm/LongTermEmbeddings.md)
+- [LongTermLearning](adapter/longterm/LongTermLearning.md)
+- [LongTermStepMemory](adapter/longterm/LongTermStepMemory.md)
+- [Proposer](adapter/longterm/Proposer.md)
+- [PropositionCodec](adapter/longterm/PropositionCodec.md)
+- [StoredPropositionRepository](adapter/longterm/StoredPropositionRepository.md)
+
+## Adapter: improvement
+
+`com.davidparry.factory.adapter.improvement` in `factory-core`
+
+- [AgentImprovementWorkflow](adapter/improvement/AgentImprovementWorkflow.md)
+- [GitHubChangePublisher](adapter/improvement/GitHubChangePublisher.md)
+- [HttpGitHubClient](adapter/improvement/HttpGitHubClient.md)
+- [ImprovementAgent](adapter/improvement/ImprovementAgent.md)
+- [ImprovementCase](adapter/improvement/ImprovementCase.md)
+- [ImprovementSignal](adapter/improvement/ImprovementSignal.md)
+- [ImprovementSteps](adapter/improvement/ImprovementSteps.md)
+- [ImprovementWorker](adapter/improvement/ImprovementWorker.md)
+- [InMemoryImprovementStore](adapter/improvement/InMemoryImprovementStore.md)
+- [LocalChangeBackfill](adapter/improvement/LocalChangeBackfill.md)
+- [LocalChangeBranch](adapter/improvement/LocalChangeBranch.md)
+- [LocalChanges](adapter/improvement/LocalChanges.md)
+- [ReplayRecorder](adapter/improvement/ReplayRecorder.md)
 
 ## Adapter: board events
 
@@ -410,6 +329,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [MessageTopic](adapter/messages/MessageTopic.md)
 - [NoticeCodec](adapter/messages/NoticeCodec.md)
 - [QueueRunIntake](adapter/messages/QueueRunIntake.md)
+- [ThreadSleeper](adapter/messages/ThreadSleeper.md)
 - [TopicRunNotice](adapter/messages/TopicRunNotice.md)
 
 ## Adapter: run archive
@@ -436,14 +356,13 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AwsModule](adapter/aws/AwsModule.md)
 - [AwsProperties](adapter/aws/AwsProperties.md)
 - [AwsSecretReader](adapter/aws/AwsSecretReader.md)
-- [DynamoContextRepository](adapter/aws/DynamoContextRepository.md)
+- [DynamoContexts](adapter/aws/DynamoContexts.md)
 - [DynamoItems](adapter/aws/DynamoItems.md)
-- [DynamoLeases](adapter/aws/DynamoLeases.md)
 - [DynamoMemoryAutoConfiguration](adapter/aws/DynamoMemoryAutoConfiguration.md)
 - [DynamoMemoryProperties](adapter/aws/DynamoMemoryProperties.md)
-- [DynamoMemoryStore](adapter/aws/DynamoMemoryStore.md)
 - [DynamoMemoryTables](adapter/aws/DynamoMemoryTables.md)
-- [DynamoPropositionRepository](adapter/aws/DynamoPropositionRepository.md)
+- [DynamoPropositions](adapter/aws/DynamoPropositions.md)
+- [DynamoSnapshots](adapter/aws/DynamoSnapshots.md)
 - [DynamoSpendStore](adapter/aws/DynamoSpendStore.md)
 - [S3ObjectStore](adapter/aws/S3ObjectStore.md)
 - [SnsMessageTopic](adapter/aws/SnsMessageTopic.md)
@@ -469,25 +388,23 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 - [AzureModule](adapter/azure/AzureModule.md)
 - [CosmosAccount](adapter/azure/CosmosAccount.md)
-- [CosmosContextRepository](adapter/azure/CosmosContextRepository.md)
-- [CosmosLeases](adapter/azure/CosmosLeases.md)
+- [CosmosContexts](adapter/azure/CosmosContexts.md)
 - [CosmosMemoryAutoConfiguration](adapter/azure/CosmosMemoryAutoConfiguration.md)
 - [CosmosMemoryContainers](adapter/azure/CosmosMemoryContainers.md)
 - [CosmosMemoryProperties](adapter/azure/CosmosMemoryProperties.md)
-- [CosmosMemoryStore](adapter/azure/CosmosMemoryStore.md)
-- [CosmosPropositionRepository](adapter/azure/CosmosPropositionRepository.md)
+- [CosmosPropositions](adapter/azure/CosmosPropositions.md)
+- [CosmosSnapshots](adapter/azure/CosmosSnapshots.md)
 
 ## Adapter: JDBC
 
 `com.davidparry.factory.adapter.jdbc` in `backends/factory-jdbc`
 
-- [JdbcContextLocks](adapter/jdbc/JdbcContextLocks.md)
-- [JdbcContextRepository](adapter/jdbc/JdbcContextRepository.md)
+- [JdbcContexts](adapter/jdbc/JdbcContexts.md)
 - [JdbcImprovementStore](adapter/jdbc/JdbcImprovementStore.md)
 - [JdbcMemoryAutoConfiguration](adapter/jdbc/JdbcMemoryAutoConfiguration.md)
-- [JdbcMemoryStore](adapter/jdbc/JdbcMemoryStore.md)
 - [JdbcModule](adapter/jdbc/JdbcModule.md)
-- [JdbcPropositionRepository](adapter/jdbc/JdbcPropositionRepository.md)
+- [JdbcPropositions](adapter/jdbc/JdbcPropositions.md)
+- [JdbcSnapshotIndex](adapter/jdbc/JdbcSnapshotIndex.md)
 
 ## Adapter: Kafka
 
@@ -510,26 +427,24 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ModelJarsCatalog](adapter/modeljars/ModelJarsCatalog.md)
 - [ModelJarsChatModel](adapter/modeljars/ModelJarsChatModel.md)
 - [ModelJarsChatOptions](adapter/modeljars/ModelJarsChatOptions.md)
-- [ModelJarsLimitsSource](adapter/modeljars/ModelJarsLimitsSource.md)
+- [ModelJarsDecisions](adapter/modeljars/ModelJarsDecisions.md)
+- [ModelJarsFailures](adapter/modeljars/ModelJarsFailures.md)
+- [ModelJarsModels](adapter/modeljars/ModelJarsModels.md)
 - [ModelJarsModule](adapter/modeljars/ModelJarsModule.md)
 - [ModelJarsProperties](adapter/modeljars/ModelJarsProperties.md)
 - [ModelJarsScreenAutoConfiguration](adapter/modeljars/ModelJarsScreenAutoConfiguration.md)
-- [ModelJarsScreenModel](adapter/modeljars/ModelJarsScreenModel.md)
 - [ModelJarsScreenProperties](adapter/modeljars/ModelJarsScreenProperties.md)
-- [ModelJarsSupport](adapter/modeljars/ModelJarsSupport.md)
 
 ## Adapter: MongoDB
 
 `com.davidparry.factory.adapter.mongodb` in `backends/factory-mongodb`
 
-- [MongoBackendProperties](adapter/mongodb/MongoBackendProperties.md)
-- [MongoContextRepository](adapter/mongodb/MongoContextRepository.md)
-- [MongoLeases](adapter/mongodb/MongoLeases.md)
+- [MongoContexts](adapter/mongodb/MongoContexts.md)
 - [MongoMemoryAutoConfiguration](adapter/mongodb/MongoMemoryAutoConfiguration.md)
 - [MongoMemoryCollections](adapter/mongodb/MongoMemoryCollections.md)
-- [MongoMemoryStore](adapter/mongodb/MongoMemoryStore.md)
 - [MongoModule](adapter/mongodb/MongoModule.md)
-- [MongoPropositionRepository](adapter/mongodb/MongoPropositionRepository.md)
+- [MongoPropositions](adapter/mongodb/MongoPropositions.md)
+- [MongoSnapshots](adapter/mongodb/MongoSnapshots.md)
 
 ## Adapter: Obsidian
 
@@ -539,7 +454,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ObsidianMemoryAutoConfiguration](adapter/obsidian/ObsidianMemoryAutoConfiguration.md)
 - [ObsidianModule](adapter/obsidian/ObsidianModule.md)
 - [ObsidianNotes](adapter/obsidian/ObsidianNotes.md)
-- [ObsidianPropositionRepository](adapter/obsidian/ObsidianPropositionRepository.md)
+- [ObsidianPropositions](adapter/obsidian/ObsidianPropositions.md)
 - [ObsidianVault](adapter/obsidian/ObsidianVault.md)
 - [ObsidianVaultCheck](adapter/obsidian/ObsidianVaultCheck.md)
 
@@ -548,15 +463,13 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.adapter.redis` in `backends/factory-redis`
 
 - [RedisBackendProperties](adapter/redis/RedisBackendProperties.md)
-- [RedisContextLocks](adapter/redis/RedisContextLocks.md)
-- [RedisContextRepository](adapter/redis/RedisContextRepository.md)
-- [RedisDocuments](adapter/redis/RedisDocuments.md)
+- [RedisContexts](adapter/redis/RedisContexts.md)
 - [RedisKeys](adapter/redis/RedisKeys.md)
 - [RedisMemoryAutoConfiguration](adapter/redis/RedisMemoryAutoConfiguration.md)
-- [RedisMemoryStore](adapter/redis/RedisMemoryStore.md)
 - [RedisModule](adapter/redis/RedisModule.md)
 - [RedisPersistenceCheck](adapter/redis/RedisPersistenceCheck.md)
-- [RedisPropositionRepository](adapter/redis/RedisPropositionRepository.md)
+- [RedisPropositions](adapter/redis/RedisPropositions.md)
+- [RedisSnapshots](adapter/redis/RedisSnapshots.md)
 - [RedisSpendStore](adapter/redis/RedisSpendStore.md)
 
 ## Adapter: YAML
@@ -587,9 +500,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.config` in `factory-core`
 
-- [AgentConfig](config/AgentConfig.md)
 - [BackendConfig](config/BackendConfig.md)
-- [ChatModelConfig](config/ChatModelConfig.md)
 - [CloudConfig](config/CloudConfig.md)
 - [CloudProperties](config/CloudProperties.md)
 - [ContextProperties](config/ContextProperties.md)
@@ -598,13 +509,12 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [HitlProperties](config/HitlProperties.md)
 - [ImprovementConfig](config/ImprovementConfig.md)
 - [ImprovementProperties](config/ImprovementProperties.md)
-- [McpClientConfig](config/McpClientConfig.md)
-- [McpMetaStartupCheck](config/McpMetaStartupCheck.md)
+- [LlmConfig](config/LlmConfig.md)
+- [LongTermConfig](config/LongTermConfig.md)
+- [LongTermProperties](config/LongTermProperties.md)
 - [MemoryConfig](config/MemoryConfig.md)
 - [MemoryProperties](config/MemoryProperties.md)
-- [ModelStartupCheck](config/ModelStartupCheck.md)
 - [ModelsProperties](config/ModelsProperties.md)
-- [ProviderConfig](config/ProviderConfig.md)
 - [RunConfig](config/RunConfig.md)
 - [RunProperties](config/RunProperties.md)
 
@@ -618,6 +528,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ContextAdminController](admin/ContextAdminController.md)
 - [GovernanceController](admin/GovernanceController.md)
 - [HumanRequestController](admin/HumanRequestController.md)
+- [MemoryViews](admin/MemoryViews.md)
 - [PrometheusClient](admin/PrometheusClient.md)
 - [PrometheusController](admin/PrometheusController.md)
 - [PrometheusReadConfig](admin/PrometheusReadConfig.md)
@@ -638,31 +549,26 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.observability` in `factory-core`
 
 - [AppMeters](observability/AppMeters.md)
-- [MeteredMemoryListener](observability/MeteredMemoryListener.md)
-- [MeteredModelLimitsListener](observability/MeteredModelLimitsListener.md)
+- [FactoryMeters](observability/FactoryMeters.md)
 - [MeteredNoticeListener](observability/MeteredNoticeListener.md)
-- [MeteredWorkflowObserver](observability/MeteredWorkflowObserver.md)
 - [MetricTagGuard](observability/MetricTagGuard.md)
 - [ObservabilityConfig](observability/ObservabilityConfig.md)
-- [ObservedWorkflowObserver](observability/ObservedWorkflowObserver.md)
 
 ## Test contracts
 
 `com.davidparry.factory.contract` in `factory-test-contracts`
 
 - [BoardEventsContract](contract/BoardEventsContract.md)
-- [ContextLocksContract](contract/ContextLocksContract.md)
 - [ContextRepositoryContract](contract/ContextRepositoryContract.md)
 - [ContractNames](contract/ContractNames.md)
 - [ImprovementStoreContract](contract/ImprovementStoreContract.md)
-- [LeasesContract](contract/LeasesContract.md)
-- [MemoryStoreContract](contract/MemoryStoreContract.md)
 - [MessageQueueContract](contract/MessageQueueContract.md)
 - [MessageTopicContract](contract/MessageTopicContract.md)
 - [ModuleArchitecture](contract/ModuleArchitecture.md)
 - [ObjectStoreContract](contract/ObjectStoreContract.md)
 - [PropositionRepositoryContract](contract/PropositionRepositoryContract.md)
 - [SecretReaderContract](contract/SecretReaderContract.md)
+- [SnapshotStoreContract](contract/SnapshotStoreContract.md)
 - [SpendStoreContract](contract/SpendStoreContract.md)
 - [TestCodeArchitecture](contract/TestCodeArchitecture.md)
 - [UnreachableBackendContract](contract/UnreachableBackendContract.md)
@@ -673,6 +579,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 - [TestImages](testsupport/TestImages.md)
 - [TrustedCertificates](testsupport/TrustedCertificates.md)
+- [WordEmbeddings](testsupport/WordEmbeddings.md)
 
 ## Agent packs
 
@@ -684,7 +591,6 @@ Prompt text owned by this repository.
 - [improvement.draft](agents/improvement.draft.md)
 - [improvement.review](agents/improvement.review.md)
 - [improvement.triage](agents/improvement.triage.md)
-- [memory-selector](agents/memory-selector.md)
 - [readiness](agents/readiness.md)
 - [traceability](agents/traceability.md)
 
@@ -708,13 +614,13 @@ The Spring Boot settings: application.yml, the profiles beside it, what the test
 - [application-e2e-mongodb.yml](files/configuration/application-e2e-mongodb-yml.md)
 - [application-e2e-obsidian.yml](files/configuration/application-e2e-obsidian-yml.md)
 - [application-e2e-redis.yml](files/configuration/application-e2e-redis-yml.md)
-- [models/profiles.yml](files/configuration/models-profiles-yml.md)
 
 ## Database migrations
 
 The Flyway migrations that build the Postgres schema the jdbc module keeps memory in.
 
 - [V1__memory.sql](files/migrations/V1__memory-sql.md)
+- [V2__embabel.sql](files/migrations/V2__embabel-sql.md)
 
 ## Behavior specs
 
@@ -742,18 +648,13 @@ The E2E and live suites: the application against real backends, real models and 
 - [BackendBootIT](files/suites/BackendBootIT.md)
 - [DesignAnthropicIT](files/suites/DesignAnthropicIT.md)
 - [DesignFallbackOllamaIT](files/suites/DesignFallbackOllamaIT.md)
-- [DisabledModelOllamaIT](files/suites/DisabledModelOllamaIT.md)
 - [FactoryStackE2EIT](files/suites/FactoryStackE2EIT.md)
 - [JdbcProfileIT](files/suites/JdbcProfileIT.md)
-- [LocalLimitsCheckIT](files/suites/LocalLimitsCheckIT.md)
-- [ModelLimitsOllamaIT](files/suites/ModelLimitsOllamaIT.md)
 - [ModelProvidersE2EIT](files/suites/ModelProvidersE2EIT.md)
 - [PackagedJarIT](files/suites/PackagedJarIT.md)
-- [PinnedBuildOllamaIT](files/suites/PinnedBuildOllamaIT.md)
 - [PromptCacheOllamaIT](files/suites/PromptCacheOllamaIT.md)
 - [ReviewModelJarsIT](files/suites/ReviewModelJarsIT.md)
 - [ReviewOllamaIT](files/suites/ReviewOllamaIT.md)
-- [RoutingScenarioOllamaIT](files/suites/RoutingScenarioOllamaIT.md)
 - [ScreenModelJarsIT](files/suites/ScreenModelJarsIT.md)
 - [TokenizerModelJarsIT](files/suites/TokenizerModelJarsIT.md)
 

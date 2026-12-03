@@ -12,20 +12,19 @@ import java.util.regex.Pattern;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 
-import com.davidparry.factory.adapter.agent.FactoryMcpMetaConverter;
-import com.davidparry.factory.domain.agent.Skill;
+import com.davidparry.factory.adapter.tools.FactoryMcpMeta;
 import com.davidparry.factory.domain.agent.StepFailure;
 
 /**
  * The checks one run of a case must pass. Hard checks hold for every case on every model: the run
  * ended as the case says, every reply parsed, the guard agreed with the case, each MCP call carried
- * the running agent and nothing more, the prompt held the pack's skills and the case's text, and
+ * the running agent and nothing more, the prompt held the agent's template and the case's text, and
  * offline the script was used up. Label checks are the case's own expectations; offline they must
  * all pass, and a live suite gates them by label at the floors in {@code bench.yml}.
  */
 public final class CaseChecks {
 
-    private static final Set<String> META_KEYS = Set.of(FactoryMcpMetaConverter.AGENT, FactoryMcpMetaConverter.CALL);
+    private static final Set<String> META_KEYS = Set.of(FactoryMcpMeta.AGENT, FactoryMcpMeta.CALL);
 
     private CaseChecks() {
     }
@@ -124,13 +123,8 @@ public final class CaseChecks {
         }
 
         List<String> prompt = new ArrayList<>();
-        for (Skill skill : entry.pack().skills()) {
-            if (!run.systemPrompt().contains("## Skill: " + skill.title())) {
-                prompt.add("the system prompt has no skill '" + skill.title() + "'");
-            }
-        }
-        if (!improvement && run.systemPrompt().isEmpty() && !run.ownCalls().isEmpty()) {
-            prompt.add("no pack row was recorded for " + entry.id());
+        if (!improvement && !run.ownCalls().isEmpty() && !run.firstPrompt().contains(run.opening())) {
+            prompt.add("the first prompt does not open with " + entry.id() + "'s template: '" + run.opening() + "'");
         }
         for (String text : expect.promptContains()) {
             if (!run.firstPrompt().contains(text)) {
@@ -217,12 +211,12 @@ public final class CaseChecks {
             if (!meta.keySet().equals(META_KEYS)) {
                 problems.add(call.tool() + " carried _meta keys " + meta.keySet() + ", not exactly " + META_KEYS);
             }
-            Object agent = meta.get(FactoryMcpMetaConverter.AGENT);
+            Object agent = meta.get(FactoryMcpMeta.AGENT);
             if (agent != null && !entry.id().value().equals(agent) && !run.calls().stream()
                     .anyMatch(model -> model.agent().equals(agent))) {
                 problems.add(call.tool() + " carried agent " + agent + ", which was not running");
             }
-            Object id = meta.get(FactoryMcpMetaConverter.CALL);
+            Object id = meta.get(FactoryMcpMeta.CALL);
             if (!(id instanceof String text) || text.isBlank()) {
                 problems.add(call.tool() + " carried no call id");
             }

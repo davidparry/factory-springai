@@ -21,7 +21,7 @@ class MongoModuleTest {
     @Test
     void itServesEveryMemoryPartOnly() {
         for (BackendComponent component : Set.of(BackendComponent.BOARD, BackendComponent.CONTEXT,
-                BackendComponent.LONG_TERM, BackendComponent.LOCKS)) {
+                BackendComponent.LONG_TERM)) {
             assertThat(this.modules.backends(component)).as(component.name()).contains("mongodb");
         }
         assertThat(this.modules.backends(BackendComponent.SPEND)).doesNotContain("mongodb");

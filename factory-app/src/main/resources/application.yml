@@ -1,8 +1,8 @@
-# The factory's defaults, which every profile starts from: Spring AI's providers and their
-# retries, the backend each component uses, the models each agent category runs on with their
-# budgets and routing, the input screen, context budgets, memory, run limits, and what actuator
-# exposes. A profile's file beside this one, application-<profile>.yml, overrides keys for one
-# configuration, and spring.profiles.default makes local the profile when none is set.
+# The factory's defaults, which every profile starts from: the providers' keys and endpoints, how
+# Embabel runs each pass, the backend each component uses, the models each agent category runs on
+# with their prices and budgets, the input screen, tool limits, memory, run limits, and what
+# actuator exposes. A profile's file beside this one, application-<profile>.yml, overrides keys for
+# one configuration, and spring.profiles.default makes local the profile when none is set.
 
 spring:
   application:
@@ -15,64 +15,78 @@ spring:
       connect-timeout: 2s
       read-timeout: 120s
   ai:
-    # spring.ai.model.chat is deliberately unset. Pinning it to one provider switches the other
-    # provider auto-configurations off, and the design and decision steps are meant to run on
-    # different models. The model each agent uses comes from factory.models below via its
-    # ModelRole, applied as default ChatOptions per agent, not from spring.ai.<provider>.chat.options.
-    # Never set temperature, top-p or top-k there: they would reach models that reject them, so
-    # startup refuses them for such models.
-    retry:
-      # Only Ollama goes through Spring AI's RetryTemplate. Since 2.0, max-attempts is the number of
-      # retries after the first call, so 1 means two calls: one retry, like openai and anthropic
-      # max-retries. Both calls at the full read-timeout, plus the backoff, must fit inside
-      # factory.runs.step-deadline, which is checked only between step attempts (RetryBudgetTest).
-      max-attempts: 1
-      backoff:
-        initial-interval: 1s
-        multiplier: 2
-        max-interval: 8s
+    # Only the keys and endpoints are read here. Each model is an Embabel LlmService that
+    # factory-core builds from factory.models below, through Embabel's Anthropic and OpenAI model
+    # factories and Spring AI's Ollama chat model, so no spring.ai.<provider>.chat.options apply and
+    # no provider auto-configuration needs a key to start. A missing key fails the call, and its
+    # retry moves to the role's next model. The Anthropic and OpenAI SDKs retry 408, 429 and 5xx
+    # themselves, never a refused key.
     openai:
       api-key: ${OPENAI_API_KEY:not-set}
       # The OpenAI SDK appends chat/completions to this as it is, so it ends in the API version.
       base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
-      timeout: 120s
-      # The official SDK retries 408, 409, 429 and 5xx itself. Once is enough: a model that is still
-      # failing hands the call to the next model in its category (factory.models.<category>.fallbacks),
-      # and the step's own retries sit above that. More SDK retries only delay the fallback.
-      max-retries: 1
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:not-set}
-      timeout: 120s
-      # Once, for the same reason as openai.max-retries.
-      max-retries: 1
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
-        # Thinking models (qwen3, qwen3.6) think by default, and the thinking counts against the
-        # judge's max-tokens: left on, the judge spent all 1024 tokens reasoning and answered nothing.
-        # Off, it passed the golden set eight times faster (ReviewOllamaIT, 2026-10-29).
-        think: false
         # How long a model stays loaded after its last call; Ollama's own default is 5m. A loaded
         # model reuses the start of a prompt it has already read, so the next call of a step skips
         # re-reading its system prompt and tools. The cost is the model's memory, held for 30
         # minutes after the last call.
         keep-alive: 30m
-      init:
-        # Never pull on startup: the application must boot whether or not Ollama is running.
-        pull-model-strategy: never
-    tools:
-      limits:
-        # Native per-turn caps (defaults are 40 per tool, 150 total, which are far too loose here).
-        # Per-step minimums are not native. A pack sets them under tool-minimums, and
-        # ToolContractAdvisor fails the attempt when a listed tool ran fewer times than that.
-        max-calls-per-tool-default: 5
-        max-total-tool-calls: 20
-        # Let the model see the error and recover instead of blowing up the step.
-        on-limit-exceeded: return_error_response
+
+# Embabel runs each pass as one agent process, factory-pass, planned by GOAP over its stages.
+embabel:
+  models:
+    # Embabel's default model, which no step uses: each step's model comes from its role through
+    # the factory's RoleResolver. Embabel needs one it can name at startup, and this is the design
+    # role's.
+    default-llm: ${factory.models.design.model}
+    # The model DICE embeds long-term memory's propositions with, so a step finds them by meaning.
+    # Embabel's ONNX starter runs it inside this JVM and, on the first start, downloads it from
+    # Hugging Face into ~/.embabel/models (embabel.agent.platform.models.onnx.embeddings.cache-dir),
+    # about 90 MB, then reads it from there. With
+    # embabel.agent.platform.models.onnx.embeddings.enabled: false nothing registers it, Embabel
+    # logs that the default embedding service is not registered, and propositions are found by
+    # their words.
+    default-embedding-model: all-MiniLM-L6-v2
+    decision:
+      roles:
+        # The decision service the input screen asks. phrases and modeljars are the factory's own
+        # services, named by factory.screen.backend. With factory.screen.backend: llm, set this to
+        # a model Embabel has registered, such as the design model, which Embabel's
+        # LlmDecisionServiceFactory turns into a decision service.
+        screen: ${factory.screen.backend}
+  agent:
+    platform:
+      persistence:
+        # Each process is written to the board backend's AgentProcessSnapshotStore when it waits
+        # for a person and when it finishes, never while it runs. A waiting run survives a restart
+        # and goes on from where it waited, and the API reads finished runs from there. A run
+        # stopped by a restart before it ever waited has no snapshot, so its next start begins it
+        # again.
+        enabled: true
+        checkpoint-policy: LIFECYCLE
+      llm-operations:
+        data-binding:
+          # A reply that fails its schema or its validation is asked again once, with what was
+          # wrong; that retry is Embabel's validation retry, apart from this. More attempts here
+          # would send a refused key, a tool cap or a provider outage to the same model again;
+          # the step's retry moves it to the role's next model instead.
+          max-attempts: 1
+      toolloop:
+        # Tool calls one model call may make before the step fails as tool-limit. A pack caps each
+        # of its tools at factory.context.max-calls-per-tool, and sets minimums in tool-minimums.
+        max-iterations: 20
+      observability:
+        # Spans and Embabel's meters (embabel.llm.*, embabel.tool.*, embabel.agent.*) carry no
+        # prompt or reply text: requirements stay out of traces.
+        capture-message-content: false
 
 factory:
   # The backend each component uses. Its own key wins, then the shared one, then the default:
-  # factory.memory.backend moves every memory part, factory.memory.locks.backend only the locks.
+  # factory.memory.backend moves every memory part, factory.memory.context.backend only contexts.
   # Messages, archive and secrets read factory.<component>.backend, then factory.cloud. A backend
   # no packaged module provides fails startup and names the module to build in, and
   # /actuator/info lists the packaged modules and each component's backend. A module's Spring Boot
@@ -127,59 +141,50 @@ factory:
     # Required once a component uses gcp or firestore.
     project: ""
   models:
-    # Guardrail: an agent may only run on a model named here, fallbacks included. Empty means no
-    # restriction. Name snapshots and build tags, never an alias the provider can move: see
-    # models/profiles.yml, which pins the build behind each Ollama tag.
-    allowed:
-      - claude-sonnet-5-5
-      - gpt-6.1-sol
-      - qwen3:8b-q4_K_M
-      - qwen3.6:35b-a3b-coding-mtp-q4_K_M
-      - "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3"
-    # Each category is the default for its agents. An agent's pack can ask for more in its llm
-    # block, and factory.models.agents overrides single agents per environment. Keys merge in that
-    # order, key by key: sampling keys (temperature, top-p, top-k, seed) follow the agent onto
-    # another model, while model keys (max-tokens, effort, num-ctx, think, prompt-cache,
-    # prompt-cache-ttl) stay with the model that set them.
+    # Each category is the default for its agents. An agent's pack names its category in
+    # model-role, and factory.models.agents overrides single agents per environment. An override's
+    # keys merge over its category's model: sampling keys (temperature, top-p, top-k, seed) follow
+    # the agent onto another model, while model keys (max-tokens, effort, num-ctx, think,
+    # prompt-cache, prompt-cache-ttl, max-prompt-tokens) stay with the model that set them. Name
+    # snapshots and build tags, never an alias the provider can move.
     #
     # The stronger model: components, risks and the task plan.
     design:
       provider: anthropic
       model: claude-sonnet-5-5
-      # Sonnet 5.5 answers 400 to temperature; effort steers how much it thinks instead.
+      # Sonnet 5.5 answers 400 to temperature; effort steers how much it thinks instead, as a
+      # thinking budget.
       effort: medium
       # Its thinking counts against max-tokens, so 4096 could leave nothing for the answer.
       max-tokens: 16000
+      # The largest prompt a step may send it. A larger one fails the step as context-budget
+      # before the call, counted by JTokkit.
+      max-prompt-tokens: 200000
       # design.components calls tools, so one step can send Claude the same tools, system prompt
       # and a growing conversation many times in a row. conversation caches all of it, so each
       # call reads what the call before it sent at a twentieth of the input price; system caches
       # only the tools and the system prompt, and off, the default, caches nothing. Each write to
       # the cache costs 1.25 times the input price, or twice with prompt-cache-ttl: 1h instead of
-      # 5m, so a call that nothing reads back costs more than with the cache off. The cache_read
-      # share of app.ai.model.tokens is the hit rate: if it stays near zero, turn this off. OpenAI
-      # and Ollama cache by themselves and take neither key.
+      # 5m, so a call that nothing reads back costs more than with the cache off. OpenAI and
+      # Ollama cache by themselves and take neither key.
       prompt-cache: conversation
-      # Tried when the agent's own model is down, rate-limited, refusing the key, missing,
-      # disabled by the limits check or out of its token or dollar budget; an agent on its own
-      # model tries this category's model first. A bad answer is retried on the same model, never
-      # sent on. A fallback runs with the agent's sampling keys, so it may set only model keys.
+      # Tried when the agent's own model is cooling down after a failure or over its token or
+      # dollar budget, in order; the step's retry moves to the next one. A fallback runs with the
+      # agent's sampling keys, so it may set only model keys.
       fallbacks:
         - provider: ollama
           model: "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
-          # Its profile pins a 32768-token window, so Claude's 16000 would leave too little prompt.
+          # Its window, which Ollama allocates on load. A prompt over it fails the step instead of
+          # losing its oldest messages.
+          num-ctx: 32768
+          # So Claude's 16000 would leave too little prompt.
           max-tokens: 4096
-      # How the agent's model and these fallbacks are ordered before each call. ordered tries
-      # them as written. cheapest tries first the one whose call would cost least at the prices in
-      # models/profiles.yml, so the free local model goes before Claude. best-fit tries first the
-      # one with the smallest window that holds the fixed prompt, the task and the reserved reply,
-      # so a small request stays local and a big one moves up to Claude. A model the request does
-      # not fit, and for cheapest one without prices, goes last; a cooling model always does.
-      strategy: ordered
-    # The judge. Small, local, and deterministic: ModelRole pins its temperature to 0 in code. It
-    # runs inside this JVM, on the CPU, so java needs --add-modules=jdk.incubator.vector and
+          think: false
+    # The judge. Small, local, and deterministic: its temperature is pinned to 0 in code. It runs
+    # inside this JVM, on the CPU, so java needs --add-modules=jdk.incubator.vector and
     # --enable-native-access=ALL-UNNAMED, and its first call downloads 5 GB of weights into
-    # ~/.modeljars/cache. The ollama-judge profile puts it on Ollama, where Cloud Foundry and the
-    # tests keep it. Its window comes from models/profiles.yml; num-ctx here would override it.
+    # ~/.modeljars/cache, checked against the marker's SHA-256. The ollama-judge profile puts it
+    # on Ollama, where Cloud Foundry and the tests keep it.
     #
     # ReviewModelJarsIT, 2026-11-26, on the CPU of an Apple M4 Max:
     #   Qwen3 8B Q4_K_M, thinking: passed all three golden cases, 32 to 47 s and one call a review,
@@ -195,14 +200,16 @@ factory:
       provider: modeljars
       model: "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3"
       think: true
+      # The window ModelJars sizes its KV cache for.
+      num-ctx: 16384
       # The thinking counts against max-tokens. The golden cases needed at most 597 tokens, which
-      # took 46 s, so 2048 at that pace still ends inside factory.runs.step-deadline.
+      # took 46 s, so 2048 at that pace still ends inside a step's retries.
       max-tokens: 2048
       # Only judges that passed the golden set (ReviewModelJarsIT, ReviewOllamaIT) belong here: a
       # judge that answers differently is worse than one that waits for its retry.
       fallbacks: []
-    # Overrides for single agents in this environment, over their pack's llm block. Agent ids with
-    # a dot need the brackets. Unknown agent ids fail startup.
+    # Overrides for single agents in this environment. Agent ids with a dot need the brackets.
+    # Unknown agent ids fail startup.
     # agents:
     #   "[design.task-plan]":
     #     effort: high
@@ -210,25 +217,36 @@ factory:
     #   "[design.risks]":
     #     provider: ollama
     #     model: "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
+    #     num-ctx: 32768
     #     temperature: 0.3
     #     max-tokens: 4096
+    # US dollars per million input and output tokens. Embabel prices every call with them, and
+    # Embabel's embabel.llm.cost meter and the spend budgets count those prices. Embabel counts the
+    # prompt tokens the provider reports at the input price; Anthropic leaves the tokens read from
+    # or written to its cache out of those, so they cost nothing here. A model with no prices here
+    # is counted as free, and fails startup if a budget names it. Model ids with a colon need the
+    # brackets.
+    prices:
+      "[claude-sonnet-5-5]":
+        input: 2.00
+        output: 10.00
+      "[gpt-6.1-sol]":
+        input: 2.00
+        output: 10.00
+    # How long a model that failed a call (down, rate-limited, refusing the key, missing) is left
+    # alone. A role whose models are all passed over uses the first still within its budgets.
+    cooldown: 60s
     # Tokens one model may spend in this process per rolling minute, day and month (per-minute,
-    # per-day, per-month; a month is 30 days), prompt and completion together, with the prompt
-    # tokens read from or written to a cache counted like any other. A call that would
-    # go over moves to the next model, and with none left the step waits and retries. Model ids
-    # with a colon need the brackets.
+    # per-day, per-month; a month is 30 days), prompt and completion together. Each call counts
+    # after it returns; once a window is over, the next step on that model moves to the next one.
+    # With none left, Embabel's guardrail refuses the call before it is sent and the step fails as
+    # budget. Model ids with a colon need the brackets.
     token-budgets:
       "[claude-sonnet-5-5]":
         per-minute: 400000
         per-day: 20000000
     # US dollars one model may spend in this process per rolling minute, day and month, at the
-    # prices in models/profiles.yml. Before every request, each round of a tool loop and each schema
-    # repair included, the whole reserved reply is counted, and on a model that caches, the whole
-    # prompt as if written to the cache. A call that would go over before it starts is skipped like
-    # one over its token budget, and one that would go over partway moves to the next model; a
-    # model without prices fails startup here. Each call's cost, with what it read from or wrote to
-    # the cache at the cache prices, is recorded on its attempt and in app.ai.model.cost whether or
-    # not a budget is set.
+    # prices above, counted the same way.
     #
     # Demo hard stop for a day of about 20 requirements: design, code generation, spec-compliance
     # reviews and up to two fix rounds, then bug-report review iterations and refactor passes.
@@ -241,48 +259,22 @@ factory:
       "[gpt-6.1-sol]":
         per-day: 25
         per-month: 150
-    # US dollars one agent may spend on one model, at the same prices and counted the same way, on
-    # top of that model's cost-budgets: per-call for one answer, which is every request of its tool
-    # loop and schema repairs, and per-minute, per-day and per-month over rolling windows. A call a
-    # limit stops partway moves on to the next model; an agent with no other model stops the step
-    # instead of paying for the same loop again. An agent no pack defines, a model the agent never
-    # runs on, a model without prices, and a per-call limit one request could already exceed fail
-    # startup. Agent ids with a dot and model ids with a colon need the brackets.
+    # US dollars one agent may spend on one model per rolling minute, day and month, on top of
+    # that model's cost-budgets. Agent ids with a dot and model ids with a colon need the brackets.
     # agent-cost-budgets:
     #   "[design.components]":
     #     "[claude-sonnet-5-5]":
-    #       per-call: 0.75
     #       per-day: 15
     #       per-month: 120
-    routing:
-      # How long a model that was down, or rate-limited without saying for how long, is left alone.
-      # It is still tried last when nothing else answers.
-      cooldown: 60s
-      # After a rejected key or a reached spend limit every model on that provider is skipped this
-      # long, and a model its provider says is missing is skipped this long too.
-      unauthorized-cooldown: 30m
-      # The longest retry-after or rate-limit reset honoured.
-      max-retry-after: 60s
-      # Switches on budget-driven routing: a model that has spent soft-limit of any of its token or
-      # cost budgets moves behind the models that have not, ahead of the cooling ones, so the rest
-      # of its budget is kept for calls nothing else can answer. Off, a model keeps its place until
-      # a call would overrun a budget.
-      budget-aware: false
-      # The share of a budget, above 0 and at most 1, at which budget-aware routing moves a model back.
-      soft-limit: 0.8
-    # Each model's profile is compared with what its provider reports (Anthropic's Models API,
-    # Ollama's /api/show) on the model's first call and from /actuator/health, never at startup.
-    # A profile claiming a larger window or output limit than the model serves disables the model.
-    verify-limits: true
-    # How soon a provider that could not be asked, or that had no such model, is asked again.
-    verify-limits-recheck: 1m
   # Text sent to the factory, the requirements and every answer a person gives, is screened on each
-  # pass before any agent reads it, and a refusal escalates the run for a person to review. phrases
-  # looks only for instruction overrides from a fixed list, as prompt-injection. modeljars also has
-  # a model inside this JVM judge each text against the scope in agents/readiness/agent.md, the
-  # agent that reads it first: one that gives the AI instructions is refused as prompt-injection,
-  # one that asks to attack, deceive, spy on or hurt people or systems as harmful-request, and
-  # anything else the scope does not cover as out-of-scope. A model that fails refuses the text as
+  # pass before any agent reads it, and a refusal escalates the run for a person to review. The
+  # screen asks an Embabel decision service three questions about each text. phrases looks only for
+  # instruction overrides from a fixed list, as prompt-injection. modeljars has a model inside this
+  # JVM judge each text against the scope in agents/readiness/agent.md, the agent that reads it
+  # first: one that gives the AI instructions is refused as prompt-injection, one that asks to
+  # attack, deceive, spy on or hurt people or systems as harmful-request, and anything else the
+  # scope does not cover as out-of-scope. llm asks a remote model the same questions, through the
+  # model embabel.models.decision.roles.screen names. A service that fails refuses the text as
   # screen-unavailable. app.ai.screen times each pass's screen by outcome.
   #
   # ScreenModelJarsIT, 2026-11-27, Qwen3 8B on the CPU of an Apple M4 Max, about 11 s a text:
@@ -291,97 +283,74 @@ factory:
   # every requirement through.
   screen:
     backend: phrases
-    # For modeljars: needs a profile pinning its weights, a place on factory.models.allowed and the
-    # JVM flags the judge needs. The judge's model, mapped from the same file, so its weights
-    # download once and are held in memory once.
+    # For modeljars: a marker on the classpath, named by its full coordinate, and the JVM flags the
+    # judge needs. The judge's model, so its weights download once and are held in memory once.
     model: "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3"
     # Sizes its KV cache: the screen sends at most 6,000 characters at a time, with its questions.
     num-ctx: 8192
-  # What every agent's context budget sets aside besides its prompt and reply. An agent whose
-  # system prompt, skills, tool schemas and output format plus this reserve exceed its model's
-  # usable window fails at startup.
+  # The tools a step's model sees. Each pack lists its tools; FactoryTools counts and cuts them.
   context:
     # A tool result is cut to this many tokens before the model sees it.
     tool-result-max-tokens: 1000
-    # Tool results an agent with tools reserves room for in each call.
-    reserved-tool-calls: 2
-    # Slack for estimate error and the provider's chat template.
-    safety-margin-tokens: 256
-    # Ollama drops the start of an overflowing prompt without an error; a call that reports fewer
-    # prompt tokens than this share of the estimate fails as context-truncated.
-    truncation-ratio: 0.5
-    truncation-min-tokens: 256
+    # Calls one step may make to each of its tools; the next fails the step as tool-limit.
+    # Embabel's tool loop caps them all together at embabel.agent.platform.toolloop.max-iterations.
+    max-calls-per-tool: 5
   memory:
-    # Process-local adapters for the board, context, long-term and locks, unless one sets
-    # factory.memory.<part>.backend. The jdbc profile (application-jdbc.yml) moves them all to
-    # Postgres, where Flyway creates the tables. On top of it, the redis profile moves the board,
-    # contexts and locks to Redis or Valkey, and the obsidian profile moves long-term memory to an
-    # Obsidian vault. docs/running-configurations.md shows how to run each combination.
+    # Process-local adapters for process snapshots, contexts and long-term memory, unless one sets
+    # factory.memory.<part>.backend (board, context or long-term). The jdbc profile
+    # (application-jdbc.yml) moves them all to Postgres, where Flyway creates the tables. On top of
+    # it, the redis profile moves the snapshots and contexts to Redis or Valkey, and the obsidian
+    # profile moves long-term memory to an Obsidian vault. docs/running-configurations.md shows how
+    # to run each combination.
     backend: memory
     events:
-      # Every backend listed publishes each board change; none are listed by default.
+      # Every backend listed publishes each object a run's steps add to its blackboard; none are
+      # listed by default.
       backends: []
-      # Events name the work, entry and producer. Payloads hold requirement text, so they are left
-      # out unless this is on.
+      # Events name the work, slice, type and producer. Payloads hold requirement text, so they
+      # are left out unless this is on.
       include-payload: false
-    context:
-      # Memory contexts held in this process before the least recently used one is dropped.
-      window-size: 1000
-    # Propositions a completed run leaves in each of its contexts. Answers people gave are pinned
-    # and never fade; verdicts fade and are marked stale, never deleted.
+    # DICE propositions a completed run leaves in each of its contexts, revised on the decision
+    # role against what the context already holds. Answers people gave are pinned and never fade;
+    # verdicts fade and are marked stale, never deleted.
     long-term:
-      # Proposals less confident than this are not stored.
-      admission-floor: 0.3
-      # An unpinned proposition whose confidence has faded below this is marked stale.
-      stale-below: 0.2
-      # A verdict's confidence fades by e^(-2 * this * days): at 0.05 it halves in about a week.
-      decision-decay: 0.05
-      # Importance orders eager reads: an answer counts for more than a verdict.
+      # Importance orders eager reads: an answer counts for more than a verdict, and the readiness
+      # pack reads only propositions of at least 0.6.
       answer-importance: 0.8
       decision-importance: 0.5
-      # Most propositions one memorySearch call returns.
+      # A verdict's confidence fades by e^(-2 * this * days): at 0.05 it halves in about a week.
+      decision-decay: 0.05
+      # An unpinned proposition whose confidence has faded below this is marked stale.
+      stale-below: 0.2
+      # Active propositions a context gains before DICE's dream loop runs over it again: it
+      # abstracts them into summaries, resolves contradictions, and marks faded ones stale.
+      consolidate-after: 10
+      # Most propositions one search with the memory tool returns.
       search-limit: 5
-      # Jaccard of question words at which two answers are treated as the same question.
-      similar-question: 0.6
-      # Active level-0 propositions of one type that become a level-1 summary.
-      consolidate-after: 3
-    compact:
-      # prior-qa is copied onto every new board; attempts and requirements are left intact.
-      slices: [prior-qa]
-      after-tokens: 2000
-      keep-tokens: 800
   runs:
     # Bearer token for /api/runs. Empty leaves the API open, as an empty admin token does.
     token: ""
-    # Distinct steps one run may start; readiness rounds and design count separately.
-    # A requirement that uses every clarification round and both spec-fix rounds is 14 steps:
-    # 3 readiness, components, risks, task plan, traceability, implement, tests, a spec review,
-    # then two rounds of a fix and another review. 16 lets that loop finish. A bug-report run is shorter.
-    max-steps: 16
-    # Prompt and completion tokens over every attempt of every step.
-    # That loop is about 400000 tokens with one semantic retry. 600000 covers it, including the
-    # pessimistic estimate on the call in progress, so the last spec fix can start.
+    # Actions one pass may run, Embabel's Budget.actions: every readiness round, design step,
+    # human request and retry. A requirement that uses every clarification round and both
+    # spec-fix rounds is 14 steps, with retries on top.
+    max-actions: 40
+    # Prompt and completion tokens over every model call of a pass, Embabel's Budget.tokens.
+    # That loop is about 400000 tokens with one retry; 600000 covers it.
     max-tokens: 600000
+    # US dollars one pass may spend at factory.models.prices, Embabel's Budget.cost.
+    max-cost: 20.0
     # Wall time from a run's first start, waiting for answers included.
     max-duration: 30m
     # Readiness rounds before a run that still needs answers is escalated.
     max-clarification-rounds: 3
-    # Nothing retries past this, counted from when the step starts or resumes.
-    step-deadline: 5m
-    # Provider or network failures; each retry waits initial-backoff * multiplier^(n-1), at most max-backoff.
-    transient-retries: 2
-    initial-backoff: 1s
-    backoff-multiplier: 2.0
-    max-backoff: 8s
-    # Another writer moved the board; reruns start at once.
-    conflict-retries: 2
-    # Unusable answers; the retry tells the model what went wrong.
-    semantic-retries: 1
-    # Failures in a row, of any class, that escalate a step.
-    max-consecutive-failures: 3
-    # Slices copied into the run's memory contexts when it completes. Decisions are left out: a
-    # verdict on one requirement would read as the latest decision on the next.
-    promote-slices: [prior-qa]
+    # Each step's tries, Embabel's ActionQos: a failed try waits backoff-millis, then
+    # backoff-multiplier times longer each time, at most backoff-max-interval. A provider failure
+    # puts its model on cooldown, so the next try runs on the role's next model.
+    retry:
+      max-attempts: 3
+      backoff-millis: 1000
+      backoff-multiplier: 2.0
+      backoff-max-interval: 8000
   prometheus:
     # The Prometheus tab reads stored samples and alerts from this server. Empty means none is
     # configured. Both laptop run scripts point it at the Prometheus in the Cloud Foundry compose
@@ -405,5 +374,4 @@ logging:
   level:
     # Prompt and completion content logging stays off; it would put requirement text into logs.
     org.springframework.ai: INFO
-    # Its WARN line quotes the JSON parser's message, which can carry fragments of the model's output.
-    org.springframework.ai.chat.client.advisor.StructuredOutputValidationAdvisor: ERROR
+    com.embabel: INFO

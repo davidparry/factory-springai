@@ -1,14 +1,16 @@
 package com.davidparry.factory.adapter.mongodb;
 
-import java.time.Clock;
-
 import org.junit.jupiter.api.AfterAll;
+import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.contract.UnreachableBackendContract;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.PropositionRepository;
 import com.mongodb.client.MongoClient;
+
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
+import com.davidparry.factory.contract.UnreachableBackendContract;
 
 class MongoUnreachableIT extends UnreachableBackendContract {
 
@@ -22,17 +24,17 @@ class MongoUnreachableIT extends UnreachableBackendContract {
     }
 
     @Override
-    protected MemoryStore unreachableMemoryStore() {
-        return new MongoMemoryStore(COLLECTIONS, Clock.systemUTC());
+    protected CheckedSnapshots unreachableSnapshots() {
+        return CheckedSnapshots.of(new MongoSnapshots(COLLECTIONS));
     }
 
     @Override
     protected ContextRepository unreachableContexts() {
-        return new MongoContextRepository(COLLECTIONS);
+        return new CheckedContexts(new MongoContexts(COLLECTIONS, new ContextCodec(JsonMapper.builder().build())));
     }
 
     @Override
     protected PropositionRepository unreachablePropositions() {
-        return new MongoPropositionRepository(COLLECTIONS);
+        return new MongoPropositions(COLLECTIONS, null);
     }
 }

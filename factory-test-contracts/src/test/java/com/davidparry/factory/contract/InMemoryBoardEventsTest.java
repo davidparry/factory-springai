@@ -6,9 +6,9 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.events.BoardEventPublisher;
-import com.davidparry.factory.domain.memory.MemoryListener;
 
 /** The board-events contract against a publisher that keeps what it sends in memory. */
 class InMemoryBoardEventsTest extends BoardEventsContract {
@@ -16,8 +16,8 @@ class InMemoryBoardEventsTest extends BoardEventsContract {
     private final List<Queue<String>> readers = new ArrayList<>();
 
     @Override
-    protected MemoryListener newPublisher(boolean includePayload, MeterRegistry registry) {
-        return new BoardEventPublisher("memory", CODEC, includePayload, registry) {
+    protected BoardEventPublisher newPublisher(MeterRegistry registry) {
+        return new BoardEventPublisher("memory", CODEC, false, registry, JsonMapper.builder().build()) {
 
             @Override
             protected void send(String key, String body) {
@@ -27,8 +27,8 @@ class InMemoryBoardEventsTest extends BoardEventsContract {
     }
 
     @Override
-    protected MemoryListener newUnreachablePublisher(MeterRegistry registry) {
-        return new BoardEventPublisher("memory", CODEC, false, registry) {
+    protected BoardEventPublisher newUnreachablePublisher(MeterRegistry registry) {
+        return new BoardEventPublisher("memory", CODEC, false, registry, JsonMapper.builder().build()) {
 
             @Override
             protected void send(String key, String body) {

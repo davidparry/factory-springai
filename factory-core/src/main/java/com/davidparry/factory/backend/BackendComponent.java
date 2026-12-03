@@ -4,7 +4,7 @@ import java.util.List;
 
 /**
  * A part of the factory whose backend is chosen in configuration, such as the board, long-term
- * memory, run messages or the prompt screen. Each reads its settings in order and takes the first
+ * memory, run messages or the input screen. Each reads its settings in order and takes the first
  * one set: a memory part reads its own key, then {@code factory.memory.backend}; messages, archive
  * and secrets read their own key, then {@code factory.cloud}; spend, events and the screen read
  * only their own. With nothing set, memory parts and spend stay in this process ({@code memory}),
@@ -14,19 +14,16 @@ import java.util.List;
  */
 public enum BackendComponent {
 
-    /** The run board: {@code MemoryStore}. */
+    /** Each run's Embabel process, as snapshots: {@code AgentProcessSnapshotStore} and {@code SnapshotIndex}. */
     BOARD("board", "memory", "factory.memory.board.backend", "factory.memory.backend"),
 
-    /** Memory contexts: {@code ContextRepository}. */
+    /** Memory contexts: Embabel's {@code ContextRepository}. */
     CONTEXT("context", "memory", "factory.memory.context.backend", "factory.memory.backend"),
 
-    /** Long-term propositions: {@code PropositionRepository}. */
+    /** Long-term propositions: DICE's {@code PropositionRepository}. */
     LONG_TERM("long-term", "memory", "factory.memory.long-term.backend", "factory.memory.backend"),
 
-    /** Per-context locks: {@code ContextLocks}. */
-    LOCKS("locks", "memory", "factory.memory.locks.backend", "factory.memory.backend"),
-
-    /** Publishers of board changes: {@code MemoryListener}. */
+    /** Publishers of what a run's steps add to its blackboard: {@code BoardEventPublisher}. */
     EVENTS("events", null, "factory.memory.events.backends"),
 
     /** Model spend: {@code SpendStore}. */
@@ -41,7 +38,7 @@ public enum BackendComponent {
     /** Secrets read by name: {@code SecretReader}. */
     SECRETS("secrets", "local", "factory.secrets.backend", "factory.cloud"),
 
-    /** The model that judges text sent to the factory for the prompt screen: {@code ScreenModel}. */
+    /** The decision service the input screen asks about text sent to the factory: an Embabel {@code DecisionService}. */
     SCREEN("screen", "phrases", "factory.screen.backend"),
 
     /**

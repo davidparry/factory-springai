@@ -8,13 +8,9 @@ class MemoryPropertiesTest {
 
     @Test
     void eventPayloadsAreLeftOutUnlessTurnedOn() {
-        assertThat(events(null).includeEventPayload()).isFalse();
-        assertThat(events(new MemoryProperties.Events(null)).includeEventPayload()).isFalse();
-        assertThat(events(new MemoryProperties.Events(false)).includeEventPayload()).isFalse();
-        assertThat(events(new MemoryProperties.Events(true)).includeEventPayload()).isTrue();
-    }
-
-    private static MemoryProperties events(MemoryProperties.Events events) {
-        return new MemoryProperties(null, null, null, events);
+        assertThat(new MemoryProperties(null).includeEventPayload()).isFalse();
+        assertThat(new MemoryProperties(new MemoryProperties.Events(null)).includeEventPayload()).isFalse();
+        assertThat(new MemoryProperties(new MemoryProperties.Events(false)).includeEventPayload()).isFalse();
+        assertThat(new MemoryProperties(new MemoryProperties.Events(true)).includeEventPayload()).isTrue();
     }
 }

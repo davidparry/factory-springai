@@ -2,12 +2,12 @@
 
 This guide starts the factory on each memory configuration, from the built jar, against services in Docker. Every command here was run with the images the tests pin, and the backends each configuration reports are copied from its `/actuator/info`.
 
-The factory keeps four memory parts. The run board, memory contexts and context locks are short-term memory: what runs in progress work with. Long-term memory holds the propositions that completed runs leave behind. By default all four live in process memory and are gone when the process stops. Three profiles move them:
+The factory keeps three memory parts. The board, where Embabel keeps each run's process snapshot, and the memory contexts are short-term memory: what runs in progress work with. Long-term memory holds the DICE propositions that completed runs leave behind. By default all three live in process memory and are gone when the process stops. Three profiles move them:
 
 | Profile | What it moves |
 | --- | --- |
-| `jdbc` | All four parts to Postgres |
-| `redis` | The board, contexts and locks to Redis or Valkey |
+| `jdbc` | All three parts to Postgres |
+| `redis` | The board and contexts to Redis or Valkey |
 | `obsidian` | Long-term memory to an Obsidian vault folder |
 
 A part's own key wins over the shared one, so `redis` and `obsidian` override `jdbc` for the parts they move. The README lists the keys under [Choosing a backend per component](../README.md#choosing-a-backend-per-component).
@@ -38,7 +38,7 @@ The application listens on port 8080; `--server.port` moves it. `curl -s localho
 
 ## The configurations at a glance
 
-| Profiles | Board, contexts and locks | Long-term memory | Services |
+| Profiles | Board and contexts | Long-term memory | Services |
 | --- | --- | --- | --- |
 | `local` | Process memory | Process memory | None |
 | `local,jdbc` | Postgres | Postgres | Postgres |
@@ -54,7 +54,7 @@ Each service below runs as a named container that keeps its data in a named volu
 
 ### `local`: everything in process memory
 
-All four memory parts live in the process. Nothing else needs to run, and everything is gone when the application stops.
+All three memory parts live in the process. Nothing else needs to run, and everything is gone when the application stops.
 
 ```bash
 java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
@@ -65,7 +65,7 @@ java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
 
 ```json
 "backends": {
-  "board": "memory", "context": "memory", "long-term": "memory", "locks": "memory",
+  "board": "memory", "context": "memory", "long-term": "memory",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "memory"
 }
@@ -75,7 +75,7 @@ To reset, restart the application.
 
 ### `local,jdbc`: everything in Postgres
 
-All four memory parts live in Postgres. Runs in progress and what completed runs learned both survive a restart, and several instances can share them. A context's locked work runs in one transaction, so a failure rolls back all of its writes.
+All three memory parts live in Postgres. Runs waiting for a person and what completed runs learned both survive a restart, and several instances can share them. Embabel saves a run's snapshot when it waits and when it ends, so a run a restart stopped before it waited starts over on its next start.
 
 ```bash
 docker run -d --name factory-postgres -p 5432:5432 \
@@ -89,7 +89,7 @@ The database, user and password match [application-jdbc.yml](../factory-app/src/
 
 ```json
 "backends": {
-  "board": "jdbc", "context": "jdbc", "long-term": "jdbc", "locks": "jdbc",
+  "board": "jdbc", "context": "jdbc", "long-term": "jdbc",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "jdbc"
 }
@@ -99,7 +99,7 @@ The data lives in the `factory-postgres` volume. To reset it, remove the contain
 
 ### `local,jdbc,redis`: short-term memory in Redis or Valkey, long-term memory in Postgres
 
-The board, contexts and locks move to Redis or Valkey, where every instance shares them. Long-term memory stays in Postgres. A context's locked work is no longer one transaction: the lock still keeps other writers out, but writes already made are not rolled back when the work fails.
+The board and contexts move to Redis or Valkey, where every instance shares them. Long-term memory stays in Postgres.
 
 ```bash
 docker run -d --name factory-postgres -p 5432:5432 \
@@ -114,7 +114,7 @@ For Valkey, start it in Redis's place as [Redis or Valkey](#redis-or-valkey) sho
 
 ```json
 "backends": {
-  "board": "redis", "context": "redis", "long-term": "jdbc", "locks": "redis",
+  "board": "redis", "context": "redis", "long-term": "jdbc",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "jdbc"
 }
@@ -124,7 +124,7 @@ Redis keeps its data in the `factory-redis` volume as long as it runs with `--ap
 
 ### `local,jdbc,obsidian`: long-term memory in the vault, the rest in Postgres
 
-What completed runs learn is written as Markdown notes in an Obsidian vault folder, while the board, contexts and locks stay in Postgres. The vault is a folder on this host, `~/factory-vault` unless `FACTORY_OBSIDIAN_VAULT` names another. Notes written during a context's locked work are not rolled back when the work fails.
+What completed runs learn is written as Markdown notes in an Obsidian vault folder, while the board and contexts stay in Postgres. The vault is a folder on this host, `~/factory-vault` unless `FACTORY_OBSIDIAN_VAULT` names another.
 
 ```bash
 docker run -d --name factory-postgres -p 5432:5432 \
@@ -138,7 +138,7 @@ At startup the log names the folder the notes go to, for example `Long-term memo
 
 ```json
 "backends": {
-  "board": "jdbc", "context": "jdbc", "long-term": "obsidian", "locks": "jdbc",
+  "board": "jdbc", "context": "jdbc", "long-term": "obsidian",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "jdbc"
 }
@@ -148,7 +148,7 @@ To reset long-term memory, delete the factory's folder inside the vault: `rm -rf
 
 ### `local,redis,obsidian`: short-term memory in Redis or Valkey, long-term memory in the vault
 
-This is the pairing the two profiles are made for: the board, contexts and locks in Redis or Valkey, and long-term memory as notes in the vault. No database is needed.
+This is the pairing the two profiles are made for: the board and contexts in Redis or Valkey, and long-term memory as notes in the vault. No database is needed.
 
 ```bash
 docker run -d --name factory-redis -p 6379:6379 -v factory-redis:/data redis:8.6.0-alpine --appendonly yes
@@ -160,7 +160,7 @@ java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
 
 ```json
 "backends": {
-  "board": "redis", "context": "redis", "long-term": "obsidian", "locks": "redis",
+  "board": "redis", "context": "redis", "long-term": "obsidian",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "memory"
 }
@@ -172,8 +172,8 @@ Adding `jdbc`, as in `local,jdbc,redis,obsidian`, leaves the memory parts where 
 
 Each profile also works on its own, with a caveat:
 
-- `local,redis` keeps long-term memory in process memory. What completed runs learned is lost when the application stops, while their boards survive in Redis. Pair `redis` with `jdbc` or `obsidian` instead.
-- `local,obsidian` keeps the board, contexts and locks in process memory. A run in progress is lost when the application stops, and only one instance can run, while what completed runs learned survives in the vault.
+- `local,redis` keeps long-term memory in process memory. What completed runs learned is lost when the application stops, while their snapshots survive in Redis. Pair `redis` with `jdbc` or `obsidian` instead.
+- `local,obsidian` keeps the board and contexts in process memory. A run in progress is lost when the application stops, and only one instance can run, while what completed runs learned survives in the vault.
 
 ```bash
 java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
@@ -186,12 +186,12 @@ They report, in that order:
 
 ```json
 "backends": {
-  "board": "redis", "context": "redis", "long-term": "memory", "locks": "redis",
+  "board": "redis", "context": "redis", "long-term": "memory",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "memory"
 }
 "backends": {
-  "board": "memory", "context": "memory", "long-term": "obsidian", "locks": "memory",
+  "board": "memory", "context": "memory", "long-term": "obsidian",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "memory"
 }
@@ -208,16 +208,16 @@ docker run -d --name factory-redis -p 6379:6379 -v factory-valkey:/data valkey/v
 Each server keeps its own volume here, `factory-redis` or `factory-valkey`, so switching starts with empty short-term memory. To reset Valkey, run `docker rm -f factory-redis && docker volume rm factory-valkey`.
 
 - **Connection.** Boot connects with `spring.data.redis.*`, which the profile sets to `localhost:6379`. `SPRING_DATA_REDIS_HOST`, `SPRING_DATA_REDIS_PORT` and `SPRING_DATA_REDIS_PASSWORD` override it. `factory.redis.key-prefix` (default `factory`) starts every key, so the factory can share a server.
-- **Persistence.** Run the server with `--appendonly yes`. Without it, the board, contexts and locks are lost when the server restarts. The application asks the server at startup and logs this warning when append-only persistence is off: `Redis reports append-only persistence off, so board, context and long-term memory kept there are lost when it restarts. Set appendonly yes, or use a Redis service that keeps its data.` On a managed service that keeps its data another way, the warning needs no action.
-- **Locks.** Context locks use Spring Integration's `RedisLockRegistry`. Redis 8 and Valkey 9.2 both answer its conditional `SET` and `DELEX`. On an older server it logs `CAS/CAD for value operations not supported, falling back to Lua script` and uses Lua scripts instead, which lock the same way.
+- **Persistence.** Run the server with `--appendonly yes`. Without it, the board and contexts are lost when the server restarts. The application asks the server at startup and logs this warning when append-only persistence is off: `Redis reports append-only persistence off, so board, context and long-term memory kept there are lost when it restarts. Set appendonly yes, or use a Redis service that keeps its data.` On a managed service that keeps its data another way, the warning needs no action.
+- **Versioned writes.** A snapshot or a context is written by a Lua script that checks the stored version first, so Redis 7.0, Redis 8 and Valkey all take the same commands.
 
 ## Working with the vault
 
 **Where it is.** `factory.obsidian.vault` names the vault; the `obsidian` profile sets it to `~/factory-vault`, and `FACTORY_OBSIDIAN_VAULT` moves it. The factory writes only inside `factory.obsidian.folder` (default `factory`), which must lie inside the vault, so the vault can also hold your own notes.
 
-**Opening it in Obsidian.** The Obsidian app is optional; the factory writes the files itself. To browse what the factory has learned, choose "Open folder as vault" in Obsidian and pick the vault folder. Each note's properties appear in its Properties panel, its subject is an alias, and the tags `factory/<type>` and `factory/<status>` group the notes.
+**Opening it in Obsidian.** The Obsidian app is optional; the factory writes the files itself. To browse what the factory has learned, choose "Open folder as vault" in Obsidian and pick the vault folder. Each note's properties appear in its Properties panel, the things it mentions are its aliases, and the tags `factory/<status>` and `factory/level-<n>` group the notes.
 
-**The layout.** There is one note per proposition, named by its GUID, in a folder per context:
+**The layout.** There is one note per DICE proposition, named by its GUID, in a folder per context:
 
 ```text
 ~/factory-vault/
@@ -225,46 +225,44 @@ Each server keeps its own volume here, `factory-redis` or `factory-valkey`, so s
     .factory/
       lock                    held while a note is written
       accessed/               when each proposition was last read, one file per context folder
+      embeddings/             each proposition's embedding, for search by meaning
     product-billing-9801beb0/
       3f1c2a0e-4b5d-4e6f-8a7b-9c0d1e2f3a4b.md
 ```
 
-A context id made only of lowercase letters, digits, `-` and `_` names its folder as it is. Any other id, such as `product:billing`, becomes a readable name followed by a short hash, as in `product-billing-9801beb0`. A note looks like this:
+A context id made only of lowercase letters, digits, `-` and `_` names its folder as it is. Any other id, such as `product:billing`, becomes a readable name followed by a short hash, as in `product-billing-9801beb0`. A note looks like this, with `factory-dice` shortened:
 
 ```markdown
 ---
 factory-id: "3f1c2a0e-4b5d-4e6f-8a7b-9c0d1e2f3a4b"
 factory-context: "product:billing"
-factory-subject: "readiness:REQ-1"
-factory-type: "episodic"
 factory-status: "active"
-factory-confidence: 0.91
-factory-importance: 0.5
-factory-decay: 0.05
+factory-confidence: 1.0
+factory-importance: 0.8
+factory-decay: 0.0
 factory-level: 0
-factory-pinned: false
-factory-reinforced: 0
-factory-producer: "agent:readiness"
+factory-pinned: true
 factory-created: "2026-11-26T00:27:07.930896Z"
 factory-revised: "2026-11-26T00:27:07.930896Z"
-factory-sources:
-- "REQ-1#8"
+factory-dice: "{...}"
 aliases:
-- "readiness:REQ-1"
+- "Which retention period?"
 tags:
-- "factory/episodic"
 - "factory/active"
+- "factory/level-0"
 ---
-Requirements REQ-1 were judged READY with confidence 0.91.
+Q: Which retention period? A: Invoices are kept for 90 days.
 ```
 
-**What you can edit.** The factory reads a note again whenever its file changes. You can edit the text under the properties, and `factory-confidence`, `factory-importance`, `factory-pinned` and `factory-status` (`active`, `superseded`, `contradicted` or `stale`). Leave three things alone:
+`factory-dice` holds the whole proposition as DICE wrote it. The other properties are read over it.
+
+**What you can edit.** The factory reads a note again whenever its file changes. You can edit the text under the properties, and `factory-confidence`, `factory-importance`, `factory-decay`, `factory-pinned` and `factory-status` (`active`, `superseded`, `contradicted`, `promoted`, `stale` or `quarantined`). A property you leave out keeps what DICE wrote. Leave three things alone:
 
 - `factory-id` is the note's identity.
 - `factory-context` must keep naming the folder's context; a note that names another context drops out of its folder's queries.
-- `.factory/` holds the lock and the access times.
+- `.factory/` holds the lock, the access times and the embeddings.
 
-The factory rewrites a note only when it updates that proposition, for example when it marks it stale. `aliases`, `tags` and any property you added are rewritten from the factory's properties then. Deleting a note makes the factory forget that proposition, and its id is never used again.
+The factory rewrites a note only when it updates that proposition, for example when DICE revises it. `aliases`, `tags` and any property you added are rewritten from the factory's properties then. Deleting a note makes the factory forget that proposition, and its id is never used again.
 
 **A note it cannot read** is skipped with a warning that names the file and the reason, such as `Skipped the note 3f1c2a0e-4b5d-4e6f-8a7b-9c0d1e2f3a4b.md in the vault folder 'product-billing-9801beb0': factory-confidence is not a number`. The rest of the vault keeps working, and the note is read again once it is fixed.
 
@@ -297,18 +295,20 @@ The producer is one of Kafka's command-line tools, which come with the broker's 
 - `text` is the requirements or the answer. The [input screen](../README.md#the-input-screen) checks it before any model reads it.
 - `contexts` names the memory contexts the run reads, and writes to when it completes.
 
-The requirement lands on the board at once. On Redis, count the work's entries:
+Embabel saves the run's process snapshot to the board when the run waits for a person and when it ends. On Redis, read the process's status:
 
 ```bash
-docker exec factory-redis redis-cli HLEN 'factory:board:{REQ-1}:entries'
+docker exec factory-redis redis-cli HGET 'factory:snapshot:{REQ-1}:latest' status
 ```
 
-On Postgres, list them:
+On Postgres:
 
 ```bash
 docker exec factory-postgres psql -U factory -d factory \
-  -c "SELECT sequence, slice FROM memory_entry WHERE work_id = 'REQ-1' ORDER BY sequence"
+  -c "SELECT status, version, updated_at FROM agent_process_snapshots WHERE process_id = 'REQ-1'"
 ```
+
+That is Embabel's process status, such as `WAITING` or `COMPLETED`. An escalated run also completes its process, so `GET /api/runs/REQ-1` is where the run's own status and reason are.
 
 The run then calls models. A run that waits for answers, completes or escalates sends a notice on `factory-run-status`, named by `factory.messages.topic`:
 
@@ -317,9 +317,9 @@ docker exec factory-kafka \
   /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic factory-run-status --from-beginning
 ```
 
-A run that fails, for example because a model is missing, sends no notice; the board's `run-status` slice holds `FAILED` and the reason. Text the screen refuses escalates the run before any model reads it, with the reason `prompt-injection`, or with `harmful-request` or `out-of-scope` too when its model is on. A run that completes leaves its propositions in long-term memory, which with `obsidian` means new notes in the context's folder. To reset Kafka, run `docker rm -f factory-kafka`.
+A run that fails, for example because a model is missing, sends no notice; `GET /api/runs/REQ-1` returns `failed` and the reason. Text the screen refuses escalates the run before any model reads it, with the reason `prompt-injection`, or with `harmful-request` or `out-of-scope` too when its model is on. A run that completes leaves its propositions in long-term memory, which with `obsidian` means new notes in the context's folder. To reset Kafka, run `docker rm -f factory-kafka`.
 
-**Models.** With the default settings, design runs on Claude, which needs `ANTHROPIC_API_KEY`, and falls back to Ollama's `qwen3.6:35b-a3b-coding-mtp-q4_K_M`. Pull that model with `ollama pull`, and set `OLLAMA_BASE_URL` if Ollama is not on `localhost:11434`. The judge runs inside the JVM on Qwen3 8B, which is why every command here passes two flags to java. It runs on the CPU only, so it is slower than Ollama on a Mac's GPU: a review takes 30 to 50 seconds on an Apple M4 Max. The first run also downloads 5 GB of weights into `~/.modeljars/cache`, which adds a few minutes to it. With `--factory.screen.backend=modeljars`, the input screen also asks that model about the requirements and each answer before the judge reads them, which takes about 11 seconds a text; the README's [The input screen](../README.md#the-input-screen) says why it is off by default. To run the judge on Ollama's `qwen3:8b-q4_K_M` instead, Ollama's build of the same model, pull it and add the `ollama-judge` profile, as in `--spring.profiles.active=local,redis,obsidian,ollama-judge`. On the same Mac's GPU, a review takes 5 to 8 seconds. A jar built with `-Dwithout-modeljars` needs that profile. If Ollama has not pulled the judge, the first readiness step fails with the reason `not-found`. `/actuator/health` shows each model's limits check.
+**Models.** With the default settings, design runs on Claude, which needs `ANTHROPIC_API_KEY`, and falls back to Ollama's `qwen3.6:35b-a3b-coding-mtp-q4_K_M`. Pull that model with `ollama pull`, and set `OLLAMA_BASE_URL` if Ollama is not on `localhost:11434`. The judge runs inside the JVM on Qwen3 8B, which is why every command here passes two flags to java. It runs on the CPU only, so it is slower than Ollama on a Mac's GPU: a review takes 30 to 50 seconds on an Apple M4 Max. The first run also downloads 5 GB of weights into `~/.modeljars/cache`, which adds a few minutes to it. With `--factory.screen.backend=modeljars`, the input screen also asks that model about the requirements and each answer before the judge reads them, which takes about 11 seconds a text; the README's [The input screen](../README.md#the-input-screen) says why it is off by default. To run the judge on Ollama's `qwen3:8b-q4_K_M` instead, Ollama's build of the same model, pull it and add the `ollama-judge` profile, as in `--spring.profiles.active=local,redis,obsidian,ollama-judge`. On the same Mac's GPU, a review takes 5 to 8 seconds. A jar built with `-Dwithout-modeljars` needs that profile. If Ollama has not pulled the judge, the first readiness step fails with the reason `not-found`.
 
 ## Asking a person
 
@@ -397,14 +397,12 @@ Description:
 factory.memory.board.backend is 'redis' but no packaged module provides it (packaged: aws, gcp, jdbc, modeljars).
 factory.memory.context.backend is 'redis' but no packaged module provides it (packaged: aws, gcp, jdbc, modeljars).
 factory.memory.long-term.backend is 'obsidian' but no packaged module provides it (packaged: aws, gcp, jdbc, modeljars).
-factory.memory.locks.backend is 'redis' but no packaged module provides it (packaged: aws, gcp, jdbc, modeljars).
 
 Action:
 
 Build factory-app with -Dwith-redis, or set factory.memory.board.backend to memory, dynamodb or jdbc.
 Build factory-app with -Dwith-redis, or set factory.memory.context.backend to memory, dynamodb or jdbc.
 Build factory-app with -Dwith-obsidian, or set factory.memory.long-term.backend to memory, dynamodb or jdbc.
-Build factory-app with -Dwith-redis, or set factory.memory.locks.backend to memory, dynamodb or jdbc.
 ```
 
 Build with `-Dwith-redis -Dwith-obsidian` or `-Pall-modules`.
@@ -412,19 +410,19 @@ Build with `-Dwith-redis -Dwith-obsidian` or `-Pall-modules`.
 **The JVM started without the judge's flags.** Startup fails, and the last cause in the stack trace says:
 
 ```text
-factory.models.decision.model is 'org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3', which modeljars runs inside this JVM, but the JVM started without --add-modules=jdk.incubator.vector and --enable-native-access=ALL-UNNAMED; start java with --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED, or set JDK_JAVA_OPTIONS to them
+factory.models: org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3 is on modeljars, which runs it inside this JVM, but the JVM started without --add-modules=jdk.incubator.vector and --enable-native-access=ALL-UNNAMED; start java with --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED, or set JDK_JAVA_OPTIONS to them
 ```
 
 Start java with both flags, as the commands here do, or add the `ollama-judge` profile to put the judge on Ollama.
 
-**A jar built with `-Dwithout-modeljars`.** Without the `ollama-judge` profile, startup fails with `Provider MODELJARS has no ProviderSupport bean; supported providers are [OPENAI, ANTHROPIC, OLLAMA]. Build factory-app with -Dwith-modeljars`. Add the profile, or build with the module.
+**A jar built with `-Dwithout-modeljars`.** Without the `ollama-judge` profile, startup fails with `Model org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3 is on modeljars, which is not configured here; configure the provider or pick another model`. Add the profile, or build with the module.
 
 **No vault.** Selecting `obsidian` for long-term memory without the `obsidian` profile leaves `factory.obsidian.vault` unset. Startup then fails, and the last cause in the stack trace says `factory.obsidian.vault names no folder; set it to the vault that holds long-term memory, for example with FACTORY_OBSIDIAN_VAULT`. Set it, or add the profile.
 
 **`factory.memory.backend: obsidian`.** The vault keeps only long-term memory, so naming it for every part is refused:
 
 ```text
-factory.memory.backend is 'obsidian' but obsidian provides no board, context or locks; it provides long-term.
+factory.memory.backend is 'obsidian' but obsidian provides no board or context; it provides long-term.
 ```
 
 Set `factory.memory.long-term.backend: obsidian` instead, which is what the `obsidian` profile does.

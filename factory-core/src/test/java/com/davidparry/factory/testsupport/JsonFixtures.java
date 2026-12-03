@@ -4,7 +4,6 @@ import java.util.Map;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 
 public final class JsonFixtures {
 
@@ -12,10 +11,6 @@ public final class JsonFixtures {
     public static final JsonMapper MAPPER = JsonMapper.builder().build();
 
     private JsonFixtures() {
-    }
-
-    public static JsonMemoryCodec codec() {
-        return new JsonMemoryCodec(MAPPER);
     }
 
     public static String toJson(Map<String, Object> value) {

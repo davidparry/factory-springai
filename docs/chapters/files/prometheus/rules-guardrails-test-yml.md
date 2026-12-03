@@ -20,7 +20,7 @@ Keys:
 - `tests[].interval` = `1m`: A rising violation counter fires for its rule and step once it has risen for a minute.
 - `tests[].input_series`
 - `tests[].alert_rule_test`
-- `tests[].interval` = `1m`: More than one tool-cap refusal every ten seconds, for five minutes, per step and tool.
+- `tests[].interval` = `1m`: More than one tool-limit failure every ten seconds, for five minutes, per step.
 - `tests[].input_series`
 - `tests[].alert_rule_test`
 - `tests[].interval` = `1m`: More than one schema retry every ten seconds summed across steps, for five minutes: two steps at four a minute fire together, and one alone does not.
@@ -29,10 +29,7 @@ Keys:
 - `tests[].interval` = `1m`
 - `tests[].input_series`
 - `tests[].alert_rule_test`
-- `tests[].interval` = `1m`: The backlog empties at 10m and fills again at 11m: the alert fires 30 minutes after that, not before.
-- `tests[].input_series`
-- `tests[].alert_rule_test`
-- `tests[].interval` = `1m`
+- `tests[].interval` = `1m`: More than one failed call every twenty seconds, by model, for ten minutes: six a minute has fired by 25m, and not at 5m.
 - `tests[].input_series`
 - `tests[].alert_rule_test`
 
@@ -45,5 +42,5 @@ Keys:
 ### Answers
 
 1. promtool's unit tests for guardrails.yml.
-2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`.
+2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `SchemaRetriesExhausted`, `ModelCallsFailing`.
 3. [FactoryStackE2EIT](../suites/FactoryStackE2EIT.md), [rules/guardrails.yml](rules-guardrails-yml.md) and [prometheus.yml](prometheus-yml.md).

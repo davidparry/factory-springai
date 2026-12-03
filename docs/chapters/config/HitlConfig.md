@@ -4,26 +4,28 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-A person in the loop: the rules each pack's `human` block holds, the gate the coordinator stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at. Startup fails when a rule names an inbox `factory.hitl.inboxes` does not have, or reaches nobody, or when an inbox's settings are refused.
+A person in the loop: the inboxes a request's link is sent to, the desk a person's answer is recorded at, which answers the run's Embabel wait, and the sweep that expires a wait nobody answered. Startup fails when a rule names an inbox `factory.hitl.inboxes` does not have, or reaches nobody, or when an inbox's settings are refused.
 
 Annotations: `@Configuration(proxyBeanMethods = false)`, `@EnableConfigurationProperties(HitlProperties.class)`.
 
 Beans:
 
-- `HumanRulebook humanRulebook(ClasspathAgentPackLoader packs)`
 - `RequestTokens requestTokens()`
 - `MemoryInbox.Deliveries memoryInboxDeliveries()`
-- `InboxNotifier humanNotifier(HitlProperties properties, HumanRulebook rules, SecretSource secrets, ObjectProvider<JavaMailSender> mail, MemoryStore memory, MemoryCodec codec, Clock clock, Sleeper sleeper, MemoryInbox.Deliveries deliveries, ObjectProvider<NoticeListener> listeners)`: Sends notices on virtual threads of its own, not on an `Executor` bean, which would turn off Boot's `applicationTaskExecutor`.
-- `HumanGate humanGate(HumanRulebook rules, RequestTokens tokens, MemoryStore memory, MemoryCodec codec, HumanNotifier notifier, Clock clock, HitlProperties properties)`
-- `HumanDesk humanDesk(MemoryStore memory, MemoryCodec codec, RequestTokens tokens, HumanNotifier notifier, ObjectProvider<RunObserver> observers, Clock clock, HitlProperties properties)`
+- `InboxNotifier humanNotifier(HitlProperties properties, HumanRulebook rules, SecretSource secrets, ObjectProvider<JavaMailSender> mail, HumanLinks links, Clock clock, Sleeper sleeper, MemoryInbox.Deliveries deliveries, ObjectProvider<NoticeListener> listeners)`: Sends notices on virtual threads of its own, not on an `Executor` bean, which would turn off Boot's `applicationTaskExecutor`.
+- `HumanDesk humanDesk(AgentPlatform platform, AgentProcessRepository processes, RequestTokens tokens, HumanLinks links, HumanRequests requests, HumanNotifier notifier, ObjectProvider<PassListener> listeners, RunLocks locks, Clock clock, HitlProperties properties)`: The platform is resolved on first use: the desk is one of the event listeners the platform is built with.
 - `AnswerReader answerReader()`
+- `WaitSweeper waitSweeper(SnapshotIndex index, AgentPlatform platform, HumanDesk desk, Runs runs)`
+- `SmartLifecycle waitSweeps(WaitSweeper sweeper, HitlProperties properties)`: Runs the sweep every `factory.hitl.sweep-every`, on a daemon thread of its own.
 
 ## Libraries in this chapter
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
+- **SLF4J.** The logging API. Adapters log. The domain does not. HitlConfig uses `Logger` in this file.
 - **Spring Framework.** Beans and their wiring, lifecycle callbacks such as SmartLifecycle, the environment, resources, conversion, transactions, and the RestClient that Spring AI's Ollama client sends its calls through. The factory uses these to wire adapters and to read HTTP failures. The domain does not import them. HitlConfig uses `ObjectProvider` in this file.
 - **Spring Boot.** Starts the process, serves HTTP and the actuator endpoints, binds application.yml onto @ConfigurationProperties classes, and auto-configures beans under conditions, among them the factory's own @ConditionalOnBackend. The admin API's token filter is a servlet filter. HitlConfig uses `EnableConfigurationProperties` in this file.
+- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. HitlConfig uses `AgentPlatform` in this file.
 
 ## Training
 
@@ -33,6 +35,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. A person in the loop: the rules each pack's `human` block holds, the gate the coordinator stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at.
-2. `humanRulebook`, `requestTokens`, `memoryInboxDeliveries`, `humanNotifier`, `humanGate`, `humanDesk`, `answerReader`.
+1. A person in the loop: the inboxes a request's link is sent to, the desk a person's answer is recorded at, which answers the run's Embabel wait, and the sweep that expires a wait nobody answered.
+2. `requestTokens`, `memoryInboxDeliveries`, `humanNotifier`, `humanDesk`, `answerReader`, `waitSweeper`, `waitSweeps`.
 3. `theLinkBaseDefaultsToTheLocalPageAndListsAreNeverNull` in [factory-core/src/test/java/com/davidparry/factory/config/HitlConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/HitlConfigTest.java) is the first test of `HitlConfig`. It exercises the behavior named by that method: the link base defaults to the local page and lists are never null. Other tests in that file: `everyRuleReachesAnInboxThatExists`, `aRuleThatReachesNobodyOrAnUnknownInboxStopsStartup`.

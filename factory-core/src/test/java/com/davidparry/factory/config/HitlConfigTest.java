@@ -1,5 +1,6 @@
 package com.davidparry.factory.config;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -25,13 +26,14 @@ class HitlConfigTest {
 
     @Test
     void theLinkBaseDefaultsToTheLocalPageAndListsAreNeverNull() {
-        HitlProperties properties = new HitlProperties(" ", null, null);
+        HitlProperties properties = new HitlProperties(" ", null, null, null);
 
         assertThat(properties.linkBase()).isEqualTo("http://localhost:5174/r");
         assertThat(properties.defaultInboxes()).isEmpty();
         assertThat(properties.inboxes()).isEmpty();
-        assertThat(new HitlProperties(" https://hitl.example.test/r ", List.of(), Map.of()).linkBase())
-                .isEqualTo("https://hitl.example.test/r");
+        assertThat(properties.sweepEvery()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(new HitlProperties(" https://hitl.example.test/r ", List.of(), Map.of(), Duration.ofSeconds(5))
+                .linkBase()).isEqualTo("https://hitl.example.test/r");
     }
 
     @Test
@@ -59,7 +61,7 @@ class HitlConfigTest {
     }
 
     private static HitlProperties properties(List<String> defaults) {
-        return new HitlProperties("https://hitl.example.test/r", defaults, Map.of());
+        return new HitlProperties("https://hitl.example.test/r", defaults, Map.of(), null);
     }
 
     private static AskRule rule(int position, List<String> inboxes) {

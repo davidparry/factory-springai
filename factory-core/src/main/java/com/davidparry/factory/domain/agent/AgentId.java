@@ -3,17 +3,13 @@ package com.davidparry.factory.domain.agent;
 /**
  * Stable name of one task-specific agent.
  *
- * <p>The constants below are the factory workflow's known agents, plus the improvement workflow's
- * agents, which judge a finished pass and are not steps of the factory workflow. Each but
- * {@link #CLARIFICATION} has a pack under {@code agents/}; an id with no pack is missing from the
- * catalog. An improvement pack is loaded for the improvement worker and is not registered in the
- * factory catalog.
+ * <p>The constants below are the factory run's steps, plus the improvement workflow's agents, which
+ * judge a finished pass and are not steps of a run. Each has a pack under {@code agents/} and a
+ * prompt under {@code prompts/}.
  */
 public record AgentId(String value) {
 
     public static final AgentId READINESS = new AgentId("readiness");
-
-    public static final AgentId CLARIFICATION = new AgentId("clarification");
 
     public static final AgentId DESIGN_COMPONENTS = new AgentId("design.components");
 
@@ -23,16 +19,13 @@ public record AgentId(String value) {
 
     public static final AgentId TRACEABILITY = new AgentId("traceability");
 
-    /** Chooses which overflowing memory goes into another agent's prompt. */
-    public static final AgentId MEMORY_SELECTOR = new AgentId("memory-selector");
-
-    /** Names the agent that failed and the kind of change. It is not a step of the factory workflow. */
+    /** Names the agent that failed and the kind of change. It is not a step of a run. */
     public static final AgentId IMPROVEMENT_TRIAGE = new AgentId("improvement.triage");
 
-    /** Writes the allowlisted file triage named. It is not a step of the factory workflow. */
+    /** Writes the allowlisted file triage named. It is not a step of a run. */
     public static final AgentId IMPROVEMENT_DRAFT = new AgentId("improvement.draft");
 
-    /** Accepts or rejects that draft. It is not a step of the factory workflow. */
+    /** Accepts or rejects that draft. It is not a step of a run. */
     public static final AgentId IMPROVEMENT_REVIEW = new AgentId("improvement.review");
 
     public AgentId {
@@ -42,7 +35,7 @@ public record AgentId(String value) {
         value = value.trim();
     }
 
-    /** An improvement-workflow agent. The factory catalog does not compose it. */
+    /** An improvement-workflow agent, which no run's step is. */
     public boolean improvement() {
         return this.value.startsWith("improvement.");
     }

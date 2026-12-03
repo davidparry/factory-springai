@@ -24,10 +24,10 @@ Nested enum `Producer.Kind`:
 
 1. What is `Producer` responsible for?
 2. Which methods does `Producer` expose?
-3. Which project types use `Producer`?
+3. What does the test `aSourceIsNamedAndTrimmed` cover?
 
 ### Answers
 
 1. Who put an entry on the board: an agent, a named system source such as the run intake or the board compactor, or a human.
 2. `agent`, `source`, `human`, `toString`.
-3. [AnswerProposer](../longterm/AnswerProposer.md), [BoardCompactor](BoardCompactor.md), [BoardEventsContract](../../contract/BoardEventsContract.md), [BoardView](BoardView.md), [BoardWriter](../../adapter/agent/BoardWriter.md), [ContextRunMemory](../run/ContextRunMemory.md), [CosmosMemoryStore](../../adapter/azure/CosmosMemoryStore.md), [DecisionProposer](../readiness/DecisionProposer.md) and 19 more.
+3. `aSourceIsNamedAndTrimmed` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/ProducerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/ProducerTest.java) is the first test of `Producer`. It exercises the behavior named by that method: a source is named and trimmed. Other tests in that file: `aProducerNeedsAName`, `aHumanCarriesNoIdentifier`.

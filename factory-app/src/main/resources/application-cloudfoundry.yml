@@ -56,6 +56,12 @@ spring:
   lifecycle:
     # Cloud Foundry kills the process 10 seconds after asking it to stop.
     timeout-per-shutdown-phase: 8s
+  threads:
+    virtual:
+      # A container is given a CPU or two, which sizes the JVM's thread pools, and a pass holds the
+      # thread that started it while it waits on a model. Virtual threads keep requests and passes
+      # from queueing behind each other on those few platform threads.
+      enabled: true
 
 factory:
   # The admin API's bearer token, which create-services.sh makes. FACTORY_ADMIN_TOKEN beats it, as
@@ -76,6 +82,8 @@ factory:
       model: "qwen3:8b-q4_K_M"
       # Thinking on, as the golden set ran it. It counts against max-tokens.
       think: true
+      # Its window, which Ollama allocates on load.
+      num-ctx: 16384
       max-tokens: 2048
   # The screen looks only for phrases: its model runs in the module the deploy builds leave out.
   screen:

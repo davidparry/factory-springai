@@ -8,10 +8,6 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-import com.davidparry.factory.adapter.llm.ModelLimitsSource;
-import com.davidparry.factory.adapter.llm.ProviderSupport;
-import com.davidparry.factory.config.ProviderConfig;
-
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -20,8 +16,8 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  *
  * <p>If a cloud, database or broker SDK reaches the domain, the in-memory adapters stop being a
  * faithful stand-in and the Cucumber layer quietly becomes backend-specific. Domain code depending
- * on Spring AI would make the same mistake for models: every test would need a ChatClient instead
- * of an Agent.
+ * on Spring AI or Embabel would make the same mistake for models and agents: every domain test would
+ * need an agent platform instead of plain objects.
  *
  * <p>Three rules hold code to the domain modules DomainModulesTest verifies: every domain package
  * declares its module, only package-info files use Spring Modulith, and code outside the domain uses
@@ -62,6 +58,26 @@ class ArchitectureTest {
                     "org.springframework.context..", "org.springframework.beans..", "org.springframework.stereotype..",
                     "org.springframework.jdbc..", "org.flywaydb..", "org.postgresql..")
             .because("domain rules are plain Java, so unit tests need no application context");
+
+    @ArchTest
+    static final ArchRule domainIsFreeOfEmbabel = noClasses()
+            .that()
+            .resideInAPackage("..domain..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("com.embabel..")
+            .because("Embabel runs the factory from the adapters; the domain's records and rules stay plain Java "
+                    + "the factory owns");
+
+    @ArchTest
+    static final ArchRule embabelIsReachedOnlyFromAdaptersWiringAndMeters = noClasses()
+            .that()
+            .resideOutsideOfPackages("..adapter..", "..config..", "..observability..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("com.embabel..")
+            .because("the adapters implement Embabel's and DICE's SPIs, configuration wires them, and the meters"
+                    + " listen to Embabel's events; backend selection stays plain Spring");
 
     @ArchTest
     static final ArchRule domainDoesNotDependOnConfig = noClasses()
@@ -126,19 +142,19 @@ class ArchitectureTest {
             .because("retry pauses go through the Sleeper port, so retry tests run without waiting");
 
     @ArchTest
-    static final ArchRule providerSdksStayBehindTheirProviderSupport = noClasses()
+    static final ArchRule providerSdksStayInTheModelLayer = noClasses()
             .that()
-            .doNotImplement(ProviderSupport.class)
+            .resideOutsideOfPackage("com.davidparry.factory.adapter.llm..")
             .and()
-            .doNotImplement(ModelLimitsSource.class)
+            .doNotHaveFullyQualifiedName("com.davidparry.factory.adapter.pass.StepFailures")
             .and()
-            .doNotHaveFullyQualifiedName(ProviderConfig.class.getName())
+            .doNotHaveFullyQualifiedName("com.davidparry.factory.config.LlmConfig")
             .should()
             .dependOnClassesThat()
             .resideInAnyPackage("com.anthropic..", "com.openai..", "org.springframework.ai.anthropic..",
                     "org.springframework.ai.ollama..", "org.springframework.ai.openai..")
-            .because("what differs between providers sits in each one's ProviderSupport, so adding a provider "
-                    + "edits no shared class");
+            .because("each provider's Embabel LlmService is built by its ProviderModels, and only StepFailures "
+                    + "reads the provider SDKs' errors to sort a failed try");
 
     @ArchTest
     static final ArchRule nothingUsesJavaUtilLogging = noClasses()

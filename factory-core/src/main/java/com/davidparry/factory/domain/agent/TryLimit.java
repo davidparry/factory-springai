@@ -1,13 +1,12 @@
 package com.davidparry.factory.domain.agent;
 
-import java.util.Map;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
 /**
  * A step's own try limit, from a pack's {@code tries} rule: the step pauses for a person on the
- * {@code tries}-th failure of {@code kinds} since its last success or decision, and those failures
- * are left out of the global retry settings.
+ * {@code tries}-th failure of {@code kinds} since its last success or decision.
  *
  * @param rule the position of the rule in the pack's {@code ask} list
  */
@@ -20,13 +19,13 @@ public record TryLimit(int rule, int tries, Set<String> kinds) {
         kinds = Set.copyOf(Objects.requireNonNull(kinds, "kinds"));
     }
 
-    /** Whether this limit counts {@code failure}. Fatal failures and conflicts never count. */
+    /** Whether this limit counts {@code failure}. Fatal failures never count. */
     public boolean counts(StepFailure failure) {
         return this.kinds.contains(failure.kind());
     }
 
-    /** Failures this limit counts among {@code spent}, the failures of each kind since the last success. */
-    int counted(Map<String, Integer> spent) {
-        return this.kinds.stream().mapToInt(kind -> spent.getOrDefault(kind, 0)).sum();
+    /** Whether {@code failures}, the step's failures in a row, have reached this limit. */
+    public boolean reached(List<StepFailure> failures) {
+        return failures.stream().filter(this::counts).count() >= this.tries;
     }
 }

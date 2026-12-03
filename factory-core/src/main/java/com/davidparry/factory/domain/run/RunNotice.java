@@ -8,10 +8,4 @@ public interface RunNotice {
 
     /** Publishes one status change. */
     void publish(StatusNotice notice);
-
-    /** A notice that publishes nothing. */
-    static RunNotice none() {
-        return notice -> {
-        };
-    }
 }

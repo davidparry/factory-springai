@@ -1,6 +1,7 @@
 package com.davidparry.factory.e2e;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
@@ -15,13 +16,12 @@ import software.amazon.awssdk.services.dynamodb.model.Select;
 import io.floci.testcontainers.gcp.FlociGcpContainer;
 
 import com.davidparry.factory.adapter.aws.AwsEndpoint;
-import com.davidparry.factory.adapter.llm.InMemoryTokenLedger;
-import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.adapter.llm.SpendStore;
 
 /**
  * The spend rows a backend holds, read with its own client. Each model call with usage writes one
  * row under the model's id and one under the agent's id and the model's, joined by {@code |}.
- * Spend kept in the application's own process is counted through the ledger the application holds.
+ * Spend kept in the application's own process is counted through the store the application holds.
  */
 interface SpendProbe extends AutoCloseable {
 
@@ -95,22 +95,18 @@ interface SpendProbe extends AutoCloseable {
         }
     }
 
-    /** Spend kept in the application's own process, counted by the ledger it holds. */
+    /** Spend kept in the application's own process, counted by the store it holds. */
     final class InProcess implements SpendProbe {
 
-        private final InMemoryTokenLedger ledger;
+        private final SpendStore store;
 
-        InProcess(InMemoryTokenLedger ledger) {
-            this.ledger = ledger;
+        InProcess(SpendStore store) {
+            this.store = store;
         }
 
         @Override
         public long rows(String key) {
-            int agentEnd = key.indexOf('|');
-            if (agentEnd < 0) {
-                return this.ledger.kept(key);
-            }
-            return this.ledger.kept(new AgentId(key.substring(0, agentEnd)), key.substring(agentEnd + 1));
+            return this.store.since(key, Instant.EPOCH).size();
         }
 
         @Override

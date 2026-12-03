@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.aws;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,68 +10,71 @@ import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.core.SdkBytes;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
-import com.davidparry.factory.adapter.memory.MemoryDocuments;
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.SourceRef;
-import com.davidparry.factory.domain.memory.ContextEntry;
-import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.MemoryEntry;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.Producer;
-import com.davidparry.factory.domain.memory.WorkId;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class DynamoItemsTest {
 
-    private static final Instant NOW = Instant.parse("2026-10-29T12:00:00.123456789Z");
-
     @Test
-    void aBoardEntryComesBackAsItWent() {
-        MemoryEntry entry = new MemoryEntry(new WorkId("work-1"), 7, MemoryId.DECISIONS, "Verdict", "ready",
-                Producer.agent("readiness"), NOW, true);
+    void aSnapshotHeadComesBackAsItWent() {
+        Map<String, Object> head = new LinkedHashMap<>();
+        head.put("processId", "work-1");
+        head.put("status", "WAITING");
+        head.put("version", "3");
+        head.put("metadata", "{\"owner\":\"alice\"}");
 
-        assertThat(MemoryDocuments.entry(DynamoItems.fields(DynamoItems.item(MemoryDocuments.entry(entry)))))
-                .isEqualTo(entry);
+        assertThat(DynamoItems.fields(DynamoItems.item(head))).isEqualTo(head);
     }
 
     @Test
-    void aContextEntryComesBackAsItWent() {
-        ContextEntry entry = new ContextEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR", "human:human",
-                1_761_739_200_123L);
-
-        assertThat(MemoryDocuments.contextEntry(DynamoItems.fields(DynamoItems.item(MemoryDocuments.contextEntry(entry)))))
-                .isEqualTo(entry);
-    }
-
-    @Test
-    void aPropositionKeepsEveryDigitOfItsNumbersAndItsSources() {
-        Proposition proposition = Proposition.stated(new ContextId("product:billing"), "qa:currency", "Q: currency? A: EUR",
-                KnowledgeType.SEMANTIC, 0.1 + 0.2, 1e-7, 0.0125, true, new SourceRef(new WorkId("work-1"), 3),
-                "human:human", NOW).withId(java.util.UUID.fromString("00000000-0000-0000-0000-00000000002a"));
-
-        Map<String, AttributeValue> item = DynamoItems.item(MemoryDocuments.proposition(proposition));
+    void numbersKeepEveryDigit() {
+        Map<String, AttributeValue> item = DynamoItems.item(Map.of("confidence", 0.1 + 0.2, "importance", 1e-7,
+                "version", 1_790_000_000_000L, "count", 3, "exact", new BigDecimal("0.0125")));
 
         assertThat(item.get("confidence").n()).isEqualTo("0.30000000000000004");
         assertThat(item.get("importance").n()).doesNotContain("E");
-        assertThat(MemoryDocuments.proposition(DynamoItems.fields(item))).isEqualTo(proposition);
+        assertThat(item.get("version").n()).isEqualTo("1790000000000");
+        assertThat(item.get("count").n()).isEqualTo("3");
+        assertThat(item.get("exact").n()).isEqualTo("0.0125");
+        assertThat(DynamoItems.item(Map.of("flag", true, "list", List.of("a"))).get("list").l())
+                .containsExactly(AttributeValue.fromS("a"));
     }
 
     @Test
     void nullFieldsAreLeftOutAndAStoredNullReadsAsNull() {
+        Map<String, Object> nested = new LinkedHashMap<>();
+        nested.put("count", 3);
+        nested.put("dropped", null);
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("kept", "yes");
         fields.put("dropped", null);
-        fields.put("nested", new LinkedHashMap<>(Map.of("count", 3)));
+        fields.put("nested", nested);
 
         Map<String, AttributeValue> item = DynamoItems.item(fields);
 
         assertThat(item).containsOnlyKeys("kept", "nested");
+        assertThat(item.get("nested").m()).containsOnlyKeys("count");
         assertThat(item.get("nested").m().get("count").n()).isEqualTo("3");
         assertThat(DynamoItems.fields(Map.of("gone", AttributeValue.fromNul(true)))).containsEntry("gone", null);
+    }
+
+    @Test
+    void aStoredItemReadsBackAsPlainValues() {
+        Map<String, AttributeValue> item = new LinkedHashMap<>();
+        item.put("flag", AttributeValue.fromBool(true));
+        item.put("list", AttributeValue.fromL(List.of(AttributeValue.fromS("a"), AttributeValue.fromN("2"))));
+        item.put("map", AttributeValue.fromM(Map.of("k", AttributeValue.fromS("v"))));
+
+        assertThat(DynamoItems.fields(item)).containsEntry("flag", true).containsEntry("list", List.of("a", "2"))
+                .containsEntry("map", Map.of("k", "v"));
+    }
+
+    @Test
+    void aSetMemoryNeverWritesHasNoSize() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> DynamoItems.size(Map.of("tags", AttributeValue.fromSs(List.of("a")))))
+                .withMessageContaining("SS");
     }
 
     @Test
@@ -89,10 +93,10 @@ class DynamoItemsTest {
     }
 
     @Test
-    void aStoredTypeMemoryNeverWritesIsRefused() {
-        AttributeValue bytes = AttributeValue.fromB(SdkBytes.fromUtf8String("x"));
+    void aBodyChunkCountsItsBytesButIsNoField() {
+        AttributeValue bytes = AttributeValue.fromB(SdkBytes.fromUtf8String("xyz"));
 
+        assertThat(DynamoItems.size(Map.of("data", bytes))).isEqualTo(4 + 3);
         assertThatIllegalStateException().isThrownBy(() -> DynamoItems.plain(bytes)).withMessageContaining("B");
-        assertThatIllegalStateException().isThrownBy(() -> DynamoItems.size(Map.of("b", bytes)));
     }
 }

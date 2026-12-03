@@ -28,6 +28,10 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 
+import com.davidparry.factory.adapter.pass.StepFailedException;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepFailure;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
@@ -216,7 +220,7 @@ class ModelJarsChatModelTest {
     }
 
     @Test
-    void aFailedOpenIsTriedAgainOnTheNextCall() {
+    void aFailedOpenFailsTheTryAsTheFailureItMeansAndIsTriedAgainOnTheNextCall() {
         AtomicInteger attempts = new AtomicInteger();
         ModelJarsChatModel model = new ModelJarsChatModel((coordinate, window) -> {
             if (attempts.incrementAndGet() == 1) {
@@ -225,7 +229,10 @@ class ModelJarsChatModelTest {
             return opened(ChatTemplate.CHATML_NO_THINK, this.closed::incrementAndGet);
         }, ObservationRegistry.NOOP, 1);
 
-        assertThatThrownBy(() -> model.call(prompt(options()))).isInstanceOf(ModelJarException.class);
+        assertThatThrownBy(() -> model.call(prompt(options()))).isInstanceOfSatisfying(StepFailedException.class,
+                failed -> assertThat(failed.failure()).isEqualTo(new StepFailure.Transient(
+                        ReasonCode.PROVIDER_UNREACHABLE, "the model's weights could not be downloaded or verified")))
+            .hasCauseInstanceOf(ModelJarException.class);
 
         assertThat(model.call(prompt(options())).getResult().getOutput().getText()).isEqualTo(VERDICT);
         assertThat(attempts).hasValue(2);

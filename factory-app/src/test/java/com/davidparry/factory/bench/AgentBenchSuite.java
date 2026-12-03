@@ -18,9 +18,10 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.evaluation.EvaluationRequest;
 import org.springframework.ai.evaluation.EvaluationResponse;
 import org.springframework.ai.ollama.OllamaChatModel;
+import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.context.annotation.Import;
@@ -40,7 +41,8 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
  * variants, one container per agent with one test per case, and last each label's floor. A suite
  * names itself and how its models answer: the offline gate scripts them, a live suite runs every
  * agent its provider serves and reports each one it skips with the reason. The factory boots with
- * in-process memory and the synthetic MCP server as its one MCP connection.
+ * in-process memory and the synthetic MCP server as its one MCP connection, and a step's try runs
+ * once: Embabel's action retry would ask the model again for a case that is about one try.
  *
  * <p>{@code -Dbench.agent} and {@code -Dbench.cases} narrow the run to agents, and to case ids or
  * labels; {@code -Dbench.repeats} runs each case again, for stability; {@code -Dbench.seed} picks
@@ -48,7 +50,8 @@ import static org.junit.jupiter.api.DynamicTest.dynamicTest;
  * {@code -Dbench.factcheck=<ollama model>} adds that model's fact check of each live output to the
  * report.
  */
-@SpringBootTest(webEnvironment = WebEnvironment.NONE, properties = "factory.improvement.enabled=false")
+@SpringBootTest(webEnvironment = WebEnvironment.NONE,
+        properties = { "factory.improvement.enabled=false", "factory.runs.retry.max-attempts=1" })
 @ActiveProfiles("local")
 @Import(BenchConfig.class)
 public abstract class AgentBenchSuite {
@@ -60,13 +63,13 @@ public abstract class AgentBenchSuite {
     protected AgentBenchRegistry registry;
 
     @Autowired
-    private CatalogRunner catalog;
+    private PassRunner pass;
 
     @Autowired
     private ImprovementRunner improvement;
 
-    @Autowired
-    private ObjectProvider<OllamaChatModel> ollama;
+    @Value("${spring.ai.ollama.base-url:http://localhost:11434}")
+    private String ollama;
 
     @DynamicPropertySource
     static void syntheticMcpServer(DynamicPropertyRegistry registry) {
@@ -159,7 +162,7 @@ public abstract class AgentBenchSuite {
 
     private void runCase(BenchEntry entry, AgentCase run, int repeat, BenchReport report) {
         AgentCase prepared = prepare(entry, run);
-        CaseRun ran = entry.runner() == BenchEntry.Runner.CATALOG ? this.catalog.run(entry, prepared)
+        CaseRun ran = entry.runner() == BenchEntry.Runner.PASS ? this.pass.run(entry, prepared)
                 : this.improvement.run(entry, prepared, live());
         CaseChecks.Result checked = CaseChecks.check(entry, ran, leftovers(entry, run));
         List<CaseChecks.Check> extra = extraChecks(entry, run);
@@ -221,10 +224,13 @@ public abstract class AgentBenchSuite {
      */
     private Optional<String> factCheck(BenchEntry entry, CaseRun run) {
         String model = System.getProperty("bench.factcheck", "");
-        OllamaChatModel chat = this.ollama.getIfAvailable();
-        if (!live() || model.isBlank() || chat == null || run.output().isMissingNode()) {
+        if (!live() || model.isBlank() || run.output().isMissingNode()) {
             return Optional.empty();
         }
+        OllamaChatModel chat = OllamaChatModel.builder()
+                .ollamaApi(OllamaApi.builder().baseUrl(this.ollama).build())
+                .options(OllamaChatOptions.builder().model(model).build())
+                .build();
         StringBuilder context = new StringBuilder(run.source().input().toString());
         run.source().mcp().values().forEach(answers -> answers.values().forEach(answer -> context.append('\n')
                 .append(answer)));

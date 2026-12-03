@@ -21,6 +21,19 @@
         ],
         "rationale": "Billing is needed."
       }
+    },
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "billing",
+            "name": "Billing",
+            "responsibility": "Charge the card.",
+            "requirementIds": ["AC-9"]
+          }
+        ],
+        "rationale": "Billing is needed."
+      }
     }
   ]
 }

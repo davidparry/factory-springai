@@ -4,28 +4,25 @@ Package `com.davidparry.factory.adapter.events`. Source: [factory-core/src/main/
 
 ## The type
 
-One board change as every publisher sends it: which work and entry changed, and who wrote it. The payload is there only when `factory.memory.events.include-payload` is on, because board payloads hold requirement text.
+One object added to a run's Embabel blackboard, as every publisher sends it: which work it was added to, what it is, and which action added it. The payload is there only when `factory.memory.events.include-payload` is on, because blackboard objects hold requirement text.
 
 Public surface:
 
 - `BoardEvent(Kind kind, String work, long sequence, String slice, String type, String producer, Instant recordedAt, String payload)`
-- `static BoardEvent appended(MemoryEntry entry, boolean includePayload)`
-- `static BoardEvent hidden(MemoryEntry entry)`: A hide changes no payload, so none is sent.
-- `String toString()`: Leaves the payload out: it can be requirement text, which must not reach a log line.
+- `String toString()`
 
-Nested enum `BoardEvent.Kind`: Whether the entry was appended or hidden.
+Nested enum `BoardEvent.Kind`: What happened to the object.
 
 - `APPENDED`
-- `HIDDEN`
 
 ## Training
 
 1. What is `BoardEvent` responsible for?
 2. Which methods does `BoardEvent` expose?
-3. What does the test `anAppendedEntryNamesTheWorkEntryAndProducerButNotThePayload` cover?
+3. What does the test `anEventSurvivesTheWireExactly` cover?
 
 ### Answers
 
-1. One board change as every publisher sends it: which work and entry changed, and who wrote it.
-2. `appended`, `hidden`, `toString`.
-3. `anAppendedEntryNamesTheWorkEntryAndProducerButNotThePayload` in [factory-core/src/test/java/com/davidparry/factory/adapter/events/BoardEventTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/events/BoardEventTest.java): An entry appended without asking for the payload becomes an `APPENDED` event with the entry's work, sequence, slice, type, producer and time, and no payload. Other tests in that file: `thePayloadIsCarriedOnlyWhenAskedFor`, `aHiddenEntryCarriesNoPayload`, `theTextFormLeavesThePayloadOut`, `everyFieldButThePayloadIsRequired`, `anEventSurvivesTheWireExactly`, `theWireFormatNamesEachField`, `aBodyThatIsNotABoardEventCannotBeRead`.
+1. One object added to a run's Embabel blackboard, as every publisher sends it: which work it was added to, what it is, and which action added it.
+2. `toString`.
+3. `anEventSurvivesTheWireExactly` in [factory-core/src/test/java/com/davidparry/factory/adapter/events/BoardEventTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/events/BoardEventTest.java): `BoardEventCodec` reads back an event equal to the one it wrote, payload included. Other tests in that file: `theTextFormLeavesThePayloadOut`, `everyFieldButThePayloadIsRequired`, `theWireFormatNamesEachField`, `aBodyThatIsNotABoardEventCannotBeRead`.

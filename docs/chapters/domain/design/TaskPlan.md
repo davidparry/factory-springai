@@ -6,6 +6,8 @@ Package `com.davidparry.factory.domain.design`. Source: [factory-core/src/main/j
 
 Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id. `TaskPlanGuard` fails the task-plan step, and `TraceabilityGuard` the traceability step, when a task cites an id the component draft lacks.
 
+Annotations: `@TracesToDraft`.
+
 Public surface:
 
 - `TaskPlan(List<Task> tasks)`
@@ -24,4 +26,4 @@ Nested record `TaskPlan.Task`: One task: its id, the requirement id it cites and
 
 1. Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id.
 2. `TaskPlan(List<Task> tasks)`
-3. [AgentConfig](../../config/AgentConfig.md), [ReadinessThenDesign](../run/ReadinessThenDesign.md), [TaskPlanGuard](TaskPlanGuard.md) and [TraceabilityGuard](TraceabilityGuard.md).
+3. [BoardTools](../../adapter/tools/BoardTools.md), [DesignChecks](../../adapter/pass/DesignChecks.md), [PassSteps](../../adapter/pass/PassSteps.md), [TaskPlanGuard](TaskPlanGuard.md) and [TraceabilityGuard](TraceabilityGuard.md).

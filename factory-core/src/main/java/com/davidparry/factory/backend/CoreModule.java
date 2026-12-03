@@ -20,10 +20,10 @@ public final class CoreModule implements FactoryModule {
     @Override
     public Set<String> backends(BackendComponent component) {
         return switch (component) {
-            case BOARD, CONTEXT, LONG_TERM, LOCKS, SPEND, IMPROVEMENT -> Set.of("memory");
+            case BOARD, CONTEXT, LONG_TERM, SPEND, IMPROVEMENT -> Set.of("memory");
             case MESSAGES, ARCHIVE, SECRETS -> Set.of("local");
             case EVENTS -> Set.of();
-            case SCREEN -> Set.of("phrases");
+            case SCREEN -> Set.of("phrases", "llm");
         };
     }
 }

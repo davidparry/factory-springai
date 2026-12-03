@@ -16,14 +16,14 @@ Libraries: `com.azure:azure-cosmos`, `com.fasterxml.jackson.core:jackson-databin
 
 Packages:
 
-- [`com.davidparry.factory.adapter.azure`](../adapter/azure/AzureModule.md), in Adapter: Azure: 9 types
+- [`com.davidparry.factory.adapter.azure`](../adapter/azure/AzureModule.md), in Adapter: Azure: 8 types
 
 Registers:
 
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-azure/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [AzureModule](../adapter/azure/AzureModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-azure/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [CosmosMemoryAutoConfiguration](../adapter/azure/CosmosMemoryAutoConfiguration.md), an auto-configuration.
 
-Test sources: 11 files under `src/test/java` and 7 under `src/integration/java`.
+Test sources: 9 files under `src/test/java` and 6 under `src/integration/java`.
 
 Plugins:
 

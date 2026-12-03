@@ -1,15 +1,15 @@
 @phase2
 Feature: Human review
   A rule in an agent's pack stops the run for a person: after so many failed tries, or to review
-  what the agent produced. The person gets a link, the page shows what happened and a form, and
-  their answer, always JSON the form allows, is written to the board and decides how the run
-  goes on.
+  what the agent produced. The run waits on Embabel's awaitable, the person gets a link, the page
+  shows what happened and a form, and their answer, always JSON the form allows, is written to the
+  run's blackboard and decides how the run goes on.
 
   Scenario: a step that fails verification three times waits for a person, who sends it back with a note
     Given pack "design.components" asks a person
     And work "HUM-1" has requirements "Must charge in EUR. AC-1: the charge is in EUR."
     And the judge answers "READY"
-    And the design model cites a requirement that is not there 3 times
+    And the design model cites a requirement that is not there 6 times
     When the run for work "HUM-1" starts
     Then the run is "waiting" for "awaiting-decision"
     And step "design.components" was attempted 3 times
@@ -35,7 +35,7 @@ Feature: Human review
     And a link for work "HUM-2" reaches inbox "local"
     When the person opens the link
     Then the page is open and titled "Review the design.risks output"
-    And the page says "scope"
+    And the page says "a charge in the wrong currency"
     When the person answers "approve"
     Then the answer is accepted
     And the run for work "HUM-2" becomes "completed"

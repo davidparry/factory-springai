@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-Tokens one model may spend over a rolling minute, day and month, prompt and completion together, as `factory.models.token-budgets` sets them. The `TokenLedger` counts this process's spend, or every instance's when they share a `SpendStore`. Any limit may be `null` for none.
+Tokens one model may spend over a rolling minute, day and month, prompt and completion together, as `factory.models.token-budgets` sets them. The `SpendLedger` counts this process's spend, or every instance's when they share a `SpendStore`. Any limit may be `null` for none.
 
 Public surface:
 
@@ -21,4 +21,4 @@ Public surface:
 
 1. Tokens one model may spend over a rolling minute, day and month, prompt and completion together, as `factory.models.token-budgets` sets them.
 2. `limit`.
-3. [ModelRouter](ModelRouter.md) and [ModelsProperties](../../config/ModelsProperties.md).
+3. [ModelsProperties](../../config/ModelsProperties.md) and [SpendLedger](SpendLedger.md).

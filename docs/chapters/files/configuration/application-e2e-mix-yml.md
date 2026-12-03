@@ -4,7 +4,7 @@ Spring Boot test configuration in `factory-app`. Source: [factory-app/src/integr
 
 ## The file
 
-The mix E2E stack, beside the local profile: the README's mix of backends, with the board, contexts and long-term memory on MongoDB, the context locks on Redis and run messages on Kafka. Spend, the archive and secrets stay local. The test points each client at its container.
+The mix E2E stack, beside the local profile: the README's mix of backends, with process snapshots and long-term memory on MongoDB, memory contexts on Redis and run messages on Kafka. Spend, the archive and secrets stay local. The test points each client at its container.
 
 Settings:
 
@@ -20,6 +20,6 @@ Settings:
 
 ### Answers
 
-1. The mix E2E stack, beside the local profile: the README's mix of backends, with the board, contexts and long-term memory on MongoDB, the context locks on Redis and run messages on Kafka.
+1. The mix E2E stack, beside the local profile: the README's mix of backends, with process snapshots and long-term memory on MongoDB, memory contexts on Redis and run messages on Kafka.
 2. `factory.memory`, `factory.messages`.
 3. [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

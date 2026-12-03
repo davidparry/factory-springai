@@ -1,10 +1,9 @@
 /**
- * Task-specific agents and what runs them: packs and specs, sessions and budgets, the context
- * planner that fits memory into a prompt, and the step runner that retries failed attempts. Policy
- * lives in a pack directory under {@code classpath:agents/}; {@link Agent} is the connector that
- * prepares input, draws memory, calls the model, parses, verifies and writes back.
+ * What the factory's agents are and what a person's rules ask of them: agent ids and steps, the
+ * record of each try, the reasons a try fails, and the rules that hold a run for a person's review
+ * or decision. The agents themselves run on Embabel, in the adapters.
  */
-@ApplicationModule(id = "agent", displayName = "Agents", allowedDependencies = { "longterm", "memory", "model" })
+@ApplicationModule(id = "agent", displayName = "Agents", allowedDependencies = {})
 package com.davidparry.factory.domain.agent;
 
 import org.springframework.modulith.ApplicationModule;

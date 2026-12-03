@@ -20,4 +20,4 @@ Public surface:
 
 1. What a request page's placeholders read: `{{work}}`, `{{agent}}`, `{{step}}`, `{{reason}}`, `{{tries}}`, and `{{output}}` or a JSON Pointer into it.
 2. `PageValues(String work, String agent, String step, String reason, int tries, String output)`
-3. [HumanGate](../run/HumanGate.md), [HumanPage](HumanPage.md) and [MarkdownPage](../../adapter/human/MarkdownPage.md).
+3. [HumanPage](HumanPage.md), [HumanRequests](../../adapter/pass/HumanRequests.md) and [MarkdownPage](../../adapter/human/MarkdownPage.md).

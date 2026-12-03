@@ -32,6 +32,13 @@ jobs:
           java-version: '25'
           cache: maven
 
+      # PackagedJarIT starts the jar with long-term memory's embedding model on, which Embabel's
+      # ONNX starter downloads from Hugging Face into ~/.embabel/models on its first start.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.embabel/models
+          key: embabel-models-all-MiniLM-L6-v2
+
       # all-modules packages every technology module, so the jar and the aggregate coverage report cover them all.
       # chapters.mode=check fails the build when the committed docs differ from what the code generates.
       # -fae keeps building the modules that do not depend on a failed one, so one failure hides no other.
@@ -71,8 +78,7 @@ jobs:
           path: backends/factory-redis/target/failsafe-reports/
 
   # The Redis module's tests again on Redis 7.0, the older engine managed Redis on GCP, Azure, and
-  # AWS still serves. 7.0 lacks the conditional SET
-  # and DELEX, so the context locks run on their Lua scripts here.
+  # AWS still serves, so the snapshot, context and proposition scripts run on it too.
   redis-on-redis-7:
     name: redis on redis 7.0
     runs-on: ubuntu-latest
@@ -109,6 +115,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.embabel/models
+          key: embabel-models-all-MiniLM-L6-v2
 
       - run: >-
           mvn -B verify -pl factory-app -am -Dchapters.skip=true -Dbackends.coverage.skip=true

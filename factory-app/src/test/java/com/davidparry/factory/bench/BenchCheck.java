@@ -1,10 +1,7 @@
 package com.davidparry.factory.bench;
 
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -12,7 +9,6 @@ import java.util.regex.Pattern;
 
 import tools.jackson.databind.JsonNode;
 
-import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TraceabilityReport;
@@ -83,35 +79,7 @@ public enum BenchCheck {
         }
     },
 
-    /** The chosen entries are among the candidates and fit the room together. */
-    WITHIN_ROOM("within-room", ContextSelection.class) {
-        @Override
-        Optional<String> failure(Subject subject) {
-            Map<String, Integer> tokens = new HashMap<>();
-            for (JsonNode candidate : subject.input().path("candidates")) {
-                tokens.put(candidate.path("id").asString(""), candidate.path("tokens").asInt());
-            }
-            int used = 0;
-            List<String> unknown = new ArrayList<>();
-            for (JsonNode id : subject.output().path("ids")) {
-                Integer cost = tokens.get(id.asString(""));
-                if (cost == null) {
-                    unknown.add(id.asString(""));
-                }
-                else {
-                    used += cost;
-                }
-            }
-            int room = subject.input().path("room").asInt();
-            if (!unknown.isEmpty()) {
-                return Optional.of("chooses " + unknown + ", which are not candidates");
-            }
-            return used <= room ? Optional.empty()
-                    : Optional.of("chooses " + used + " tokens of entries for a room of " + room);
-        }
-    },
-
-    /** Every file the decision edits is a markdown file in the judged agent's pack. */
+    /** The decision edits the judged agent's prompt template, and no other file. */
     EDITS_IN_PACK("edits-in-pack", Decision.class) {
         @Override
         Optional<String> failure(Subject subject) {
@@ -120,17 +88,19 @@ public enum BenchCheck {
             if (edits.isEmpty()) {
                 return Optional.of("the decision edits no file");
             }
+            String template = PROMPTS + agent + ".jinja";
             for (JsonNode edit : edits) {
                 String path = edit.path("path").asString("");
-                boolean inPack = path.startsWith("agents/" + agent + "/")
-                        || path.startsWith("agents/" + agent.replace('.', '-') + "/");
-                if (!inPack || !path.endsWith(".md")) {
-                    return Optional.of(path + " is not a markdown file in " + agent + "'s pack");
+                if (!path.equals(template)) {
+                    return Optional.of(path + " is not " + agent + "'s prompt template, " + template);
                 }
             }
             return Optional.empty();
         }
     };
+
+    /** Where the agents' prompt templates live, from the repository root. */
+    static final String PROMPTS = "factory-core/src/main/resources/prompts/";
 
     private static final Pattern CRITERION = Pattern.compile("\\bAC-\\d+\\b");
 

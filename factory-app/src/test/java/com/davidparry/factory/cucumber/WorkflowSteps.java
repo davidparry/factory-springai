@@ -1,335 +1,274 @@
 package com.davidparry.factory.cucumber;
 
-import java.time.Clock;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.regex.Pattern;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 
-import com.davidparry.factory.domain.agent.AgentCatalog;
-import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.adapter.llm.ModelProvider;
+import com.davidparry.factory.adapter.pass.PriorAnswer;
+import com.davidparry.factory.adapter.pass.QuestionsRequest;
 import com.davidparry.factory.domain.agent.StepAttempt;
-import com.davidparry.factory.domain.agent.StepFailureException;
-import com.davidparry.factory.domain.agent.StepKey;
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.PropositionQuery;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
-import com.davidparry.factory.domain.run.RecordedAttempt;
-import com.davidparry.factory.domain.run.RunBoard;
-import com.davidparry.factory.domain.run.RunCoordinator;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
-import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.Runs;
 import com.davidparry.factory.observability.AppMeters;
+import com.davidparry.factory.testsupport.JsonFixtures;
+import com.davidparry.factory.testsupport.PassReplies;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
+import com.davidparry.factory.testsupport.ScriptedModels;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.assertj.core.api.Assertions.within;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
-/** Runs driven through the coordinator, and single readiness steps, on scripted models. */
+/**
+ * Runs started and answered through {@link Runs} on scripted models, read back from their
+ * blackboards and from the meters each scenario moved. The judge and the local design fallback
+ * answer from the Ollama script, Claude from the Anthropic one, so a scenario scripts each step it
+ * expects, in the order the run calls them.
+ */
 public class WorkflowSteps {
 
-    private static final String READY = "{\"status\":\"READY\",\"confidence\":0.92,\"missing\":[],"
-            + "\"criteriaChecklist\":[\"AC-1\"],\"rationale\":\"AC-1 is cited\"}";
+    /** How the judge's prompt opens; the traceability check on the judge's model starts otherwise. */
+    static final String JUDGE = "You are the readiness judge";
 
-    private static final String NEEDS_CLARIFICATION = "{\"status\":\"NEEDS_CLARIFICATION\",\"confidence\":0.8,"
-            + "\"missing\":[\"currency\"],\"criteriaChecklist\":[],\"rationale\":\"the currency is not named\"}";
-
-    private static final Producer FETCHER = Producer.source("requirements-fetcher");
+    private static final String DEFAULT_REQUIREMENTS = "Invoices are charged monthly. AC-1: an invoice is charged each month.";
 
     @Autowired
-    private RunCoordinator coordinator;
+    private Runs runs;
 
     @Autowired
-    private AgentCatalog catalog;
+    private ScriptedModels.Scripts scripts;
 
     @Autowired
-    private MemoryStore memory;
-
-    @Autowired
-    private MemoryCodec codec;
+    private CucumberSpringConfiguration.Scenarios scenarios;
 
     @Autowired
     private MeterRegistry registry;
 
-    @Autowired
-    private PropositionRepository propositions;
+    private final Map<String, String> requirements = new HashMap<>();
 
-    @Autowired
-    private Clock clock;
-
-    @Autowired
-    @Qualifier("ollamaScript")
-    private ScriptedChatModel judge;
-
-    @Autowired
-    @Qualifier("anthropicScript")
-    private ScriptedChatModel design;
+    private Map<Meter.Id, Double> baseline = Map.of();
 
     private WorkId work;
 
     private RunResult result;
 
-    private StepFailureException failure;
-
-    private boolean designScripted;
-
-    @Before
-    public void clearModelScripts() {
-        this.designScripted = false;
-        this.judge.reset();
-        this.design.reset();
+    @Before(order = 0)
+    public void forgetTheLastScenario() {
+        this.scripts.reset();
+        this.scenarios.forget();
+        this.baseline = counts();
     }
 
-    private int judgeCallsBefore;
-
-    private Map<String, Double> contextPlansBefore = Map.of();
-
-    private Map<String, Double> attemptsBefore = Map.of();
-
-    private Map<String, Double> statusesBefore = Map.of();
-
     @Given("work {string} has requirements {string}")
-    public void workHasRequirements(String work, String requirements) {
-        post(new WorkId(work), FETCHER, MemoryId.REQUIREMENTS, requirements);
+    public void workHasRequirements(String work, String text) {
+        this.requirements.put(work, text);
     }
 
     @Given("work {string} has requirements of {int} words")
     public void workHasRequirementsOfWords(String work, int words) {
-        post(new WorkId(work), FETCHER, MemoryId.REQUIREMENTS, "Must do X. AC-1: X happens." + " word".repeat(words));
-    }
-
-    @Given("work {string} has {int} long prior answers")
-    public void workHasLongPriorAnswers(String work, int answers) {
-        for (int i = 1; i <= answers; i++) {
-            post(new WorkId(work), Producer.human(), MemoryId.PRIOR_QA,
-                    "Q: question " + i + "? A: " + "answer words ".repeat(300));
-        }
-    }
-
-    @Given("the memory selector is unsure which answers matter")
-    public void theMemorySelectorIsUnsure() {
-        this.judge.respondsWith("{\"ids\":[\"e2\"],\"confidence\":0.3,\"reason\":\"cannot tell\"}");
+        this.requirements.put(work, words(words));
     }
 
     @Given("the judge answers {string}")
     public void theJudgeAnswers(String status) {
-        this.judge.respondsWith(verdict(status));
+        judge().respondsWith(verdict(status));
+    }
+
+    @Given("the judge answers {string} citing {string}")
+    public void theJudgeAnswersCiting(String status, String criterion) {
+        judge().respondsWith(verdict(status, List.of(), List.of(criterion)));
+    }
+
+    @Given("the judge answers {string} citing nothing")
+    public void theJudgeAnswersCitingNothing(String status) {
+        judge().respondsWith(verdict(status, List.of(), List.of()));
+    }
+
+    @Given("the judge answers {string} missing {string}")
+    public void theJudgeAnswersMissing(String status, String missing) {
+        theJudgeAnswersMissingTimes(status, missing, 1);
+    }
+
+    @Given("the judge answers {string} missing {string} {int} times")
+    public void theJudgeAnswersMissingTimes(String status, String missing, int times) {
+        for (int i = 0; i < times; i++) {
+            judge().respondsWith(verdict(status, List.of(missing), List.of()));
+        }
+    }
+
+    @Given("the judge answers {string} using {int} prompt and {int} completion tokens")
+    public void theJudgeAnswersUsing(String status, int prompt, int completion) {
+        judge().respondsWithUsage(verdict(status), prompt, completion);
     }
 
     @Given("the judge's provider is unavailable once, then the judge answers {string}")
     public void theJudgesProviderIsUnavailableOnce(String status) {
-        this.judge.fails(new TransientAiException("503 - Service Unavailable")).respondsWith(verdict(status));
+        judge().fails(new TransientAiException("503 - busy"));
+        theJudgeAnswers(status);
+    }
+
+    @Given("the judge's provider is unavailable {int} times")
+    public void theJudgesProviderIsUnavailable(int times) {
+        for (int i = 0; i < times; i++) {
+            judge().fails(new TransientAiException("503 - busy"));
+        }
+    }
+
+    @Given("the judge calls {string}, then answers {string}")
+    public void theJudgeCallsThenAnswers(String tool, String status) {
+        judge().respondsWithToolCall(tool, "{}");
+        theJudgeAnswers(status);
     }
 
     @Given("the design model names the components {string}")
-    public void theDesignModelNamesTheComponents(String names) {
-        this.design.respondsWith(componentDraft(names));
-        queueDesignFollowUps();
+    public void theDesignModelNamesTheComponents(String name) {
+        design().respondsWith(draft(name)).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN);
+        judge().respondsWith(PassReplies.REPORT);
     }
 
-    @Given("a READY verdict for {string} citing {string}")
-    public void aReadyVerdictCiting(String work, String citation) {
-        this.work = new WorkId(work);
-        this.designScripted = false;
-        post(this.work, FETCHER, MemoryId.REQUIREMENTS, "Must do X. " + citation + ": X happens.");
-        this.judge.respondsWith(READY);
+    @Given("the design model names the components {string} using {int} prompt and {int} completion tokens")
+    public void theDesignModelNamesTheComponentsUsing(String name, int prompt, int completion) {
+        design().respondsWithUsage(draft(name), prompt, completion).respondsWith(PassReplies.RISKS)
+                .respondsWith(PassReplies.PLAN);
+        judge().respondsWith(PassReplies.REPORT);
     }
 
-    @Given("the design model will invent a task with no source requirement")
+    @Given("the local design fallback names the components {string}")
+    public void theLocalDesignFallbackNamesTheComponents(String name) {
+        judge().respondsWith(draft(name)).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN)
+                .respondsWith(PassReplies.REPORT);
+    }
+
+    @Given("the local design fallback names the components {string} for {string} only")
+    public void theLocalDesignFallbackNamesTheComponentsFor(String name, String agent) {
+        assertThat(agent).as("the first design step").isEqualTo("design.components");
+        judge().respondsWith(draft(name)).respondsWith(PassReplies.REPORT);
+        design().respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN);
+    }
+
+    @Given("the design model invents a task with no source requirement")
     public void theDesignModelInventsATask() {
-        this.designScripted = true;
-        this.design.respondsWith(componentDraft("Billing"));
-        this.design.respondsWith(RISKS);
-        String invented = "{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"MADE-UP\",\"summary\":\"invented\"}]}";
-        this.design.respondsWith(invented);
-        this.design.respondsWith(invented);
-    }
-
-    @When("the design branch runs")
-    public void theDesignBranchRuns() {
-        if (!this.designScripted) {
-            this.design.respondsWith(componentDraft("Billing"));
-            queueDesignFollowUps();
-        }
-        this.result = this.coordinator.run(RunRequest.of(this.work));
-    }
-
-    @Then("components are produced")
-    public void componentsAreProduced() {
-        assertThat(succeeded("design.components").result()).isEqualTo(StepAttempt.Result.SUCCEEDED);
-    }
-
-    @Then("risks are produced")
-    public void risksAreProduced() {
-        assertThat(succeeded("design.risks").result()).isEqualTo(StepAttempt.Result.SUCCEEDED);
-    }
-
-    @Then("every task traces back to an acceptance criterion")
-    public void everyTaskTraces() {
-        assertThat(this.result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(succeeded("traceability").result()).isEqualTo(StepAttempt.Result.SUCCEEDED);
-    }
-
-    @Then("the task plan step fails traceability")
-    public void theTaskPlanStepFailsTraceability() {
-        assertThat(this.result.status()).isEqualTo(RunStatus.FAILED);
-        assertThat(this.result.reason()).isEqualTo("traceability");
-        assertThat(this.result.state().step()).isEqualTo(StepKey.of(AgentId.DESIGN_TASK_PLAN, 1).value());
-        assertThat(board(this.work).attempts()).as("traceability never runs on a plan its step refused")
-                .noneMatch(recorded -> recorded.attempt().agent().equals(AgentId.TRACEABILITY.value()));
-    }
-
-    @Given("the run for work {string} has completed")
-    public void theRunHasCompleted(String work) {
-        run(RunRequest.of(new WorkId(work)));
-        theRunIs("completed");
-    }
-
-    @Given("the run for work {string} was stopped by a restart while the design model was answering")
-    public void theRunWasStoppedByARestart(String work) {
-        this.design.crashes();
-        assertThatThrownBy(() -> this.coordinator.run(RunRequest.of(new WorkId(work))))
-                .isInstanceOf(ScriptedChatModel.ProcessCrash.class);
-        assertThat(board(new WorkId(work)).state()).hasValueSatisfying(
-                state -> assertThat(state.status()).as("the board still says the run is under way")
-                        .isEqualTo(RunStatus.RUNNING));
-    }
-
-    @Given("a run for work {string} in product {string} completed after the answer {string}")
-    public void aRunCompletedAfterTheAnswer(String work, String product, String answer) {
-        WorkId id = new WorkId(work);
-        RunRequest request = RunRequest.of(id, productContext(product));
-        post(id, FETCHER, MemoryId.REQUIREMENTS, "Invoices are charged monthly. AC-1: an invoice is charged each month.");
-        this.judge.respondsWith(NEEDS_CLARIFICATION);
-        assertThat(this.coordinator.run(request).status()).isEqualTo(RunStatus.WAITING);
-
-        post(id, Producer.human(), MemoryId.PRIOR_QA, answer);
-        this.judge.respondsWith(READY);
-        theDesignModelNamesTheComponents("Billing");
-        assertThat(this.coordinator.run(request).status()).isEqualTo(RunStatus.COMPLETED);
-    }
-
-    @When("the readiness step runs for work {string}")
-    public void theReadinessStepRuns(String work) {
-        WorkId id = new WorkId(work);
-        String requirements = board(id).requirements().orElseThrow();
-        this.judgeCallsBefore = this.judge.callCount();
-        this.contextPlansBefore = byStepAndOutcome(AppMeters.CONTEXT_TOKENS);
-        try {
-            this.catalog.require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
-                    .run(new RequirementsDocument(requirements), new AgentSession(id));
-        }
-        catch (StepFailureException refused) {
-            this.failure = refused;
+        design().respondsWith(draft("Billing")).respondsWith(PassReplies.RISKS);
+        for (int i = 0; i < 6; i++) {
+            design().respondsWith(PassReplies.UNTRACED);
         }
     }
 
     @When("the run for work {string} starts")
     public void theRunStarts(String work) {
-        run(RunRequest.of(new WorkId(work)));
-    }
-
-    @When("the run for work {string} is resumed")
-    public void theRunIsResumed(String work) {
-        run(RunRequest.of(new WorkId(work)));
+        start(RunRequest.of(new WorkId(work)));
     }
 
     @When("the run for work {string} in product {string} starts")
     public void theRunInProductStarts(String work, String product) {
-        run(RunRequest.of(new WorkId(work), productContext(product)));
+        start(RunRequest.of(new WorkId(work), new ContextId(product)));
+    }
+
+    @Given("the run for work {string} has completed")
+    public void theRunHasCompleted(String work) {
+        theRunStarts(work);
+        theRunIs("completed");
+    }
+
+    @Given("a run for work {string} in product {string} completed after the answer {string}")
+    public void aRunCompletedAfterTheAnswer(String work, String product, String answer) {
+        this.requirements.putIfAbsent(work, DEFAULT_REQUIREMENTS);
+        theJudgeAnswers("NEEDS_CLARIFICATION");
+        theRunInProductStarts(work, product);
+        theRunIsFor("waiting", "awaiting-answers");
+        theJudgeAnswers("READY");
+        theDesignModelNamesTheComponents("Billing");
+        theAnswerArrives(answer, work);
+        theRunIs("completed");
+    }
+
+    @When("the answer {string} arrives for work {string}")
+    public void theAnswerArrives(String text, String work) {
+        this.work = new WorkId(work);
+        this.result = this.runs.answer(this.work, text);
+    }
+
+    @When("an answer of {int} words arrives for work {string}")
+    public void anAnswerOfWordsArrives(int words, String work) {
+        theAnswerArrives(words(words), work);
+    }
+
+    @Given("the factory restarts")
+    public void theFactoryRestarts() {
+        this.scenarios.restart();
+    }
+
+    @Given("the run for work {string} was stopped by a restart as {string} began")
+    public void theRunWasStoppedByARestart(String work, String agent) {
+        this.scenarios.stopAt(agent);
+        Throwable stopped = catchThrowable(() -> theRunStarts(work));
+        assertThat(stopped).isInstanceOf(CucumberSpringConfiguration.Restart.class);
+        theFactoryRestarts();
     }
 
     @Then("the run is {string}")
     public void theRunIs(String status) {
-        assertThat(this.result.status().code()).as("reason: %s", this.result.reason()).isEqualTo(status);
+        RunState state = state();
+        assertThat(state.status().code()).as("reason: %s", state.reason()).isEqualTo(status);
     }
 
     @Then("the run is {string} for {string}")
     public void theRunIsFor(String status, String reason) {
         theRunIs(status);
-        assertThat(this.result.reason()).isEqualTo(reason);
+        assertThat(state().reason()).isEqualTo(reason);
     }
 
     @Then("step {string} was attempted {int} time(s)")
-    public void stepWasAttempted(String step, int attempts) {
-        assertThat(board(this.work).attempts())
-                .filteredOn(recorded -> recorded.attempt().agent().equals(step))
-                .hasSize(attempts);
+    public void stepWasAttempted(String agent, int times) {
+        assertThat(attempts(agent)).as("tries at %s", agent).hasSize(times);
     }
 
     @Then("step {string} was answered by {string}")
-    public void stepWasAnsweredBy(String step, String model) {
-        assertThat(succeeded(step).model()).isEqualTo(model);
-    }
-
-    @Then("step {string} routed {string}")
-    public void stepRouted(String step, String routing) {
-        assertThat(succeeded(step).routing()).containsExactly(routing.split(", "));
-    }
-
-    @Then("step {string} cost {double} US dollars")
-    public void stepCost(String step, double usd) {
-        assertThat(succeeded(step).costUsd()).isCloseTo(usd, within(1e-9));
-    }
-
-    @Then("{int} attempt(s) at step {string} is/are counted with outcome {string}")
-    public void attemptsAreCounted(int attempts, String step, String outcome) {
-        assertThat(byStepAndOutcome(AppMeters.STEP_ATTEMPT).getOrDefault(step + "|" + outcome, 0.0)
-                - this.attemptsBefore.getOrDefault(step + "|" + outcome, 0.0)).isEqualTo(attempts);
+    public void stepWasAnsweredBy(String agent, String model) {
+        assertThat(attempts(agent).stream().filter(StepAttempt::succeeded).toList()).as("tries at %s", agent)
+                .isNotEmpty().last().extracting(StepAttempt::model).isEqualTo(model);
     }
 
     @Then("the judge was called {int} time(s)")
-    public void theJudgeWasCalled(int calls) {
-        assertThat(this.judge.callCount()).isEqualTo(calls);
+    public void theJudgeWasCalled(int times) {
+        assertThat(judgePrompts()).hasSize(times);
     }
 
-    @Then("the judge's prompt holds the newest answer but not the oldest")
-    public void theJudgesPromptHoldsTheNewestAnswer() {
-        assertThat(judgePrompt()).contains("Q: question 40?").doesNotContain("Q: question 1?");
+    @Then("Anthropic was called {int} time(s)")
+    public void anthropicWasCalled(int times) {
+        assertThat(design().callCount()).isEqualTo(times);
     }
 
-    @Then("the judge's prompt lists the omitted memory")
-    public void theJudgesPromptListsTheOmittedMemory() {
-        assertThat(judgePrompt()).contains("## Omitted memory");
+    @Then("Anthropic was not called")
+    public void anthropicWasNotCalled() {
+        anthropicWasCalled(0);
     }
 
-    @Then("the context tokens are recorded for step {string} with outcome {string}")
-    public void theContextTokensAreRecorded(String step, String outcome) {
-        assertThat(byStepAndOutcome(AppMeters.CONTEXT_TOKENS).getOrDefault(step + "|" + outcome, 0.0)
-                - this.contextPlansBefore.getOrDefault(step + "|" + outcome, 0.0)).isEqualTo(1);
-    }
-
-    @Then("the step is refused for {string} without calling the model")
-    public void theStepIsRefusedWithoutCallingTheModel(String reason) {
-        assertThat(this.failure).as("the step was refused").isNotNull();
-        assertThat(this.failure.failure().reason()).isEqualTo(reason);
-        assertThat(this.judge.callCount()).isEqualTo(this.judgeCallsBefore);
+    @Then("no agent's model was called")
+    public void noAgentsModelWasCalled() {
+        for (ModelProvider provider : ModelProvider.values()) {
+            assertThat(this.scripts.of(provider).callCount()).as("calls to %s", provider).isZero();
+        }
     }
 
     @Then("the judge's prompt contains {string}")
@@ -337,111 +276,154 @@ public class WorkflowSteps {
         assertThat(judgePrompt()).contains(text);
     }
 
-    @Then("the judge's prompt contains {string} once")
-    public void theJudgesPromptContainsOnce(String text) {
-        assertThat(judgePrompt().split(Pattern.quote(text), -1)).as("the prompt splits once around it").hasSize(2);
-    }
-
     @Then("the judge's prompt does not contain {string}")
     public void theJudgesPromptDoesNotContain(String text) {
         assertThat(judgePrompt()).doesNotContain(text);
     }
 
-    @Then("product {string} remembers {string} as a pinned answer")
-    public void productRemembersAsAPinnedAnswer(String product, String text) {
-        assertThat(this.propositions.query(PropositionQuery.forContext(productContext(product)), this.clock.instant()))
-                .filteredOn(proposition -> proposition.text().equals(text))
-                .singleElement()
-                .satisfies(answer -> {
-                    assertThat(answer.type()).isEqualTo(KnowledgeType.PROCEDURAL);
-                    assertThat(answer.pinned()).isTrue();
-                });
+    @Then("the run's blackboard holds the answer {string}")
+    public void theBlackboardHoldsTheAnswer(String text) {
+        assertThat(board(PriorAnswer.class)).extracting(PriorAnswer::text).contains(text);
+    }
+
+    @Then("the verdict is {string}")
+    public void theVerdictIs(String status) {
+        assertThat(verdict().status()).hasToString(status);
+    }
+
+    @Then("the verdict cites {string}")
+    public void theVerdictCites(String criterion) {
+        assertThat(verdict().criteriaChecklist()).contains(criterion);
+    }
+
+    @Then("{string} is asked about")
+    public void isAskedAbout(String question) {
+        assertThat(board(QuestionsRequest.class)).as("the questions the run waits on").isNotEmpty().last()
+                .satisfies(waiting -> assertThat(waiting.getPayload()).contains(question));
+    }
+
+    @Then("{int} attempt(s) at step {string} is/are counted with outcome {string}")
+    public void attemptsAreCounted(int times, String agent, String outcome) {
+        assertThat(counted(AppMeters.STEP_ATTEMPT, "step", agent, "outcome", outcome)).isEqualTo(times);
+    }
+
+    @Then("{int} schema retries are counted for step {string}")
+    public void schemaRetriesAreCounted(int times, String agent) {
+        assertThat(counted(AppMeters.SCHEMA_RETRY, "step", agent)).isEqualTo(times);
+    }
+
+    @Then("a guardrail violation is counted for rule {string}")
+    public void aGuardrailViolationIsCounted(String rule) {
+        assertThat(counted(AppMeters.GUARDRAIL_VIOLATION, "rule", rule)).isPositive();
     }
 
     @Then("the run status {string} is counted")
     public void theRunStatusIsCounted(String status) {
-        assertThat(runStatuses().getOrDefault(status, 0.0) - this.statusesBefore.getOrDefault(status, 0.0))
-                .isEqualTo(1);
+        assertThat(counted(AppMeters.RUN_STATUS, "status", status)).isPositive();
     }
 
-    private void run(RunRequest request) {
+    @Then("the run waited for answers {int} times")
+    public void theRunWaitedForAnswers(int times) {
+        assertThat(counted(AppMeters.RUN_STATUS, "status", "waiting")).isEqualTo(times);
+    }
+
+    @Then("Embabel counts {int} requests to model {string}")
+    public void embabelCountsRequests(int times, String model) {
+        assertThat(counted("embabel.llm.requests.total", "model", model)).isEqualTo(times);
+    }
+
+    /** The run that started or was answered last. */
+    WorkId work() {
+        assertThat(this.work).as("the scenario started a run").isNotNull();
+        return this.work;
+    }
+
+    RunState state() {
+        return this.runs.state(work()).orElseThrow();
+    }
+
+    /** What the run's blackboard holds of {@code type}, oldest first. */
+    <T> List<T> board(Class<T> type) {
+        return this.runs.board(work()).orElseThrow().stream().filter(type::isInstance).map(type::cast).toList();
+    }
+
+    List<StepAttempt> attempts(String agent) {
+        return board(StepAttempt.class).stream().filter(attempt -> attempt.agent().equals(agent)).toList();
+    }
+
+    ScriptedChatModel judge() {
+        return this.scripts.of(ModelProvider.OLLAMA);
+    }
+
+    ScriptedChatModel design() {
+        return this.scripts.of(ModelProvider.ANTHROPIC);
+    }
+
+    List<Prompt> judgePrompts() {
+        return judge().recordedPrompts().stream().filter(prompt -> prompt.getContents().contains(JUDGE)).toList();
+    }
+
+    /** Every message of the judge's last prompt. */
+    String judgePrompt() {
+        List<Prompt> prompts = judgePrompts();
+        assertThat(prompts).as("the judge was called").isNotEmpty();
+        return prompts.getLast().getContents();
+    }
+
+    void start(RunRequest request) {
         this.work = request.work();
-        this.attemptsBefore = byStepAndOutcome(AppMeters.STEP_ATTEMPT);
-        this.statusesBefore = runStatuses();
-        this.result = this.coordinator.run(request);
+        this.result = this.runs.start(request, this.requirements.get(request.work().value()));
     }
 
-    private Map<String, Double> runStatuses() {
-        return this.registry.find(AppMeters.RUN_STATUS).counters().stream()
-                .collect(Collectors.toMap(counter -> counter.getId().getTag("status"), Counter::count, Double::sum));
-    }
-
-    private RunBoard board(WorkId work) {
-        return new RunBoard(this.memory, this.codec, work);
-    }
-
-    private StepAttempt succeeded(String step) {
-        return board(this.work).attempts().stream()
-                .map(RecordedAttempt::attempt)
-                .filter(attempt -> attempt.agent().equals(step) && attempt.result() == StepAttempt.Result.SUCCEEDED)
-                .reduce((earlier, later) -> later)
-                .orElseThrow(() -> new AssertionError("step " + step + " has no successful attempt"));
-    }
-
-    /** The JSON a design model answers with when it names {@code names}, separated by commas. */
-    static String componentDraft(String names) {
-        String components = Arrays.stream(names.split(",")).map(name -> {
-            String trimmed = name.strip();
-            String id = trimmed.toLowerCase(java.util.Locale.ROOT).replace(' ', '-');
-            return "{\"id\":\"" + id + "\",\"name\":\"" + trimmed + "\",\"responsibility\":\"" + trimmed
-                    + "\",\"requirementIds\":[\"AC-1\"]}";
-        }).collect(Collectors.joining(","));
-        return "{\"components\":[" + components + "],\"rationale\":\"named in the requirements\"}";
-    }
-
-    static final String RISKS = "{\"risks\":[\"scope\"]}";
-
-    static final String TASKS = "{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}";
-
-    static final String TRACE = "{\"coveredRequirementIds\":[\"AC-1\"]}";
-
-    private void queueDesignFollowUps() {
-        this.design.respondsWith(RISKS);
-        this.design.respondsWith(TASKS);
-        this.judge.respondsWith(TRACE);
-    }
-
-    private String judgePrompt() {
-        return this.judge.lastPrompt().getUserMessage().getText();
-    }
-
-    private void post(WorkId work, Producer producer, MemoryId slice, String text) {
-        this.memory.append(work, this.memory.head(work), producer, List.of(new NewEntry(slice, "String", text)));
-    }
-
-    private static ContextId productContext(String product) {
-        return new ContextId("product:" + product);
-    }
-
-    private static String verdict(String status) {
-        return switch (status) {
-            case "READY" -> READY;
-            case "NEEDS_CLARIFICATION" -> NEEDS_CLARIFICATION;
-            default -> throw new IllegalArgumentException("No scripted verdict for " + status);
+    /**
+     * How much the counters and timers named {@code name} with {@code tags} moved in this scenario:
+     * their counts now, less what they were when it began.
+     */
+    double counted(String name, String... tags) {
+        Predicate<Meter.Id> matching = id -> {
+            for (int i = 0; i < tags.length; i += 2) {
+                if (!tags[i + 1].equals(id.getTag(tags[i]))) {
+                    return false;
+                }
+            }
+            return true;
         };
+        return counts().entrySet().stream()
+                .filter(meter -> meter.getKey().getName().equals(name) && matching.test(meter.getKey()))
+                .mapToDouble(meter -> meter.getValue() - this.baseline.getOrDefault(meter.getKey(), 0.0))
+                .sum();
     }
 
-    /** How often each meter of this name was recorded, keyed {@code step|outcome}, summed across other tags. */
-    private Map<String, Double> byStepAndOutcome(String name) {
-        Map<String, Double> counts = new HashMap<>();
-        for (Meter meter : this.registry.find(name).meters()) {
-            double count = switch (meter) {
-                case Counter counter -> counter.count();
-                case DistributionSummary summary -> summary.count();
-                default -> 0;
-            };
-            counts.merge(meter.getId().getTag("step") + "|" + meter.getId().getTag("outcome"), count, Double::sum);
-        }
-        return counts;
+    private Map<Meter.Id, Double> counts() {
+        return this.registry.getMeters().stream()
+                .filter(meter -> meter instanceof Counter || meter instanceof Timer)
+                .collect(Collectors.toMap(Meter::getId, meter -> meter instanceof Counter counter ? counter.count()
+                        : (double) ((Timer) meter).count(), Double::sum));
+    }
+
+    private ReadinessVerdict verdict() {
+        List<ReadinessVerdict> verdicts = board(ReadinessVerdict.class);
+        assertThat(verdicts).as("verdicts on the board").isNotEmpty();
+        return verdicts.getLast();
+    }
+
+    static String verdict(String status) {
+        return "READY".equals(status) ? verdict(status, List.of(), List.of("AC-1"))
+                : verdict(status, List.of("currency"), List.of());
+    }
+
+    static String verdict(String status, List<String> missing, List<String> cited) {
+        return JsonFixtures.toJson(Map.of("status", status, "confidence", 0.9, "missing", missing,
+                "criteriaChecklist", cited, "rationale", "scripted"));
+    }
+
+    /** A draft whose one component, named {@code name}, cites AC-1. */
+    static String draft(String name) {
+        return JsonFixtures.toJson(Map.of("components", List.of(Map.of("id", name.toLowerCase(java.util.Locale.ROOT),
+                "name", name, "responsibility", name, "requirementIds", List.of("AC-1"))), "rationale", "scripted"));
+    }
+
+    private static String words(int count) {
+        return IntStream.range(0, count).mapToObj(i -> "requirement").collect(Collectors.joining(" "));
     }
 }

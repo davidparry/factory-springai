@@ -1,13 +1,15 @@
 package com.davidparry.factory.adapter.aws;
 
-import java.time.Clock;
-
 import org.junit.jupiter.api.AfterAll;
+import tools.jackson.databind.json.JsonMapper;
 
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.contract.UnreachableBackendContract;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
 
 class DynamoUnreachableIT extends UnreachableBackendContract {
 
@@ -19,17 +21,17 @@ class DynamoUnreachableIT extends UnreachableBackendContract {
     }
 
     @Override
-    protected MemoryStore unreachableMemoryStore() {
-        return new DynamoMemoryStore(NOWHERE, Clock.systemUTC());
+    protected CheckedSnapshots unreachableSnapshots() {
+        return CheckedSnapshots.of(new DynamoSnapshots(NOWHERE));
     }
 
     @Override
     protected ContextRepository unreachableContexts() {
-        return new DynamoContextRepository(NOWHERE);
+        return new CheckedContexts(new DynamoContexts(NOWHERE, new ContextCodec(JsonMapper.builder().build())));
     }
 
     @Override
     protected PropositionRepository unreachablePropositions() {
-        return new DynamoPropositionRepository(NOWHERE);
+        return new DynamoPropositions(NOWHERE, null);
     }
 }

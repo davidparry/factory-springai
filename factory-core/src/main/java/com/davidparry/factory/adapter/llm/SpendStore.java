@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * The spend rows a ledger shared across processes keeps: each holds the tokens and micro-dollars of
- * one spend under a key, and rows are read back by key from a moment on. {@link StoreTokenLedger}
+ * one spend under a key, and rows are read back by key from a moment on. {@link SpendLedger}
  * writes them, and rows that two processes add at the same moment are both kept.
  */
 public interface SpendStore {

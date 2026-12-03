@@ -1,27 +1,22 @@
 package com.davidparry.factory.domain.agent;
 
-import java.util.List;
 import java.util.Objects;
 
 /**
- * The durable record of one attempt at a step, kept in the {@code attempts} slice of the work's
- * board. A success is appended in the same write as the agent's output, so a step is either done and
- * recorded or not done at all; a failure is appended on its own.
+ * One try at a step, kept on the run's blackboard: what came back, or why it failed. A failed try
+ * names its failure's kind, so a person's rules can count the failures they care about.
  *
- * <p>{@code output} is the encoded result, so a resumed run can hand it to later steps without
- * running the step again. It and {@code selectionReason} are left out of {@link #toString()}.
- *
- * <p>{@code model} is the model whose call ended the attempt, so every verdict records which judge
- * produced it, and {@code routing} what happened to each model tried or passed over, in the agent's
- * order, such as {@code claude-sonnet-5-5:rate-limited}. Records written before routing existed
- * have neither.
- * {@code costUsd} is what its calls cost in US dollars at the models' prices, 0 in records written
- * before prices existed.
+ * @param step the step, such as {@code design.components#1}
+ * @param number the try's place among the step's tries, from 1
+ * @param failureKind {@code transient}, {@code semantic} or {@code fatal}; {@code null} for a success
+ * @param reason the failure's {@link ReasonCode}; {@code null} for a success
+ * @param detail what the failure said, for a person; empty for a success
+ * @param outputType the simple name of the output's type; {@code null} for a failure
+ * @param output the output as JSON; {@code null} for a failure
+ * @param model the model that answered or failed, when one was called
  */
 public record StepAttempt(String step, String agent, int number, Result result, String failureKind, String reason,
-        String detail, long promptTokens, long completionTokens, int modelCalls, int repairs, double costUsd,
-        List<String> selectedIds, Double selectionConfidence, String selectionReason, String fingerprint,
-        String outputType, String output, String model, List<String> routing) {
+        String detail, String outputType, String output, String model) {
 
     public enum Result {
         SUCCEEDED, FAILED
@@ -40,61 +35,37 @@ public record StepAttempt(String step, String agent, int number, Result result, 
         if (result == Result.SUCCEEDED && (outputType == null || output == null)) {
             throw new IllegalArgumentException("A successful attempt needs its output");
         }
-        selectedIds = selectedIds == null ? List.of() : List.copyOf(selectedIds);
-        routing = routing == null ? List.of() : List.copyOf(routing);
+        detail = detail == null ? "" : detail;
+        model = model == null ? "" : model;
     }
 
-    public static StepAttempt succeeded(AttemptContext attempt, AgentId agent, String outputType, String output) {
-        AttemptReport report = attempt.report();
-        ContextSelection selection = report.selection();
-        return new StepAttempt(attempt.step().value(), agent.value(), attempt.number(), Result.SUCCEEDED, null, null,
-                null, report.promptTokens(), report.completionTokens(), report.modelCalls(), report.repairs(),
-                report.costUsd(), selection == null ? List.of() : selection.ids(),
-                selection == null ? null : selection.confidence(),
-                selection == null ? null : selection.reason(), report.fingerprint(), outputType, output,
-                report.model(), report.routing());
+    /** A try that came back with {@code output}, of type {@code outputType}. */
+    public static StepAttempt succeeded(StepKey step, AgentId agent, int number, String outputType, String output,
+            String model) {
+        return new StepAttempt(step.value(), agent.value(), number, Result.SUCCEEDED, null, null, null, outputType,
+                output, model);
     }
 
-    public static StepAttempt failed(AttemptContext attempt, AgentId agent, StepFailure failure) {
-        AttemptReport report = attempt.report();
-        ContextSelection selection = report.selection();
-        return new StepAttempt(attempt.step().value(), agent.value(), attempt.number(), Result.FAILED, failure.kind(),
-                failure.reason(), failure.detail(), report.promptTokens(), report.completionTokens(),
-                report.modelCalls(), report.repairs(), report.costUsd(), selection == null ? List.of() : selection.ids(),
-                selection == null ? null : selection.confidence(), selection == null ? null : selection.reason(),
-                report.fingerprint(), null, null, report.model(), report.routing());
+    /** A try that failed with {@code failure}. */
+    public static StepAttempt failed(StepKey step, AgentId agent, int number, StepFailure failure, String model) {
+        return new StepAttempt(step.value(), agent.value(), number, Result.FAILED, failure.kind(), failure.reason(),
+                failure.detail(), null, null, model);
     }
 
     public boolean succeeded() {
         return this.result == Result.SUCCEEDED;
     }
 
-    /** The failure this attempt recorded, or {@code null} for a success. */
+    /** The failure of a failed try; {@code null} for a success. */
     public StepFailure failure() {
         return succeeded() ? null : StepFailure.of(this.failureKind, this.reason, this.detail);
     }
 
-    public long tokens() {
-        return this.promptTokens + this.completionTokens;
-    }
-
-    /** The attempt's report rebuilt from this record, so the next attempt can reuse what it chose. */
-    public AttemptReport report() {
-        AttemptReport report = new AttemptReport();
-        report.usage(this.promptTokens, this.completionTokens, this.modelCalls, this.repairs,
-                Math.round(this.costUsd * 1_000_000));
-        ContextSelection selection = this.selectedIds.isEmpty() || this.selectionConfidence == null ? null
-                : new ContextSelection(this.selectedIds, this.selectionConfidence, this.selectionReason);
-        report.context(selection, this.fingerprint);
-        report.routing(this.model, this.routing);
-        return report;
-    }
-
+    /** Leaves the output and the detail out: either can quote the requirements. */
     @Override
     public String toString() {
-        return "StepAttempt[step=%s, agent=%s, number=%d, result=%s, failure=%s, tokens=%d, costUsd=%s, modelCalls=%d, repairs=%d, selected=%s, model=%s, routing=%s]"
-                .formatted(this.step, this.agent, this.number, this.result,
-                        succeeded() ? "none" : this.failureKind + ":" + this.reason, tokens(), this.costUsd,
-                        this.modelCalls, this.repairs, this.selectedIds, this.model, this.routing);
+        return "StepAttempt[step=%s, agent=%s, number=%d, result=%s, failure=%s, model=%s]".formatted(this.step,
+                this.agent, this.number, this.result, succeeded() ? "none" : this.failureKind + ":" + this.reason,
+                this.model);
     }
 }

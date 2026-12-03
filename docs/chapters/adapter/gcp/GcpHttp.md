@@ -25,7 +25,7 @@ Nested record `GcpHttp.GcpResponse`: One answer: its status and its body, empty 
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **JDK `java.net.http`.** The JDK's own HTTP client. GcpHttp sends every GCP REST call through one, on Google or on an emulator, with a 10-second connect timeout and a 30-second request timeout, so the Pub/Sub, Cloud Storage and Secret Manager adapters need no Google REST SDK. ProviderFailureClassifier reads its HttpTimeoutException as a timeout. GcpHttp uses `HttpClient` in this file.
+- **JDK `java.net.http`.** The JDK's own HTTP client. GcpHttp sends every GCP REST call through one, on Google or on an emulator, with a 10-second connect timeout and a 30-second request timeout, so the Pub/Sub, Cloud Storage and Secret Manager adapters need no Google REST SDK. StepFailures reads its HttpTimeoutException as a timeout. GcpHttp uses `HttpClient` in this file.
 - **Google Auth Library `Credentials`.** Google credentials, which GcpAutoConfiguration looks up only for a service that calls Google. GcpHttp asks them for each call's request metadata, which carries the bearer token, and the Firestore client takes them in its options. With an emulator endpoint none are looked up. `GcpHttp.google` uses `Credentials`.
 
 ## Training

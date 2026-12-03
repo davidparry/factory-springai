@@ -7,6 +7,7 @@ import java.util.List;
  * one requirement id. {@link TaskPlanGuard} fails the task-plan step, and {@link TraceabilityGuard}
  * the traceability step, when a task cites an id the component draft lacks.
  */
+@TracesToDraft
 public record TaskPlan(List<Task> tasks) {
 
     public TaskPlan {

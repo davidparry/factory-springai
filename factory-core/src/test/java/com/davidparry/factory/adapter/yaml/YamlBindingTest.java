@@ -7,17 +7,19 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
 
-import com.davidparry.factory.domain.memory.ReadPriority;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class YamlBindingTest {
 
-    record Block(String name, Integer maxTokens, Double topP, Boolean searchTool, ReadPriority priority,
+    enum Priority {
+        REQUIRED, PREFERRED, OPTIONAL
+    }
+
+    record Block(String name, Integer maxTokens, Double topP, Boolean searchTool, Priority priority,
             List<Item> items) {
     }
 
-    record Item(String slice, ReadPriority priority) {
+    record Item(String slice, Priority priority) {
     }
 
     @Test
@@ -25,7 +27,7 @@ class YamlBindingTest {
         Block block = bind(Map.of("block", Map.of("name", "probe", "max_tokens", 40, "topP", "0.9", "search-tool",
                 "TRUE", "priority", "Required"))).orElseThrow();
 
-        assertThat(block).isEqualTo(new Block("probe", 40, 0.9, true, ReadPriority.REQUIRED, null));
+        assertThat(block).isEqualTo(new Block("probe", 40, 0.9, true, Priority.REQUIRED, null));
     }
 
     @Test
@@ -62,7 +64,7 @@ class YamlBindingTest {
     @Test
     void anEmptyRootBindsTheWholeMappingAndNamesNoBlock() {
         assertThat(YamlBinding.bind(Map.of("slice", "a", "priority", "optional"), "", Item.class, Refused::new))
-                .contains(new Item("a", ReadPriority.OPTIONAL));
+                .contains(new Item("a", Priority.OPTIONAL));
 
         try {
             YamlBinding.bind(Map.of("slice", "a", "weight", 3), "", Item.class, Refused::new);
@@ -87,7 +89,7 @@ class YamlBindingTest {
         Block block = YamlBinding.bind(Map.of("block", Map.of("items", List.of(Map.of("slice", "a", "priority",
                 "optional"), "b"))), "block", Block.class, conversions, Refused::new).orElseThrow();
 
-        assertThat(block.items()).containsExactly(new Item("a", ReadPriority.OPTIONAL), new Item("b", null));
+        assertThat(block.items()).containsExactly(new Item("a", Priority.OPTIONAL), new Item("b", null));
     }
 
     @Test

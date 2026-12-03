@@ -1,6 +1,5 @@
 package com.davidparry.factory.adapter.jdbc;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -8,12 +7,20 @@ import java.util.UUID;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.embabel.agent.jdbc.JdbcAgentProcessSnapshotStore;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.contract.UnreachableBackendContract;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
@@ -21,9 +28,6 @@ import com.davidparry.factory.domain.improvement.Judgment;
 import com.davidparry.factory.domain.improvement.TurnDraft;
 import com.davidparry.factory.domain.improvement.TurnKind;
 import com.davidparry.factory.domain.improvement.Verdict;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunStatus;
 
@@ -40,18 +44,19 @@ class JdbcUnreachableIT extends UnreachableBackendContract {
             new DataSourceTransactionManager(NOWHERE));
 
     @Override
-    protected MemoryStore unreachableMemoryStore() {
-        return new JdbcMemoryStore(JDBC, TRANSACTIONS, Clock.systemUTC());
+    protected CheckedSnapshots unreachableSnapshots() {
+        return new CheckedSnapshots(new JdbcAgentProcessSnapshotStore(new JdbcTemplate(NOWHERE)),
+                new JdbcSnapshotIndex(JDBC));
     }
 
     @Override
     protected ContextRepository unreachableContexts() {
-        return new JdbcContextRepository(JDBC, TRANSACTIONS);
+        return new CheckedContexts(new JdbcContexts(JDBC, new ContextCodec(JsonMapper.builder().build())));
     }
 
     @Override
     protected PropositionRepository unreachablePropositions() {
-        return new JdbcPropositionRepository(JDBC, TRANSACTIONS, JsonMapper.builder().build());
+        return new JdbcPropositions(JDBC, null);
     }
 
     @Test

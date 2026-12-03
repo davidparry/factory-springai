@@ -8,7 +8,7 @@ Logs once the application is ready where long-term memory is kept and how many n
 
 Public surface:
 
-- `ObsidianVaultCheck(ObsidianPropositionRepository repository)`
+- `ObsidianVaultCheck(ObsidianPropositions propositions)`
 - `void onApplicationEvent(ApplicationReadyEvent event)`
 
 ## Libraries in this chapter

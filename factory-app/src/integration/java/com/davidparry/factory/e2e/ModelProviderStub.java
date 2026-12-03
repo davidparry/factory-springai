@@ -6,7 +6,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,18 +56,6 @@ final class ModelProviderStub {
         return "http://" + this.container.getHost() + ":" + this.container.getMappedPort(PORT);
     }
 
-    /** Anthropic's Models API describing {@code model}, with thinking, structured outputs and effort. */
-    void anthropicModel(String model, int maxInputTokens, int maxOutputTokens) {
-        Map<String, Object> supported = object("supported", true);
-        stub(REPLY, request("GET", "/v1/models/" + model, anthropicKey(), List.of()), json(200, object(
-                "type", "model", "id", model, "display_name", model, "created_at", CREATED,
-                "max_input_tokens", maxInputTokens, "max_tokens", maxOutputTokens,
-                "capabilities", object(
-                        "thinking", object("supported", true, "types", object("adaptive", supported, "enabled", supported)),
-                        "structured_outputs", supported,
-                        "effort", object("supported", true, "low", supported, "medium", supported, "high", supported)))));
-    }
-
     /** Anthropic's Messages API answering the agent whose system prompt holds {@code agentPhrase} on {@code model}. */
     void anthropicReplies(String model, String agentPhrase, String text) {
         stub(REPLY, request("POST", "/v1/messages", anthropicKey(), List.of(modelIs(model), contains(agentPhrase))),
@@ -87,12 +74,16 @@ final class ModelProviderStub {
                 "usage", object("input_tokens", 1200, "output_tokens", 300)));
     }
 
-    /** Anthropic answering 429 to every request that carries {@code marker}, asking to wait {@code seconds}. */
-    void anthropicRateLimits(String marker, int seconds) {
-        stub(FAILURE, request("POST", "/v1/messages", anthropicKey(), List.of(contains(marker))), object(
-                "status", 429,
-                "headers", object("Content-Type", "application/json", "retry-after", String.valueOf(seconds)),
-                "jsonBody", object("type", "error", "error", object("type", "rate_limit_error", "message", "slow down"))));
+    /**
+     * Anthropic answering 429 to every request of the agent whose system prompt holds
+     * {@code agentPhrase} that carries {@code marker}, asking to wait {@code seconds}.
+     */
+    void anthropicRateLimits(String marker, String agentPhrase, int seconds) {
+        stub(FAILURE, request("POST", "/v1/messages", anthropicKey(), List.of(contains(marker), contains(agentPhrase))),
+                object("status", 429,
+                        "headers", object("Content-Type", "application/json", "retry-after", String.valueOf(seconds)),
+                        "jsonBody", object("type", "error", "error", object("type", "rate_limit_error",
+                                "message", "slow down"))));
     }
 
     /** OpenAI's Chat Completions API answering the agent whose system prompt holds {@code agentPhrase} on {@code model}. */
@@ -108,21 +99,6 @@ final class ModelProviderStub {
     void openAiFails(String marker, int status) {
         stub(FAILURE, request("POST", "/v1/chat/completions", openAiKey(), List.of(contains(marker))), json(status,
                 object("error", object("message", "the server is overloaded", "type", "server_error"))));
-    }
-
-    /** Ollama's {@code /api/tags}: each model pulled at its digest, given as {@code sha256:<hex>}. */
-    void ollamaPulled(Map<String, String> digests) {
-        List<Map<String, Object>> models = new ArrayList<>();
-        digests.forEach((model, digest) -> models.add(object("name", model, "model", model, "modified_at", CREATED,
-                "size", 1, "digest", digest.substring(digest.indexOf(':') + 1))));
-        stub(REPLY, request("GET", "/api/tags", Map.of(), List.of()), json(200, object("models", models)));
-    }
-
-    /** Ollama's {@code /api/show} for {@code model}: its context length and capabilities. */
-    void ollamaShows(String model, int contextLength, List<String> capabilities) {
-        stub(REPLY, request("POST", "/api/show", Map.of(), List.of(modelIs(model))), json(200, object(
-                "model_info", object("general.architecture", "qwen3", "qwen3.context_length", contextLength),
-                "capabilities", capabilities, "modified_at", CREATED)));
     }
 
     /**
@@ -142,11 +118,11 @@ final class ModelProviderStub {
                 "transformers", List.of("response-template")));
     }
 
-    /** How many requests reached {@code path}, only those whose body holds {@code bodyContains} when it is given. */
-    long requests(String method, String path, String bodyContains) {
+    /** How many requests reached {@code path} whose body holds every one of {@code bodyContains}. */
+    long requests(String method, String path, String... bodyContains) {
         Map<String, Object> pattern = object("method", method, "urlPath", path);
-        if (bodyContains != null) {
-            pattern.put("bodyPatterns", List.of(contains(bodyContains)));
+        if (bodyContains.length > 0) {
+            pattern.put("bodyPatterns", List.of(bodyContains).stream().map(ModelProviderStub::contains).toList());
         }
         return admin("POST", "/__admin/requests/count", pattern).path("count").asLong();
     }
@@ -180,9 +156,9 @@ final class ModelProviderStub {
         return request;
     }
 
-    /** Anthropic's Java SDK sends an API key as a bearer token, not in {@code x-api-key}. */
+    /** Embabel gives Anthropic's Java SDK an API key, which it sends in {@code x-api-key}; only a token goes as a bearer. */
     private static Map<String, String> anthropicKey() {
-        return Map.of("Authorization", "Bearer " + ANTHROPIC_KEY);
+        return Map.of("x-api-key", ANTHROPIC_KEY);
     }
 
     private static Map<String, String> openAiKey() {

@@ -4,14 +4,13 @@ import javax.sql.DataSource;
 
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A fresh schema refuses a second active proposition on one subject. There is no later migration:
- * the unique index is part of V1.
+ * A schema 0.0.13 migrated moves to DICE's propositions: the propositions it kept by subject are
+ * dropped, and the new table keeps each proposition as one document under its id and context.
  */
 class MemoryMigrationsIT {
 
@@ -22,24 +21,22 @@ class MemoryMigrationsIT {
     private final JdbcClient jdbc = JdbcClient.create(this.dataSource);
 
     @Test
-    void aSecondActivePropositionOnOneSubjectIsRejected() {
-        Flyway.configure().dataSource(this.dataSource).schemas(SCHEMA).load().migrate();
-        insert("product:billing", "qa:currency", "ACTIVE");
-
-        assertThatThrownBy(() -> insert("product:billing", "qa:currency", "ACTIVE"))
-                .isInstanceOf(DuplicateKeyException.class);
-    }
-
-    private void insert(String context, String subject, String status) {
+    void theOldPropositionsGiveWayToDicePropositions() {
+        Flyway.configure().dataSource(this.dataSource).schemas(SCHEMA).target("1").load().migrate();
         this.jdbc.sql("""
                 INSERT INTO fresh.proposition (id, context_id, subject, text, type, confidence, importance, decay,
                 level, status, pinned, reinforce_count, sources, producer, created, revised, last_accessed)
-                VALUES (gen_random_uuid(), :context, :subject, 'Q: currency? A: EUR', 'PROCEDURAL', 1, 0.8, 0, 0,
-                :status, true, 0, '[]', 'human:human', now(), now(), now())
+                VALUES (gen_random_uuid(), 'product:billing', 'qa:currency', 'Q: currency? A: EUR', 'PROCEDURAL', 1,
+                0.8, 0, 0, 'ACTIVE', true, 0, '[]', 'human:human', now(), now(), now())
                 """)
-                .param("context", context)
-                .param("subject", subject)
-                .param("status", status)
                 .update();
+
+        Flyway.configure().dataSource(this.dataSource).schemas(SCHEMA).load().migrate();
+
+        assertThat(this.jdbc.sql("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'fresh' AND table_name = 'proposition'
+                """).query(String.class).list()).containsExactlyInAnyOrder("id", "context_id", "document", "embedding");
+        assertThat(this.jdbc.sql("SELECT COUNT(*) FROM fresh.proposition").query(Integer.class).single()).isZero();
     }
 }

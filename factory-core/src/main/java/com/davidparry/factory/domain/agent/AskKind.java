@@ -30,9 +30,4 @@ public enum AskKind {
     public String code() {
         return name().toLowerCase(Locale.ROOT);
     }
-
-    /** The reason a waiting run records while a request on this side is open. */
-    public String waitingReason() {
-        return this == REVIEW ? "awaiting-approval" : "awaiting-decision";
-    }
 }

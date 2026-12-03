@@ -4,7 +4,7 @@ Cucumber feature in `factory-app`. Source: [factory-app/src/test/resources/featu
 
 ## The file
 
-A rule in an agent's pack stops the run for a person: after so many failed tries, or to review what the agent produced. The person gets a link, the page shows what happened and a form, and their answer, always JSON the form allows, is written to the board and decides how the run goes on.
+A rule in an agent's pack stops the run for a person: after so many failed tries, or to review what the agent produced. The run waits on Embabel's awaitable, the person gets a link, the page shows what happened and a form, and their answer, always JSON the form allows, is written to the run's blackboard and decides how the run goes on.
 
 Tags: `@phase2`.
 

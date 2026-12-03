@@ -17,10 +17,10 @@ public final class ObsidianVaultCheck implements ApplicationListener<Application
 
     private static final Logger log = LoggerFactory.getLogger(ObsidianVaultCheck.class);
 
-    private final ObsidianPropositionRepository repository;
+    private final ObsidianPropositions propositions;
 
-    public ObsidianVaultCheck(ObsidianPropositionRepository repository) {
-        this.repository = Objects.requireNonNull(repository, "repository");
+    public ObsidianVaultCheck(ObsidianPropositions propositions) {
+        this.propositions = Objects.requireNonNull(propositions, "propositions");
     }
 
     @Override
@@ -29,14 +29,14 @@ public final class ObsidianVaultCheck implements ApplicationListener<Application
     }
 
     /** What the vault holds, as also logged; null when it could not be read, which is logged as a warning. */
-    ObsidianPropositionRepository.Survey check() {
-        ObsidianPropositionRepository.Survey survey;
+    ObsidianPropositions.Survey check() {
+        ObsidianPropositions.Survey survey;
         try {
-            survey = this.repository.survey();
+            survey = this.propositions.survey();
         }
         catch (Exception ex) {
             log.warn("Could not read the Obsidian vault folder {}, so long-term memory cannot be kept there: {}",
-                    this.repository.folder(), ex.toString());
+                    this.propositions.folder(), ex.toString());
             return null;
         }
         log.info("Long-term memory is kept in the Obsidian vault folder {}: {} notes in {} contexts", survey.folder(),

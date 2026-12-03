@@ -389,7 +389,7 @@ function PrometheusPage() {
 }
 
 function metricGroup(name: string): string {
-  if (name.startsWith("app_ai_") || name.startsWith("factory_")) {
+  if (name.startsWith("app_ai_") || name.startsWith("factory_") || name.startsWith("embabel_") || name.startsWith("gen_ai_")) {
     return "Factory";
   }
   if (name.startsWith("http_") || name.startsWith("tomcat_") || name.startsWith("spring_")) {
@@ -771,7 +771,7 @@ function HarnessPrompt({ text }: { text: string }) {
 
 function Evidence({ turns }: { turns: TurnView[] }) {
   if (turns.length === 0) {
-    return <p>No learning conversation is stored for this pass. The board and long-term memory are unchanged.</p>;
+    return <p>No learning conversation is stored for this pass. The run's blackboard and long-term memory are unchanged.</p>;
   }
   return (
     <>
@@ -800,7 +800,7 @@ function DeleteSuggestion({ passId, agent, onDeleted }: { passId: string; agent:
         className="delete"
         onClick={() => {
           const confirmed = window.confirm(
-            "Delete this suggestion? If it is the last one on the pass, the conversation stored for learning is removed. The board and long-term memory stay.",
+            "Delete this suggestion? If it is the last one on the pass, the conversation stored for learning is removed. The run's blackboard and long-term memory stay.",
           );
           if (!confirmed) {
             return;
@@ -830,7 +830,7 @@ function WorkPage() {
   return (
     <>
       <h1><Tip help={fields.work}>{data.work}</Tip></h1>
-      <p>The board for this work, and the passes linked to it. Long-term memory stays on the contexts.</p>
+      <p>The blackboard of this work's run, and the passes linked to it. Long-term memory stays on the contexts.</p>
       <RunLinks runs={data.runs} />
       <HumanRequests work={data.work} />
       <MemoryView memory={data.memory} />
@@ -961,7 +961,7 @@ function ContextPage() {
   return (
     <>
       <h1><Tip help={fields.contextMemory}>{data.id}</Tip></h1>
-      <p>Memory that outlives one board, the long-term propositions for it, and the passes whose session includes it.</p>
+      <p>Memory that outlives one run, the long-term propositions for it, and the passes whose run read it.</p>
       <RunLinks runs={data.runs} />
       <section className="level">
         <h2>Context</h2>

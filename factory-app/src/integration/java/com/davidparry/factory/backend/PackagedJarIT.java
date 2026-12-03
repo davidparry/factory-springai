@@ -13,10 +13,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -32,21 +29,25 @@ import static org.awaitility.Awaitility.await;
  * The jar this build packaged, started in a JVM of its own on nothing but what the jar holds. Every
  * other test runs on the test classpath, which has every module and all they depend on, so a class
  * the jar leaves out fails here and nowhere else, as one can when a build leaves a module out: CI
- * runs this test on the Cloud Foundry jar too. The model check asks the provider of every model the
- * configuration names, Claude's among them, so it answers only when each provider's client loads;
- * LocalLimitsCheckIT runs the same check on the test classpath. The providers point at a port
- * nothing listens on, so no call leaves the machine and every check comes back unverified.
+ * runs this test on the Cloud Foundry jar too. The factory builds the service of every model the
+ * configuration names at startup, through each provider's own client, and registers it with Embabel,
+ * which lists them; so a jar that starts has a service for every model it names. The providers point
+ * at a port nothing listens on, so no call leaves the machine.
  */
 @Timeout(value = 2, unit = TimeUnit.MINUTES)
 class PackagedJarIT {
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
+    /** The models the local and ollama-judge profiles name: design's, its fallback and the judge. */
+    private static final List<String> MODELS = List.of("claude-sonnet-5-5", "qwen3.6:35b-a3b-coding-mtp-q4_K_M",
+            "qwen3:8b-q4_K_M");
+
     @TempDir
     Path work;
 
     @Test
-    void theModelCheckAsksEveryProviderFromThePackagedJar() throws Exception {
+    void thePackagedJarStartsWithAServiceForEveryModelItNames() throws Exception {
         int port = freePort();
         String nowhere = "http://127.0.0.1:" + freePort();
         Path log = this.work.resolve("app.log");
@@ -62,19 +63,24 @@ class PackagedJarIT {
             .removeIf((name) -> name.endsWith("_API_KEY") || name.startsWith("SPRING_") || name.startsWith("VCAP_"));
         Process app = builder.start();
         try {
-            HttpResponse<String> health = await().atMost(Duration.ofSeconds(90))
+            await().atMost(Duration.ofSeconds(90))
                 .pollInterval(Duration.ofMillis(500))
-                .until(() -> modelCheck(app, port, log), Objects::nonNull);
-
-            assertThat(health.statusCode())
-                .as(() -> "the model check's status; the app logged, stack frames left out:\n" + logged(log))
-                .isEqualTo(200);
-            JsonNode check = JsonMapper.shared().readTree(health.body());
-            Map<String, String> statuses = check.path("details")
-                .propertyStream()
-                .collect(Collectors.toMap(Map.Entry::getKey, (role) -> role.getValue().path("status").asString()));
-            assertThat(check.path("status").asString()).isEqualTo("UP");
-            assertThat(statuses.values()).as("each model's check: %s", statuses).isNotEmpty().containsOnly("unverified");
+                .failFast(() -> assertThat(app.isAlive())
+                    .as(() -> "The packaged jar stopped with exit code " + app.exitValue()
+                            + "; it logged, stack frames left out:\n" + logged(log))
+                    .isTrue())
+                .untilAsserted(() -> health(port), (health) -> {
+                    assertThat(health).as("an answer from the health check").isNotNull();
+                    assertThat(health.statusCode())
+                        .as(() -> "the health check's status; the app logged, stack frames left out:\n" + logged(log))
+                        .isEqualTo(200);
+                    JsonNode check = JsonMapper.shared().readTree(health.body());
+                    assertThat(check.path("status").asString()).isEqualTo("UP");
+                });
+            String started = Files.readString(log);
+            assertThat(started).as("Embabel lists the models it registered").contains("Available LLMs:");
+            MODELS.forEach((model) -> assertThat(started).as("the service for %s", model)
+                .contains("name: " + model + ", provider: "));
         }
         finally {
             app.destroy();
@@ -84,12 +90,9 @@ class PackagedJarIT {
         }
     }
 
-    private static HttpResponse<String> modelCheck(Process app, int port, Path log) throws Exception {
-        if (!app.isAlive()) {
-            throw new AssertionError("The packaged jar stopped with exit code " + app.exitValue()
-                    + "; it logged, stack frames left out:\n" + logged(log));
-        }
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health/modelLimits"))
+    /** The health check's answer, or null while the app is not listening yet. */
+    private static HttpResponse<String> health(int port) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/actuator/health"))
             .timeout(Duration.ofSeconds(60))
             .build();
         try {

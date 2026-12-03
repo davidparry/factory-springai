@@ -1,46 +1,40 @@
 package com.davidparry.factory.adapter.modeljars;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.io.DefaultResourceLoader;
 
-import com.davidparry.factory.adapter.llm.ModelProfiles;
-import com.davidparry.factory.adapter.llm.ModelRoleCatalog;
-import com.davidparry.factory.domain.run.ScreenModel;
+import com.embabel.common.ai.decision.DecisionService;
 
-import static com.davidparry.factory.adapter.modeljars.ModelJarsSupportTest.SMALLEST;
-import static com.davidparry.factory.adapter.modeljars.ModelJarsSupportTest.SMALLEST_DIGEST;
-import static com.davidparry.factory.adapter.modeljars.ModelJarsSupportTest.profile;
+import static com.davidparry.factory.adapter.modeljars.ModelJarsModelsTest.SMALLEST;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
-/** {@link ModelJarsScreenAutoConfiguration}: the screen's model only when the screen's backend is modeljars. */
+/** {@link ModelJarsScreenAutoConfiguration}: the screen's decision service only when the screen's backend is modeljars. */
 class ModelJarsScreenAutoConfigurationTest {
 
     private final ApplicationContextRunner contexts = new ApplicationContextRunner()
-        .withConfiguration(AutoConfigurations.of(ModelJarsScreenAutoConfiguration.class))
-        .withBean(ModelProfiles.class, () -> new ModelProfiles(Map.of(SMALLEST, profile(SMALLEST, SMALLEST_DIGEST, 8192))))
-        .withBean(ModelRoleCatalog.class, () -> ModelJarsScreenModelTest.allowing(SMALLEST));
+        .withConfiguration(AutoConfigurations.of(ModelJarsScreenAutoConfiguration.class));
 
     @Test
     void anotherScreenBackendBuildsNothing() {
         this.contexts.run(context -> assertThat(context).hasNotFailed()
-            .doesNotHaveBean(ScreenModel.class)
+            .doesNotHaveBean(DecisionService.class)
             .doesNotHaveBean(ModelJarsScreenProperties.class));
         this.contexts.withPropertyValues("factory.screen.backend=phrases")
-            .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(ScreenModel.class));
+            .run(context -> assertThat(context).hasNotFailed().doesNotHaveBean(DecisionService.class));
     }
 
     @Test
-    void aServableModelIsBuiltOnlyInAJvmWithTheFlagsInferenceNeeds() {
+    void aServableModelIsBuiltUnderItsNameOnlyInAJvmWithTheFlagsInferenceNeeds() {
         this.contexts.withPropertyValues("factory.screen.backend=modeljars", "factory.screen.model=" + SMALLEST)
             .run(context -> {
-                if (ModelJarsSupport.missingJvmFlags().isEmpty()) {
-                    assertThat(context).hasSingleBean(ModelJarsScreenModel.class);
+                if (ModelJarsFailures.missingJvmFlags().isEmpty()) {
+                    assertThat(context).hasSingleBean(ModelJarsDecisions.class);
+                    assertThat(context.getBean(ModelJarsDecisions.NAME)).isInstanceOf(ModelJarsDecisions.class);
                 }
                 else {
                     assertThat(context).hasFailed()
@@ -70,13 +64,22 @@ class ModelJarsScreenAutoConfigurationTest {
     }
 
     @Test
-    void theDefaultModelIsServableWithTheShippedProfiles() {
-        String model = new ModelJarsScreenProperties().getModel();
-        ModelProfiles shipped = ModelProfiles.load(new DefaultResourceLoader().getResource(ModelProfiles.SEEDS),
-                Map.of());
+    void theDefaultModelHasAMarkerOnTheClasspath() {
+        ModelJarsScreenProperties properties = new ModelJarsScreenProperties();
 
-        assertThat(model).isEqualTo("org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3");
-        assertThatNoException().isThrownBy(() -> ModelJarsScreenModel.requireServable(model,
-                ModelJarsCatalog.fromClasspath(), shipped, ModelJarsScreenModelTest.allowing(model), List.of()));
+        assertThat(properties.getModel()).isEqualTo("org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3");
+        assertThat(properties.window()).isEqualTo(ModelJarsScreenProperties.MIN_WINDOW);
+        assertThatNoException().isThrownBy(() -> ModelJarsScreenAutoConfiguration.requireServable(
+                properties.getModel(), ModelJarsCatalog.fromClasspath(), List.of()));
+    }
+
+    @Test
+    void aModelInAJvmWithoutTheFlagsIsRefusedNamingThem() {
+        assertThatIllegalStateException().isThrownBy(() -> ModelJarsScreenAutoConfiguration.requireServable(SMALLEST,
+                ModelJarsCatalog.fromClasspath(), List.of("--enable-native-access=ALL-UNNAMED")))
+            .withMessage("factory.screen.model is '%s', which modeljars runs inside this JVM, but the JVM started "
+                    + "without --enable-native-access=ALL-UNNAMED; start java with "
+                    + "--add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED, or set "
+                    + "JDK_JAVA_OPTIONS to them", SMALLEST);
     }
 }

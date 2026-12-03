@@ -6,6 +6,8 @@ Package `com.davidparry.factory.domain.design`. Source: [factory-core/src/main/j
 
 Structured output of the traceability agent: the requirement ids the draft covers.
 
+Annotations: `@CoversDraft`.
+
 Public surface:
 
 - `TraceabilityReport(List<String> coveredRequirementIds)`
@@ -20,4 +22,4 @@ Public surface:
 
 1. Structured output of the traceability agent: the requirement ids the draft covers.
 2. `TraceabilityReport(List<String> coveredRequirementIds)`
-3. [AgentConfig](../../config/AgentConfig.md), [ReadinessThenDesign](../run/ReadinessThenDesign.md) and [TraceabilityGuard](TraceabilityGuard.md).
+3. [DesignChecks](../../adapter/pass/DesignChecks.md), [PassSteps](../../adapter/pass/PassSteps.md) and [TraceabilityGuard](TraceabilityGuard.md).

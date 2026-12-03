@@ -14,7 +14,6 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 
 import com.davidparry.factory.domain.memory.WorkId;
-import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotice;
 import com.icegreen.greenmail.junit5.GreenMailExtension;
 import com.icegreen.greenmail.util.GreenMailUtil;
@@ -123,7 +122,7 @@ class EmailInboxTest {
     private static HumanNotice notice(String title, String outcome) {
         Instant now = Instant.parse("2026-11-30T09:00:00Z");
         return new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components", "design.components#1",
-                "always", title, now.plus(Duration.ofHours(72)).toEpochMilli(), HumanLinks.work("hash-1"),
+                "always", title, now.plus(Duration.ofHours(72)).toEpochMilli(), new WorkId(HumanLinks.context("hash-1")),
                 outcome.isEmpty() ? "https://hitl.example.test/r#token-1" : "", outcome, List.of());
     }
 

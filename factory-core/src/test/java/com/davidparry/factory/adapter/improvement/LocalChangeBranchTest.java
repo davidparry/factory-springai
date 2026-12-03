@@ -27,7 +27,7 @@ class LocalChangeBranchTest {
         Files.writeString(repository.resolve("README"), "start\ndirty\n");
 
         Prepared prepared = new LocalChangeBranch(repository).prepare("billing", "readiness",
-                List.of(new FileEdit("agents/readiness/system.md", "narrower\n")));
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "narrower\n")));
 
         assertThat(prepared.branch()).isEqualTo("improve/billing/readiness");
         assertThat(prepared.note()).isNull();
@@ -36,14 +36,14 @@ class LocalChangeBranchTest {
         assertThat(gitOut(repository, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/main");
         assertThat(gitOut(repository, "status", "--porcelain")).isEqualTo(" M README");
         assertThat(Files.readString(repository.resolve("README"))).isEqualTo("start\ndirty\n");
-        assertThat(Files.exists(repository.resolve("agents/readiness/system.md"))).isFalse();
-        assertThat(gitOut(repository, "show", prepared.branch() + ":agents/readiness/system.md")).contains("narrower");
+        assertThat(Files.exists(repository.resolve("factory-core/src/main/resources/prompts/readiness.jinja"))).isFalse();
+        assertThat(gitOut(repository, "show", prepared.branch() + ":factory-core/src/main/resources/prompts/readiness.jinja")).contains("narrower");
     }
 
     @Test
     void aDirectoryThatIsNotARepositoryStillReturnsADiff(@TempDir Path directory) throws Exception {
         Prepared prepared = new LocalChangeBranch(directory).prepare("billing", "readiness",
-                List.of(new FileEdit("agents/readiness/system.md", "narrower\n")));
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "narrower\n")));
 
         assertThat(prepared.branch()).isNull();
         assertThat(prepared.note()).isEqualTo(LocalChangeBranch.LOCAL_FAILED);
@@ -53,7 +53,7 @@ class LocalChangeBranchTest {
 
     @Test
     void theRepositoryIsTheNearestFolderWithGitOrTheStartWhenThereIsNone(@TempDir Path directory) throws Exception {
-        Path nested = Files.createDirectories(directory.resolve("agents/readiness"));
+        Path nested = Files.createDirectories(directory.resolve("factory-core/src/main/resources/prompts"));
 
         assertThat(LocalChangeBranch.repository(nested)).isEqualTo(nested.toAbsolutePath().normalize());
 
@@ -84,7 +84,7 @@ class LocalChangeBranchTest {
         String head = gitOut(repository, "rev-parse", "HEAD");
 
         Prepared prepared = new LocalChangeBranch(repository).prepare("billing", "readiness",
-                List.of(new FileEdit("agents/readiness/system.md", "narrower\n")));
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "narrower\n")));
 
         assertThat(prepared.branch()).isNull();
         assertThat(prepared.note()).isEqualTo(LocalChangeBranch.LOCAL_FAILED + " improve/billing/readiness is checked out.");
@@ -95,23 +95,23 @@ class LocalChangeBranchTest {
     @Test
     void anEditToATrackedFileDiffsAgainstItAndAnUnchangedFileHasNoDiff(@TempDir Path repository) throws Exception {
         git(repository, "init", "-b", "main");
-        Files.createDirectories(repository.resolve("agents/readiness"));
-        Files.writeString(repository.resolve("agents/readiness/system.md"), "broad\n");
-        git(repository, "add", "agents/readiness/system.md");
+        Files.createDirectories(repository.resolve("factory-core/src/main/resources/prompts"));
+        Files.writeString(repository.resolve("factory-core/src/main/resources/prompts/readiness.jinja"), "broad\n");
+        git(repository, "add", "factory-core/src/main/resources/prompts/readiness.jinja");
         git(repository, "commit", "-m", "start");
         LocalChangeBranch local = new LocalChangeBranch(repository);
 
-        assertThat(local.preview(List.of(new FileEdit("agents/readiness/system.md", "narrower\n")))).isEqualTo("""
-                diff --git a/agents/readiness/system.md b/agents/readiness/system.md
-                --- a/agents/readiness/system.md
-                +++ b/agents/readiness/system.md
+        assertThat(local.preview(List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "narrower\n")))).isEqualTo("""
+                diff --git a/factory-core/src/main/resources/prompts/readiness.jinja b/factory-core/src/main/resources/prompts/readiness.jinja
+                --- a/factory-core/src/main/resources/prompts/readiness.jinja
+                +++ b/factory-core/src/main/resources/prompts/readiness.jinja
                 @@ -1,1 +1,1 @@
                 -broad
                 +narrower
                 """);
 
         Prepared unchanged = local.prepare("billing", "readiness",
-                List.of(new FileEdit("agents/readiness/system.md", "broad\n")));
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "broad\n")));
 
         assertThat(unchanged.branch()).isEqualTo("improve/billing/readiness");
         assertThat(unchanged.diff()).isNull();

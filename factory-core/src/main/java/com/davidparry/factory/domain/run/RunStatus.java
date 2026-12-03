@@ -28,11 +28,6 @@ public enum RunStatus {
     /** A budget or deadline stopped it. */
     TERMINATED;
 
-    /** A run in a final state is not driven again. */
-    public boolean isFinal() {
-        return this != RUNNING && this != WAITING;
-    }
-
     public String code() {
         return name().toLowerCase(java.util.Locale.ROOT);
     }

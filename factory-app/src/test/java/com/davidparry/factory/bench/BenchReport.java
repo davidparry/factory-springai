@@ -98,13 +98,12 @@ public final class BenchReport {
         out.append("# Agent bench registry\n\n");
         out.append("Suite ").append(this.suite.code()).append(", seed ").append(this.seed).append(", ")
                 .append(LocalDate.now()).append(".\n\n");
-        out.append("| Agent | Runner | Model | Skills | Tools | Targets | Cases | Variants | Runs on | Floors |\n");
-        out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
+        out.append("| Agent | Runner | Model | Tools | Targets | Cases | Variants | Runs on | Floors |\n");
+        out.append("| --- | --- | --- | --- | --- | --- | --- | --- | --- |\n");
         for (BenchEntry entry : registry.entries()) {
             out.append("| ").append(entry.id()).append(" | ").append(entry.runner().code()).append(" | ")
                     .append(entry.model()).append(" | ")
-                    .append(join(entry.pack().skills().stream().map(skill -> skill.id().value()).toList())).append(" | ")
-                    .append(join(entry.pack().tools().stream().map(tool -> tool.value()).toList())).append(" | ")
+                    .append(join(entry.pack().tools())).append(" | ")
                     .append(join(entry.targets())).append(" | ").append(entry.cases().size()).append(" | ")
                     .append(entry.manifest().variants().stream().map(BenchManifest.Variant::rule)
                             .collect(Collectors.joining(", ")))

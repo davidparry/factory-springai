@@ -7,10 +7,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Every fixed code that says why a step failed, a model was passed over, a limit stopped a run or a
- * guardrail, such as the prompt screen, fired. The codes are stored on the board, become meter
- * tags, and decide retries and fallback, so each is spelt here once. The one code built on the fly
- * is {@code http-<status>}, for a status that has no better name.
+ * Every fixed code that says why a step failed, a limit stopped a run or a guardrail, such as the
+ * input screen, fired. The codes are stored on a run's blackboard, become meter tags, and decide
+ * retries and fallback, so each is spelt here once. The one code built on the fly is
+ * {@code http-<status>}, for a status that has no better name.
  */
 public enum ReasonCode {
 
@@ -48,22 +48,11 @@ public enum ReasonCode {
     /** The request does not fit the model's window. */
     CONTEXT_BUDGET("context-budget"),
 
-    /** The provider read less of the prompt than was sent. */
-    CONTEXT_TRUNCATED("context-truncated"),
-
-    /** The model's limits do not allow the call. */
-    MODEL_LIMITS("model-limits"),
-
     EMPTY_OUTPUT("empty-output"),
 
     SCHEMA_INVALID("schema-invalid"),
 
     UNPARSEABLE("unparseable"),
-
-    /** The reply stopped at the output limit. */
-    OUTPUT_TRUNCATED("output-truncated"),
-
-    UNEXPECTED_FINISH("unexpected-finish"),
 
     /** The model kept calling tools past the limit. */
     TOOL_LIMIT("tool-limit"),
@@ -74,43 +63,20 @@ public enum ReasonCode {
     /** An MCP tool call did not carry the agent that is running the step. */
     MCP_UNVERIFIED("mcp-unverified"),
 
-    /** A guardrail: a reply failed its schema, whether or not a repair then fixed it. */
-    SCHEMA("schema"),
-
+    /** The run's model calls used up the tokens its budget allows. */
     TOKEN_BUDGET("token-budget"),
 
-    /** A request would take an agent's spend on a model, or the model's own, over a dollar limit. */
+    /** The run's model calls used up the dollars its budget allows. */
     COST_BUDGET("cost-budget"),
 
-    STEP_DEADLINE("step-deadline"),
-
+    /** The run ran past its deadline, the time it waited for people's decisions left out. */
     RUN_DEADLINE("run-deadline"),
 
+    /** The run took every action its budget allows. */
     STEP_LIMIT("step-limit"),
 
-    /** Another writer appended to the board first. */
-    BOARD_MOVED("board-moved"),
-
-    /** A retry's pause was interrupted. */
-    INTERRUPTED("interrupted"),
-
-    /** Every one of an agent's models was passed over or failed in a way another could avoid. */
-    NO_MODEL("no-model-available"),
-
-    /** The limits check disabled the model. */
-    DISABLED("disabled"),
-
-    /** The provider says it has no such model, so it is not asked again for a while. */
-    MISSING("missing"),
-
-    /** A call would take the model over a token or cost budget, or its account is at its spend limit. */
+    /** Every model the step's role may use has used up a token or cost budget, so the call was not sent. */
     BUDGET("budget"),
-
-    /** The model is cooling down after a failure, so it went after the others. */
-    COOLING("cooling"),
-
-    /** The model has spent most of a budget, so it went after the others. */
-    NEAR_BUDGET("near-budget"),
 
     /** Text sent to the factory gives the model instructions: what to answer, or to drop or reveal its own. */
     PROMPT_INJECTION("prompt-injection"),
@@ -121,7 +87,7 @@ public enum ReasonCode {
     /** Text sent to the factory is not what the agent that reads it first accepts. */
     OUT_OF_SCOPE("out-of-scope"),
 
-    /** The model that screens text sent to the factory failed, so the text was not let through. */
+    /** The decision service that screens text sent to the factory failed, so the text was not let through. */
     SCREEN_UNAVAILABLE("screen-unavailable"),
 
     /** A person stopped the factory. The pass records this and does not call a model. */

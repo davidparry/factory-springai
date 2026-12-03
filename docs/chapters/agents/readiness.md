@@ -1,10 +1,10 @@
 # readiness
 
-Project prompt pack. Files: [factory-core/src/main/resources/agents/readiness/agent.md](../../../factory-core/src/main/resources/agents/readiness/agent.md), [factory-core/src/main/resources/agents/readiness/system.md](../../../factory-core/src/main/resources/agents/readiness/system.md) and [factory-core/src/main/resources/agents/readiness/skills/ambiguity-default.md](../../../factory-core/src/main/resources/agents/readiness/skills/ambiguity-default.md).
+Project prompt pack. Files: [factory-core/src/main/resources/agents/readiness/agent.md](../../../factory-core/src/main/resources/agents/readiness/agent.md) and [factory-core/src/main/resources/prompts/readiness.jinja](../../../factory-core/src/main/resources/prompts/readiness.jinja).
 
 ## The type
 
-Agent id `readiness`. Model role `decision`. The loader reads `agent.md`, which must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack has none, so its step never waits for one.
+Agent id `readiness`. Model role `decision`. `AgentPacks` reads `agent.md`, which must set `id` and `model-role`, and requires the prompt template `prompts/readiness.jinja`, which Embabel renders with Jinja for each try of the step, from the requirements, people's answers, a reviewer's note and the components drafted before it. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack has none, so its step never waits for one.
 
 Front matter:
 
@@ -17,39 +17,28 @@ scope: >-
   software requirements for a product, such as user stories, acceptance criteria, business rules
   and constraints, or a person's answer to a question about them
 tools: []
-skills:
-  - ambiguity-default
-memories:
-  read:
-    # A verdict on part of the requirements would be worse than none, so they are never cut.
-    - { slice: requirements, priority: required }
-    - decisions
-  read-all:
-    - prior-qa
-  write:
-    - decisions
 # What people answered on this product's earlier requirements, so the judge does not ask again.
-# Verdicts on other requirements are left out: they are not evidence about this one.
+# Verdicts on other requirements are left out by importance: they are not evidence about this one.
 long-term:
   topic: "answers and conventions for this product's requirements"
-  types: [procedural, semantic]
   min-confidence: 0.5
-  eager: { order: importance, limit: 5 }
+  min-importance: 0.6
+  eager: 5
   search-tool: false
 ```
 
-System prompt, first line:
+Prompt template, first line:
 
 You are the readiness judge for a software factory.
 
 ## Training
 
 1. What model role does the `readiness` pack use?
-2. What is the first line of the system prompt?
+2. What is the first line of the prompt template?
 3. Who loads this pack?
 
 ### Answers
 
 1. `decision`.
 2. You are the readiness judge for a software factory.
-3. `ClasspathAgentPackLoader` reads every `classpath*:agents/*/agent.md`, its sibling `system.md` and the `skills/*.md` files it lists; `AgentComposer` joins each pack to its `AgentBinding` from `AgentConfig` when the agent catalog is built at startup.
+3. `AgentPacks` reads every `classpath*:agents/*/agent.md` at startup and checks that its template `prompts/<id>.jinja` exists; each try of the step asks Embabel for the agent's object through that template, on the model the agent's role resolves to.

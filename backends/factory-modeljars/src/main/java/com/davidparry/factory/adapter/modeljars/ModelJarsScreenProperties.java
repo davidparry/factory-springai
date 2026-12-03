@@ -9,10 +9,7 @@ public class ModelJarsScreenProperties {
     /** The screen sends up to 6,000 characters at a time, which this fits with its questions even at a token each. */
     static final int MIN_WINDOW = 8192;
 
-    /**
-     * The marker coordinate of the model that screens. It needs a profile that pins the marker's
-     * weights and a place on {@code factory.models.allowed}.
-     */
+    /** The marker coordinate of the model that screens, which pins its weights by SHA-256. */
     private String model = "org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3";
 
     /** The window the model opens with, which sizes its KV cache. */

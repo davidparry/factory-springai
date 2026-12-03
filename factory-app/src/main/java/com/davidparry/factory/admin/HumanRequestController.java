@@ -10,10 +10,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.davidparry.factory.adapter.pass.HumanDesk;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.HumanDelivery;
-import com.davidparry.factory.domain.run.HumanDesk;
 import com.davidparry.factory.domain.run.HumanRequest;
 
 /**

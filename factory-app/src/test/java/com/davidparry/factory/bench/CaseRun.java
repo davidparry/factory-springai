@@ -10,16 +10,16 @@ import com.davidparry.factory.domain.agent.StepFailure;
 
 /**
  * What one run of one case produced: the output as JSON, or the failure the step ended with; every
- * model call and tool call it made, the synthetic MCP server's calls, and the system prompt the
- * agent under test was given.
+ * model call and tool call it made, the synthetic MCP server's calls, and the opening of the prompt
+ * template the agent under test renders.
  *
  * @param failure the step's failure, or {@code null} when it returned an output
  * @param error anything else that ended the run, such as an exception from the runner, or {@code null}
  * @param calls the model calls, nested agents' included, in order
- * @param systemPrompt the system prompt the agent under test ran with
+ * @param opening the first line of the agent's prompt template, which every prompt it is given holds
  */
 public record CaseRun(AgentCase source, String agent, JsonNode output, StepFailure failure, String error,
-        List<ModelCall> calls, List<ToolCall> tools, List<SyntheticMcpServer.Call> mcpCalls, String systemPrompt,
+        List<ModelCall> calls, List<ToolCall> tools, List<SyntheticMcpServer.Call> mcpCalls, String opening,
         Duration elapsed) {
 
     public CaseRun {
@@ -27,7 +27,7 @@ public record CaseRun(AgentCase source, String agent, JsonNode output, StepFailu
         calls = List.copyOf(calls);
         tools = List.copyOf(tools);
         mcpCalls = List.copyOf(mcpCalls);
-        systemPrompt = systemPrompt == null ? "" : systemPrompt;
+        opening = opening == null ? "" : opening;
     }
 
     public boolean succeeded() {
@@ -50,18 +50,13 @@ public record CaseRun(AgentCase source, String agent, JsonNode output, StepFailu
         return own.isEmpty() ? "" : own.getFirst().prompt();
     }
 
-    /** The replies the agent under test gave after the first that were neither tool calls nor its first answer. */
+    /** The times the agent under test was asked again after its first answer, such as to repair one. */
     public int repairs() {
-        long answers = ownCalls().stream().filter(call -> !call.toolCall()).count();
-        return (int) Math.max(0, answers - 1);
+        return Math.max(0, ownCalls().size() - 1);
     }
 
     /** One model call: whose it was, on which model, the prompt it was given and the reply. */
     public record ModelCall(String agent, String model, String prompt, String reply) {
-
-        public boolean toolCall() {
-            return this.reply.contains("tool-call ");
-        }
     }
 
     /** One tool call: whose it was, the tool's name and the arguments. */

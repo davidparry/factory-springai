@@ -1,6 +1,7 @@
-# The alert rules Prometheus evaluates on the factory's meters: guardrail violations, a tool cap
-# hit again and again, schema retries, and requirements left pending. Each fires as a warning.
-# prometheus.yml loads this file, and guardrails.test.yml beside it is promtool's unit test of it.
+# The alert rules Prometheus evaluates on the factory's meters and Embabel's: guardrail violations,
+# a step that keeps exhausting its tool calls, schema retries, and model calls failing. Each fires
+# as a warning. prometheus.yml loads this file, and guardrails.test.yml beside it is promtool's unit
+# test of it.
 
 groups:
   - name: factory-guardrails
@@ -15,15 +16,16 @@ groups:
         annotations:
           summary: 'Guardrail {{ $labels.rule }} violated in step {{ $labels.step }}'
 
-      # The native tool cap returning an error response is recoverable, but a sustained rate means
-      # a step's contract is wrong rather than the model having a bad turn.
+      # A step that runs past its tool cap or Embabel's tool loop fails its try, which is
+      # recoverable, but a sustained rate means a step's contract is wrong rather than the model
+      # having a bad turn.
       - alert: ToolLimitHitRepeatedly
-        expr: sum by (step, tool) (rate(app_ai_guardrail_violation_total{rule="tool-max"}[15m])) > 0.1
+        expr: sum by (step) (rate(app_ai_guardrail_violation_total{rule="tool-limit"}[15m])) > 0.1
         for: 5m
         labels:
           severity: warning
         annotations:
-          summary: 'Step {{ $labels.step }} keeps exhausting its cap for tool {{ $labels.tool }}'
+          summary: 'Step {{ $labels.step }} keeps exhausting its tool calls'
 
       - alert: SchemaRetriesExhausted
         expr: sum (rate(app_ai_schema_retry_total[15m])) > 0.1
@@ -33,10 +35,12 @@ groups:
         annotations:
           summary: 'Structured output is failing schema validation repeatedly'
 
-      - alert: RequirementsBacklogStuck
-        expr: app_ai_requirements_pending_evaluation > 0
-        for: 30m
+      # Embabel counts every model call that failed, by model. A model that keeps failing is on
+      # cooldown most of the time, and its role runs on its fallbacks.
+      - alert: ModelCallsFailing
+        expr: sum by (model) (rate(embabel_llm_errors_total{outcome="failed"}[10m])) > 0.05
+        for: 10m
         labels:
           severity: warning
         annotations:
-          summary: 'Requirements have been pending evaluation for 30 minutes'
+          summary: 'Calls to model {{ $labels.model }} keep failing'

@@ -1,6 +1,5 @@
 package com.davidparry.factory.domain.agent;
 
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -14,12 +13,6 @@ public interface HumanRulebook {
     /** Every agent with rules, and its rules. */
     Map<AgentId, HumanRules> all();
 
-    /** The rules each of {@code packs} declares. */
-    static HumanRulebook of(Collection<AgentPack> packs) {
-        Map<AgentId, HumanRules> rules = new LinkedHashMap<>();
-        packs.forEach(pack -> rules.put(pack.id(), pack.human()));
-        return of(rules);
-    }
 
     /** {@code rules}, without the agents whose block is empty. */
     static HumanRulebook of(Map<AgentId, HumanRules> rules) {

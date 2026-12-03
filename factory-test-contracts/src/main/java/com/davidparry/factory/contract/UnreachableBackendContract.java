@@ -3,22 +3,22 @@ package com.davidparry.factory.contract;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
 
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.PropositionQuery;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextEntry;
-import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryContext;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
+import com.embabel.agent.core.AgentProcessStatusCode;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.SerializedAgentProcessSnapshot;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionQuery;
+import com.embabel.dice.proposition.PropositionRepository;
+import com.embabel.dice.proposition.PropositionStatus;
+
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.FactoryContext;
 import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,82 +26,82 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * What every board, context and long-term memory adapter does when its backend cannot be reached:
- * the call fails quickly with an {@link IllegalStateException} that names the work or context and
- * keeps the driver's error as its cause, but never quotes what was being stored. Each backend's test
- * extends this class and supplies its adapters through the three abstract methods, pointed at a port
- * nothing listens on, or a folder nothing can be written to. A backend that serves only some parts
+ * What every snapshot store, context repository and proposition repository does when its backend
+ * cannot be reached: the call fails quickly with an {@link IllegalStateException} that names the
+ * process, context or proposition and keeps the driver's error as its cause, but never quotes what
+ * was being stored. Each backend's test extends this class and supplies its adapters through the
+ * abstract methods, pointed at a port nothing listens on. A backend that serves only some parts
  * returns {@code null} for the others, and their checks are skipped.
  */
 public abstract class UnreachableBackendContract {
 
-    private static final WorkId WORK = new WorkId("work-unreachable");
+    private static final String PROCESS = "work-unreachable";
 
-    private static final ContextId BILLING = new ContextId("product:billing");
+    private static final String CONTEXT = "product:billing";
+
+    private static final String PROPOSITION = "proposition-unreachable";
 
     private static final Instant NOW = Instant.parse("2026-10-01T00:00:00Z");
 
     private static final String SECRET = "SECRET_PAYLOAD";
 
-    /** The board on an unreachable backend, or {@code null} if this backend keeps no board. */
-    protected abstract MemoryStore unreachableMemoryStore();
+    /** Snapshots on an unreachable backend, as its module wires them, or {@code null} if this backend keeps none. */
+    protected abstract CheckedSnapshots unreachableSnapshots();
 
-    /** Contexts on an unreachable backend, or {@code null} if this backend keeps no contexts. */
+    /** Contexts on an unreachable backend, as its module wires them, or {@code null} if this backend keeps none. */
     protected abstract ContextRepository unreachableContexts();
 
-    /** Long-term memory on an unreachable backend, or {@code null} if this backend keeps none. */
+    /** Propositions on an unreachable backend, as its module wires them, or {@code null} if this backend keeps none. */
     protected abstract PropositionRepository unreachablePropositions();
 
     @Test
-    void theBoardNamesTheWorkButNotThePayload() {
-        MemoryStore store = unreachableMemoryStore();
-        assumeTrue(store != null, "this backend keeps no board");
-
-        failsNaming(() -> store.append(WORK, 0, Producer.human(),
-                List.of(new NewEntry(MemoryId.PRIOR_QA, "String", SECRET))), "'work-unreachable'");
-        failsNaming(() -> store.hide(WORK, 1, 1), "'work-unreachable'");
-        failsNaming(() -> store.history(WORK), "'work-unreachable'");
-        failsNaming(() -> store.head(WORK), "'work-unreachable'");
+    void aSnapshotNamesItsProcessButNotItsPayload() {
+        CheckedSnapshots store = unreachableSnapshots();
+        assumeTrue(store != null, "this backend keeps no snapshots");
+        SerializedAgentProcessSnapshot snapshot = new SerializedAgentProcessSnapshot(PROCESS, null, "factory-pass",
+                AgentProcessStatusCode.WAITING, 1, MediaType.APPLICATION_JSON, SECRET.getBytes(), NOW, NOW, Map.of());
+        failsNaming(() -> store.save(snapshot, null), "'" + PROCESS + "'");
+        failsNaming(() -> store.findLatestByProcessId(PROCESS), "'" + PROCESS + "'");
+        failsNaming(() -> store.findByParentId(PROCESS), "'" + PROCESS + "'");
+        failsNaming(() -> store.delete(PROCESS), "'" + PROCESS + "'");
+        failsNaming(store::waiting, "waiting");
     }
 
     @Test
-    void aContextNamesItselfButNotItsEntries() {
+    void aContextNamesItselfButNotItsObjects() {
         ContextRepository contexts = unreachableContexts();
         assumeTrue(contexts != null, "this backend keeps no contexts");
-        MemoryContext context = new MemoryContext(BILLING);
-        context.add(new ContextEntry(MemoryId.PRIOR_QA, "String", SECRET, "human:human", NOW.toEpochMilli()));
-
-        failsNaming(() -> contexts.addEntries(BILLING, context.entries()), "'product:billing'");
-        failsNaming(() -> contexts.save(context), "'product:billing'");
-        failsNaming(() -> contexts.createWithId(BILLING), "'product:billing'");
-        failsNaming(contexts::create, "Memory context '");
-        failsNaming(() -> contexts.findById(BILLING), "'product:billing'");
-        failsNaming(() -> contexts.delete(context), "'product:billing'");
+        FactoryContext context = FactoryContext.empty(CONTEXT);
+        context.addObject(new WorkId(SECRET));
+        failsNaming(() -> contexts.save(context), "'" + CONTEXT + "'");
+        failsNaming(() -> contexts.createWithId(CONTEXT), "'" + CONTEXT + "'");
+        failsNaming(contexts::create, "memory context");
+        failsNaming(() -> contexts.findById(CONTEXT), "'" + CONTEXT + "'");
+        failsNaming(() -> contexts.delete(context), "'" + CONTEXT + "'");
     }
 
     @Test
-    void aPropositionNamesItsContextButNotItsText() {
+    void aPropositionNamesItselfButNotItsText() {
         PropositionRepository propositions = unreachablePropositions();
-        assumeTrue(propositions != null, "this backend keeps no long-term memory");
-        Proposition stated = Proposition.stated(BILLING, "qa:currency", SECRET, KnowledgeType.SEMANTIC, 0.9, 0.5, 0,
-                false, null, "human:human", NOW);
-
-        failsNaming(() -> propositions.save(stated), "'product:billing'");
-        java.util.UUID id = java.util.UUID.fromString("00000000-0000-0000-0000-000000000007");
-        failsNaming(() -> propositions.save(stated.withId(id)), "'product:billing'");
-        failsNaming(() -> propositions.findById(id), "Proposition " + id);
-        failsNaming(() -> propositions.query(PropositionQuery.forContext(BILLING), NOW), "'product:billing'");
-        failsNaming(() -> propositions.findBySubject(BILLING, "qa:currency"), "'product:billing'");
-        failsNaming(() -> propositions.touchAccessed(List.of(id), NOW), "access times");
+        assumeTrue(propositions != null, "this backend keeps no propositions");
+        Proposition proposition = Proposition.create(PROPOSITION, CONTEXT, SECRET, List.of(), 1.0, 0.0, 0.5, SECRET,
+                List.of(), NOW, NOW, NOW, PropositionStatus.ACTIVE, 0, List.of(), 0, Map.of(), null, null, List.of(), NOW,
+                NOW, false);
+        failsNaming(() -> propositions.save(proposition), "'" + PROPOSITION + "'");
+        failsNaming(() -> propositions.findById(PROPOSITION), "'" + PROPOSITION + "'");
+        failsNaming(() -> propositions.findByContextIdValue(CONTEXT), "'" + CONTEXT + "'");
+        failsNaming(() -> propositions.query(PropositionQuery.againstContext(CONTEXT)), "'" + CONTEXT + "'");
+        failsNaming(() -> propositions.delete(PROPOSITION), "'" + PROPOSITION + "'");
+        failsNaming(propositions::count, "propositions");
     }
 
     private static void failsNaming(ThrowingCallable call, String named) {
         long started = System.nanoTime();
         assertThatIllegalStateException().isThrownBy(call)
-                .withMessageContaining(named)
-                .withMessageNotContaining(SECRET)
-                .withCauseInstanceOf(RuntimeException.class);
+            .withMessageContaining(named)
+            .withMessageNotContaining(SECRET)
+            .withCauseInstanceOf(RuntimeException.class);
         assertThat(Duration.ofNanos(System.nanoTime() - started)).as("failing rather than waiting out retries")
-                .isLessThan(Duration.ofSeconds(10));
+            .isLessThan(Duration.ofSeconds(10));
     }
 }

@@ -1,7 +1,6 @@
 package com.davidparry.factory.adapter.mongodb;
 
-import java.time.Clock;
-import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -11,16 +10,17 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.TransactionManager;
+import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.adapter.memory.LeaseContextLocks;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextLocks;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
-import com.davidparry.factory.domain.memory.WorkId;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.longterm.LongTermEmbeddings;
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
+import com.davidparry.factory.adapter.memory.SnapshotIndex;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,47 +39,45 @@ class MongoMemoryAutoConfigurationIT {
 
     @Test
     void everyMemoryPartOnMongoGetsItsAdapterAndNoTransactionManager() {
-        this.contexts.withPropertyValues("factory.memory.backend=mongodb", "factory.mongodb.lock-lease=10s")
-                .run(context -> {
-                    assertThat(context.getBean(MemoryStore.class)).isInstanceOf(MongoMemoryStore.class);
-                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(MongoContextRepository.class);
-                    assertThat(context.getBean(PropositionRepository.class))
-                            .isInstanceOf(MongoPropositionRepository.class);
-                    assertThat(context.getBean(ContextLocks.class)).isInstanceOf(LeaseContextLocks.class);
-                    assertThat(context).doesNotHaveBean(TransactionManager.class);
-                    assertThat(context.getBean(MongoBackendProperties.class).getLockLease()).hasSeconds(10);
-
-                    WorkId work = new WorkId("mongodb-config");
-                    MemoryStore board = context.getBean(MemoryStore.class);
-                    board.append(work, board.head(work), Producer.human(),
-                            List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR")));
-                    assertThat(board.history(work)).isNotEmpty();
-                });
+        this.contexts.withPropertyValues("factory.memory.backend=mongodb").run(context -> {
+            assertThat(context.getBean(AgentProcessSnapshotStore.class)).isInstanceOf(CheckedSnapshots.class);
+            assertThat(context.getBean(SnapshotIndex.class)).isSameAs(context.getBean(CheckedSnapshots.class));
+            assertThat(context.getBean(ContextRepository.class)).isInstanceOf(CheckedContexts.class);
+            assertThat(context.getBean(PropositionRepository.class)).isInstanceOf(MongoPropositions.class);
+            assertThat(context).doesNotHaveBean(TransactionManager.class);
+            ContextRepository contexts = context.getBean(ContextRepository.class);
+            String id = "mongodb-config-" + UUID.randomUUID();
+            contexts.createWithId(id);
+            assertThat(contexts.findById(id)).isNotNull();
+        });
     }
 
     @Test
     void onePartOnMongoLeavesTheOthersToTheirBackends() {
         this.contexts.withPropertyValues("factory.memory.board.backend=mongodb").run(context -> assertThat(context)
-                .hasSingleBean(MongoMemoryStore.class)
+                .hasSingleBean(CheckedSnapshots.class)
                 .doesNotHaveBean(ContextRepository.class)
-                .doesNotHaveBean(PropositionRepository.class)
-                .doesNotHaveBean(ContextLocks.class));
+                .doesNotHaveBean(PropositionRepository.class));
     }
 
     @Test
     void otherBackendsLeaveTheModuleOut() {
         this.contexts.run(context -> assertThat(context).hasNotFailed()
-                .doesNotHaveBean(MongoBackendProperties.class)
                 .doesNotHaveBean(MongoMemoryCollections.class)
-                .doesNotHaveBean(MemoryStore.class));
+                .doesNotHaveBean(AgentProcessSnapshotStore.class));
     }
 
     @Configuration(proxyBeanMethods = false)
     static class CoreBeans {
 
         @Bean
-        Clock clock() {
-            return Clock.systemUTC();
+        ContextCodec contextCodec() {
+            return new ContextCodec(JsonMapper.builder().build());
+        }
+
+        @Bean
+        LongTermEmbeddings longTermEmbeddings() {
+            return LongTermEmbeddings.none();
         }
     }
 }

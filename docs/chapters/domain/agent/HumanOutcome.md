@@ -26,4 +26,4 @@ Public surface:
 
 1. What a person decided on a request: let the output stand, run the step again with fresh counts, run it again with their note, or end the run.
 2. `code`, `reruns`, `of`.
-3. [AskKind](AskKind.md), [AskRule](AskRule.md), [HumanBlock](../../adapter/agent/HumanBlock.md), [HumanGate](../run/HumanGate.md), [HumanPage](HumanPage.md) and [RunBoard](../run/RunBoard.md).
+3. [AskKind](AskKind.md), [AskRule](AskRule.md), [HumanBlock](../../adapter/pass/HumanBlock.md), [HumanPage](HumanPage.md), [HumanRequests](../../adapter/pass/HumanRequests.md), [PassSteps](../../adapter/pass/PassSteps.md) and [PersonRequest](../../adapter/pass/PersonRequest.md).

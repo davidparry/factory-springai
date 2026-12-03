@@ -10,16 +10,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.RiskTier;
-import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunGovernance;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.Runs;
 
 /**
  * Starts a run and sends the answer that resumes a waiting one. The pass runs on the caller's
@@ -33,14 +31,11 @@ public class RunController {
 
     private final IntakePump intake;
 
-    private final MemoryStore boards;
+    private final Runs runs;
 
-    private final MemoryCodec codec;
-
-    public RunController(IntakePump intake, MemoryStore boards, MemoryCodec codec) {
+    public RunController(IntakePump intake, Runs runs) {
         this.intake = intake;
-        this.boards = boards;
-        this.codec = codec;
+        this.runs = runs;
     }
 
     /** Starts {@code request.work()} with its requirements, owner and risk tier. */
@@ -56,7 +51,7 @@ public class RunController {
         return view(work, result);
     }
 
-    /** Appends an answer and runs one pass, which resumes a run that was waiting. */
+    /** Answers the questions a run waits on and drives it again from where it waits. */
     @PostMapping("/{work}/answers")
     public RunView answer(@PathVariable String work, @RequestBody AnswerRequest request) {
         WorkId id = new WorkId(work);
@@ -65,24 +60,19 @@ public class RunController {
         return view(id, result);
     }
 
-    /** Where the run stands. A work with no board is not found. */
+    /** Where the run stands. A work with no run is not found. */
     @GetMapping("/{work}")
     public RunView status(@PathVariable String work) {
         WorkId id = new WorkId(work);
-        RunBoard board = new RunBoard(this.boards, this.codec, id);
-        RunState state = board.state().orElseThrow(() -> new AdminController.NotFound("No work " + work));
-        return view(id, state, board.governance().orElse(null));
+        RunState state = this.runs.state(id).orElseThrow(() -> new AdminController.NotFound("No work " + work));
+        return view(id, state, this.runs.governance(id).orElse(null));
     }
 
     private RunView view(WorkId work, RunResult result) {
-        return view(work, result.state(), governance(work));
+        return view(work, result.state(), this.runs.governance(work).orElse(null));
     }
 
-    private RunGovernance governance(WorkId work) {
-        return new RunBoard(this.boards, this.codec, work).governance().orElse(null);
-    }
-
-    private static RunView view(WorkId work, RunState state, RunGovernance governance) {
+    static RunView view(WorkId work, RunState state, RunGovernance governance) {
         String owner = governance == null || governance.owner().isBlank() ? null : governance.owner();
         String tier = governance == null ? null : governance.tier().code();
         return new RunView(work.value(), state.status().code(), state.reason(), owner, tier, state.contexts());
@@ -104,10 +94,7 @@ public class RunController {
     public record AnswerRequest(String text) {
     }
 
-    /**
-     * One run, without its requirement or answer text. The owner and tier are absent when the board
-     * was written before they were recorded.
-     */
+    /** One run, without its requirement or answer text. The owner and tier are absent when it recorded neither. */
     public record RunView(String work, String status, String reason, String owner, String riskTier,
             List<String> contexts) {
     }

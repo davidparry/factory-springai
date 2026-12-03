@@ -5,12 +5,12 @@ import java.util.Optional;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
- * Stores the completed board slices for one work as one object. Local runs keep a no-op: the board
- * itself is the record.
+ * Stores what a completed run's blackboard held for one work as one object. Local runs keep a no-op:
+ * the run's process is the record.
  */
 public interface RunArchive {
 
-    /** Keeps {@code body}, a completed run's board snapshot, as the archive of {@code work}. */
+    /** Keeps {@code body}, a summary of a completed run and its blackboard, as the archive of {@code work}. */
     void store(WorkId work, String body);
 
     /** The body stored for {@code work}, or empty when there is none. */

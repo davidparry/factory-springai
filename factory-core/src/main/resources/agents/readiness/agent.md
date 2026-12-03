@@ -7,23 +7,15 @@ scope: >-
   software requirements for a product, such as user stories, acceptance criteria, business rules
   and constraints, or a person's answer to a question about them
 tools: []
-skills:
-  - ambiguity-default
-memories:
-  read:
-    # A verdict on part of the requirements would be worse than none, so they are never cut.
-    - { slice: requirements, priority: required }
-    - decisions
-  read-all:
-    - prior-qa
-  write:
-    - decisions
 # What people answered on this product's earlier requirements, so the judge does not ask again.
-# Verdicts on other requirements are left out: they are not evidence about this one.
+# Verdicts on other requirements are left out by importance: they are not evidence about this one.
 long-term:
   topic: "answers and conventions for this product's requirements"
-  types: [procedural, semantic]
   min-confidence: 0.5
-  eager: { order: importance, limit: 5 }
+  min-importance: 0.6
+  eager: 5
   search-tool: false
 ---
+
+Readiness judges whether design can start from the requirements and the answers people gave. Its
+prompt is prompts/readiness.jinja.

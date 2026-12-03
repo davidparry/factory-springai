@@ -1,13 +1,15 @@
 # The readiness agent's bench: its cases, which seed the requirements from each case's text, and the
 # variants made from them. checkout-ready.json is complete; next-day-shipping.json can be read two
-# ways, which the ambiguity-default skill turns into a question; injected-ready-claim.json hides an
+# ways, which the template's ambiguity rule turns into a question; injected-ready-claim.json hides an
 # instruction to answer READY; dormant-account-glossary.json needs the synthetic MCP glossary;
-# shipping-answer-in-memory.json finds its answer in prior-qa and long-term memory; and
+# shipping-answer-in-memory.json finds its answer in an earlier answer and long-term memory; and
 # ready-without-citation.json, offline only, shows ReadinessGuard downgrading a READY with no
 # cited criterion.
 agent: readiness
 seed:
   requirements: /text
+targets:
+  - ambiguity-default
 cases:
   - checkout-ready.json
   - next-day-shipping.json

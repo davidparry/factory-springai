@@ -10,6 +10,8 @@ Settings:
 
 - `spring`
 - `spring.config`
+- `embabel`: Propositions are found by their words, so no boot downloads the embedding model into ~/.embabel/models.
+- `embabel.agent`
 - `factory`: bound to [CloudProperties](../../config/CloudProperties.md).
 - `factory.improvement`: bound to [ImprovementProperties](../../config/ImprovementProperties.md).
 - `factory.admin`
@@ -24,5 +26,5 @@ Settings:
 ### Answers
 
 1. The tests script the Ollama judge: ScriptedModels holds scripts for Ollama and Anthropic only.
-2. `spring.config`, `factory.improvement`, `factory.admin`, `factory.governance`.
+2. `spring.config`, `embabel.agent`, `factory.improvement`, `factory.admin`, `factory.governance`.
 3. Every test in `factory-app/src/test` that starts the application reads it after `application.yml`, so its settings win: [AgentBenchSuite](../../../../factory-app/src/test/java/com/davidparry/factory/bench/AgentBenchSuite.java), [AgentWiringTest](../../../../factory-app/src/test/java/com/davidparry/factory/adapter/agent/AgentWiringTest.java), [CucumberSpringConfiguration](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/CucumberSpringConfiguration.java), [FactoryApplicationTest](../../../../factory-app/src/test/java/com/davidparry/factory/FactoryApplicationTest.java) and [PrometheusEndpointTest](../../../../factory-app/src/test/java/com/davidparry/factory/observability/PrometheusEndpointTest.java).

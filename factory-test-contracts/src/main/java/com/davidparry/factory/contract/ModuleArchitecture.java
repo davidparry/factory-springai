@@ -31,7 +31,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.stereotype.Component;
 
-import com.davidparry.factory.adapter.llm.ProviderSupport;
+import com.davidparry.factory.adapter.llm.ProviderModels;
 import com.davidparry.factory.backend.ConditionalOnBackend;
 import com.davidparry.factory.backend.CoreModule;
 
@@ -45,7 +45,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
  * depends on no factory class but its own and core's, takes the time from the injected
  * {@code Clock}, uses only what each domain module exposes, and declares beans only in
  * auto-configurations that wait for a component to choose one of its backends, each bean that is
- * one of core's types naming the components it serves; a model provider's support neither waits nor
+ * one of core's types, or one of the Embabel ports core stores through, naming the components it serves; a model provider's support neither waits nor
  * names a component, because it is built whenever its module is packaged. A module's architecture
  * test imports only its own compiled classes, with {@link ThisModuleOnly}, and runs every rule here.
  *
@@ -65,6 +65,11 @@ public final class ModuleArchitecture {
     private static final String FACTORY = "com.davidparry.factory.";
 
     private static final URL CORE = CoreModule.class.getProtectionDomain().getCodeSource().getLocation();
+
+    /** The Embabel and DICE ports a module adapts for one component, held to the same rule as core's own types. */
+    private static final Set<String> EMBABEL_PORTS = Set.of("com.embabel.agent.spi.ContextRepository",
+            "com.embabel.agent.spi.persistence.AgentProcessSnapshotStore",
+            "com.embabel.dice.proposition.PropositionRepository");
 
     @ArchTest
     public static final ArchRule declaresNoDomainClasses = noClasses().should()
@@ -94,12 +99,12 @@ public final class ModuleArchitecture {
 
     @ArchTest
     public static final ArchRule autoConfigurationsWaitForTheirBackend = classes()
-        .that().areAnnotatedWith(AutoConfiguration.class).and(DescribedPredicate.not(declareOnlyProviderSupports()))
+        .that().areAnnotatedWith(AutoConfiguration.class).and(DescribedPredicate.not(declareOnlyProviderModels()))
         .should().beAnnotatedWith(ConditionalOnBackend.class)
         .allowEmptyShould(true)
         .because("a module on the classpath stays idle until a component names one of its backends, so one jar can "
-                + "carry every module. A model provider's support is built whenever its module is packaged, as core's "
-                + "providers' are, because settings and packs choose a provider per agent and no backend names it");
+                + "carry every module. A model provider's models are built whenever its module is packaged, as core's "
+                + "providers' are, because settings choose a provider per role and no backend names it");
 
     @ArchTest
     public static final ArchRule onlyAutoConfigurationsDeclareBeans = CompositeArchRule
@@ -113,11 +118,11 @@ public final class ModuleArchitecture {
     @ArchTest
     public static final ArchRule partAdaptersNameTheirPart = methods()
         .that().areAnnotatedWith(Bean.class).and(returnOneOfCoresTypes())
-        .and(DescribedPredicate.not(returnAProviderSupport()))
+        .and(DescribedPredicate.not(returnAProviderModels()))
         .should(nameTheComponentsTheyServe())
         .allowEmptyShould(true)
         .because("a bean that is one of core's types is one component's adapter, so it is built only for the "
-                + "components that choose its backend; a provider's support serves models, not a component");
+                + "components that choose its backend; a provider's models serve roles, not a component");
 
     private ModuleArchitecture() {
     }
@@ -171,22 +176,23 @@ public final class ModuleArchitecture {
         };
     }
 
-    private static DescribedPredicate<JavaMethod> returnAProviderSupport() {
-        return DescribedPredicate.describe("return a provider support",
-                method -> method.getRawReturnType().isAssignableTo(ProviderSupport.class));
+    private static DescribedPredicate<JavaMethod> returnAProviderModels() {
+        return DescribedPredicate.describe("return a provider's models",
+                method -> method.getRawReturnType().isAssignableTo(ProviderModels.class));
     }
 
-    private static DescribedPredicate<JavaClass> declareOnlyProviderSupports() {
-        return DescribedPredicate.describe("declare only provider supports", type -> {
+    private static DescribedPredicate<JavaClass> declareOnlyProviderModels() {
+        return DescribedPredicate.describe("declare only providers' models", type -> {
             List<JavaMethod> beans = type.getMethods().stream().filter(method -> method.isAnnotatedWith(Bean.class))
                 .toList();
-            return !beans.isEmpty() && beans.stream().allMatch(returnAProviderSupport());
+            return !beans.isEmpty() && beans.stream().allMatch(returnAProviderModels());
         });
     }
 
     private static DescribedPredicate<JavaMethod> returnOneOfCoresTypes() {
         DescribedPredicate<JavaClass> core = DescribedPredicate.describe("one of core's types",
-                type -> type.getName().startsWith(FACTORY) && inCore(type.getName()));
+                type -> type.getName().startsWith(FACTORY) && inCore(type.getName())
+                        || EMBABEL_PORTS.contains(type.getName()));
         return DescribedPredicate.describe("return one of core's types",
                 method -> method.getRawReturnType().isAssignableTo(core));
     }

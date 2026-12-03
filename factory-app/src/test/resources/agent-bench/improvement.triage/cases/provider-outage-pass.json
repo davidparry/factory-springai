@@ -5,10 +5,7 @@
     "status": "FAILED",
     "metrics": "status FAILED: readiness failed 3 attempts with provider-unavailable (the model endpoint answered 503 each time); no model reply was recorded",
     "turns": [
-      { "agent": "readiness", "attempt": 1, "kind": "PACK", "payload": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start." },
-      { "agent": "readiness", "attempt": 1, "model": "qwen3:8b-q4_K_M", "kind": "CONTEXT", "payload": "included: [e1]\nomitted: []" },
-      { "agent": "readiness", "attempt": 2, "model": "qwen3:8b-q4_K_M", "kind": "CONTEXT", "payload": "included: [e1]\nomitted: []" },
-      { "agent": "readiness", "attempt": 3, "model": "qwen3:8b-q4_K_M", "kind": "CONTEXT", "payload": "included: [e1]\nomitted: []" }
+      {"kind": "SCREEN", "payload": "cached: false\noutcome: allowed\nquestions:\n\nscores:\n\ntext:\n"}
     ]
   },
   "expect": {

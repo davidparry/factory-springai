@@ -1,5 +1,7 @@
 package com.davidparry.factory.observability;
 
+import java.time.Duration;
+
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
@@ -7,13 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 
 import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.testsupport.HttpProbe;
-import com.davidparry.factory.testsupport.OfflineModelLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that a Micrometer name maps to the Prometheus name the alert rules will reference.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(OfflineModelLimits.class)
 class PrometheusEndpointTest {
 
     @LocalServerPort
@@ -32,7 +30,7 @@ class PrometheusEndpointTest {
     private MeterRegistry registry;
 
     @Autowired
-    private ObservedWorkflowObserver observer;
+    private FactoryMeters meters;
 
     private HttpProbe probe;
 
@@ -56,16 +54,18 @@ class PrometheusEndpointTest {
     }
 
     @Test
-    void timesAnObservedStepThroughBootsObservationRegistry() {
-        this.observer.observeStep(AgentId.READINESS, () -> new StepOutcome.Succeeded<>("ready", 1));
+    void countsAStepsTriesAndTimesTheScreenThroughTheFactoryMeters() {
+        this.meters.attempted(AgentId.READINESS, "succeeded", null);
+        this.meters.screened("allowed", Duration.ofMillis(5));
 
         assertThat(this.probe.prometheusScrape())
-                .containsPattern("app_ai_step_seconds_count\\{[^}]*outcome=\"succeeded\"[^}]*step=\"readiness\"");
+                .containsPattern("app_ai_step_attempt_total\\{[^}]*outcome=\"succeeded\"[^}]*step=\"readiness\"")
+                .containsPattern("app_ai_screen_seconds_count\\{[^}]*outcome=\"allowed\"");
     }
 
     @Test
     void stampsEveryMeterWithTheApplicationAndCloudTags() {
-        Counter.builder(AppMeters.VERDICT).tag("status", "READY").register(this.registry).increment();
+        Counter.builder(AppMeters.RUN_STATUS).tag("status", "completed").register(this.registry).increment();
 
         assertThat(this.probe.prometheusScrape())
                 .contains("application=\"factory-springai\"")
@@ -74,7 +74,7 @@ class PrometheusEndpointTest {
 
     @Test
     void dropsAHighCardinalityMeterInsteadOfExportingIt() {
-        Counter.builder(AppMeters.VERDICT).tag("sessionId", "c0ffee").register(this.registry).increment();
+        Counter.builder(AppMeters.RUN_STATUS).tag("sessionId", "c0ffee").register(this.registry).increment();
 
         assertThat(this.probe.prometheusScrape()).doesNotContain("c0ffee");
     }
@@ -83,15 +83,5 @@ class PrometheusEndpointTest {
     void healthIsUp() {
         assertThat(this.probe.get("/actuator/health").getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(this.probe.health()).contains("\"status\":\"UP\"");
-    }
-
-    @Test
-    void theLocalProfileChecksEveryModelsLimitsAndShowsTheResult() {
-        assertThat(this.probe.health()).contains("\"modelLimits\"")
-                .contains("\"model\":\"claude-sonnet-5-5\"")
-                .contains("\"model\":\"qwen3:8b-q4_K_M\"")
-                .contains("\"model\":\"qwen3.6:35b-a3b-coding-mtp-q4_K_M\"")
-                .contains("\"status\":\"verified\"")
-                .doesNotContain("\"status\":\"skipped\"");
     }
 }

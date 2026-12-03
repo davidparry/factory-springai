@@ -4,16 +4,16 @@ Cucumber feature in `factory-app`. Source: [factory-app/src/test/resources/featu
 
 ## The file
 
-Every LLM call is bounded: which tools it may call, how often it must and may call them, how many tokens it may spend, and how many times a malformed answer may be retried.
+Every model call is bounded: which tools it may call, how often it must and may call them, how many tokens the run may spend, and how often a reply that breaks its schema is sent back. A try that breaks a bound fails, and Embabel's action retry tries the step again.
 
 Tags: `@phase2`.
 
 Scenarios:
 
-- a step that must call a tool but does not is a violation
-- exceeding the per-tool cap returns an error the model can recover from `@wip`
-- a step that exceeds its token budget is stopped
-- schema retries are bounded
+- a step that must call a tool but does not fails its try, and the retry calls it
+- a step that calls a tool more often than its cap fails its try
+- a run that has used its token budget stops before its next step
+- a reply that breaks its schema is sent back once with what is wrong, and its tries are bounded
 
 ## Training
 
@@ -23,6 +23,6 @@ Scenarios:
 
 ### Answers
 
-1. Every LLM call is bounded: which tools it may call, how often it must and may call them, how many tokens it may spend, and how many times a malformed answer may be retried.
-2. "a step that must call a tool but does not is a violation", "exceeding the per-tool cap returns an error the model can recover from", "a step that exceeds its token budget is stopped" and "schema retries are bounded".
-3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java) holds its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. Its filter `not @wip` leaves out the scenarios tagged `@wip`. 3 steps match no step definition yet.
+1. Every model call is bounded: which tools it may call, how often it must and may call them, how many tokens the run may spend, and how often a reply that breaks its schema is sent back.
+2. "a step that must call a tool but does not fails its try, and the retry calls it", "a step that calls a tool more often than its cap fails its try", "a run that has used its token budget stops before its next step" and "a reply that breaks its schema is sent back once with what is wrong, and its tries are bounded".
+3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java), [HumanReviewSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/HumanReviewSteps.java) and [WorkflowSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/WorkflowSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it.

@@ -16,10 +16,10 @@ Public surface:
 
 1. What is `RunResult` responsible for?
 2. Which methods does `RunResult` expose?
-3. Which project types use `RunResult`?
+3. What does the test `aResultReadsItsStatusAndReasonFromTheRunsState` cover?
 
 ### Answers
 
 1. Where a run stopped this time: finished, or waiting for answers.
 2. `status`, `reason`.
-3. [ImprovementRunObserver](../../adapter/improvement/ImprovementRunObserver.md), [IntakePump](IntakePump.md), [ObservedWorkflowObserver](../../observability/ObservedWorkflowObserver.md), [RunController](../../admin/RunController.md), [RunCoordinator](RunCoordinator.md), [RunObserver](RunObserver.md), [ScreenOverride](ScreenOverride.md) and [ScreenOverrideController](../../admin/ScreenOverrideController.md).
+3. `aResultReadsItsStatusAndReasonFromTheRunsState` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunResultTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunResultTest.java) is the first test of `RunResult`. It exercises the behavior named by that method: a result reads its status and reason from the runs state. Other tests in that file: `aResultNeedsAState`.

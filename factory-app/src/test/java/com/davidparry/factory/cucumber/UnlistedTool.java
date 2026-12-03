@@ -7,8 +7,9 @@ import org.springframework.ai.tool.definition.ToolDefinition;
 
 /**
  * A tool in the application context that no agent pack lists, counting every call that reaches it.
- * Spring AI's tool resolver holds every {@code ToolCallback} bean, so a model naming this tool
- * reaches it if resolving tools by name is ever switched on.
+ * Embabel's tool loop runs only the tools a step was given, and tells a model that names any other
+ * one that it is not there, so a call would reach this tool only if a step were handed every
+ * {@code ToolCallback} bean.
  */
 final class UnlistedTool implements ToolCallback {
 

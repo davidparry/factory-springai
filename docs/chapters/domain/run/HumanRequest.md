@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-One entry of the `human-requests` slice: what the run asked a person, copied from the rule that fired so editing the pack does not change an open request. Times are epoch millis because board payloads stay free of java.time. The link's token is never stored; its hash is, in a `HumanLink` entry beside this one.
+What the run asked a person, kept on its blackboard and copied from the rule that fired, so editing the pack does not change an open request. Times are epoch millis, so the snapshot a backend stores stays free of java.time. The link's token is never stored; its hash is, in a `HumanLink` beside this one.
 
 Public surface:
 
@@ -21,6 +21,6 @@ Public surface:
 
 ### Answers
 
-1. One entry of the `human-requests` slice: what the run asked a person, copied from the rule that fired so editing the pack does not change an open request.
+1. What the run asked a person, kept on its blackboard and copied from the rule that fired, so editing the pack does not change an open request.
 2. `review`, `waitingReason`, `toString`.
 3. `aFailureRequestWaitsForADecisionAndFillsTheTextItWasNotGiven` in [factory-core/src/test/java/com/davidparry/factory/domain/run/HumanRequestTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/HumanRequestTest.java) is the first test of `HumanRequest`. It exercises the behavior named by that method: a failure request waits for a decision and fills the text it was not given. Other tests in that file: `aRequestOffersAnOutcomeAndExpiresAfterItOpens`.

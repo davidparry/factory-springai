@@ -12,7 +12,7 @@ Public surface:
 
 - `void sleep(Duration pause)`: Pauses the caller for `pause`.
 
-Implemented by [ThreadSleeper](../../adapter/agent/ThreadSleeper.md).
+Implemented by [ThreadSleeper](../../adapter/messages/ThreadSleeper.md).
 
 ## Training
 

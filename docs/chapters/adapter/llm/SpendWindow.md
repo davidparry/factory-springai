@@ -23,4 +23,4 @@ Public surface:
 
 1. The rolling windows token and cost budgets cap spend over, for a model or for one agent on it.
 2. `length`.
-3. [AgentCostBudget](AgentCostBudget.md), [CostBudget](CostBudget.md), [InMemoryTokenLedger](InMemoryTokenLedger.md), [ModelRouter](ModelRouter.md) and [TokenBudget](TokenBudget.md).
+3. [AgentCostBudget](AgentCostBudget.md), [CostBudget](CostBudget.md), [InMemorySpendStore](InMemorySpendStore.md), [SpendLedger](SpendLedger.md) and [TokenBudget](TokenBudget.md).

@@ -4,7 +4,7 @@ Cucumber feature in `factory-app`. Source: [factory-app/src/test/resources/featu
 
 ## The file
 
-The decision model proposes a verdict; code decides. READY needs a cited acceptance criterion and no open blocking questions, and anything ambiguous falls back to NEEDS\_CLARIFICATION.
+The judge proposes a verdict in its schema; code decides. READY needs a cited acceptance criterion and no open blocking questions, and a READY verdict that cites nothing is downgraded to NEEDS\_CLARIFICATION by code, not by the model.
 
 Tags: `@phase3`.
 
@@ -12,8 +12,8 @@ Scenarios:
 
 - complete requirements are ready
 - ambiguous requirements need clarification
+- READY without a citation is downgraded by code, not by the model
 - contradictory requirements never return READY `@wip`
-- READY without a citation is downgraded by code, not by the model `@wip`
 
 ## Training
 
@@ -23,6 +23,6 @@ Scenarios:
 
 ### Answers
 
-1. The decision model proposes a verdict; code decides.
-2. "complete requirements are ready", "ambiguous requirements need clarification", "contradictory requirements never return READY" and "READY without a citation is downgraded by code, not by the model".
-3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java) and [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. Its filter `not @wip` leaves out the scenarios tagged `@wip`. 1 step matches no step definition yet.
+1. The judge proposes a verdict in its schema; code decides.
+2. "complete requirements are ready", "ambiguous requirements need clarification", "READY without a citation is downgraded by code, not by the model" and "contradictory requirements never return READY".
+3. [WorkflowSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/WorkflowSteps.java) holds its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. Its filter `not @wip` leaves out the scenarios tagged `@wip`. 1 step matches no step definition yet.

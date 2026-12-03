@@ -11,10 +11,9 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
 
 /**
- * Loads a workflow agent's case script into the scripted models, each turn on the provider the
- * agent it is for runs on: the agent under test's, or, for a turn that names another agent such as
- * the memory selector, that agent's. A case without a script gets one reply built from its
- * expectations.
+ * Loads the case script of a step of the factory pass into the scripted models, each turn on the
+ * provider the agent it is for runs on: the agent under test's, or, for a turn that names another
+ * agent, that agent's. A case without a script gets one reply built from its expectations.
  */
 public final class CatalogScripts {
 

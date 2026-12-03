@@ -4,11 +4,9 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -19,8 +17,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.MissingNode;
-
-import com.davidparry.factory.domain.longterm.KnowledgeType;
 
 /**
  * Reads case files. A case file is strict JSON: a key nothing reads fails the load, as a misspelt
@@ -34,7 +30,7 @@ public final class AgentCases {
 
     static final Set<String> BOARD_KEYS = Set.of("slice", "producer", "type", "value", "attempt");
 
-    static final Set<String> LONG_TERM_KEYS = Set.of("type", "subject", "text", "confidence", "importance", "pinned");
+    static final Set<String> LONG_TERM_KEYS = Set.of("subject", "text", "confidence", "importance");
 
     static final Set<String> EXPECT_KEYS = Set.of("output", "failure", "tools", "noTools", "mcpCalled", "noMcp",
             "promptContains", "checks");
@@ -95,18 +91,10 @@ public final class AgentCases {
         int index = 0;
         for (JsonNode item : at.array("longTerm")) {
             Fields seed = new Fields(at.source, "longTerm[" + index++ + "]", item, LONG_TERM_KEYS);
-            String type = seed.text("type", true);
-            KnowledgeType knowledge;
-            try {
-                knowledge = KnowledgeType.valueOf(type.toUpperCase(Locale.ROOT));
-            }
-            catch (IllegalArgumentException ex) {
-                throw seed.refused("type", "'" + type + "'", "one of " + Arrays.toString(KnowledgeType.values()));
-            }
             String text = seed.text("text", true);
             String subject = seed.text("subject", false);
-            seeds.add(new AgentCase.LongTermSeed(knowledge, subject == null ? text : subject, text,
-                    seed.number("confidence", 1.0), seed.number("importance", 0.8), seed.flag("pinned", false)));
+            seeds.add(new AgentCase.LongTermSeed(subject == null ? text : subject, text, seed.number("confidence", 1.0),
+                    seed.number("importance", 0.8)));
         }
         return seeds;
     }

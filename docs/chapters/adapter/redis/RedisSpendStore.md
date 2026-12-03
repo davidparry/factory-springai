@@ -16,16 +16,16 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Spring Data Redis.** StringRedisTemplate, RedisScript, and RedisConnectionFactory on Lettuce, built by Boot from spring.data.redis.*. A board append or hide, a context save or addition, and a proposition save each run as one Lua script, so its checks and writes are one atomic step. The `RedisSpendStore` constructor takes `StringRedisTemplate`.
+- **Spring Data Redis.** StringRedisTemplate, RedisScript, and RedisConnectionFactory on Lettuce, built by Boot from spring.data.redis.*. A snapshot save, a context save and a context's propositions each run as one Lua script, so the version check and the writes are one atomic step. The `RedisSpendStore` constructor takes `StringRedisTemplate`.
 
 ## Training
 
 1. What is `RedisSpendStore` responsible for?
 2. Which methods does `RedisSpendStore` expose?
-3. Which suite tests `RedisSpendStore`?
+3. What does the test `spendRedisCannotRangeOverIsNone` cover?
 
 ### Answers
 
 1. Token spend in one sorted set per key, scored by the moment in milliseconds.
 2. `add`, `since`.
-3. [backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisSpendStoreIT.java](../../../../backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisSpendStoreIT.java) runs the 5 tests of [SpendStoreContract](../../contract/SpendStoreContract.md) against `RedisSpendStore`.
+3. `spendRedisCannotRangeOverIsNone` in [backends/factory-redis/src/test/java/com/davidparry/factory/adapter/redis/RedisSpendStoreTest.java](../../../../backends/factory-redis/src/test/java/com/davidparry/factory/adapter/redis/RedisSpendStoreTest.java) is the first test of `RedisSpendStore`. It exercises the behavior named by that method: spend redis cannot range over is none. [RedisSpendStoreIT](../../../../backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisSpendStoreIT.java) also runs the 5 tests of [SpendStoreContract](../../contract/SpendStoreContract.md).

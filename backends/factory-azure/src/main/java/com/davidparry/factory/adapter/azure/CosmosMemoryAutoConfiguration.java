@@ -1,18 +1,20 @@
 package com.davidparry.factory.adapter.azure;
 
-import java.time.Clock;
-
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 
-import com.davidparry.factory.adapter.memory.LeaseContextLocks;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.longterm.LongTermEmbeddings;
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
 
 /**
  * The Cosmos DB adapters for each memory part whose backend is {@code cosmos}. The account comes
@@ -21,7 +23,7 @@ import com.davidparry.factory.domain.memory.MemoryStore;
  */
 @AutoConfiguration
 @ConditionalOnBackend(value = "cosmos", component = { BackendComponent.BOARD, BackendComponent.CONTEXT,
-        BackendComponent.LONG_TERM, BackendComponent.LOCKS })
+        BackendComponent.LONG_TERM })
 @EnableConfigurationProperties(CosmosMemoryProperties.class)
 public class CosmosMemoryAutoConfiguration {
 
@@ -36,28 +38,24 @@ public class CosmosMemoryAutoConfiguration {
         return CosmosMemoryContainers.open(account, properties.getDatabase());
     }
 
+    /** Runs' snapshots, which Embabel restores a run from, and the index of those waiting. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.BOARD, value = "cosmos")
-    MemoryStore cosmosMemoryStore(CosmosMemoryContainers containers, Clock clock) {
-        return new CosmosMemoryStore(containers, clock);
+    CheckedSnapshots cosmosSnapshots(CosmosMemoryContainers containers) {
+        return CheckedSnapshots.of(new CosmosSnapshots(containers));
     }
 
     @Bean
+    @Primary
     @ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "cosmos")
-    ContextRepository cosmosContextRepository(CosmosMemoryContainers containers) {
-        return new CosmosContextRepository(containers);
+    ContextRepository cosmosContexts(CosmosMemoryContainers containers, ContextCodec codec) {
+        return new CheckedContexts(new CosmosContexts(containers, codec));
     }
 
+    /** Long-term memory's DICE propositions, embedded with Embabel's default embedding model. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "cosmos")
-    PropositionRepository cosmosPropositionRepository(CosmosMemoryContainers containers) {
-        return new CosmosPropositionRepository(containers);
-    }
-
-    @Bean(destroyMethod = "close")
-    @ConditionalOnBackend(component = BackendComponent.LOCKS, value = "cosmos")
-    LeaseContextLocks cosmosContextLocks(CosmosMemoryContainers containers, Clock clock,
-            CosmosMemoryProperties properties) {
-        return new LeaseContextLocks(new CosmosLeases(containers, clock), clock, properties.getLockLease(), "cosmos");
+    PropositionRepository cosmosPropositions(CosmosMemoryContainers containers, LongTermEmbeddings embeddings) {
+        return new CosmosPropositions(containers, embeddings.service());
     }
 }

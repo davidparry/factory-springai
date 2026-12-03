@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Who is accountable for a run, and the `RiskTier` it was started at. Written once, on the `governance` slice, at the run's first start. A board from before this record existed has no slice.
+Who is accountable for a run, and the `RiskTier` it was started at. Added to the run's blackboard once, at its first start.
 
 Public surface:
 
@@ -20,4 +20,4 @@ Public surface:
 
 1. Who is accountable for a run, and the `RiskTier` it was started at.
 2. `RunGovernance(String owner, RiskTier tier)`
-3. [RunBoard](RunBoard.md), [RunController](../../admin/RunController.md), [RunCoordinator](RunCoordinator.md) and [ScreenOverrideController](../../admin/ScreenOverrideController.md).
+3. [EmbabelRuns](../../adapter/pass/EmbabelRuns.md), [RunController](../../admin/RunController.md) and [Runs](Runs.md).

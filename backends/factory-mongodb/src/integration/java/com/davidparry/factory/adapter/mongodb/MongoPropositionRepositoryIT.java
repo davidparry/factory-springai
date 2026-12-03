@@ -1,36 +1,42 @@
 package com.davidparry.factory.adapter.mongodb;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.contract.PropositionRepositoryContract;
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
+import com.embabel.common.ai.model.EmbeddingService;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionRepository;
+import com.embabel.dice.proposition.PropositionStatus;
 
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import com.davidparry.factory.contract.PropositionRepositoryContract;
+import com.davidparry.factory.testsupport.WordEmbeddings;
+
+import static com.davidparry.factory.contract.ContractNames.unique;
+import static org.assertj.core.api.Assertions.assertThat;
 
 class MongoPropositionRepositoryIT extends PropositionRepositoryContract {
 
+    private static final Instant NOW = Instant.parse("2026-10-01T12:00:00Z");
+
     @Override
-    protected PropositionRepository newRepository() {
+    protected PropositionRepository newPropositions(EmbeddingService embeddings) {
         MongoServer.clear();
-        return new MongoPropositionRepository(MongoServer.collections());
+        return new MongoPropositions(MongoServer.collections(), embeddings);
     }
 
     @Test
-    void aRefusedSecondActivePropositionKeepsItsSubjectOutOfTheError() {
-        PropositionRepository repository = newRepository();
-        repository.save(stated("Q: which currency do invoices use?", "Q: currency? A: EUR"));
+    void anotherProcessReadsWhatOneSaved() {
+        Proposition saved = newPropositions(new WordEmbeddings()).save(Proposition.create(UUID.randomUUID().toString(),
+                unique("product"), "A refund reverses the invoice.", List.of(), 0.9, 0.0, 0.5, "it", List.of(), NOW,
+                NOW, NOW, PropositionStatus.ACTIVE, 0, List.of(), 0, Map.of(), null, null, List.of(), NOW, NOW, false));
 
-        assertThatIllegalStateException()
-                .isThrownBy(() -> repository.save(stated("Q: which currency do invoices use?", "Q: currency? A: USD")))
-                .withMessageContaining(BILLING.value())
-                .withMessageNotContaining("which currency")
-                .withNoCause();
-    }
+        PropositionRepository another = new MongoPropositions(MongoServer.collections(), new WordEmbeddings());
 
-    private static Proposition stated(String subject, String text) {
-        return Proposition.stated(BILLING, subject, text, KnowledgeType.SEMANTIC, 0.9, 0.5, 0, false, null,
-                "human:human", NOW);
+        assertThat(another.findById(saved.getId())).isEqualTo(saved);
+        assertThat(another.count()).isEqualTo(1);
     }
 }

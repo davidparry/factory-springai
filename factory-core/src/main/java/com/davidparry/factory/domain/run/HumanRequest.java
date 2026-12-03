@@ -4,10 +4,10 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One entry of the {@code human-requests} slice: what the run asked a person, copied from the rule
- * that fired so editing the pack does not change an open request. Times are epoch millis because
- * board payloads stay free of java.time. The link's token is never stored; its hash is, in a
- * {@link HumanLink} entry beside this one.
+ * What the run asked a person, kept on its blackboard and copied from the rule that fired, so
+ * editing the pack does not change an open request. Times are epoch millis, so the snapshot a
+ * backend stores stays free of java.time. The link's token is never stored; its hash is, in a
+ * {@link HumanLink} beside this one.
  *
  * @param id the request's id, a random GUID
  * @param kind {@code review} or {@code failure}

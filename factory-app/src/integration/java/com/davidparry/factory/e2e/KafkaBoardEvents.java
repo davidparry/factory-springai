@@ -39,10 +39,10 @@ final class KafkaBoardEvents implements AutoCloseable {
     }
 
     /**
-     * The work's events once an append has arrived for every one of the sequences, keyed by work
-     * as published; the board writes before the event goes out, so events can trail the board.
+     * The work's events once one has arrived for an object of each of {@code types}, keyed by work as
+     * published. Embabel adds each object before the event goes out, so events can trail the run.
      */
-    List<BoardEvent> awaitAppended(WorkId work, Set<Long> sequences) {
+    List<BoardEvent> awaitTypes(WorkId work, Set<String> types) {
         long deadline = System.nanoTime() + WAIT.toNanos();
         do {
             for (ConsumerRecord<String, String> record : this.consumer.poll(Duration.ofMillis(500))) {
@@ -54,19 +54,19 @@ final class KafkaBoardEvents implements AutoCloseable {
                     this.read.add(event);
                 }
             }
-            if (appended().containsAll(sequences)) {
+            if (published().containsAll(types)) {
                 return List.copyOf(this.read);
             }
         }
         while (System.nanoTime() < deadline);
         throw new AssertionError("Board events for %s within %s cover %s of %s".formatted(work.value(), WAIT,
-                appended(), sequences));
+                published(), types));
     }
 
-    private Set<Long> appended() {
+    private Set<String> published() {
         return this.read.stream()
                 .filter(event -> event.kind() == BoardEvent.Kind.APPENDED)
-                .map(BoardEvent::sequence)
+                .map(BoardEvent::type)
                 .collect(Collectors.toSet());
     }
 

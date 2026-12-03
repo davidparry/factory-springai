@@ -5,20 +5,23 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.SourceRef;
-import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.WorkId;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionStatus;
+
+import com.davidparry.factory.testsupport.WordEmbeddings;
 
 /**
  * The second process in {@link ObsidianTwoProcessesIT}: saves one proposition to warm up, prints
  * {@code ready}, waits for {@code go} on standard input, then saves {@code count} propositions and
- * prints each id it was given.
+ * prints the id of each.
  *
- * <p>Arguments: the factory's folder in the vault, the context, a subject prefix, and the count.
+ * <p>Arguments: the factory's folder in the vault, the context, a text prefix, and the count.
  */
 public final class VaultWriter {
 
@@ -28,11 +31,11 @@ public final class VaultWriter {
     }
 
     public static void main(String[] args) throws IOException {
-        ObsidianPropositionRepository repository = new ObsidianPropositionRepository(Path.of(args[0]));
+        ObsidianPropositions propositions = propositions(Path.of(args[0]));
         String context = args[1];
         String prefix = args[2];
         int count = Integer.parseInt(args[3]);
-        System.out.println(repository.save(stated(context + "-warm-up", prefix + "warm-up")).id());
+        System.out.println(propositions.save(stated(context + "-warm-up", prefix + "warm-up")).getId());
         System.out.println("ready");
         System.out.flush();
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -40,14 +43,18 @@ public final class VaultWriter {
             System.exit(2);
         }
         for (int i = 0; i < count; i++) {
-            System.out.println(repository.save(stated(context, prefix + i)).id());
+            System.out.println(propositions.save(stated(context, prefix + i)).getId());
         }
         System.out.flush();
     }
 
+    static ObsidianPropositions propositions(Path folder) {
+        return new ObsidianPropositions(folder, new WordEmbeddings(), Clock.systemUTC());
+    }
+
     static Proposition stated(String context, String subject) {
-        return Proposition.stated(new ContextId(context), subject, "Statement about " + subject,
-                KnowledgeType.SEMANTIC, 0.9, 0.5, 0, false, new SourceRef(new WorkId("W-" + subject), 1),
-                "human:human", NOW);
+        return Proposition.create(UUID.randomUUID().toString(), context, "Statement about invoice " + subject, List.of(),
+                0.9, 0.0, 0.5, null, List.of("W-" + subject), NOW, NOW, NOW, PropositionStatus.ACTIVE, 0, List.of(), 0,
+                Map.of(), null, null, List.of(), NOW, NOW, false);
     }
 }

@@ -4,7 +4,7 @@ import java.util.stream.Stream;
 
 /**
  * Tokens one model may spend over a rolling minute, day and month, prompt and completion together,
- * as {@code factory.models.token-budgets} sets them. The {@link TokenLedger} counts this process's
+ * as {@code factory.models.token-budgets} sets them. The {@link SpendLedger} counts this process's
  * spend, or every instance's when they share a {@link SpendStore}. Any limit may be {@code null} for
  * none.
  */

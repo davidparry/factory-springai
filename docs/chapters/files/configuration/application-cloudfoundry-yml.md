@@ -19,6 +19,7 @@ Settings:
 - `spring.ai`
 - `spring.lifecycle`
 - `spring.lifecycle.timeout-per-shutdown-phase` = `8s`: Cloud Foundry kills the process 10 seconds after asking it to stop.
+- `spring.threads`
 - `factory`: bound to [CloudProperties](../../config/CloudProperties.md).
 - `factory.admin`: The admin API's bearer token, which create-services.sh makes.
 - `factory.spend`: Every instance counts spend against the same budgets, and work arrives on Kafka.
@@ -41,5 +42,5 @@ Settings:
 ### Answers
 
 1. The app on Cloud Foundry, on GCP, Azure, AWS, or the laptop.
-2. `server.port`, `spring.datasource`, `spring.data`, `spring.ssl`, `spring.kafka`, `spring.ai`, `spring.lifecycle`, `factory.admin`, `factory.spend`, `factory.messages`, `factory.models`, `factory.screen`, `factory.hitl`, `management.endpoint`, `logging.structured`.
+2. `server.port`, `spring.datasource`, `spring.data`, `spring.ssl`, `spring.kafka`, `spring.ai`, `spring.lifecycle`, `spring.threads`, `factory.admin`, `factory.spend`, `factory.messages`, `factory.models`, `factory.screen`, `factory.hitl`, `management.endpoint`, `logging.structured`.
 3. [BackendBootIT](../suites/BackendBootIT.md), [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java) and [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

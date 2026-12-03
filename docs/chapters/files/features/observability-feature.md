@@ -4,14 +4,14 @@ Cucumber feature in `factory-app`. Source: [factory-app/src/test/resources/featu
 
 ## The file
 
-Each workflow outcome has to be visible in metrics, with low-cardinality labels only.
+Each workflow outcome has to be visible in metrics, with low-cardinality labels only: the factory's meters for steps, guardrails and run states, and Embabel's for model calls, tokens and cost.
 
 Tags: `@phase6`.
 
 Scenarios:
 
-- a READY run counts a verdict `@wip`
-- a clarification round is counted `@wip`
+- a READY run counts its readiness attempt and its completion
+- a clarification round is counted
 - no meter carries a session identifier
 
 ## Training
@@ -22,6 +22,6 @@ Scenarios:
 
 ### Answers
 
-1. Each workflow outcome has to be visible in metrics, with low-cardinality labels only.
-2. "a READY run counts a verdict", "a clarification round is counted" and "no meter carries a session identifier".
-3. [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) and [SkeletonSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/SkeletonSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. Its filter `not @wip` leaves out the scenarios tagged `@wip`. 5 steps match no step definition yet.
+1. Each workflow outcome has to be visible in metrics, with low-cardinality labels only: the factory's meters for steps, guardrails and run states, and Embabel's for model calls, tokens and cost.
+2. "a READY run counts its readiness attempt and its completion", "a clarification round is counted" and "no meter carries a session identifier".
+3. [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java), [SkeletonSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/SkeletonSteps.java) and [WorkflowSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/WorkflowSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it.

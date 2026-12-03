@@ -3,8 +3,8 @@ package com.davidparry.factory.domain.run;
 import java.util.Objects;
 
 /**
- * One entry of the {@code human-decisions} slice, written as {@code Producer.human()}: what a person
- * decided on a request. Nothing here names the person.
+ * What a person decided on a request, added to the run's blackboard by their answer, so the admin
+ * API shows {@code Producer.human()} as who put it there. Nothing here names the person.
  *
  * @param request the request's id
  * @param step the step the request was on

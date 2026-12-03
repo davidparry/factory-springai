@@ -2,25 +2,24 @@ package com.davidparry.factory.adapter.azure;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
-import java.time.Clock;
-import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.adapter.memory.LeaseContextLocks;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.longterm.LongTermEmbeddings;
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
+import com.davidparry.factory.adapter.memory.SnapshotIndex;
 import com.davidparry.factory.contract.ContractNames;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextLocks;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
-import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -39,22 +38,17 @@ class CosmosMemoryAutoConfigurationIT {
     void everyMemoryPartOnCosmosGetsItsAdapter() {
         String database = ContractNames.unique("config");
         this.contexts.withBean(CosmosAccount.class, FlociAzure::account)
-                .withPropertyValues("factory.memory.backend=cosmos", "factory.cosmos.database=" + database,
-                        "factory.cosmos.lock-lease=10s")
+                .withPropertyValues("factory.memory.backend=cosmos", "factory.cosmos.database=" + database)
                 .run(context -> {
-                    assertThat(context.getBean(MemoryStore.class)).isInstanceOf(CosmosMemoryStore.class);
-                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(CosmosContextRepository.class);
-                    assertThat(context.getBean(PropositionRepository.class))
-                            .isInstanceOf(CosmosPropositionRepository.class);
-                    assertThat(context.getBean(ContextLocks.class)).isInstanceOf(LeaseContextLocks.class);
-                    assertThat(context.getBean(CosmosMemoryProperties.class).getLockLease()).hasSeconds(10);
+                    assertThat(context.getBean(AgentProcessSnapshotStore.class)).isInstanceOf(CheckedSnapshots.class);
+                    assertThat(context.getBean(SnapshotIndex.class)).isSameAs(context.getBean(CheckedSnapshots.class));
+                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(CheckedContexts.class);
+                    assertThat(context.getBean(PropositionRepository.class)).isInstanceOf(CosmosPropositions.class);
                     assertThat(context.getBean(CosmosMemoryContainers.class).name()).isEqualTo(database);
 
-                    WorkId work = new WorkId("cosmos-config");
-                    MemoryStore board = context.getBean(MemoryStore.class);
-                    board.append(work, board.head(work), Producer.human(),
-                            List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR")));
-                    assertThat(board.history(work)).isNotEmpty();
+                    ContextRepository contexts = context.getBean(ContextRepository.class);
+                    contexts.createWithId("cosmos-config");
+                    assertThat(contexts.findById("cosmos-config")).isNotNull();
                 });
     }
 
@@ -64,10 +58,9 @@ class CosmosMemoryAutoConfigurationIT {
                 .withPropertyValues("factory.memory.board.backend=cosmos",
                         "factory.cosmos.database=" + ContractNames.unique("config"))
                 .run(context -> assertThat(context)
-                        .hasSingleBean(CosmosMemoryStore.class)
+                        .hasSingleBean(CheckedSnapshots.class)
                         .doesNotHaveBean(ContextRepository.class)
-                        .doesNotHaveBean(PropositionRepository.class)
-                        .doesNotHaveBean(ContextLocks.class));
+                        .doesNotHaveBean(PropositionRepository.class));
     }
 
     @Test
@@ -102,7 +95,7 @@ class CosmosMemoryAutoConfigurationIT {
                 .doesNotHaveBean(CosmosMemoryProperties.class)
                 .doesNotHaveBean(CosmosAccount.class)
                 .doesNotHaveBean(CosmosMemoryContainers.class)
-                .doesNotHaveBean(MemoryStore.class));
+                .doesNotHaveBean(AgentProcessSnapshotStore.class));
     }
 
     private static String stackTrace(Throwable failure) {
@@ -115,8 +108,13 @@ class CosmosMemoryAutoConfigurationIT {
     static class CoreBeans {
 
         @Bean
-        Clock clock() {
-            return Clock.systemUTC();
+        ContextCodec contextCodec() {
+            return new ContextCodec(JsonMapper.builder().build());
+        }
+
+        @Bean
+        LongTermEmbeddings longTermEmbeddings() {
+            return LongTermEmbeddings.none();
         }
     }
 }

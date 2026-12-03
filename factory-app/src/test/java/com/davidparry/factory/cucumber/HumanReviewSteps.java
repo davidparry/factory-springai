@@ -9,7 +9,6 @@ import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
 import tools.jackson.databind.JsonNode;
@@ -17,15 +16,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.human.MemoryInbox;
 import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
-import com.davidparry.factory.domain.run.HumanRequest;
-import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.Runs;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
 import com.davidparry.factory.testsupport.HitlClient;
-import com.davidparry.factory.testsupport.ScriptedChatModel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -38,7 +34,7 @@ public class HumanReviewSteps {
 
     private static final Duration WAIT = Duration.ofSeconds(20);
 
-    /** A draft that passes its schema but cites a requirement the board does not hold. */
+    /** A draft that binds to its type but cites a requirement the requirements do not hold. */
     private static final String UNKNOWN_REQUIREMENT = "{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\","
             + "\"responsibility\":\"Billing\",\"requirementIds\":[\"AC-9\"]}],\"rationale\":\"a guess\"}";
 
@@ -51,14 +47,10 @@ public class HumanReviewSteps {
     private MemoryInbox.Deliveries inbox;
 
     @Autowired
-    private MemoryStore memory;
+    private Runs runs;
 
     @Autowired
-    private MemoryCodec codec;
-
-    @Autowired
-    @Qualifier("anthropicScript")
-    private ScriptedChatModel design;
+    private WorkflowSteps workflow;
 
     @LocalServerPort
     private int port;
@@ -90,7 +82,7 @@ public class HumanReviewSteps {
     @Given("the design model cites a requirement that is not there {int} times")
     public void theDesignModelCitesAMissingRequirement(int times) {
         for (int i = 0; i < times; i++) {
-            this.design.respondsWith(UNKNOWN_REQUIREMENT);
+            this.workflow.design().respondsWith(UNKNOWN_REQUIREMENT);
         }
     }
 
@@ -191,19 +183,21 @@ public class HumanReviewSteps {
 
     @Then("the design model was asked again with the note {string}")
     public void theDesignModelWasAskedAgainWithTheNote(String note) {
-        assertThat(this.design.recordedPrompts())
-                .anySatisfy(prompt -> assertThat(prompt.getUserMessage().getText())
-                        .contains("## Previous attempt\n" + note));
+        assertThat(this.workflow.design().recordedPrompts())
+                .anySatisfy(prompt -> assertThat(prompt.getContents())
+                        .contains("A person who reviewed your last answer said: " + note));
     }
 
     @Then("the person's decision for work {string} is {string}")
     public void thePersonsDecisionIs(String work, String outcome) {
-        RunBoard board = new RunBoard(this.memory, this.codec, new WorkId(work));
-        HumanRequest request = board.humanRequests().getLast();
-        assertThat(board.decision(request.id())).hasValueSatisfying(decision -> {
-            assertThat(decision.outcome()).isEqualTo(outcome);
-            assertThat(decision.idempotencyKey()).isEqualTo(this.key);
-        });
+        assertThat(this.runs.board(new WorkId(work)).orElseThrow()).filteredOn(HumanDecision.class::isInstance)
+                .map(HumanDecision.class::cast)
+                .isNotEmpty()
+                .last()
+                .satisfies(decision -> {
+                    assertThat(decision.outcome()).isEqualTo(outcome);
+                    assertThat(decision.idempotencyKey()).isEqualTo(this.key);
+                });
     }
 
     private void send(String body) {
@@ -213,7 +207,7 @@ public class HumanReviewSteps {
     }
 
     private RunState state(String work) {
-        return new RunBoard(this.memory, this.codec, new WorkId(work)).state().orElseThrow();
+        return this.runs.state(new WorkId(work)).orElseThrow();
     }
 
     private HitlClient client() {

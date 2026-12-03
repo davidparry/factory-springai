@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-One entry of the `run-status` slice; the newest wins. Times are epoch millis because board payloads stay free of java.time.
+Where a run stands, read from its process each time it is asked for. Times are epoch millis.
 
 Public surface:
 
@@ -18,6 +18,6 @@ Public surface:
 
 ### Answers
 
-1. One entry of the `run-status` slice; the newest wins.
+1. Where a run stands, read from its process each time it is asked for.
 2. `RunState(RunStatus status, String reason, String step, List<String> contexts, long startedAtMillis, long updatedAtMillis, long tokensSpent, int stepsRun)`
 3. `timesRunForwardAndCountsAreNeverNegative` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunStateTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunStateTest.java) is the first test of `RunState`. It exercises the behavior named by that method: times run forward and counts are never negative. Other tests in that file: `noContextsMeansNone`.

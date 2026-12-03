@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.agent`. Source: [factory-core/src/main/ja
 
 ## The type
 
-Every fixed code that says why a step failed, a model was passed over, a limit stopped a run or a guardrail, such as the prompt screen, fired. The codes are stored on the board, become meter tags, and decide retries and fallback, so each is spelt here once. The one code built on the fly is `http-<status>`, for a status that has no better name.
+Every fixed code that says why a step failed, a limit stopped a run or a guardrail, such as the input screen, fired. The codes are stored on a run's blackboard, become meter tags, and decide retries and fallback, so each is spelt here once. The one code built on the fly is `http-<status>`, for a status that has no better name.
 
 Public surface:
 
@@ -21,34 +21,21 @@ Public surface:
 - `REFUSED("refused")`: The provider declined to answer, for safety or policy.
 - `UNEXPECTED("unexpected")`: Neither what the attempt threw nor any of its causes is a failure the classifier knows.
 - `CONTEXT_BUDGET("context-budget")`: The request does not fit the model's window.
-- `CONTEXT_TRUNCATED("context-truncated")`: The provider read less of the prompt than was sent.
-- `MODEL_LIMITS("model-limits")`: The model's limits do not allow the call.
 - `EMPTY_OUTPUT("empty-output")`
 - `SCHEMA_INVALID("schema-invalid")`
 - `UNPARSEABLE("unparseable")`
-- `OUTPUT_TRUNCATED("output-truncated")`: The reply stopped at the output limit.
-- `UNEXPECTED_FINISH("unexpected-finish")`
 - `TOOL_LIMIT("tool-limit")`: The model kept calling tools past the limit.
 - `TOOL_MINIMUM("tool-minimum")`: A tool the step required did not run enough times.
 - `MCP_UNVERIFIED("mcp-unverified")`: An MCP tool call did not carry the agent that is running the step.
-- `SCHEMA("schema")`: A guardrail: a reply failed its schema, whether or not a repair then fixed it.
-- `TOKEN_BUDGET("token-budget")`
-- `COST_BUDGET("cost-budget")`: A request would take an agent's spend on a model, or the model's own, over a dollar limit.
-- `STEP_DEADLINE("step-deadline")`
-- `RUN_DEADLINE("run-deadline")`
-- `STEP_LIMIT("step-limit")`
-- `BOARD_MOVED("board-moved")`: Another writer appended to the board first.
-- `INTERRUPTED("interrupted")`: A retry's pause was interrupted.
-- `NO_MODEL("no-model-available")`: Every one of an agent's models was passed over or failed in a way another could avoid.
-- `DISABLED("disabled")`: The limits check disabled the model.
-- `MISSING("missing")`: The provider says it has no such model, so it is not asked again for a while.
-- `BUDGET("budget")`: A call would take the model over a token or cost budget, or its account is at its spend limit.
-- `COOLING("cooling")`: The model is cooling down after a failure, so it went after the others.
-- `NEAR_BUDGET("near-budget")`: The model has spent most of a budget, so it went after the others.
+- `TOKEN_BUDGET("token-budget")`: The run's model calls used up the tokens its budget allows.
+- `COST_BUDGET("cost-budget")`: The run's model calls used up the dollars its budget allows.
+- `RUN_DEADLINE("run-deadline")`: The run ran past its deadline, the time it waited for people's decisions left out.
+- `STEP_LIMIT("step-limit")`: The run took every action its budget allows.
+- `BUDGET("budget")`: Every model the step's role may use has used up a token or cost budget, so the call was not sent.
 - `PROMPT_INJECTION("prompt-injection")`: Text sent to the factory gives the model instructions: what to answer, or to drop or reveal its own.
 - `HARMFUL_REQUEST("harmful-request")`: Text sent to the factory asks for something meant to hurt people or systems.
 - `OUT_OF_SCOPE("out-of-scope")`: Text sent to the factory is not what the agent that reads it first accepts.
-- `SCREEN_UNAVAILABLE("screen-unavailable")`: The model that screens text sent to the factory failed, so the text was not let through.
+- `SCREEN_UNAVAILABLE("screen-unavailable")`: The decision service that screens text sent to the factory failed, so the text was not let through.
 - `KILL_SWITCH("kill-switch")`: A person stopped the factory.
 - `TRACEABILITY("traceability")`: The traceability report does not cover exactly the component draft's requirement ids, a task cites an id the draft lacks, or there is no draft.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
@@ -63,6 +50,6 @@ Public surface:
 
 ### Answers
 
-1. Every fixed code that says why a step failed, a model was passed over, a limit stopped a run or a guardrail, such as the prompt screen, fired.
+1. Every fixed code that says why a step failed, a limit stopped a run or a guardrail, such as the input screen, fired.
 2. `code`, `of`, `toString`.
 3. `everyCodeReadsBackAsItsReason` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ReasonCodeTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ReasonCodeTest.java) is the first test of `ReasonCode`. It exercises the behavior named by that method: every code reads back as its reason. Other tests in that file: `codesAreLowerCaseWordsJoinedByHyphens`, `anHttpStatusOrACodeNoReasonSpellsReadsAsNone`, `aFailureIsTheReasonItsCodeSpells`.

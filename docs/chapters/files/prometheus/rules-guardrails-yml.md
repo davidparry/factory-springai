@@ -4,14 +4,14 @@ YAML file in `ops/prometheus/rules`. Source: [ops/prometheus/rules/guardrails.ym
 
 ## The file
 
-The alert rules Prometheus evaluates on the factory's meters: guardrail violations, a tool cap hit again and again, schema retries, and requirements left pending. Each fires as a warning. prometheus.yml loads this file, and guardrails.test.yml beside it is promtool's unit test of it.
+The alert rules Prometheus evaluates on the factory's meters and Embabel's: guardrail violations, a step that keeps exhausting its tool calls, schema retries, and model calls failing. Each fires as a warning. prometheus.yml loads this file, and guardrails.test.yml beside it is promtool's unit test of it.
 
 Alerts:
 
 - `GuardrailViolationsFiring`: Guardrail violations are never routine.
-- `ToolLimitHitRepeatedly`: The native tool cap returning an error response is recoverable, but a sustained rate means a step's contract is wrong rather than the model having a bad turn.
+- `ToolLimitHitRepeatedly`: A step that runs past its tool cap or Embabel's tool loop fails its try, which is recoverable, but a sustained rate means a step's contract is wrong rather than the model having a bad turn.
 - `SchemaRetriesExhausted`, summarized as `Structured output is failing schema validation repeatedly`
-- `RequirementsBacklogStuck`, summarized as `Requirements have been pending evaluation for 30 minutes`
+- `ModelCallsFailing`: Embabel counts every model call that failed, by model.
 
 ## Training
 
@@ -21,6 +21,6 @@ Alerts:
 
 ### Answers
 
-1. The alert rules Prometheus evaluates on the factory's meters: guardrail violations, a tool cap hit again and again, schema retries, and requirements left pending.
-2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`.
+1. The alert rules Prometheus evaluates on the factory's meters and Embabel's: guardrail violations, a step that keeps exhausting its tool calls, schema retries, and model calls failing.
+2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `SchemaRetriesExhausted`, `ModelCallsFailing`.
 3. [rules/guardrails.test.yml](rules-guardrails-test-yml.md), [local/prometheus.yml](../cloudfoundry/local-prometheus-yml.md) and [prometheus.yml](prometheus-yml.md).

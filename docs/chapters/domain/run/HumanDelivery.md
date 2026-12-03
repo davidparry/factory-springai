@@ -20,4 +20,4 @@ Public surface:
 
 1. How one notice reached, or failed to reach, one inbox, appended to the link's index work rather than the run's board so a slow send never moves the board under a running pass.
 2. `HumanDelivery(String inbox, String type, String event, String outcome, int attempts, String error, long atMillis)`
-3. [HumanDesk](HumanDesk.md), [HumanLinks](HumanLinks.md), [HumanRequestController](../../admin/HumanRequestController.md) and [InboxNotifier](../../adapter/human/InboxNotifier.md).
+3. [HumanDesk](../../adapter/pass/HumanDesk.md), [HumanLinks](../../adapter/human/HumanLinks.md), [HumanRequestController](../../admin/HumanRequestController.md) and [InboxNotifier](../../adapter/human/InboxNotifier.md).

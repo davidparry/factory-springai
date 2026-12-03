@@ -8,7 +8,7 @@ Rules the judge cannot override from the prompt: READY without a cited acceptanc
 
 Public surface:
 
-- `ReadinessVerdict verify(ReadinessVerdict output)`
+- `ReadinessVerdict verify(ReadinessVerdict output)`: `output`, or the NEEDS_CLARIFICATION verdict a READY one without a citation becomes.
 
 ## Training
 

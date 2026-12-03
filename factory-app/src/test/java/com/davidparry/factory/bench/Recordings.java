@@ -25,14 +25,12 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
-import com.davidparry.factory.domain.agent.ToolId;
-
 /**
  * Live replies kept for the offline gate. With {@code -Dbench.record=true} a live suite writes each
  * case run that passed every check to {@code agent-bench/<agent-id>/recordings/<case>.yml}: the
- * model turns, and a hash of the pack, the tools and the case the agent was given. Offline, a
- * recording stands in for the case's script, and its hash must still match: a changed pack or case
- * makes it stale, and the gate fails until it is recorded again or deleted.
+ * model turns, and a hash of the prompt template, the tools and the case the agent was given.
+ * Offline, a recording stands in for the case's script, and its hash must still match: a changed
+ * template or case makes it stale, and the gate fails until it is recorded again or deleted.
  */
 public final class Recordings {
 
@@ -48,10 +46,10 @@ public final class Recordings {
     public record Recording(String location, String suite, String model, String hash, List<Map<String, Object>> turns) {
     }
 
-    /** The hash of what {@code entry}'s agent is given on {@code run}: its pack, its tools and the case's seeds. */
+    /** The hash of what {@code entry}'s agent is given on {@code run}: its template, its tools and the case's seeds. */
     public static String hash(BenchEntry entry, AgentCase run) {
-        StringBuilder text = new StringBuilder(entry.pack().composedSystemPrompt()).append('\n');
-        text.append(new TreeSet<>(entry.pack().tools().stream().map(ToolId::value).toList())).append('\n');
+        StringBuilder text = new StringBuilder(entry.template()).append('\n');
+        text.append(new TreeSet<>(entry.pack().tools())).append('\n');
         text.append(run.input()).append('\n').append(run.board()).append('\n').append(run.longTerm()).append('\n')
                 .append(run.mcp());
         try {
@@ -140,33 +138,27 @@ public final class Recordings {
                 run.mcp(), run.expect(), script, run.source(), run.variant());
     }
 
-    /** Each model call's reply as a turn: a tool call per tool-call line, otherwise the reply's text. */
+    /**
+     * The run's turns: the tool calls the agent made, in order, then each answer it gave. A step's
+     * tools run inside its model call, before the answer that call returns.
+     */
     static List<Map<String, Object>> turns(BenchEntry entry, CaseRun ran) {
         List<Map<String, Object>> turns = new ArrayList<>();
+        for (CaseRun.ToolCall call : ran.tools()) {
+            Map<String, Object> turn = new LinkedHashMap<>();
+            turn.put("agent", call.agent());
+            turn.put("tool", call.name());
+            turn.put("arguments", call.input() == null || call.input().isBlank() ? "{}" : call.input());
+            turns.add(turn);
+        }
         for (CaseRun.ModelCall call : ran.calls()) {
-            List<String> text = new ArrayList<>();
-            boolean tools = false;
-            for (String line : call.reply().split("\n", -1)) {
-                if (line.startsWith("tool-call ")) {
-                    String rest = line.substring("tool-call ".length());
-                    int space = rest.indexOf(' ');
-                    Map<String, Object> turn = new LinkedHashMap<>();
-                    turn.put("agent", call.agent());
-                    turn.put("tool", space < 0 ? rest : rest.substring(0, space));
-                    turn.put("arguments", space < 0 ? "{}" : rest.substring(space + 1));
-                    turns.add(turn);
-                    tools = true;
-                }
-                else if (!line.startsWith("finish: ")) {
-                    text.add(line);
-                }
+            if (call.reply().isBlank()) {
+                continue;
             }
-            if (!tools) {
-                Map<String, Object> turn = new LinkedHashMap<>();
-                turn.put("agent", call.agent());
-                turn.put("reply", String.join("\n", text).strip());
-                turns.add(turn);
-            }
+            Map<String, Object> turn = new LinkedHashMap<>();
+            turn.put("agent", call.agent());
+            turn.put("reply", call.reply().strip());
+            turns.add(turn);
         }
         return turns;
     }

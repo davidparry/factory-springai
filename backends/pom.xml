@@ -15,7 +15,7 @@
     <name>factory-backends</name>
     <description>
         One module per technology. Each implements core's ports and proves it by extending the
-        suites in factory-test-contracts, except a model provider's, which implements ProviderSupport.
+        suites in factory-test-contracts, except a model provider's, which implements ProviderModels.
     </description>
 
     <modules>

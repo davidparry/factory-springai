@@ -4,7 +4,7 @@ Maven module `com.davidparry:factory-backends`, packaged as a pom. Source: [back
 
 ## The module
 
-One module per technology. Each implements core's ports and proves it by extending the suites in factory-test-contracts, except a model provider's, which implements ProviderSupport.
+One module per technology. Each implements core's ports and proves it by extending the suites in factory-test-contracts, except a model provider's, which implements ProviderModels.
 
 Parent: [factory-springai](factory-springai.md).
 

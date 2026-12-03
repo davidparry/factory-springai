@@ -1,15 +1,15 @@
 package com.davidparry.factory.e2e;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -17,13 +17,20 @@ import java.util.stream.Stream;
 import com.azure.cosmos.CosmosClient;
 import com.azure.cosmos.CosmosClientBuilder;
 import com.azure.cosmos.CosmosDatabase;
+import com.azure.cosmos.CosmosException;
 import com.azure.cosmos.models.CosmosQueryRequestOptions;
 import com.azure.cosmos.models.PartitionKey;
+import com.azure.cosmos.models.SqlParameter;
+import com.azure.cosmos.models.SqlQuerySpec;
+import com.embabel.agent.core.AgentProcessStatusCode;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+import com.embabel.agent.spi.persistence.SerializedAgentProcessSnapshot;
+import com.embabel.dice.proposition.PropositionRepository;
 import com.mongodb.ConnectionString;
 import com.mongodb.client.MongoClient;
 import com.mongodb.client.MongoClients;
 import com.mongodb.client.MongoDatabase;
-import com.mongodb.client.model.Sorts;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.api.StatefulRedisConnection;
 import org.bson.Document;
@@ -33,38 +40,33 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
+import software.amazon.awssdk.services.dynamodb.model.GetItemResponse;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 import com.davidparry.factory.adapter.aws.AwsEndpoint;
 import com.davidparry.factory.adapter.azure.CosmosAccount;
-import com.davidparry.factory.domain.longterm.PropositionQuery;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.longterm.PropositionStatus;
-import com.davidparry.factory.domain.memory.ContextEntry;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
-import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
 
 /**
- * What a run left in its memory backend, read with that backend's own client rather than the
- * application's adapters, so a test sees the data where production keeps it. A probe knows only
- * the layout the adapters write; what the data means is checked through the application's ports.
- * Memory kept in the application's own process has no client of its own, so {@link InProcess}
- * reads the adapters the application holds.
+ * What a run left in its memory backends, read with each backend's own client rather than the
+ * application's adapters, so a test sees the data where production keeps it: the status of the
+ * run's process snapshot, the objects a memory context holds, and the propositions filed under a
+ * context. A probe knows only the layout the adapters write; what the data means is checked through
+ * the application's ports. Memory kept in the application's own process has no client of its own,
+ * so {@link InProcess} reads the stores the application holds.
  */
 interface StoreProbe extends LongTermProbe {
 
-    /** Board entries of the work in one slice, hidden ones included. */
-    long boardEntries(WorkId work, String slice);
+    /** The status the run's process snapshot holds, such as {@code WAITING}; empty when it has none. */
+    Optional<String> runStatus(WorkId work);
 
-    /** The payloads the context holds in one slice, in the order they were added. */
-    List<String> contextPayloads(ContextId context, String slice);
+    /** The objects the context holds, as the text the backend keeps; empty when it is not stored. */
+    Optional<String> context(String context);
 
     /** Postgres, through the tables Flyway creates. */
     final class Sql implements StoreProbe {
@@ -77,23 +79,19 @@ interface StoreProbe extends LongTermProbe {
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return this.jdbc.sql("SELECT count(*) FROM memory_entry WHERE work_id = :work AND slice = :slice")
+        public Optional<String> runStatus(WorkId work) {
+            return this.jdbc.sql("SELECT status FROM agent_process_snapshots WHERE process_id = :work")
                     .param("work", work.value())
-                    .param("slice", slice)
-                    .query(Long.class)
-                    .single();
+                    .query(String.class)
+                    .optional();
         }
 
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            return this.jdbc.sql("""
-                    SELECT payload FROM context_entry WHERE context_id = :context AND slice = :slice ORDER BY position
-                    """)
-                    .param("context", context.value())
-                    .param("slice", slice)
+        public Optional<String> context(String context) {
+            return this.jdbc.sql("SELECT document FROM memory_context WHERE context_id = :context")
+                    .param("context", context)
                     .query(String.class)
-                    .list();
+                    .optional();
         }
 
         @Override
@@ -109,7 +107,10 @@ interface StoreProbe extends LongTermProbe {
         }
     }
 
-    /** DynamoDB, in the tables named from the default {@code factory} prefix. */
+    /**
+     * DynamoDB, in the tables named from the default {@code factory} prefix. A snapshot or context is
+     * a {@code head} item and its body in chunks under {@code body#<version>#}.
+     */
     final class Dynamo implements StoreProbe {
 
         private final DynamoDbClient dynamo;
@@ -119,42 +120,39 @@ interface StoreProbe extends LongTermProbe {
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return items("factory-board", "work", work.value(), "ENTRY#").stream()
-                    .filter(item -> slice.equals(item.get("slice").s()))
-                    .count();
+        public Optional<String> runStatus(WorkId work) {
+            return head("factory-snapshots", work.value()).map(head -> head.get("status").s());
         }
 
-        /** Only the generation the context's {@code META} item names; older ones are left to be removed. */
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            var meta = this.dynamo.getItem(request -> request.tableName("factory-contexts")
-                    .consistentRead(true)
-                    .key(Map.of("context", AttributeValue.fromS(context.value()), "sk", AttributeValue.fromS("META"))));
-            if (!meta.hasItem()) {
-                return List.of();
-            }
-            String generation = meta.item().get("generation").s();
-            return items("factory-contexts", "context", context.value(), "G#" + generation + "#E#").stream()
-                    .filter(item -> slice.equals(item.get("slice").s()))
-                    .sorted(Comparator.comparingLong(item -> Long.parseLong(item.get("position").n())))
-                    .map(item -> item.get("payload").s())
-                    .toList();
+        public Optional<String> context(String context) {
+            return head("factory-memory-contexts", context).map(head -> {
+                ByteArrayOutputStream body = new ByteArrayOutputStream();
+                items("factory-memory-contexts", context, "body#" + head.get("version").n() + "#")
+                        .forEach(chunk -> body.writeBytes(chunk.get("data").b().asByteArray()));
+                return body.toString(StandardCharsets.UTF_8);
+            });
         }
 
         @Override
         public long propositions(ContextId context) {
-            return items("factory-propositions", "context", context.value(), "P#").size();
+            return items("factory-dice-propositions", "context#" + context.value(), "P#").size();
         }
 
-        private List<Map<String, AttributeValue>> items(String table, String partitionKey, String partition,
-                String prefix) {
+        private Optional<Map<String, AttributeValue>> head(String table, String id) {
+            GetItemResponse response = this.dynamo.getItem(request -> request.tableName(table)
+                    .consistentRead(true)
+                    .key(Map.of("id", AttributeValue.fromS(id), "sk", AttributeValue.fromS("head"))));
+            return response.hasItem() ? Optional.of(response.item()) : Optional.empty();
+        }
+
+        private List<Map<String, AttributeValue>> items(String table, String id, String prefix) {
             List<Map<String, AttributeValue>> items = new ArrayList<>();
             this.dynamo.queryPaginator(request -> request.tableName(table)
                     .consistentRead(true)
                     .keyConditionExpression("#pk = :pk AND begins_with(#sk, :prefix)")
-                    .expressionAttributeNames(Map.of("#pk", partitionKey, "#sk", "sk"))
-                    .expressionAttributeValues(Map.of(":pk", AttributeValue.fromS(partition), ":prefix",
+                    .expressionAttributeNames(Map.of("#pk", "id", "#sk", "sk"))
+                    .expressionAttributeValues(Map.of(":pk", AttributeValue.fromS(id), ":prefix",
                             AttributeValue.fromS(prefix))))
                     .items()
                     .forEach(items::add);
@@ -167,7 +165,7 @@ interface StoreProbe extends LongTermProbe {
         }
     }
 
-    /** Cosmos DB, in the default {@code factory} database. */
+    /** Cosmos DB, in the default {@code factory} database; each document is its own partition. */
     final class Cosmos implements StoreProbe {
 
         private final CosmosClient client;
@@ -183,47 +181,40 @@ interface StoreProbe extends LongTermProbe {
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return documents("board", work.value()).stream()
-                    .filter(document -> "entry".equals(document.get("kind")) && slice.equals(document.get("slice")))
-                    .count();
+        public Optional<String> runStatus(WorkId work) {
+            return document("snapshots", work.value()).map(document -> String.valueOf(document.get("status")));
         }
 
-        /** Only the generation the context's {@code meta} document names. */
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            List<Map<String, Object>> documents = documents("contexts", context.value());
-            Object generation = documents.stream()
-                    .filter(document -> "meta".equals(document.get("kind")))
-                    .map(document -> document.get("generation"))
-                    .findFirst()
-                    .orElse(null);
-            if (generation == null) {
-                return List.of();
-            }
-            return documents.stream()
-                    .filter(document -> "entry".equals(document.get("kind")) && slice.equals(document.get("slice"))
-                            && generation.equals(document.get("generation")))
-                    .sorted(Comparator.comparingLong(document -> ((Number) document.get("position")).longValue()))
-                    .map(document -> (String) document.get("payload"))
-                    .toList();
+        public Optional<String> context(String context) {
+            return document("memory-contexts", context)
+                    .map(document -> JsonFixtures.MAPPER.writeValueAsString(document.get("objects")));
         }
 
         @Override
         public long propositions(ContextId context) {
-            return documents("propositions", context.value()).stream()
-                    .filter(document -> "proposition".equals(document.get("kind")))
-                    .count();
+            List<String> ids = new ArrayList<>();
+            this.database.getContainer("dice-propositions")
+                    .queryItems(new SqlQuerySpec("SELECT VALUE c.id FROM c WHERE c.contextId = @context",
+                            List.of(new SqlParameter("@context", context.value()))), new CosmosQueryRequestOptions(),
+                            String.class)
+                    .forEach(ids::add);
+            return ids.size();
         }
 
         @SuppressWarnings({ "unchecked", "rawtypes" })
-        private List<Map<String, Object>> documents(String container, String partition) {
-            List<Map<String, Object>> documents = new ArrayList<>();
-            CosmosQueryRequestOptions options = new CosmosQueryRequestOptions().setPartitionKey(new PartitionKey(partition));
-            this.database.getContainer(container)
-                    .queryItems("SELECT * FROM c", options, (Class) Map.class)
-                    .forEach(document -> documents.add((Map<String, Object>) document));
-            return documents;
+        private Optional<Map<String, Object>> document(String container, String id) {
+            try {
+                return Optional.of((Map<String, Object>) this.database.getContainer(container)
+                        .readItem(id, new PartitionKey(id), (Class) Map.class)
+                        .getItem());
+            }
+            catch (CosmosException ex) {
+                if (ex.getStatusCode() == 404) {
+                    return Optional.empty();
+                }
+                throw ex;
+            }
         }
 
         @Override
@@ -245,24 +236,22 @@ interface StoreProbe extends LongTermProbe {
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return this.database.getCollection("board_entries")
-                    .countDocuments(and(eq("work", work.value()), eq("slice", slice)));
+        public Optional<String> runStatus(WorkId work) {
+            return Optional.ofNullable(this.database.getCollection("agent_process_snapshots")
+                    .find(eq("_id", work.value()))
+                    .first()).map(document -> document.getString("status"));
         }
 
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            return this.database.getCollection("context_entries")
-                    .find(and(eq("context", context.value()), eq("slice", slice)))
-                    .sort(Sorts.ascending("position"))
-                    .map(document -> document.getString("payload"))
-                    .into(new ArrayList<>());
+        public Optional<String> context(String context) {
+            return Optional.ofNullable(this.database.getCollection("memory_contexts")
+                    .find(eq("_id", context))
+                    .first()).map(document -> new Document("objects", document.get("objects")).toJson());
         }
 
         @Override
         public long propositions(ContextId context) {
-            return this.database.getCollection("propositions", Document.class)
-                    .countDocuments(eq("context", context.value()));
+            return this.database.getCollection("dice_propositions").countDocuments(eq("contextId", context.value()));
         }
 
         @Override
@@ -284,34 +273,20 @@ interface StoreProbe extends LongTermProbe {
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return this.connection.sync()
-                    .hvals("factory:board:{" + work.value() + "}:entries")
-                    .stream()
-                    .map(Redis::fields)
-                    .filter(fields -> slice.equals(fields.get("slice")))
-                    .count();
+        public Optional<String> runStatus(WorkId work) {
+            return Optional.ofNullable(this.connection.sync().hget("factory:snapshot:{" + work.value() + "}:latest",
+                    "status"));
         }
 
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            return this.connection.sync()
-                    .lrange("factory:context:{" + context.value() + "}:entries", 0, -1)
-                    .stream()
-                    .map(Redis::fields)
-                    .filter(fields -> slice.equals(fields.get("slice")))
-                    .map(fields -> (String) fields.get("payload"))
-                    .toList();
+        public Optional<String> context(String context) {
+            return Optional.ofNullable(this.connection.sync().hget("factory:context:{" + context + "}:document",
+                    "objects"));
         }
 
         @Override
         public long propositions(ContextId context) {
             return this.connection.sync().hlen("factory:propositions:{" + context.value() + "}:propositions");
-        }
-
-        @SuppressWarnings("unchecked")
-        private static Map<String, Object> fields(String json) {
-            return JsonFixtures.MAPPER.readValue(json, Map.class);
         }
 
         @Override
@@ -323,7 +298,7 @@ interface StoreProbe extends LongTermProbe {
 
     /**
      * Memory kept in the application's own process, which nothing outside it can read, so the
-     * probe reads the adapters the application holds.
+     * probe reads the stores the application holds.
      */
     final class InProcess implements StoreProbe {
 
@@ -334,24 +309,22 @@ interface StoreProbe extends LongTermProbe {
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return this.app.getBean(MemoryStore.class).history(work).stream()
-                    .filter(entry -> entry.slice().value().equals(slice))
-                    .count();
+        public Optional<String> runStatus(WorkId work) {
+            SerializedAgentProcessSnapshot snapshot = this.app.getBean(AgentProcessSnapshotStore.class)
+                    .findLatestByProcessId(work.value());
+            return Optional.ofNullable(snapshot).map(SerializedAgentProcessSnapshot::getStatus)
+                    .map(AgentProcessStatusCode::name);
         }
 
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            return this.app.getBean(ContextRepository.class).findById(context)
-                    .map(held -> held.entries(new MemoryId(slice)).stream().map(ContextEntry::payload).toList())
-                    .orElse(List.of());
+        public Optional<String> context(String context) {
+            return Optional.ofNullable(this.app.getBean(ContextRepository.class).findById(context))
+                    .map(held -> this.app.getBean(ContextCodec.class).writeObjects(held));
         }
 
         @Override
         public long propositions(ContextId context) {
-            return this.app.getBean(PropositionRepository.class).query(PropositionQuery.forContext(context)
-                    .withStatuses(EnumSet.allOf(PropositionStatus.class))
-                    .withLimit(Integer.MAX_VALUE), Instant.now()).size();
+            return this.app.getBean(PropositionRepository.class).findByContextIdValue(context.value()).size();
         }
 
         @Override
@@ -359,26 +332,29 @@ interface StoreProbe extends LongTermProbe {
         }
     }
 
-    /** The board and contexts on one backend, and long-term memory on another that a profile moved it to. */
+    /** Each part of memory on the backend the stack puts it on; parts on one backend share its probe. */
     final class Split implements StoreProbe {
 
-        private final StoreProbe shortTerm;
+        private final StoreProbe board;
+
+        private final StoreProbe contexts;
 
         private final LongTermProbe longTerm;
 
-        Split(StoreProbe shortTerm, LongTermProbe longTerm) {
-            this.shortTerm = shortTerm;
+        Split(StoreProbe board, StoreProbe contexts, LongTermProbe longTerm) {
+            this.board = board;
+            this.contexts = contexts;
             this.longTerm = longTerm;
         }
 
         @Override
-        public long boardEntries(WorkId work, String slice) {
-            return this.shortTerm.boardEntries(work, slice);
+        public Optional<String> runStatus(WorkId work) {
+            return this.board.runStatus(work);
         }
 
         @Override
-        public List<String> contextPayloads(ContextId context, String slice) {
-            return this.shortTerm.contextPayloads(context, slice);
+        public Optional<String> context(String context) {
+            return this.contexts.context(context);
         }
 
         @Override
@@ -389,10 +365,19 @@ interface StoreProbe extends LongTermProbe {
         @Override
         public void close() {
             try {
-                this.shortTerm.close();
+                this.board.close();
             }
             finally {
-                this.longTerm.close();
+                try {
+                    if (this.contexts != this.board) {
+                        this.contexts.close();
+                    }
+                }
+                finally {
+                    if (this.longTerm != this.board && this.longTerm != this.contexts) {
+                        this.longTerm.close();
+                    }
+                }
             }
         }
     }

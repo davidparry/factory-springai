@@ -1,105 +1,94 @@
 package com.davidparry.factory.config;
 
 import java.io.IOException;
+import java.lang.reflect.Method;
 import java.time.Duration;
-import java.util.List;
+import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.retry.TransientAiException;
-import org.springframework.ai.retry.autoconfigure.SpringAiRetryAutoConfiguration;
-import org.springframework.ai.retry.autoconfigure.SpringAiRetryProperties;
 import org.springframework.boot.context.properties.bind.Binder;
-import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.env.YamlPropertySourceLoader;
-import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.retry.RetryException;
-import org.springframework.core.retry.RetryListener;
-import org.springframework.core.retry.RetryTemplate;
+
+import com.embabel.agent.api.annotation.support.ActionQosPropertyProvider;
+import com.embabel.agent.api.annotation.support.DefaultActionQosProvider;
+import com.embabel.agent.core.ActionQos;
+import com.embabel.agent.spi.config.spring.AgentPlatformProperties;
+
+import com.davidparry.factory.adapter.pass.FactoryPass;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * StepRunner checks {@code factory.runs.step-deadline} only between attempts, so one model call,
- * with every retry its provider layer makes underneath it, has to fit inside that deadline.
+ * The two steps that ask a model retry as Embabel's action retry, which Embabel reads from
+ * {@code factory.runs.retry}: {@code max-attempts} counts every try, and every try of a step, with
+ * its pauses, fits well inside the run's {@code max-duration}.
  */
 class RetryBudgetTest {
 
-    /**
-     * The longest pause either SDK computes between its own retries. Anthropic's SDK also waits out
-     * any Retry-After the server sends, however long, which no setting here can bound.
-     */
-    private static final Duration SDK_MAX_BACKOFF = Duration.ofSeconds(8);
-
-    private static Binder yaml;
+    private static final StandardEnvironment environment = new StandardEnvironment();
 
     @BeforeAll
     static void loadApplicationYaml() throws IOException {
-        List<PropertySource<?>> sources = new YamlPropertySourceLoader().load("application.yml",
-                new ClassPathResource("application.yml"));
-        yaml = new Binder(ConfigurationPropertySources.from(sources));
+        new YamlPropertySourceLoader().load("application.yml", new ClassPathResource("application.yml"))
+                .forEach(environment.getPropertySources()::addLast);
     }
 
     @Test
-    void maxAttemptsCountsTheRetriesAfterTheFirstCall() {
-        SpringAiRetryProperties retry = retryProperties();
-        retry.getBackoff().setInitialInterval(Duration.ofMillis(1));
-        retry.getBackoff().setMaxInterval(Duration.ofMillis(1));
-        RetryTemplate template = new SpringAiRetryAutoConfiguration().retryTemplate(retry);
-        template.setRetryListener(new RetryListener() {
-        });
+    void theStepsThatAskAModelRetryAsFactoryRunsRetrySays() {
+        ActionQos judge = qos("judge");
+
+        assertThat(judge.getMaxAttempts()).isEqualTo(3);
+        assertThat(judge.getBackoffMillis()).isEqualTo(1000);
+        assertThat(judge.getBackoffMultiplier()).isEqualTo(2.0);
+        assertThat(judge.getBackoffMaxInterval()).isEqualTo(8000);
+        assertThat(qos("design")).isEqualTo(judge);
+    }
+
+    @Test
+    void maxAttemptsCountsEveryTry() {
+        ActionQos judge = qos("judge");
+        ActionQos quick = judge.copy(judge.getMaxAttempts(), 1, 2.0, 2, judge.getPropertyPrefix(), judge.getIdempotent(),
+                judge.getDelayPolicy());
         AtomicInteger calls = new AtomicInteger();
 
-        assertThatThrownBy(() -> template.execute(() -> {
+        assertThatThrownBy(() -> quick.retryTemplate("judge").execute(context -> {
             calls.incrementAndGet();
             throw new TransientAiException("ollama is down");
-        })).isInstanceOf(RetryException.class);
+        })).isInstanceOf(TransientAiException.class);
 
-        assertThat(calls).hasValue(retry.getMaxAttempts() + 1);
+        assertThat(calls).hasValue(judge.getMaxAttempts());
     }
 
     @Test
-    void everyOllamaCallAndItsBackoffFitInsideTheStepDeadline() {
-        SpringAiRetryProperties retry = retryProperties();
-        Duration perCall = duration("spring.http.clients.connect-timeout")
-                .plus(duration("spring.http.clients.read-timeout"));
-        Duration backoff = Duration.ZERO;
-        Duration pause = retry.getBackoff().getInitialInterval();
-        for (int n = 0; n < retry.getMaxAttempts(); n++) {
-            backoff = backoff.plus(min(pause, retry.getBackoff().getMaxInterval()));
-            pause = pause.multipliedBy(retry.getBackoff().getMultiplier());
+    void everyTryOfAStepAndItsPausesFitInsideTheRunsDuration() {
+        ActionQos qos = qos("design");
+        Binder binder = Binder.get(environment);
+        Duration perCall = binder.bind("spring.http.clients.connect-timeout", Duration.class).get()
+                .plus(binder.bind("spring.http.clients.read-timeout", Duration.class).get());
+        Duration pauses = Duration.ZERO;
+        double pause = qos.getBackoffMillis();
+        for (int tried = 1; tried < qos.getMaxAttempts(); tried++) {
+            pauses = pauses.plusMillis((long) Math.min(pause, qos.getBackoffMaxInterval()));
+            pause *= qos.getBackoffMultiplier();
         }
+        Duration maxDuration = binder.bind("factory.runs", RunProperties.class).get().maxDuration();
 
-        assertThat(perCall.multipliedBy(retry.getMaxAttempts() + 1L).plus(backoff)).isLessThan(stepDeadline());
+        assertThat(perCall.multipliedBy(qos.getMaxAttempts()).plus(pauses)).isLessThan(maxDuration);
     }
 
-    @Test
-    void everySdkCallAndItsBackoffFitInsideTheStepDeadline() {
-        for (String provider : List.of("openai", "anthropic")) {
-            int retries = yaml.bind("spring.ai." + provider + ".max-retries", Integer.class).get();
-            Duration worst = duration("spring.ai." + provider + ".timeout").multipliedBy(retries + 1L)
-                    .plus(SDK_MAX_BACKOFF.multipliedBy(retries));
-
-            assertThat(worst).as(provider).isLessThan(stepDeadline());
-        }
-    }
-
-    private static SpringAiRetryProperties retryProperties() {
-        return yaml.bind("spring.ai.retry", SpringAiRetryProperties.class).get();
-    }
-
-    private static Duration stepDeadline() {
-        return yaml.bind("factory.runs", RunProperties.class).get().toRetryPolicy().stepDeadline();
-    }
-
-    private static Duration duration(String key) {
-        return yaml.bind(key, Duration.class).get();
-    }
-
-    private static Duration min(Duration a, Duration b) {
-        return a.compareTo(b) <= 0 ? a : b;
+    /** What Embabel gives the action {@code name} of the factory pass, as it does when it deploys the agent. */
+    private static ActionQos qos(String name) {
+        Method action = Arrays.stream(FactoryPass.class.getMethods())
+                .filter(method -> method.getName().equals(name))
+                .findFirst()
+                .orElseThrow();
+        return new DefaultActionQosProvider(new AgentPlatformProperties.ActionQosProperties(),
+                new ActionQosPropertyProvider(environment)).provideActionQos(action, new FactoryPass());
     }
 }

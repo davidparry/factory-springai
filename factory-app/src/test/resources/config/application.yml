@@ -6,6 +6,15 @@
 spring:
   config:
     import: classpath:application-ollama-judge.yml
+# Propositions are found by their words, so no boot downloads the embedding model into
+# ~/.embabel/models.
+embabel:
+  agent:
+    platform:
+      models:
+        onnx:
+          embeddings:
+            enabled: false
 factory:
   improvement:
     enabled: false

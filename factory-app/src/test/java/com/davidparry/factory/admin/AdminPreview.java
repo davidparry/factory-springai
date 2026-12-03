@@ -2,10 +2,21 @@ package com.davidparry.factory.admin;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.boot.SpringApplication;
 
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.EntityMention;
+import com.embabel.dice.proposition.MentionRole;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionRepository;
+import com.embabel.dice.proposition.PropositionStatus;
+
 import com.davidparry.factory.FactoryApplication;
+import com.davidparry.factory.adapter.memory.FactoryContext;
+import com.davidparry.factory.adapter.pass.PriorAnswer;
 import com.davidparry.factory.domain.improvement.ChangeKind;
 import com.davidparry.factory.domain.improvement.FileEdit;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
@@ -17,8 +28,9 @@ import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunStatus;
 
 /**
- * Starts the local factory with one judged pass so the admin UI can be opened against it. The
- * worker is left off, and the process stays up until it is stopped.
+ * Starts the local factory with one judged pass, a memory context and its propositions, so the
+ * admin UI can be opened against it. The worker is left off, and the process stays up until it is
+ * stopped.
  */
 public final class AdminPreview {
 
@@ -36,34 +48,24 @@ public final class AdminPreview {
         store.saveJudgment(pass, new Judgment("readiness", Verdict.PARTIAL, ChangeKind.INSTRUCTION,
                 "Ask one question about the currency before calling the requirement ready.", List.of(), null));
         store.saveJudgment(pass, new Judgment("design.components", Verdict.MISSED, ChangeKind.CODE,
-                "Narrow the component pack so a missing acceptance criterion is refused.",
-                List.of(new FileEdit("agents/design.components/system.md", "narrower")),
+                "Narrow the component prompt so a missing acceptance criterion is refused.",
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/design.components.jinja", "narrower")),
                 "https://github.com/davidparry/factory-springai/pull/1"));
         store.markJudged(pass);
 
-        WorkId work = new WorkId("billing");
-        var codec = context.getBean(com.davidparry.factory.domain.memory.MemoryCodec.class);
-        var boards = context.getBean(com.davidparry.factory.domain.memory.MemoryStore.class);
-        var contexts = context.getBean(com.davidparry.factory.domain.memory.ContextRepository.class);
-        var propositions = context.getBean(com.davidparry.factory.domain.longterm.PropositionRepository.class);
-        boards.append(work, 0, com.davidparry.factory.domain.memory.Producer.human(),
-                List.of(codec.entry(com.davidparry.factory.domain.memory.MemoryId.REQUIREMENTS, "Must do X.")));
-        boards.append(work, boards.head(work), com.davidparry.factory.domain.memory.Producer.source("coordinator"),
-                List.of(codec.entry(com.davidparry.factory.domain.memory.MemoryId.RUN_STATUS,
-                        new com.davidparry.factory.domain.run.RunState(RunStatus.COMPLETED, null, null,
-                                List.of("product:billing"), 1_000, 2_000, 128, 1))));
-        var memoryContext = contexts.createWithId(new com.davidparry.factory.domain.memory.ContextId("product:billing"));
-        memoryContext.add(new com.davidparry.factory.domain.memory.ContextEntry(
-                com.davidparry.factory.domain.memory.MemoryId.PRIOR_QA, "String", "90 days", "human:human", 1));
-        contexts.save(memoryContext);
-        var stated = Instant.parse("2026-11-23T12:00:00Z");
-        var contextId = new com.davidparry.factory.domain.memory.ContextId("product:billing");
-        propositions.save(com.davidparry.factory.domain.longterm.Proposition.stated(contextId, "retention",
-                "Keep it 90 days", com.davidparry.factory.domain.longterm.KnowledgeType.EPISODIC, 0.9, 0.5, 0, false,
-                null, "agent:readiness", stated));
-        propositions.save(com.davidparry.factory.domain.longterm.Proposition.stated(contextId, "summary:procedural",
-                "Answers about retention", com.davidparry.factory.domain.longterm.KnowledgeType.PROCEDURAL, 0.8, 0.4, 0,
-                false, null, "agent:readiness", stated).withLevel(1));
+        FactoryContext billing = FactoryContext.empty("product:billing");
+        billing.addObject(PriorAnswer.person("Q: How long are invoices kept? A: 90 days"));
+        context.getBean(ContextRepository.class).save(billing);
+        PropositionRepository propositions = context.getBean(PropositionRepository.class);
+        Instant stated = Instant.parse("2026-11-23T12:00:00Z");
+        Proposition answer = propositions.save(Proposition.create(UUID.randomUUID().toString(), "product:billing",
+                "Invoices are kept for 90 days.", List.of(new EntityMention("How long are invoices kept",
+                        "Question", "qa:how long are invoices kept", MentionRole.SUBJECT, Map.of())),
+                0.9, 0.0, 0.5, "A person answered run billing", List.of("billing"), stated, stated, stated,
+                PropositionStatus.ACTIVE, 0));
+        propositions.save(Proposition.create(UUID.randomUUID().toString(), "product:billing",
+                "Answers about retention", List.of(), 0.8, 0.0, 0.4, "DICE abstracted the answers", List.of("billing"),
+                stated, stated, stated, PropositionStatus.ACTIVE, 1, List.of(answer.getId())));
         Thread.sleep(Long.MAX_VALUE);
     }
 }

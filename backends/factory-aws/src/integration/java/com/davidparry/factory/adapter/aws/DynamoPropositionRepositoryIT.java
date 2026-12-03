@@ -2,28 +2,32 @@ package com.davidparry.factory.adapter.aws;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.contract.PropositionRepositoryContract;
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.PropositionQuery;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.longterm.PropositionStatus;
+import com.embabel.common.ai.model.EmbeddingService;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionRepository;
+import com.embabel.dice.proposition.PropositionStatus;
 
+import com.davidparry.factory.contract.PropositionRepositoryContract;
+import com.davidparry.factory.testsupport.WordEmbeddings;
+
+import static com.davidparry.factory.contract.ContractNames.unique;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class DynamoPropositionRepositoryIT extends PropositionRepositoryContract {
+
+    private static final Instant NOW = Instant.parse("2026-10-01T12:00:00Z");
 
     private final FlociAws.Opened opened = new FlociAws.Opened();
 
     @Override
-    protected PropositionRepository newRepository() {
-        return new DynamoPropositionRepository(this.opened.add(FlociAws.freshTables()));
+    protected PropositionRepository newPropositions(EmbeddingService embeddings) {
+        return new DynamoPropositions(this.opened.add(FlociAws.freshTables()), embeddings);
     }
 
     @AfterEach
@@ -32,64 +36,23 @@ class DynamoPropositionRepositoryIT extends PropositionRepositoryContract {
     }
 
     @Test
-    void aRefusedSecondActivePropositionKeepsItsSubjectOutOfTheError() {
-        PropositionRepository repository = newRepository();
-        repository.save(stated("Q: which currency do invoices use?", "Q: currency? A: EUR"));
+    void aPropositionMovedToAnotherContextLeavesTheFirst() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String billing = unique("billing");
+        String shipping = unique("shipping");
+        Proposition filed = propositions.save(proposition(UUID.randomUUID().toString(), billing));
 
-        assertThatIllegalStateException()
-                .isThrownBy(() -> repository.save(stated("Q: which currency do invoices use?", "Q: currency? A: USD")))
-                .withMessageContaining(BILLING.value())
-                .withMessageNotContaining("which currency")
-                .withNoCause();
+        Proposition moved = propositions.save(proposition(filed.getId(), shipping));
+
+        assertThat(propositions.findByContextIdValue(billing)).isEmpty();
+        assertThat(propositions.findByContextIdValue(shipping)).containsExactly(moved);
+        assertThat(propositions.findById(filed.getId())).isEqualTo(moved);
+        assertThat(propositions.count()).isEqualTo(1);
     }
 
-    @Test
-    void aSubjectLongerThanASortKeyStillHoldsOneActiveProposition() {
-        PropositionRepository repository = newRepository();
-        String subject = "Q: " + "why ".repeat(600);
-        Proposition first = repository.save(stated(subject, "Q: why? A: because"));
-
-        assertThatIllegalStateException().isThrownBy(() -> repository.save(stated(subject, "Q: why? A: no reason")));
-        repository.save(first.withStatus(PropositionStatus.SUPERSEDED));
-        repository.save(stated(subject, "Q: why? A: no reason"));
-
-        assertThat(repository.findBySubject(BILLING, subject)).hasSize(2);
-    }
-
-    @Test
-    void aPropositionOverAnItemsSizeIsRefusedWithoutItsText() {
-        PropositionRepository repository = newRepository();
-        String text = "SECRET_TEXT" + "x".repeat(DynamoMemoryTables.MAX_ITEM_BYTES);
-
-        assertThatIllegalArgumentException().isThrownBy(() -> repository.save(stated("qa:big", text)))
-                .withMessageContaining(BILLING.value())
-                .withMessageContaining("at most 400 KB")
-                .withMessageNotContaining("SECRET_TEXT");
-        assertThat(repository.query(PropositionQuery.forContext(BILLING), NOW)).isEmpty();
-    }
-
-    @Test
-    void aPropositionKeepsEveryNumberAndItsSources() {
-        PropositionRepository repository = newRepository();
-        Proposition saved = repository.save(Proposition.stated(BILLING, "qa:retention", "Q: retention? A: 90 days",
-                KnowledgeType.PROCEDURAL, 0.1 + 0.2, 1e-7, 0.0125, true, null, "agent:readiness", NOW));
-
-        assertThat(repository.findById(saved.id())).hasValue(saved);
-    }
-
-    @Test
-    void aTouchOnAnIdTheIndexNoLongerFindsIsIgnored() {
-        PropositionRepository repository = newRepository();
-
-        java.util.UUID missing = java.util.UUID.randomUUID();
-        repository.touchAccessed(java.util.Arrays.asList(null, missing), Instant.parse("2026-10-02T00:00:00Z"));
-
-        assertThat(repository.findById(null)).isEmpty();
-        assertThat(repository.findById(missing)).isEmpty();
-    }
-
-    private static Proposition stated(String subject, String text) {
-        return Proposition.stated(BILLING, subject, text, KnowledgeType.SEMANTIC, 0.9, 0.5, 0, false, null,
-                "human:human", NOW);
+    private static Proposition proposition(String id, String context) {
+        return Proposition.create(id, context, "A refund reverses the invoice.", List.of(), 0.9, 0.0, 0.5, "it",
+                List.of(), NOW, NOW, NOW, PropositionStatus.ACTIVE, 0, List.of(), 0, Map.of(), null, null, List.of(),
+                NOW, NOW, false);
     }
 }

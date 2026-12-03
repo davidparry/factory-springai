@@ -1,13 +1,19 @@
 package com.davidparry.factory.adapter.redis;
 
+import tools.jackson.databind.json.JsonMapper;
+
+import com.embabel.agent.spi.ContextRepository;
+
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.contract.ContextRepositoryContract;
-import com.davidparry.factory.domain.memory.ContextRepository;
 
 class RedisContextRepositoryIT extends ContextRepositoryContract {
 
     @Override
-    protected ContextRepository newRepository() {
+    protected ContextRepository newContexts() {
         RedisServer.flush();
-        return new RedisContextRepository(RedisServer.template(), "factory");
+        return new CheckedContexts(
+                new RedisContexts(RedisServer.template(), "factory", new ContextCodec(JsonMapper.builder().build())));
     }
 }

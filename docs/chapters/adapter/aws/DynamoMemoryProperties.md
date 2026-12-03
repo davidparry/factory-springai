@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.aws`. Source: [backends/factory-aws/src/
 
 ## The type
 
-`factory.dynamodb.*`: the memory tables' names and how the factory leases its context locks.
+`factory.dynamodb.*`: the memory tables' names.
 
 Annotations: `@ConfigurationProperties("factory.dynamodb")`.
 
@@ -12,8 +12,6 @@ Public surface:
 
 - `String getTablePrefix()`
 - `void setTablePrefix(String tablePrefix)`
-- `Duration getLockLease()`
-- `void setLockLease(Duration lockLease)`
 
 ## Libraries in this chapter
 
@@ -29,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. `factory.dynamodb.*`: the memory tables' names and how the factory leases its context locks.
-2. `getTablePrefix`, `setTablePrefix`, `getLockLease`, `setLockLease`.
-3. `everyMemoryPartOnDynamodbGetsItsAdapter` in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java): Puts every memory part on `dynamodb` and checks that each gets its DynamoDB adapter, that `DynamoMemoryProperties` binds the table prefix and lock lease, and that the board takes an append.
+1. `factory.dynamodb.*`: the memory tables' names.
+2. `getTablePrefix`, `setTablePrefix`.
+3. `everyMemoryPartOnDynamodbGetsItsAdapter` in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java): Puts every memory part on `dynamodb` and checks that each gets its DynamoDB adapter, that `DynamoMemoryProperties` binds the table prefix, and that a context is kept.

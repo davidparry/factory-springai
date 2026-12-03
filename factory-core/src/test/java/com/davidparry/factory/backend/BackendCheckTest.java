@@ -49,7 +49,7 @@ class BackendCheckTest {
                 FactoryModules.of(new CoreModule(), TestModule.JDBC, TestModule.KAFKA));
 
         assertThat(failure.description()).isEqualTo("factory.memory.backend is 'kafka' but kafka provides no board, "
-                + "context, long-term or locks; it provides events and messages.");
+                + "context or long-term; it provides events and messages.");
         assertThat(failure.action()).isEqualTo("Set factory.memory.backend to memory or jdbc.");
     }
 

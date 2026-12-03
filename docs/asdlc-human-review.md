@@ -4,7 +4,7 @@
 
 ## The rules live in the pack
 
-A pack's `agent.md` may hold a `human` block beside its tools, skills and memories. [HumanBlock](chapters/adapter/agent/HumanBlock.md) reads it into [HumanRules](chapters/domain/agent/HumanRules.md) when the factory starts, and a key it does not know fails startup, as in the rest of the front matter. A pack without the block never asks. The shipped packs have none, so nothing changes until you add one.
+A pack's `agent.md` may hold a `human` block beside its tools and its long-term memory. [HumanBlock](chapters/adapter/pass/HumanBlock.md) reads it into [HumanRules](chapters/domain/agent/HumanRules.md) when the factory starts, and a key it does not know fails startup, as in the rest of the front matter. A pack without the block never asks. The shipped packs have none, so nothing changes until you add one.
 
 ```yaml
 human:
@@ -31,10 +31,10 @@ After each try of the step, the rules are checked in the order they are written,
 
 - `always` holds after every successful try. "This agent must always have a person" is one rule: `- when: always`.
 - `output` holds after a successful try whose result matches the JSON Schema, draft 2020-12. Use `const`, `enum`, `minimum`, `exclusiveMaximum` or `pattern` for a value, and `required`, `minItems` or `contains` for a shape.
-- `tries: N` holds on the Nth failed try in a row since the last success or decision, and it gives the step N tries whatever the global retry settings say. `kinds` narrows the failures it counts to `semantic`, an output that failed its checks, or `transient`, a provider error or a timeout. It counts both when left out.
+- `tries: N` holds on the Nth failed try in a row since the last success or decision. A step gets at most `factory.runs.retry.max-attempts` tries, 3 in the shipped settings, so a larger N never holds. `kinds` narrows the failures it counts to `semantic`, an output that failed its checks, or `transient`, a provider error or a timeout. It counts both when left out.
 - `failed` holds where the step would otherwise end the run: `failed`, or `escalated` with `consecutive-failures`. For readiness it also covers running out of clarification rounds.
 
-A run that stops for a budget, the run deadline, the kill switch or a screen refusal never asks. Those end the run before any rule is read.
+A run that stops for its budget, the run deadline, the kill switch or a screen refusal never asks. Those end the run before any rule is read. A step whose role has no model left within its spend budgets is different: it fails as `budget`, and a `failed` rule holds on it.
 
 A rule may also set its page, its outcomes, its answer form, its `ui` hints and its own `notify` list. The page is Markdown with `{{work}}`, `{{agent}}`, `{{step}}`, `{{reason}}`, `{{tries}}`, `{{output}}` and JSON Pointers into the output such as `{{output/missing}}`. Only the pack's own words are read as Markdown. A value from the board goes in as escaped text, so a model's output cannot add a link, an image or markup. A rule that sets none of these gets the defaults for its side. A review rule (`always`, `output`) offers `approve`, `needs-info` and `reject`. A failure rule (`tries`, `failed`) offers `proceed`, `needs-info` and `reject`. Both default to one comment field, which `needs-info` requires. `answer` adds fields as JSON Schema properties, and `required-for` names the fields an outcome needs:
 
@@ -48,22 +48,22 @@ A rule may also set its page, its outcomes, its answer form, its `ui` hints and 
         comment: { widget: textarea, placeholder: One answer per question }
 ```
 
-Startup refuses a rule that can never fire, such as a review rule after `always` or a second `failed`. It also refuses an outcome from the other side, a rule whose only way forward is `reject`, a schema that does not compile or names a remote `$ref`, an unknown placeholder, an inbox the environment does not define, and a rule that reaches nobody, because neither it, its pack nor `default-inboxes` names an inbox. The memory selector and the improvement agents cannot have the block, because no run waits on them. An improvement draft may not edit an `agent.md`, so a model cannot add, loosen or drop a rule.
+Startup refuses a rule that can never fire, such as a review rule after `always` or a second `failed`. It also refuses an outcome from the other side, a rule whose only way forward is `reject`, a schema that does not compile or names a remote `$ref`, an unknown placeholder, an inbox the environment does not define, and a rule that reaches nobody, because neither it, its pack nor `default-inboxes` names an inbox. The improvement agents cannot have the block, because no run waits on them. An improvement draft may not edit an `agent.md`, so a model cannot add, loosen or drop a rule.
 
 ## What a decision does
 
-While a request is open, the run is `waiting` with reason `awaiting-approval` for a review rule or `awaiting-decision` for a failure rule, and every later pass stops at the request. [HumanGate](chapters/domain/run/HumanGate.md) reads the decision on the next pass:
+While a request is open, the run is `waiting` with reason `awaiting-approval` for a review rule or `awaiting-decision` for a failure rule. It waits at a [PersonRequest](chapters/adapter/pass/PersonRequest.md), Embabel's wait, and its snapshot is saved with the request on its blackboard. The person's decision goes on the blackboard beside it, and resuming the run settles the request:
 
 - `approve` lets the output stand, and the run moves on.
-- `proceed` runs the failed step again with fresh counts. The board leaves out its earlier attempts.
-- `needs-info` does the same, with the person's note as the step's retry note, so the next try reads it. A pack with a `human` block also reads the `human-decisions` slice.
+- `proceed` runs the step again, and its earlier failures no longer count toward its limits.
+- `needs-info` does the same, with the person's note in the step's prompt, so the next try reads it.
 - `reject` ends the run `failed` with `rejected-by-person`.
 
-A rule that holds on a step a person has already sent back `max-reruns` times escalates the run with `reruns-exhausted` instead of asking again. A request is checked for expiry on the run's next pass, which escalates with `decision-expired`. Nothing sweeps a run nobody touches. `factory.runs.max-duration` does not count the time a run spends waiting for a decision. It still counts the time spent waiting for clarification answers.
+A `proceed` or a `needs-info` goes through the screen first, because a decision's note is a person's text. A rule that holds on a step a person has already sent back `max-reruns` times escalates the run with `reruns-exhausted` instead of asking again. An Embabel wait has no deadline of its own, so [WaitSweeper](chapters/adapter/pass/WaitSweeper.md) looks every `factory.hitl.sweep-every`, one minute by default, for requests nobody answered before they expired, and resumes each such run, which escalates with `decision-expired`. `factory.runs.max-duration` does not count the time a run spends waiting for a decision. It still counts the time spent waiting for clarification answers.
 
 ## The link and the page
 
-A request's link is `factory.hitl.link-base`, then `#`, then a GUID. The fragment never reaches a server, and the board keeps only the GUID's SHA-256, in the [HumanRequest](chapters/domain/run/HumanRequest.md) and in the name of the link's index work. The page is `factory-hitl-ui`, its own React app. It moves the GUID from the address bar into the tab's session, so a refresh still opens the request. It shows the request's page in a sanitized `div`, the answer form, and one button per outcome. A draft is kept in the browser until it is sent.
+A request's link is `factory.hitl.link-base`, then `#`, then a GUID. The fragment never reaches a server, and the factory keeps only the GUID's SHA-256: in the [HumanRequest](chapters/domain/run/HumanRequest.md) on the run's blackboard, and in the name of the link's index, the Embabel context `human-link-<sha256>`. The page is `factory-hitl-ui`, its own React app. It moves the GUID from the address bar into the tab's session, so a refresh still opens the request. It shows the request's page in a sanitized `div`, the answer form, and one button per outcome. A draft is kept in the browser until it is sent.
 
 [HitlController](chapters/hitl/HitlController.md) is the page's whole API, with the GUID as a bearer token:
 
@@ -115,7 +115,7 @@ A notice carries only fixed facts: whether a review or a decision is needed, the
 - `status-topic` adds the link to the run's status notice on Kafka, SNS or Pub/Sub. Without it, the notice names the request and carries no link.
 - `memory` keeps the notices in the process, where the tests read them. It sends nothing.
 
-The process that opens a request sends the link, right after the request is on the board, because the GUID is never stored. A send never slows or fails the run. [InboxNotifier](chapters/adapter/human/InboxNotifier.md) paces each Slack and Teams inbox to its service's rate. It retries with backoff and jitter, honours `Retry-After`, and stops after 15 minutes or at the expiry. It does not retry an error that cannot succeed, such as HTTP 400, 401, 403 or 404, or SMTP 5xx. Startup checks that every URL is https, or http on a loopback address, that a Slack URL is on `hooks.slack.com`, that every named secret resolves, and that an `entra` block is complete. Logs name the request and the inbox, never the link or a URL.
+The process that opens a request sends the link when the run starts waiting at it, because the GUID is never stored. A send never slows or fails the run. [InboxNotifier](chapters/adapter/human/InboxNotifier.md) paces each Slack and Teams inbox to its service's rate. It retries with backoff and jitter, honours `Retry-After`, and stops after 15 minutes or at the expiry. It does not retry an error that cannot succeed, such as HTTP 400, 401, 403 or 404, or SMTP 5xx. Startup checks that every URL is https, or http on a loopback address, that a Slack URL is on `hooks.slack.com`, that every named secret resolves, and that an `entra` block is complete. Logs name the request and the inbox, never the link or a URL.
 
 Anyone who gets the notice can open the link and answer once, so send it to a private channel or a distribution list. Mail and chat link scanners open links too. Opening changes nothing, and the link expires.
 
@@ -139,4 +139,4 @@ Decide the run's status, what the person in that channel sees, and how you get t
 
 ### Answer
 
-The run is `waiting` with reason `awaiting-decision`, after 3 attempts, whatever the global retry settings say. Nobody in the channel sees anything. A 404 is not retried, and the work page shows the delivery as failed with `http-404`. Point the inbox's secret at a working webhook and restart, so the next notice can go through. Then press "New link" on the work page, which sends a new link and makes the first one useless. If the person picks `needs-info` with a note, the step runs again with that note as its retry note. If nobody answers within 72 hours, the next pass escalates the run with `decision-expired`.
+The run is `waiting` with reason `awaiting-decision`, after 3 attempts, the most `factory.runs.retry.max-attempts` allows in the shipped settings. Nobody in the channel sees anything. A 404 is not retried, and the work page shows the delivery as failed with `http-404`. Point the inbox's secret at a working webhook and restart, so the next notice can go through. Then press "New link" on the work page, which sends a new link and makes the first one useless. If the person picks `needs-info` with a note, the step runs again with that note in its prompt. If nobody answers within 72 hours, the next sweep escalates the run with `decision-expired`.

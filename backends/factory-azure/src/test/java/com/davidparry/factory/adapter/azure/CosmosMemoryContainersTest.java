@@ -1,6 +1,5 @@
 package com.davidparry.factory.adapter.azure;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -11,9 +10,6 @@ import com.azure.cosmos.CosmosClient;
 import com.azure.cosmos.CosmosContainer;
 import com.azure.cosmos.CosmosDatabase;
 import com.azure.cosmos.CosmosException;
-import com.azure.cosmos.models.CosmosBatch;
-import com.azure.cosmos.models.CosmosBatchOperationResult;
-import com.azure.cosmos.models.CosmosBatchResponse;
 import com.azure.cosmos.models.CosmosContainerProperties;
 import com.azure.cosmos.models.CosmosItemRequestOptions;
 import com.azure.cosmos.models.PartitionKey;
@@ -37,7 +33,7 @@ class CosmosMemoryContainersTest {
 
     private final CosmosClient client = mock(CosmosClient.class);
 
-    private final CosmosContainer container = mock(CosmosContainer.class);
+    private final CosmosMocks cosmos = new CosmosMocks();
 
     @Test
     void theContainersLiveInTheNamedDatabase() {
@@ -53,9 +49,9 @@ class CosmosMemoryContainersTest {
 
         assertThat(containers.name()).isEqualTo("factory-test");
         assertThat(containers.database()).isSameAs(database);
-        assertThat(List.of(containers.board(), containers.contexts(), containers.propositions(), containers.locks()))
+        assertThat(List.of(containers.snapshots(), containers.contexts(), containers.propositions()))
                 .extracting(CosmosContainer::getId)
-                .containsExactly("board", "contexts", "propositions", "context-locks");
+                .containsExactly("snapshots", "memory-contexts", "dice-propositions");
     }
 
     @Test
@@ -68,200 +64,115 @@ class CosmosMemoryContainersTest {
     }
 
     @Test
-    void aBatchOverAHundredOperationsIsRefusedBeforeItIsSent() {
-        CosmosBatch batch = CosmosBatch.createCosmosBatch(new PartitionKey("work-1"));
-        for (int i = 0; i < 101; i++) {
-            batch.createItemOperation(Map.of("id", "entry-" + i, "payload", "SECRET_PAYLOAD"));
-        }
+    void openingCreatesTheDatabaseAndEachContainerPartitionedByItsId() {
+        given(this.cosmos.snapshots.getId()).willReturn("snapshots");
+        given(this.cosmos.contexts.getId()).willReturn("memory-contexts");
+        given(this.cosmos.propositions.getId()).willReturn("dice-propositions");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> containers().execute(this.container, batch, "An append"))
-                .withMessage("An append needs 101 operations, but a Cosmos DB batch takes at most 100, and splitting "
-                        + "it would lose all-or-nothing");
-        verifyNoInteractions(this.container);
+        assertThat(CosmosMemoryContainers.ensured(this.cosmos.client, "factory-test").name()).isEqualTo("factory-test");
+
+        verify(this.cosmos.client).createDatabaseIfNotExists("factory-test");
+        ArgumentCaptor<CosmosContainerProperties> created = ArgumentCaptor.forClass(CosmosContainerProperties.class);
+        verify(this.cosmos.database, times(3)).createContainerIfNotExists(created.capture());
+        assertThat(created.getAllValues()).extracting(CosmosContainerProperties::getId,
+                properties -> properties.getPartitionKeyDefinition().getPaths().get(0))
+                .containsExactly(tuple("snapshots", "/id"), tuple("memory-contexts", "/id"),
+                        tuple("dice-propositions", "/id"));
+        verify(this.cosmos.client, never()).close();
     }
 
     @Test
-    void aBatchOverTwoMegabytesIsRefusedBeforeItIsSent() {
-        CosmosBatch batch = CosmosBatch.createCosmosBatch(new PartitionKey("work-1"));
-        for (int i = 0; i < 3; i++) {
-            batch.createItemOperation(Map.of("id", "entry-" + i, "payload", "x".repeat(700 * 1024)));
-        }
+    void aClientWhoseContainersCannotBeOpenedIsClosed() {
+        CosmosException forbidden = CosmosMocks.error(403, 0);
+        given(this.cosmos.client.createDatabaseIfNotExists("factory-test")).willThrow(forbidden);
 
-        assertThatIllegalArgumentException().isThrownBy(() -> containers().execute(this.container, batch, "An append"))
-                .withMessageStartingWith("An append writes 2101 KB, but a Cosmos DB batch takes at most 2 MB");
-        verifyNoInteractions(this.container);
+        assertThatThrownBy(() -> CosmosMemoryContainers.ensured(this.cosmos.client, "factory-test")).isSameAs(forbidden);
+        verify(this.cosmos.client).close();
+        assertThatIllegalArgumentException().isThrownBy(() -> CosmosMemoryContainers.ensured(this.cosmos.client, "a/b"));
+        verify(this.cosmos.client, times(2)).close();
+    }
+
+    @Test
+    void closingClosesTheClient() {
+        this.cosmos.containers.close();
+
+        verify(this.cosmos.client).close();
+    }
+
+    @Test
+    void aMissingDocumentReadsAsNoneButAMissingContainerFails() {
+        CosmosMocks.reads(this.cosmos.contexts, "product:billing", (CosmosMemoryContainers.Stored) null);
+        assertThat(this.cosmos.containers.read(this.cosmos.contexts, "product:billing")).isNull();
+
+        CosmosException gone = CosmosMocks.error(404, 1003);
+        given(this.cosmos.contexts.readItem(eq("product:billing"), any(PartitionKey.class),
+                eq(CosmosMemoryContainers.DOCUMENT))).willThrow(gone);
+        assertThatThrownBy(() -> this.cosmos.containers.read(this.cosmos.contexts, "product:billing")).isSameAs(gone);
+    }
+
+    @Test
+    void aCreationThatFindsTheIdTakenIsRefusedAndAnyOtherFailureIsThrown() {
+        Map<String, Object> document = Map.of("id", "work-1", "version", 1);
+        given(this.cosmos.snapshots.createItem(eq(document), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
+                .willThrow(CosmosMocks.error(409, 0));
+        assertThat(this.cosmos.containers.create(this.cosmos.snapshots, document, "A save")).isFalse();
+
+        CosmosException throttled = CosmosMocks.error(429, 0);
+        given(this.cosmos.snapshots.createItem(eq(document), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
+                .willThrow(throttled);
+        assertThatThrownBy(() -> this.cosmos.containers.create(this.cosmos.snapshots, document, "A save"))
+                .isSameAs(throttled);
+    }
+
+    @Test
+    void aReplacementRacedByAnotherWriterIsRefusedAndAnyOtherFailureIsThrown() {
+        Map<String, Object> document = Map.of("id", "work-1", "version", 2);
+        given(this.cosmos.snapshots.replaceItem(eq(document), eq("work-1"), any(PartitionKey.class),
+                any(CosmosItemRequestOptions.class)))
+                .willThrow(CosmosMocks.error(412, 0), CosmosMocks.error(404, 0), CosmosMocks.error(503, 0));
+
+        assertThat(this.cosmos.containers.replace(this.cosmos.snapshots, document, "e1", "A save")).as("changed").isFalse();
+        assertThat(this.cosmos.containers.replace(this.cosmos.snapshots, document, "e1", "A save")).as("deleted").isFalse();
+        assertThatThrownBy(() -> this.cosmos.containers.replace(this.cosmos.snapshots, document, "e1", "A save"))
+                .isInstanceOf(CosmosException.class);
+    }
+
+    @Test
+    void aDocumentAlreadyGoneIsLeftAloneButAFailedDeleteIsThrown() {
+        given(this.cosmos.snapshots.deleteItem(eq("gone"), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
+                .willThrow(CosmosMocks.error(404, 0));
+        this.cosmos.containers.delete(this.cosmos.snapshots, "gone");
+
+        CosmosException unavailable = CosmosMocks.error(503, 0);
+        given(this.cosmos.snapshots.deleteItem(eq("kept"), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
+                .willThrow(unavailable);
+        assertThatThrownBy(() -> this.cosmos.containers.delete(this.cosmos.snapshots, "kept")).isSameAs(unavailable);
     }
 
     @Test
     void aDocumentOverTwoMegabytesIsRefusedWithoutItsContent() {
         Map<String, Object> document = Map.of("payload", "SECRET_PAYLOAD" + "x".repeat(2 * 1024 * 1024));
 
-        assertThatIllegalArgumentException().isThrownBy(() -> CosmosMemoryContainers.checked(document, "An append"))
-                .withMessage("An append holds a document of 2049 KB, but a Cosmos DB document holds at most 2 MB");
-        assertThat(CosmosMemoryContainers.checked(Map.of("payload", "é"), "An append")).as("UTF-8 bytes").isEqualTo(16);
-    }
-
-    @Test
-    void aBatchFailureNamesTheOperationThatFailedIt() {
-        CosmosBatchResponse stale = response(412, 412, 424);
-        CosmosBatchResponse duplicate = response(409, 424, 409);
-        CosmosBatchResponse throttled = response(429);
-
-        assertThat(CosmosMemoryContainers.refused(stale, 0, 412)).isTrue();
-        assertThat(CosmosMemoryContainers.refused(duplicate, 1, 409)).isTrue();
-        assertThat(CosmosMemoryContainers.refused(duplicate, 0, 409)).isFalse();
-        assertThat(CosmosMemoryContainers.refused(throttled, 0, 429)).isFalse();
-        assertThat(CosmosMemoryContainers.raced(stale)).isTrue();
-        assertThat(CosmosMemoryContainers.raced(duplicate)).isTrue();
-        assertThat(CosmosMemoryContainers.raced(throttled)).isFalse();
-        assertThat(CosmosMemoryContainers.failure("An append to work 'work-1'", throttled))
-                .hasMessage("An append to work 'work-1' was refused by Cosmos DB with status 429");
-    }
-
-    @Test
-    void onlyAMissingDocumentCountsAsAbsent() {
-        assertThat(CosmosMemoryContainers.missingDocument(cosmosError(404, 0))).isTrue();
-        assertThat(CosmosMemoryContainers.missingDocument(cosmosError(404, 1003))).as("the container is gone").isFalse();
-        assertThat(CosmosMemoryContainers.missingDocument(cosmosError(412, 0))).isFalse();
-    }
-
-    @Test
-    void numbersAreReadAsCosmosReturnsThem() {
-        assertThat(CosmosMemoryContainers.number(Map.of("next", 7), "next")).isEqualTo(7);
-        assertThat(CosmosMemoryContainers.number(Map.of("next", 1_790_000_000_000L), "next")).isEqualTo(1_790_000_000_000L);
-        assertThatIllegalStateException().isThrownBy(() -> CosmosMemoryContainers.number(Map.of("next", "7"), "next"))
-                .withMessageContaining("next");
-    }
-
-    @Test
-    void openingCreatesTheDatabaseAndEachContainerWithItsPartitionKey() {
-        CosmosMocks cosmos = new CosmosMocks();
-        given(cosmos.board.getId()).willReturn("board");
-        given(cosmos.contexts.getId()).willReturn("contexts");
-        given(cosmos.propositions.getId()).willReturn("propositions");
-        given(cosmos.locks.getId()).willReturn("context-locks");
-
-        assertThat(CosmosMemoryContainers.ensured(cosmos.client, "factory-test").name()).isEqualTo("factory-test");
-
-        verify(cosmos.client).createDatabaseIfNotExists("factory-test");
-        ArgumentCaptor<CosmosContainerProperties> created = ArgumentCaptor.forClass(CosmosContainerProperties.class);
-        verify(cosmos.database, times(4)).createContainerIfNotExists(created.capture());
-        assertThat(created.getAllValues()).extracting(CosmosContainerProperties::getId,
-                properties -> properties.getPartitionKeyDefinition().getPaths().get(0))
-                .containsExactly(tuple("board", "/work"), tuple("contexts", "/context"),
-                        tuple("propositions", "/context"), tuple("context-locks", "/context"));
-        assertThat(created.getAllValues().get(3).getDefaultTimeToLiveInSeconds()).as("leases expire by their ttl")
-                .isEqualTo(-1);
-        verify(cosmos.client, never()).close();
-    }
-
-    @Test
-    void aClientWhoseContainersCannotBeOpenedIsClosed() {
-        CosmosMocks cosmos = new CosmosMocks();
-        CosmosException forbidden = CosmosMocks.error(403);
-        given(cosmos.client.createDatabaseIfNotExists("factory-test")).willThrow(forbidden);
-
-        assertThatThrownBy(() -> CosmosMemoryContainers.ensured(cosmos.client, "factory-test")).isSameAs(forbidden);
-        verify(cosmos.client).close();
-
-        assertThatIllegalArgumentException().isThrownBy(() -> CosmosMemoryContainers.ensured(cosmos.client, "a/b"));
-        verify(cosmos.client, times(2)).close();
-    }
-
-    @Test
-    void documentsOverOneBatchAreCreatedInSeveral() {
-        Map<String, Object> large = Map.of("payload", "x".repeat(1200 * 1024));
-        given(this.container.executeCosmosBatch(any(CosmosBatch.class))).willReturn(CosmosMocks.batch(200));
-
-        containers().createAll(this.container, "work-1", List.of(large, large), "A save");
-
-        verify(this.container, times(2)).executeCosmosBatch(any(CosmosBatch.class));
-    }
-
-    @Test
-    void aRefusedCreationNamesTheStatusAndNotTheDocuments() {
-        given(this.container.executeCosmosBatch(any(CosmosBatch.class))).willReturn(CosmosMocks.batch(429, 429));
-
-        assertThatIllegalStateException()
-                .isThrownBy(() -> containers().createAll(this.container, "work-1",
-                        List.of(Map.of("payload", "SECRET_PAYLOAD")), "A save"))
-                .withMessage("A save was refused by Cosmos DB with status 429");
-    }
-
-    @Test
-    void aRefusedBatchDeleteFallsBackToDeletingOneAtATime() {
-        given(this.container.executeCosmosBatch(any(CosmosBatch.class))).willReturn(CosmosMocks.batch(404, 404, 424));
-        given(this.container.deleteItem(eq("gone"), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
-                .willThrow(CosmosMocks.error(404));
-
-        containers().deleteAll(this.container, "work-1", List.of("gone", "kept"), "A cleanup");
-
-        verify(this.container).deleteItem(eq("kept"), any(PartitionKey.class), any(CosmosItemRequestOptions.class));
-
-        CosmosException unavailable = CosmosMocks.error(503);
-        given(this.container.deleteItem(eq("kept"), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
-                .willThrow(unavailable);
-        assertThatThrownBy(() -> containers().deleteAll(this.container, "work-1", List.of("gone", "kept"), "A cleanup"))
-                .isSameAs(unavailable);
+        assertThatIllegalArgumentException().isThrownBy(() -> CosmosMemoryContainers.checked(document, "A save"))
+                .withMessage("A save holds a document of 2049 KB, but a Cosmos DB document holds at most 2 MB");
+        assertThat(CosmosMemoryContainers.checked(Map.of("payload", "é"), "A save")).as("UTF-8 bytes").isEqualTo(16);
     }
 
     @Test
     void aValueJsonCannotWriteIsRefusedBeforeItIsSent() {
         assertThatIllegalArgumentException()
-                .isThrownBy(() -> CosmosMemoryContainers.checked(Map.of("payload", new Object()), "An append"))
-                .withMessage("An append holds a value Cosmos DB cannot store");
+                .isThrownBy(() -> CosmosMemoryContainers.checked(Map.of("payload", new Object()), "A save"))
+                .withMessage("A save holds a value Cosmos DB cannot store");
     }
 
     @Test
-    void theFailedOperationIsTheFirstToFailOnItsOwn() {
-        assertThat(CosmosMemoryContainers.raced(response(409, 201, 409))).isTrue();
-        assertThat(CosmosMemoryContainers.failure("A save", response(400, 201, 424))).hasMessageEndingWith("status 400");
-    }
-
-    @Test
-    void aStoredDocumentMissingAFieldSaysWhichOne() {
-        CosmosMemoryContainers.Stored lease = new CosmosMemoryContainers.Stored(Map.of("owner", "instance-a"), "e1");
-
-        assertThat(lease.text("owner")).isEqualTo("instance-a");
-        assertThatIllegalStateException().isThrownBy(() -> lease.text("generation"))
-                .withMessage("A stored memory document has no generation");
-    }
-
-    @Test
-    void anInterruptedPauseKeepsTheInterrupt() {
-        Thread.currentThread().interrupt();
-        try {
-            assertThatIllegalStateException().isThrownBy(() -> CosmosMemoryContainers.pause(1))
-                    .withMessageContaining("Interrupted");
-            assertThat(Thread.currentThread().isInterrupted()).isTrue();
-        }
-        finally {
-            Thread.interrupted();
-        }
-    }
-
-    private CosmosMemoryContainers containers() {
-        given(this.client.getDatabase(anyString())).willReturn(mock(CosmosDatabase.class));
-        return new CosmosMemoryContainers(this.client, "factory-test");
-    }
-
-    private static CosmosBatchResponse response(int status, int... results) {
-        CosmosBatchResponse response = mock(CosmosBatchResponse.class);
-        given(response.getStatusCode()).willReturn(status);
-        List<CosmosBatchOperationResult> operations = new ArrayList<>();
-        for (int result : results) {
-            CosmosBatchOperationResult operation = mock(CosmosBatchOperationResult.class);
-            given(operation.getStatusCode()).willReturn(result);
-            operations.add(operation);
-        }
-        given(response.getResults()).willReturn(operations);
-        return response;
-    }
-
-    private static CosmosException cosmosError(int status, int subStatus) {
-        CosmosException error = mock(CosmosException.class);
-        given(error.getStatusCode()).willReturn(status);
-        given(error.getSubStatusCode()).willReturn(subStatus);
-        return error;
+    void numbersAreReadAsCosmosReturnsThem() {
+        assertThat(CosmosMemoryContainers.number(Map.of("version", 7), "version")).isEqualTo(7);
+        assertThat(CosmosMemoryContainers.number(Map.of("version", 1_790_000_000_000L), "version"))
+                .isEqualTo(1_790_000_000_000L);
+        assertThat(CosmosMocks.stored(Map.of("version", 3), "e1").number("version")).isEqualTo(3);
+        assertThatIllegalStateException()
+                .isThrownBy(() -> CosmosMemoryContainers.number(Map.of("version", "7"), "version"))
+                .withMessage("A stored memory document has no number version");
     }
 }

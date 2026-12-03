@@ -10,7 +10,6 @@ Public surface:
 
 - `HumanRules rules(AgentId agent)`: The rules of `agent`; none when its pack has no `human` block.
 - `Map<AgentId, HumanRules> all()`: Every agent with rules, and its rules.
-- `static HumanRulebook of(Collection<AgentPack> packs)`: The rules each of `packs` declares.
 - `static HumanRulebook of(Map<AgentId, HumanRules> rules)`: `rules`, without the agents whose block is empty.
 - `static HumanRulebook none()`: No agent asks a person.
 
@@ -24,4 +23,4 @@ Public surface:
 
 1. The `human` rules of every pack, by agent.
 2. `rules`, `all`, `of`, `none`.
-3. [HitlConfig](../../config/HitlConfig.md) and [HumanGate](../run/HumanGate.md).
+3. [AgentPacks](../../adapter/pass/AgentPacks.md), [HitlConfig](../../config/HitlConfig.md), [HumanRequests](../../adapter/pass/HumanRequests.md) and [RunConfig](../../config/RunConfig.md).

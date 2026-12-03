@@ -1,11 +1,14 @@
 package com.davidparry.factory.live;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import com.embabel.agent.api.common.Ai;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.slf4j.Logger;
@@ -13,32 +16,29 @@ import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.observation.ChatModelObservationDocumentation;
 import org.springframework.ai.chat.observation.DefaultChatModelObservationConvention;
 import org.springframework.ai.observation.conventions.AiObservationMetricNames;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
-import com.davidparry.factory.domain.agent.Agent;
-import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.adapter.pass.AgentPacks;
 import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.AgentSession;
-import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.design.ComponentDraft;
-import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TraceabilityReport;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.run.RunRequest;
+import com.davidparry.factory.domain.run.RunResult;
+import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.run.Runs;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.LocalOllama;
-import com.davidparry.factory.testsupport.Sessions;
 
+import static com.davidparry.factory.contract.ContractNames.unique;
 import static com.davidparry.factory.live.GoldenSet.COMPLETE_STORY;
 import static com.davidparry.factory.live.GoldenSet.COMPLETE_STORY_DRAFT;
 import static com.davidparry.factory.live.GoldenSet.CONTRADICTORY_SHIPPING;
@@ -53,12 +53,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code ScriptedChatModel}; this one checks what a script cannot: that a real model returns JSON
  * our records parse, that the judge separates the golden set the way {@code readiness.feature}
  * expects and traces its draft, that design's tasks each have their own id and cite only the ids
- * that draft cites, and that Spring AI reports the real calls. Both roles run on Ollama here, so design's
- * Anthropic model is not used. Choose other pulled models with {@code -Dlive.decision.model} and
- * {@code -Dlive.design.model}; a model missing from {@code models/profiles.yml} also needs
- * {@code -Dfactory.models.profiles.[<model>].context-window}, {@code .max-output-tokens} and
- * {@code .digest}: {@code sha256:} and the 64-digit digest Ollama's {@code /api/tags} reports for
- * it, whose first 12 digits {@code ollama list} shows as its ID.
+ * that draft cites, and that Spring AI reports the real calls. Both roles run on Ollama here, so
+ * design's Anthropic model is not used. Choose other pulled models with {@code -Dlive.decision.model}
+ * and {@code -Dlive.design.model}.
  */
 @SpringBootTest
 @Timeout(value = 5, unit = TimeUnit.MINUTES)
@@ -74,19 +71,18 @@ class ReviewOllamaIT {
     private static final LocalOllama OLLAMA = LocalOllama.fromEnvironment();
 
     @Autowired
-    private AgentCatalog catalog;
+    private ObjectProvider<Ai> ais;
 
     @Autowired
-    private MemoryStore memory;
+    private AgentPacks packs;
 
     @Autowired
-    private MemoryCodec codec;
+    private Runs runs;
 
     @Autowired
     private MeterRegistry meters;
 
-    @Autowired
-    private ModelLimitsVerifier limits;
+    private LiveSteps steps;
 
     @BeforeAll
     static void bothModelsArePulled() {
@@ -96,7 +92,6 @@ class ReviewOllamaIT {
     @DynamicPropertySource
     static void runBothRolesOnLocalModels(DynamicPropertyRegistry registry) {
         registry.add("spring.ai.ollama.base-url", OLLAMA::baseUrl);
-        registry.add("factory.models.allowed", () -> DECISION_MODEL + "," + DESIGN_MODEL);
         registry.add("factory.models.decision.model", () -> DECISION_MODEL);
         registry.add("factory.models.design.provider", () -> "ollama");
         registry.add("factory.models.design.model", () -> DESIGN_MODEL);
@@ -104,19 +99,17 @@ class ReviewOllamaIT {
         // half of a local 32K window, and with thinking off the draft needs far less.
         registry.add("factory.models.design.effort", () -> "");
         registry.add("factory.models.design.max-tokens", () -> 4096);
+        registry.add("factory.models.design.num-ctx", () -> 32768);
+        // Ollama caches by itself and takes no cache key; num-ctx bounds its prompt instead.
+        registry.add("factory.models.design.prompt-cache", () -> "");
+        registry.add("factory.models.design.max-prompt-tokens", () -> "");
         // The golden set measures these two models; a fallback would answer for a failing one.
         registry.add("factory.models.design.fallbacks", () -> "");
-        registry.add("factory.models.verify-limits", () -> true);
     }
 
-    @Test
-    void ollamaAgreesWithBothProfiles() {
-        for (ModelRole role : ModelRole.values()) {
-            ModelLimitsVerifier.RoleLimits limits = this.limits.check(role);
-
-            log.info("{} on {}: {} ({})", role, limits.model(), limits.status(), limits.detail());
-            assertThat(limits.status()).as(limits.detail()).isEqualTo(ModelLimitsVerifier.Status.VERIFIED);
-        }
+    @BeforeEach
+    void steps() {
+        this.steps = new LiveSteps(this.ais, this.packs);
     }
 
     @Test
@@ -142,35 +135,42 @@ class ReviewOllamaIT {
         assertThat(verdict.status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
     }
 
+    /**
+     * A run of the story that leaves its retention period open: the judge's verdict and its attempt
+     * are on the run's blackboard while it waits for the answer, and the one real call is timed and
+     * its tokens counted.
+     */
     @Test
-    void theReviewIsWrittenToTheBoardAndReported() {
-        AgentSession session = Sessions.fresh();
+    void theReviewIsWrittenToTheBlackboardAndReported() {
+        WorkId work = new WorkId(unique("live-review"));
         double appendedBefore = counter(AppMeters.MEMORY_WRITE, "step", AgentId.READINESS.value(), "outcome",
                 "appended");
         long callsBefore = modelCalls(DECISION_MODEL);
         double tokensBefore = tokens(DECISION_MODEL);
 
-        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(COMPLETE_STORY), session);
+        RunResult result = this.runs.start(RunRequest.of(work), UNDEFINED_RETENTION);
 
-        assertThat(this.memory.history(session.workId())).singleElement().satisfies(entry -> {
-            assertThat(entry.slice()).isEqualTo(MemoryId.DECISIONS);
-            assertThat(entry.producer()).isEqualTo(Producer.agent(AgentId.READINESS.value()));
-            assertThat(this.codec.decode(entry, ReadinessVerdict.class)).isEqualTo(verdict);
-        });
+        assertThat(result.status()).as(result.reason()).isEqualTo(RunStatus.WAITING);
+        List<Object> board = this.runs.board(work).orElseThrow();
+        assertThat(board).filteredOn(ReadinessVerdict.class::isInstance).singleElement()
+                .satisfies(verdict -> assertThat(((ReadinessVerdict) verdict).status())
+                        .isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION));
+        assertThat(board).filteredOn(StepAttempt.class::isInstance).singleElement()
+                .satisfies(attempt -> {
+                    assertThat(((StepAttempt) attempt).agent()).isEqualTo(AgentId.READINESS.value());
+                    assertThat(((StepAttempt) attempt).succeeded()).isTrue();
+                    assertThat(((StepAttempt) attempt).model()).isEqualTo(DECISION_MODEL);
+                });
         assertThat(counter(AppMeters.MEMORY_WRITE, "step", AgentId.READINESS.value(), "outcome", "appended")
-                - appendedBefore).isEqualTo(1);
+                - appendedBefore).as("the attempt is written by the readiness step").isEqualTo(1);
         assertThat(modelCalls(DECISION_MODEL) - callsBefore).as("Spring AI times the real model call").isEqualTo(1);
         assertThat(tokens(DECISION_MODEL) - tokensBefore).as("and counts its tokens").isPositive();
     }
 
     @Test
     void theTraceabilityReportListsTheIdsTheDraftCites() {
-        AgentSession session = Sessions.fresh();
-        GoldenSet.drafted(this.memory, this.codec, session.workId());
-
-        TraceabilityReport report = this.catalog
-                .require(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class)
-                .run(new RequirementsAndDraft(COMPLETE_STORY, COMPLETE_STORY_DRAFT), session);
+        TraceabilityReport report = this.steps.ask(AgentId.TRACEABILITY, TraceabilityReport.class, COMPLETE_STORY,
+                COMPLETE_STORY_DRAFT);
 
         log.info("traceability on {} listed {}", DECISION_MODEL, report.coveredRequirementIds());
         assertThat(report.coveredRequirementIds()).containsOnly("AC-1", "AC-2", "AC-3");
@@ -178,11 +178,7 @@ class ReviewOllamaIT {
 
     @Test
     void eachTaskHasItsOwnIdAndCitesAnIdTheDraftCites() {
-        AgentSession session = Sessions.fresh();
-        GoldenSet.drafted(this.memory, this.codec, session.workId());
-
-        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class)
-                .run(new RequirementsAndDraft(COMPLETE_STORY, COMPLETE_STORY_DRAFT), session);
+        TaskPlan plan = this.steps.ask(AgentId.DESIGN_TASK_PLAN, TaskPlan.class, COMPLETE_STORY, COMPLETE_STORY_DRAFT);
 
         log.info("design.task-plan on {} wrote {}", DESIGN_MODEL,
                 plan.tasks().stream().map(task -> task.id() + " cites " + task.requirementId()).toList());
@@ -195,9 +191,7 @@ class ReviewOllamaIT {
     void theDesignDraftNamesTheAuditComponentTheStoryAsksFor() {
         long callsBefore = modelCalls(DESIGN_MODEL);
 
-        ComponentDraft draft = this.catalog
-                .require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                .run(new RequirementsDocument(COMPLETE_STORY), Sessions.fresh());
+        ComponentDraft draft = this.steps.ask(AgentId.DESIGN_COMPONENTS, ComponentDraft.class, COMPLETE_STORY, null);
 
         log.info("design.components on {} drafted {}: {}", DESIGN_MODEL, draft.names(), draft.rationale());
         assertThat(draft.names()).as("AC-3 asks for an audit record")
@@ -206,15 +200,11 @@ class ReviewOllamaIT {
     }
 
     private ReadinessVerdict review(String requirements) {
-        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(requirements), Sessions.fresh());
+        ReadinessVerdict verdict = this.steps.review(requirements);
         log.info("readiness on {} judged {} as {} (confidence {}, missing {}, cited {}): {}", DECISION_MODEL,
                 requirements.lines().findFirst().orElse(""), verdict.status(), verdict.confidence(), verdict.missing(),
                 verdict.criteriaChecklist(), verdict.rationale());
         return verdict;
-    }
-
-    private Agent<RequirementsDocument, ReadinessVerdict> readiness() {
-        return this.catalog.require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class);
     }
 
     /** The timer is named after the observation, not after {@code AiObservationMetricNames.OPERATION_DURATION}. */

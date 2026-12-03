@@ -4,17 +4,17 @@ Maven module `com.davidparry:factory-jdbc`, packaged as a jar. Source: [backends
 
 ## The module
 
-Postgres memory: board, contexts, long-term propositions and locks, with Flyway migrations.
+Postgres memory: run snapshots, contexts, long-term propositions and the improvement replay, with Flyway migrations.
 
 Parent: [factory-backends](factory-backends.md).
 
 It inherits [factory-core](factory-core.md) and [factory-test-contracts](factory-test-contracts.md) (test) from [factory-backends](factory-backends.md).
 
-Libraries: `org.springframework.boot:spring-boot-starter-jdbc`, `org.springframework.boot:spring-boot-flyway`, `org.flywaydb:flyway-database-postgresql` (runtime), `org.postgresql:postgresql` (runtime), `org.testcontainers:testcontainers-junit-jupiter` (test) and `org.testcontainers:testcontainers-postgresql` (test).
+Libraries: `com.embabel.agent:embabel-agent-starter-jdbc`, `org.springframework.boot:spring-boot-starter-jdbc`, `org.springframework.boot:spring-boot-flyway`, `org.flywaydb:flyway-database-postgresql` (runtime), `org.postgresql:postgresql` (runtime), `org.testcontainers:testcontainers-junit-jupiter` (test) and `org.testcontainers:testcontainers-postgresql` (test).
 
 Packages:
 
-- [`com.davidparry.factory.adapter.jdbc`](../adapter/jdbc/JdbcContextLocks.md), in Adapter: JDBC: 7 types
+- [`com.davidparry.factory.adapter.jdbc`](../adapter/jdbc/JdbcContexts.md), in Adapter: JDBC: 6 types
 
 Registers:
 
@@ -23,9 +23,10 @@ Registers:
 
 Files:
 
-- [`src/main/resources/db/migration/V1__memory.sql`](../files/migrations/V1__memory-sql.md): The tables the jdbc backend keeps memory in, which Flyway creates on the first startup a component uses jdbc: memory\_board and memory\_entry for the board JdbcMemoryStore keeps, memory\_context, context\_entry and context\_binding for the contexts of JdbcContextRepository, and proposition for the long-term memory of JdbcPropositionRepository, and improvement\_pass, improvement\_turn and improvement\_judgment for the replay a finished pass leaves for the improvement workflow.
+- [`src/main/resources/db/migration/V1__memory.sql`](../files/migrations/V1__memory-sql.md): The first schema of the jdbc backend, which Flyway applies on the first startup a component uses jdbc: memory\_board and memory\_entry for the board, memory\_context, context\_entry and context\_binding for the contexts, and proposition for long-term memory, as 0.0.13 kept them before Embabel, and improvement\_pass, improvement\_turn and improvement\_judgment for the replay a finished pass leaves for the improvement workflow.
+- [`src/main/resources/db/migration/V2__embabel.sql`](../files/migrations/V2__embabel-sql.md): Runs are Embabel agent processes, kept as snapshots, memory contexts are Embabel contexts kept as one document each, and long-term memory is DICE propositions, each a JSON document with the Base64 of its embedding.
 
-Test sources: 3 files under `src/test/java` and 8 under `src/integration/java`.
+Test sources: 3 files under `src/test/java` and 7 under `src/integration/java`.
 
 ## Training
 
@@ -35,6 +36,6 @@ Test sources: 3 files under `src/test/java` and 8 under `src/integration/java`.
 
 ### Answers
 
-1. Postgres memory: board, contexts, long-term propositions and locks, with Flyway migrations.
+1. Postgres memory: run snapshots, contexts, long-term propositions and the improvement replay, with Flyway migrations.
 2. `factory-core` and `factory-test-contracts` (test), inherited from `factory-backends`.
 3. `META-INF/services/com.davidparry.factory.backend.FactoryModule` names `JdbcModule`; `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` names `JdbcMemoryAutoConfiguration`.

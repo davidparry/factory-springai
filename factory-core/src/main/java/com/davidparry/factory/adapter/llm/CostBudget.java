@@ -2,13 +2,12 @@ package com.davidparry.factory.adapter.llm;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.util.Map;
 import java.util.stream.Stream;
 
 /**
  * US dollars one model may spend over a rolling minute, day and month, by every agent together,
- * counted at the prices in its profile. The {@link TokenLedger} counts this process's spend, or
- * every instance's when they share a {@link SpendStore}. Any limit may be {@code null} for none.
+ * counted at its {@code factory.models.prices}. The {@link SpendLedger} counts this process's spend,
+ * or every instance's when they share a {@link SpendStore}. Any limit may be {@code null} for none.
  */
 public record CostBudget(BigDecimal perMinute, BigDecimal perDay, BigDecimal perMonth) {
 
@@ -33,16 +32,5 @@ public record CostBudget(BigDecimal perMinute, BigDecimal perDay, BigDecimal per
     /** {@code usd} in whole micro-dollars, rounded up so a limit never allows more than it says. */
     static long micros(BigDecimal usd) {
         return usd.movePointRight(6).setScale(0, RoundingMode.CEILING).longValueExact();
-    }
-
-    /** Fails when a budget names a model with no prices, whose calls could never count against it. */
-    public static void requirePriced(Map<String, CostBudget> budgets, ModelProfiles profiles) {
-        for (String model : budgets.keySet().stream().sorted().toList()) {
-            if (!profiles.require(model).priced()) {
-                throw new IllegalStateException(
-                        "factory.models.cost-budgets.[%s] needs the model's prices: set input-usd-per-mtok and output-usd-per-mtok in models/profiles.yml or factory.models.profiles.[%s]"
-                                .formatted(model, model));
-            }
-        }
     }
 }

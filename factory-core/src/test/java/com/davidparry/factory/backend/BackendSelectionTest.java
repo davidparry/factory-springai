@@ -16,7 +16,7 @@ class BackendSelectionTest {
         BackendSelection selection = BackendSelection.from(new MockEnvironment());
 
         assertThat(selection.choices()).extracting(choice -> choice.component().id() + "=" + choice.backends())
-            .containsExactly("board=[memory]", "context=[memory]", "long-term=[memory]", "locks=[memory]", "events=[]",
+            .containsExactly("board=[memory]", "context=[memory]", "long-term=[memory]", "events=[]",
                     "spend=[memory]", "messages=[local]", "archive=[local]", "secrets=[local]", "screen=[phrases]",
                     "improvement=[memory]");
         assertThat(selection.choices()).extracting(BackendChoice::source).containsOnly(BackendChoice.DEFAULT);
@@ -27,7 +27,6 @@ class BackendSelectionTest {
     void thePartKeyWinsOverTheSharedMemoryKey() {
         BackendSelection selection = BackendSelection.from(new MockEnvironment()
             .withProperty("factory.memory.backend", "jdbc")
-            .withProperty("factory.memory.locks.backend", "memory")
             .withProperty("factory.memory.long-term.backend", "mongodb"));
 
         assertThat(selection.choice(BackendComponent.BOARD))
@@ -35,8 +34,6 @@ class BackendSelectionTest {
         assertThat(selection.choice(BackendComponent.CONTEXT).backend()).isEqualTo("jdbc");
         assertThat(selection.choice(BackendComponent.LONG_TERM))
             .isEqualTo(new BackendChoice(BackendComponent.LONG_TERM, List.of("mongodb"), "factory.memory.long-term.backend"));
-        assertThat(selection.choice(BackendComponent.LOCKS))
-            .isEqualTo(new BackendChoice(BackendComponent.LOCKS, List.of("memory"), "factory.memory.locks.backend"));
         assertThat(selection.choice(BackendComponent.SPEND).backend()).isEqualTo("memory");
     }
 

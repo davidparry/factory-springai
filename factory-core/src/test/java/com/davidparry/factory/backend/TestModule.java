@@ -9,7 +9,7 @@ record TestModule(String name, Map<BackendComponent, Set<String>> provided, Set<
 
     static final TestModule JDBC = new TestModule("jdbc",
             Map.of(BackendComponent.BOARD, Set.of("jdbc"), BackendComponent.CONTEXT, Set.of("jdbc"),
-                    BackendComponent.LONG_TERM, Set.of("jdbc"), BackendComponent.LOCKS, Set.of("jdbc")),
+                    BackendComponent.LONG_TERM, Set.of("jdbc")),
             Set.of("org.springframework.boot.jdbc.autoconfigure.", "org.springframework.boot.flyway.autoconfigure."));
 
     static final TestModule AWS = new TestModule("aws",

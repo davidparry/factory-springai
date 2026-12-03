@@ -5,7 +5,7 @@ import java.util.Set;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.FactoryModule;
 
-/** The mongodb module: every memory part and context locks, through Boot's MongoDB client. */
+/** The mongodb module: run snapshots, contexts and long-term memory, through Boot's MongoDB client. */
 public final class MongoModule implements FactoryModule {
 
     @Override
@@ -16,7 +16,7 @@ public final class MongoModule implements FactoryModule {
     @Override
     public Set<String> backends(BackendComponent component) {
         return switch (component) {
-            case BOARD, CONTEXT, LONG_TERM, LOCKS -> Set.of("mongodb");
+            case BOARD, CONTEXT, LONG_TERM -> Set.of("mongodb");
             default -> Set.of();
         };
     }

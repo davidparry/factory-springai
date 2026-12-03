@@ -13,7 +13,6 @@
   ],
   "longTerm": [
     {
-      "type": "procedural",
       "subject": "ship dates",
       "text": "On this product, ship dates are shown in the shopper's own time zone."
     }
@@ -23,7 +22,7 @@
       "/status": "READY",
       "/criteriaChecklist": { "contains": ["AC-1", "AC-2"] }
     },
-    "promptContains": ["## Memory: prior-qa", "Europe/Berlin", "## Memory: long-term"]
+    "promptContains": ["Answers people gave to earlier questions:", "Europe/Berlin", "Key memories about"]
   },
   "script": [
     {

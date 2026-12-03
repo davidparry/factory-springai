@@ -20,15 +20,15 @@ const worker = "adapter/improvement/ImprovementWorker";
 const humanRequests = "admin/HumanRequestController";
 const humanRequest = "domain/run/HumanRequest";
 const notifier = "adapter/human/InboxNotifier";
-const dossier = "adapter/improvement/ImprovementRunObserver";
+const dossier = "adapter/improvement/ReplayRecorder";
 const meters = "observability/AppMeters";
 const agent = "domain/agent/AgentId";
-const screen = "domain/run/PromptScreen";
+const screen = "adapter/screen/InputScreen";
 
 /** Column and page labels. */
 export const fields = {
   overview: {
-    text: "Backends in use, how many passes sit in each state, and the app.ai meters this process is publishing.",
+    text: "Backends in use, how many passes sit in each state, and the app.ai and embabel meters this process is publishing.",
     chapter: admin,
   },
   runs: {
@@ -68,7 +68,7 @@ export const fields = {
     chapter: backend,
   },
   metersHeading: {
-    text: "Meters whose names start with app.ai, counted in this process. The Prometheus tab charts every sample the store has kept.",
+    text: "Meters whose names start with app.ai, the factory's own, or embabel, Embabel's for model calls, tools and agent processes, counted in this process. The Prometheus tab charts every sample the store has kept.",
     chapter: meters,
   },
   work: {
@@ -124,19 +124,19 @@ export const fields = {
     chapter: judgment,
   },
   replayHeading: {
-    text: "The conversation stored for learning. It lives with this pass in the improvement store, separate from the board and from long-term memory.",
+    text: "The conversation stored for learning. It lives with this pass in the improvement store, separate from the run's blackboard and from long-term memory.",
     chapter: replay,
   },
   evidence: {
-    text: "The whole conversation the improvement workflow read for this suggestion: every model turn, tool body, screen decision and pack. Deleting the last suggestion on a pass removes this conversation. The board and long-term memory stay.",
+    text: "The whole conversation the improvement workflow read for this suggestion: every model turn, tool body, screen decision and pack. Deleting the last suggestion on a pass removes this conversation. The run's blackboard and long-term memory stay.",
     chapter: replay,
   },
   links: {
-    text: "The ids that connect runs. The run id is the learning dossier. A work id is the board. A context id is memory that outlives the board. A proposition id is long-term memory. Each id links to every run that shares it.",
+    text: "The ids that connect runs. The run id is the learning dossier. A work id is the run's Embabel process and its blackboard. A context id is memory that outlives the run. A proposition id is long-term memory. Each id links to every run that shares it.",
     chapter: "domain/memory/WorkId",
   },
   deleteSuggestion: {
-    text: "Removes this suggestion. When it is the last suggestion on the pass, the conversation stored for learning is removed too. The board, the context, and long-term memory stay.",
+    text: "Removes this suggestion. When it is the last suggestion on the pass, the conversation stored for learning is removed too. The run's blackboard, the context, and long-term memory stay.",
     chapter: "domain/improvement/ImprovementStore",
   },
   model: {
@@ -164,20 +164,20 @@ export const fields = {
     chapter: "adapter/improvement/LocalChangeBranch",
   },
   sessionTokens: {
-    text: "The tokens every call in this session has spent. The next call's budget starts from this total, so the calls of one session stay inside one limit.",
+    text: "The tokens the run's model calls have spent, as its Embabel process counts them over every pass. The run's token budget is checked against this total.",
     chapter: "domain/run/RunState",
   },
   board: {
-    text: "The board this work's agents share: an append-only log of entries in named slices. A hidden entry stays here and drops out of what an agent reads.",
-    chapter: "domain/memory/MemoryStore",
+    text: "The objects this work's run sees on its Embabel blackboard, grouped by type and numbered in the order they were added. Embabel only adds to it; what it hides is left out.",
+    chapter: "adapter/pass/EmbabelRuns",
   },
   contextMemory: {
-    text: "Memory that outlives one work's board. A run copies a context onto the board when it starts and adds what it learned when it completes. The same context connects later sessions.",
-    chapter: "domain/memory/MemoryContext",
+    text: "Memory that outlives one run: an Embabel context. A run starts from the objects its first context holds and copies the answers people gave it into every context it read when it completes. The same context connects later runs.",
+    chapter: "adapter/memory/FactoryContext",
   },
   longTerm: {
-    text: "Long-term propositions for the session's contexts. Level 0 is drawn straight from the board. A higher level is an abstraction of the statements below it.",
-    chapter: "domain/longterm/Proposition",
+    text: "DICE propositions for the run's contexts. Level 0 is what completed runs learned: the answers people gave and the readiness verdicts. A higher level is DICE's abstraction of the propositions below it.",
+    chapter: "adapter/longterm/LongTermLearning",
   },
   humanRequests: {
     text: "Every time a rule in an agent's pack stopped this work for a person, oldest first. The page the person sees stays on the request page; it is not shown here.",
@@ -189,7 +189,7 @@ export const fields = {
   },
   requestRule: {
     text: "The rule in the pack's human block that asked, and its place in the block's ask list: always, output, failed or tries.",
-    chapter: "adapter/agent/HumanBlock",
+    chapter: "adapter/pass/HumanBlock",
   },
   requestReason: {
     text: "Why the step could not go on by itself, and how many tries in a row failed before the rule asked.",
@@ -204,7 +204,7 @@ export const fields = {
     chapter: humanRequest,
   },
   requestDecision: {
-    text: "The outcome the person chose and when. Their whole answer is on the board in the human-decisions slice.",
+    text: "The outcome the person chose and when. Their whole answer is on the run's blackboard as a HumanDecision.",
     chapter: "domain/run/HumanDecision",
   },
   deliveries: {
@@ -304,7 +304,7 @@ const kinds: Record<string, Help> = {
   MODEL: { text: "One model turn: the prompt and the reply, including a call that was refused or that threw.", chapter: turn },
   TOOL: { text: "A tool call: the arguments, the raw result, and the capped text the model actually received.", chapter: turn },
   SCREEN: { text: "The input screen's decision for this pass, including a verdict reused from the cache.", chapter: turn },
-  CONTEXT: { text: "Which context was included and which was cut. The omitted payloads stay on the board.", chapter: turn },
+  CONTEXT: { text: "Which context was included and which was cut. The omitted payloads stay on the run's blackboard.", chapter: turn },
   PACK: { text: "The pack that was in force, copied onto the pass so a later judgment does not read the live classpath.", chapter: turn },
   METRICS: { text: "The metric snapshot of the pass.", chapter: turn },
   JUDGMENT: { text: "The judgment, stored in order after the turns it judged.", chapter: turn },
@@ -334,22 +334,21 @@ const events: Record<string, Help> = {
 };
 
 const components: Record<string, Help> = {
-  board: { text: "The run board, where memories of a piece of work are written.", chapter: backend },
+  board: { text: "Each run's Embabel process, kept as snapshots so a run waiting for a person resumes after a restart.", chapter: backend },
   context: {
-    text: "Memory that outlives one work's board. A run copies a context onto the board when it starts and writes what it learned back when it finishes.",
-    chapter: "domain/memory/MemoryContext",
+    text: "Embabel contexts: memory that outlives one run. A run starts from its first context and copies the answers people gave it into every context it read when it completes.",
+    chapter: "adapter/memory/FactoryContext",
   },
   "long-term": {
-    text: "Propositions kept after a run. Level 0 comes from the board and higher levels abstract it. They survive a restart when the backend beside this name is durable.",
-    chapter: "domain/longterm/Proposition",
+    text: "DICE propositions kept after a run. Level 0 is what runs learned and higher levels abstract it. They survive a restart when the backend beside this name is durable.",
+    chapter: "adapter/longterm/LongTermLearning",
   },
-  locks: { text: "Per-context locks, so two writers do not update one context at once.", chapter: backend },
-  events: { text: "Publishers of board changes. Empty means none are configured.", chapter: backend },
+  events: { text: "Publishers of the objects a run adds to its blackboard. Empty means none are configured.", chapter: backend },
   spend: { text: "Where model spend is recorded.", chapter: backend },
   messages: { text: "The run intake queue and the status topic.", chapter: backend },
   archive: { text: "Where a finished run is archived.", chapter: backend },
   secrets: { text: "Secrets read by name, including the GitHub token when publishing is on.", chapter: backend },
-  screen: { text: "The model that judges text sent to the factory for the prompt screen.", chapter: screen },
+  screen: { text: "The Embabel decision service that judges text sent to the factory for the input screen.", chapter: screen },
   improvement: { text: "The replay of finished passes. memory keeps it in this process; jdbc keeps it in Postgres.", chapter: backend },
 };
 
@@ -360,26 +359,22 @@ const backendValues: Record<string, Help> = {
   },
   "long-term:memory": {
     text: "Long-term propositions survive a restart on jdbc, redis, mongodb, obsidian, dynamodb or cosmos. This row is using the in-process backend, so only this process loses them on restart.",
-    chapter: "domain/longterm/Proposition",
+    chapter: "adapter/longterm/LongTermLearning",
   },
   "board:memory": {
-    text: "The board survives a restart on jdbc, redis, mongodb, dynamodb or cosmos. This row is using the in-process backend, so a restart clears it.",
-    chapter: "domain/memory/MemoryStore",
+    text: "Run snapshots survive a restart on jdbc, redis, mongodb, dynamodb or cosmos. This row is using the in-process backend, so a restart clears them and a waiting run cannot resume.",
+    chapter: "adapter/memory/InMemorySnapshots",
   },
   "context:memory": {
     text: "Contexts survive a restart on jdbc, redis, mongodb, dynamodb or cosmos. This row is using the in-process backend, so a restart clears them.",
-    chapter: "domain/memory/MemoryContext",
-  },
-  "locks:memory": {
-    text: "These locks live in this process and end when it stops. jdbc and redis can hold a lock for more than one instance.",
-    chapter: backend,
+    chapter: "adapter/memory/InMemoryContexts",
   },
   "spend:memory": {
     text: "Spend recorded in this process is cleared on restart. redis, dynamodb and firestore keep it.",
     chapter: backend,
   },
   "improvement:memory": {
-    text: "The learning replay in this process is cleared on restart. jdbc keeps that replay in Postgres. The board and long-term propositions are separate stores.",
+    text: "The learning replay in this process is cleared on restart. jdbc keeps that replay in Postgres. Run snapshots and long-term propositions are separate stores.",
     chapter: "domain/improvement/ImprovementStore",
   },
   local: {
@@ -388,11 +383,11 @@ const backendValues: Record<string, Help> = {
   },
   phrases: { text: "The screen looks only for phrases. It does not call a model.", chapter: screen },
   jdbc: {
-    text: "Postgres. The board, contexts, long-term propositions, locks and the improvement replay survive a restart.",
+    text: "Postgres. Run snapshots, contexts, long-term propositions and the improvement replay survive a restart.",
     chapter: "adapter/jdbc/JdbcModule",
   },
   redis: {
-    text: "Redis. The board, contexts, locks, spend and long-term propositions survive a restart while Redis keeps its data.",
+    text: "Redis. Run snapshots, contexts, spend and long-term propositions survive a restart while Redis keeps its data.",
     chapter: "adapter/redis/RedisMemoryAutoConfiguration",
   },
   obsidian: {
@@ -400,19 +395,19 @@ const backendValues: Record<string, Help> = {
     chapter: "adapter/obsidian/ObsidianMemoryAutoConfiguration",
   },
   kafka: {
-    text: "Kafka for the run intake queue, the status topic, and board events when events use it.",
+    text: "Kafka for the run intake queue, the status topic, and blackboard events when events use it.",
     chapter: "adapter/kafka/KafkaMessagingAutoConfiguration",
   },
   mongodb: {
-    text: "MongoDB. The board, contexts and long-term propositions survive a restart.",
+    text: "MongoDB. Run snapshots, contexts and long-term propositions survive a restart.",
     chapter: "adapter/mongodb/MongoMemoryAutoConfiguration",
   },
   dynamodb: {
-    text: "DynamoDB. The board, contexts, long-term propositions and locks survive a restart.",
+    text: "DynamoDB. Run snapshots, contexts and long-term propositions survive a restart.",
     chapter: "adapter/aws/DynamoMemoryAutoConfiguration",
   },
   cosmos: {
-    text: "Azure Cosmos DB. The board, contexts, long-term propositions and locks survive a restart.",
+    text: "Azure Cosmos DB. Run snapshots, contexts and long-term propositions survive a restart.",
     chapter: "adapter/azure/CosmosMemoryAutoConfiguration",
   },
   firestore: {
@@ -436,23 +431,31 @@ const backendValues: Record<string, Help> = {
 const meterNames: Record<string, string> = {
   "app.ai.guardrail.violation": "A rule enforced in code fired: it stopped a call, rejected a reply, or stopped a run.",
   "app.ai.schema.retry": "Repair rounds of replies that failed their schema.",
-  "app.ai.memory.write": "Board writes, by step and outcome: appended, hidden, or conflict.",
-  "app.ai.memory.event": "Board changes handed to a publisher, sent or failed.",
-  "app.ai.context.tokens": "Estimated prompt tokens per call.",
+  "app.ai.memory.write": "Objects added to a run's blackboard, by the step whose try added them.",
+  "app.ai.memory.event": "Blackboard additions handed to a publisher, sent or failed.",
   "app.ai.step.attempt": "Attempts at a run's steps, and how each ended.",
   "app.ai.run.status": "Run status changes.",
   "app.ai.screen": "Time spent screening the run's text.",
-  "app.ai.model.route": "What each of an agent's models did with a call: served, skipped, or failed.",
-  "app.ai.model.cost": "US dollars spent on calls, at the list prices in each model's profile.",
-  "app.ai.model.tokens": "Tokens calls read and wrote, including cache reads and writes.",
-  "app.ai.run": "One pass of a run, timed by the status it left the run in.",
-  "app.ai.step": "One step, all its attempts included.",
-  "app.ai.model.call": "One call on a model, repairs and tool rounds included.",
   "app.ai.mcp.call": "MCP tool calls, by step, tool and outcome.",
   "app.ai.human.request": "Requests a pack's rules opened for a person, by step, type and rule.",
   "app.ai.human.decision": "Decisions people recorded, by type and outcome.",
   "app.ai.human.notice": "Notices with a request's link, by inbox type, outcome and error.",
   "app.ai.human.wait": "How long each request waited for its decision.",
+  "embabel.llm.requests.total": "Model calls, by agent and model.",
+  "embabel.llm.duration": "How long each model call took, by model and agent.",
+  "embabel.llm.errors.total": "Failed model call attempts, by model and whether Embabel tried again: retry or failed.",
+  "embabel.llm.tokens.total": "Tokens a run's model calls read (input) and wrote (output), counted when its process ends.",
+  "embabel.llm.cost.total": "US dollars a run's model calls cost at the configured prices, counted when its process ends.",
+  "embabel.tool.calls.total": "Tool calls, by tool and agent.",
+  "embabel.tool.duration": "How long each tool call took, by tool and agent.",
+  "embabel.tool.errors.total": "Tool calls that failed, by tool and agent.",
+  "embabel.tool_loop.iterations": "Rounds of each tool loop, by agent.",
+  "embabel.agent.active": "Agent processes that have not ended, waiting ones included.",
+  "embabel.agent.duration": "How long each agent process lasted, waits included, by how it ended.",
+  "embabel.agent.active_duration": "The time each agent process's actions ran, waits left out, by how it ended.",
+  "embabel.agent.errors.total": "Agent processes that failed.",
+  "embabel.agent.stuck.total": "Times an agent process got stuck with no action it could take.",
+  "embabel.planning.replanning.total": "Times an agent process planned again.",
 };
 
 const agents: Record<string, Help> = {
@@ -461,7 +464,6 @@ const agents: Record<string, Help> = {
   "design.risks": { text: "Names the risks in the design.", chapter: "agents/design.risks" },
   "design.task-plan": { text: "Turns the design into a task plan.", chapter: "agents/design.task-plan" },
   traceability: { text: "Checks the design against the requirements.", chapter: "agents/traceability" },
-  "memory-selector": { text: "Chooses which board slices go into an agent's context. Its turns nest under the agent that asked.", chapter: "agents/memory-selector" },
   "improvement.triage": { text: "Names the agent that failed and whether the fix is a pack, code, configuration, or nothing. It is not a factory workflow step.", chapter: "agents/improvement.triage" },
   "improvement.draft": { text: "Writes the allowlisted file for the agent triage named. It is not a factory workflow step.", chapter: "agents/improvement.draft" },
   "improvement.review": { text: "Accepts or rejects the draft. A rejection is sent back for one redraft. It is not a factory workflow step.", chapter: "agents/improvement.review" },
@@ -510,7 +512,7 @@ export function backendHelp(component: string, value: string): Help {
 export function meterHelp(value: string): Help {
   const text = meterNames[value];
   return text === undefined
-    ? { text: "A meter this process is publishing under app.ai.", chapter: meters }
+    ? { text: "A meter this process is publishing under app.ai or embabel.", chapter: meters }
     : { text, chapter: meters };
 }
 

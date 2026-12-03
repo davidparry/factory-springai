@@ -1,23 +1,26 @@
 package com.davidparry.factory.adapter.jdbc;
 
-import java.time.Clock;
-
 import javax.sql.DataSource;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.embabel.agent.jdbc.JdbcAgentProcessSnapshotStore;
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.common.ai.model.EmbeddingService;
+import com.embabel.dice.proposition.PropositionRepository;
+
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextLocks;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.testsupport.TestImages;
 
 /**
@@ -55,29 +58,32 @@ final class JdbcMemoryDatabase {
 
     static void clear() {
         JDBC.sql("""
-                TRUNCATE TABLE memory_entry, memory_board, context_entry, context_binding, memory_context,
-                proposition, improvement_judgment, improvement_turn, improvement_pass RESTART IDENTITY CASCADE
+                TRUNCATE TABLE agent_process_snapshots, memory_context, proposition, improvement_judgment,
+                improvement_turn, improvement_pass RESTART IDENTITY CASCADE
                 """)
                 .update();
     }
 
-    static MemoryStore memoryStore(Clock clock) {
+    /** Embabel's jdbc snapshot store and the factory's index of it, as the module wires them. */
+    static CheckedSnapshots snapshots() {
         clear();
-        return new JdbcMemoryStore(JDBC, TRANSACTIONS, clock);
+        return new CheckedSnapshots(new JdbcAgentProcessSnapshotStore(new JdbcTemplate(DATA_SOURCE)),
+                new JdbcSnapshotIndex(JDBC));
     }
 
-    static ContextRepository contextRepository() {
+    static ContextRepository contexts() {
         clear();
-        return new JdbcContextRepository(JDBC, TRANSACTIONS);
+        return new CheckedContexts(new JdbcContexts(JDBC, new ContextCodec(JsonMapper.builder().build())));
     }
 
-    static PropositionRepository propositionRepository() {
+    static PropositionRepository propositions(EmbeddingService embeddings) {
         clear();
-        return new JdbcPropositionRepository(JDBC, TRANSACTIONS, JsonMapper.builder().build());
+        return anotherPropositions(embeddings);
     }
 
-    static ContextLocks contextLocks() {
-        return new JdbcContextLocks(JDBC, TRANSACTIONS);
+    /** Another process's repository on the same tables, which are not cleared. */
+    static PropositionRepository anotherPropositions(EmbeddingService embeddings) {
+        return new JdbcPropositions(JDBC, embeddings);
     }
 
     static ImprovementStore improvementStore() {

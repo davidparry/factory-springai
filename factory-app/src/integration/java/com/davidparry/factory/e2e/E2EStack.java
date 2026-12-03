@@ -21,7 +21,7 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.lifecycle.Startables;
 
 import com.davidparry.factory.adapter.azure.CosmosAccount;
-import com.davidparry.factory.adapter.llm.InMemoryTokenLedger;
+import com.davidparry.factory.adapter.llm.SpendStore;
 import com.davidparry.factory.adapter.messages.InMemoryRunNotice;
 import com.davidparry.factory.testsupport.TrustedCertificates;
 
@@ -59,7 +59,7 @@ enum E2EStack {
     AZURE(List.of("aws", "e2e-azure"),
             new Backends("cosmos", "cosmos", "cosmos", List.of(), "dynamodb", "aws", "aws")),
 
-    /** Memory, locks and spend on Redis; messages and board events on Kafka; the archive and secrets on Floci AWS. */
+    /** Memory and spend on Redis; messages and board events on Kafka; the archive and secrets on Floci AWS. */
     REDIS(List.of("aws", "e2e-redis"),
             new Backends("redis", "redis", "redis", List.of("kafka"), "redis", "kafka", "aws")),
 
@@ -68,9 +68,9 @@ enum E2EStack {
      * {@code redis} and {@code obsidian} profiles, so both run end to end.
      */
     OBSIDIAN(List.of("aws", "redis", "obsidian", "e2e-obsidian"),
-            new Backends("redis", "obsidian", "redis", List.of("kafka"), "redis", "kafka", "aws")),
+            new Backends("redis", "redis", "obsidian", List.of("kafka"), "redis", "kafka", "aws")),
 
-    /** Memory and locks on MongoDB; messages and board events on Kafka; the archive, secrets and spend on Floci AWS. */
+    /** Memory on MongoDB; messages and board events on Kafka; the archive, secrets and spend on Floci AWS. */
     MONGODB(List.of("aws", "e2e-mongodb"),
             new Backends("mongodb", "mongodb", "mongodb", List.of("kafka"), "dynamodb", "kafka", "aws")),
 
@@ -81,36 +81,36 @@ enum E2EStack {
     LOCAL_JDBC(List.of("local", "jdbc"),
             new Backends("jdbc", "jdbc", "jdbc", List.of(), "memory", "local", "local")),
 
-    /** The board, contexts and locks on Redis, and long-term memory on Postgres. */
+    /** The board and contexts on Redis, and long-term memory on Postgres. */
     LOCAL_JDBC_REDIS(List.of("local", "jdbc", "redis"),
-            new Backends("redis", "jdbc", "redis", List.of(), "memory", "local", "local")),
+            new Backends("redis", "redis", "jdbc", List.of(), "memory", "local", "local")),
 
-    /** The board, contexts and locks on Postgres, and long-term memory in the vault. */
+    /** The board and contexts on Postgres, and long-term memory in the vault. */
     LOCAL_JDBC_OBSIDIAN(List.of("local", "jdbc", "obsidian"),
-            new Backends("jdbc", "obsidian", "jdbc", List.of(), "memory", "local", "local")),
+            new Backends("jdbc", "jdbc", "obsidian", List.of(), "memory", "local", "local")),
 
-    /** The board, contexts and locks on Redis, and long-term memory in the vault, with no database. */
+    /** The board and contexts on Redis, and long-term memory in the vault, with no database. */
     LOCAL_REDIS_OBSIDIAN(List.of("local", "redis", "obsidian"),
-            new Backends("redis", "obsidian", "redis", List.of(), "memory", "local", "local")),
+            new Backends("redis", "redis", "obsidian", List.of(), "memory", "local", "local")),
 
-    /** The board, contexts and locks on Redis, and long-term memory in the process. */
+    /** The board and contexts on Redis, and long-term memory in the process. */
     LOCAL_REDIS(List.of("local", "redis"),
-            new Backends("redis", "memory", "redis", List.of(), "memory", "local", "local")),
+            new Backends("redis", "redis", "memory", List.of(), "memory", "local", "local")),
 
-    /** The board, contexts and locks in the process, and long-term memory in the vault. */
+    /** The board and contexts in the process, and long-term memory in the vault. */
     LOCAL_OBSIDIAN(List.of("local", "obsidian"),
-            new Backends("memory", "obsidian", "memory", List.of(), "memory", "local", "local")),
+            new Backends("memory", "memory", "obsidian", List.of(), "memory", "local", "local")),
 
-    /** The README's mix: memory on MongoDB, the context locks on Redis, and run messages on Kafka. */
+    /** The README's mix: the board and long-term memory on MongoDB, contexts on Redis, and run messages on Kafka. */
     MIX(List.of("local", "e2e-mix"),
-            new Backends("mongodb", "mongodb", "redis", List.of(), "memory", "kafka", "local")),
+            new Backends("mongodb", "redis", "mongodb", List.of(), "memory", "kafka", "local")),
 
     /**
      * The deployment ops/cloudfoundry pushes: production's {@code jdbc}, {@code redis} and
      * {@code cloudfoundry} profiles, every connection read from the service bindings.
      */
     CLOUDFOUNDRY(List.of("jdbc", "redis", "cloudfoundry"),
-            new Backends("redis", "jdbc", "redis", List.of(), "redis", "kafka", "local"));
+            new Backends("redis", "redis", "jdbc", List.of(), "redis", "kafka", "local"));
 
     private final List<String> profiles;
 
@@ -227,18 +227,31 @@ enum E2EStack {
     }
 
     /**
-     * Reads the board and contexts where the memory backend keeps them, and propositions where
-     * long-term memory does. {@code app} holds the adapters of memory kept in its process.
+     * Reads runs' snapshots where the board backend keeps them, contexts where the context backend
+     * does, and propositions where long-term memory does. {@code app} holds the stores of memory
+     * kept in its process.
      */
     StoreProbe storeProbe(BeanFactory app) {
-        StoreProbe memory = storeProbe(this.backends.memory(), app);
-        if (this.backends.longTerm().equals(this.backends.memory())) {
-            return memory;
+        StoreProbe board = storeProbe(this.backends.board(), app);
+        StoreProbe contexts = this.backends.context().equals(this.backends.board()) ? board
+                : storeProbe(this.backends.context(), app);
+        LongTermProbe longTerm;
+        if (this.backends.longTerm().equals("obsidian")) {
+            longTerm = new StoreProbe.Vault(Vault.FOLDER.resolve("factory"));
         }
-        LongTermProbe longTerm = this.backends.longTerm().equals("obsidian")
-                ? new StoreProbe.Vault(Vault.FOLDER.resolve("factory"))
-                : storeProbe(this.backends.longTerm(), app);
-        return new StoreProbe.Split(memory, longTerm);
+        else if (this.backends.longTerm().equals(this.backends.board())) {
+            longTerm = board;
+        }
+        else if (this.backends.longTerm().equals(this.backends.context())) {
+            longTerm = contexts;
+        }
+        else {
+            longTerm = storeProbe(this.backends.longTerm(), app);
+        }
+        if (contexts == board && longTerm == board) {
+            return board;
+        }
+        return new StoreProbe.Split(board, contexts, longTerm);
     }
 
     private static StoreProbe storeProbe(String backend, BeanFactory app) {
@@ -253,10 +266,10 @@ enum E2EStack {
         };
     }
 
-    /** {@code app} holds the ledger of spend kept in its process. */
+    /** {@code app} holds the store of spend kept in its process. */
     SpendProbe spendProbe(BeanFactory app) {
         return switch (this.backends.spend()) {
-            case "memory" -> new SpendProbe.InProcess(app.getBean(InMemoryTokenLedger.class));
+            case "memory" -> new SpendProbe.InProcess(app.getBean(SpendStore.class));
             case "dynamodb" -> new SpendProbe.Dynamo(StackContainers.aws());
             case "firestore" -> new SpendProbe.Firestore(StackContainers.GCP);
             case "redis" -> new SpendProbe.Redis(StackContainers.redis());
@@ -303,19 +316,19 @@ enum E2EStack {
     /**
      * The backend of each component, as {@code /actuator/info} reports it.
      *
-     * @param memory the board's and the contexts' backend
-     * @param longTerm long-term memory's backend, the same as {@code memory} unless a profile moves it
+     * @param board where each run's process snapshots are kept
+     * @param context where memory contexts are kept
+     * @param longTerm long-term memory's backend
      * @param cloud {@code factory.cloud}, which the archive and secrets fall back to
      */
-    record Backends(String memory, String longTerm, String locks, List<String> events, String spend,
+    record Backends(String board, String context, String longTerm, List<String> events, String spend,
             String messages, String cloud) {
 
         Map<String, Object> info() {
             Map<String, Object> info = new LinkedHashMap<>();
-            info.put("board", this.memory);
-            info.put("context", this.memory);
+            info.put("board", this.board);
+            info.put("context", this.context);
             info.put("long-term", this.longTerm);
-            info.put("locks", this.locks);
             info.put("events", this.events);
             info.put("spend", this.spend);
             info.put("messages", this.messages);
@@ -327,7 +340,7 @@ enum E2EStack {
         }
 
         boolean uses(String backend) {
-            return this.memory.equals(backend) || this.longTerm.equals(backend) || this.locks.equals(backend)
+            return this.board.equals(backend) || this.context.equals(backend) || this.longTerm.equals(backend)
                     || this.events.contains(backend) || this.spend.equals(backend) || this.messages.equals(backend)
                     || this.cloud.equals(backend);
         }

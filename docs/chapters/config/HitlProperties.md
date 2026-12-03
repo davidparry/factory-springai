@@ -10,7 +10,7 @@ Annotations: `@ConfigurationProperties("factory.hitl")`.
 
 Public surface:
 
-- `HitlProperties(String linkBase, List<String> defaultInboxes, Map<String, InboxSettings> inboxes)`
+- `HitlProperties(String linkBase, List<String> defaultInboxes, Map<String, InboxSettings> inboxes, Duration sweepEvery)`
 
 ## Libraries in this chapter
 
@@ -27,5 +27,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. `factory.hitl`: where the page a person answers a request on is hosted, and how each inbox a pack's `human` block names is reached in this environment.
-2. `HitlProperties(String linkBase, List<String> defaultInboxes, Map<String, InboxSettings> inboxes)`
+2. `HitlProperties(String linkBase, List<String> defaultInboxes, Map<String, InboxSettings> inboxes, Duration sweepEvery)`
 3. [HitlConfig](HitlConfig.md).

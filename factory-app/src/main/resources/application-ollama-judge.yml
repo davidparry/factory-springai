@@ -13,4 +13,6 @@ factory:
       model: "qwen3:8b-q4_K_M"
       # Thinking on, as the golden set ran it. It counts against max-tokens.
       think: true
+      # Its window, which Ollama allocates on load.
+      num-ctx: 16384
       max-tokens: 2048

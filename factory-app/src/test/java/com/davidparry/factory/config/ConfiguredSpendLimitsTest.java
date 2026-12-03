@@ -2,6 +2,7 @@ package com.davidparry.factory.config;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -12,18 +13,14 @@ import org.springframework.boot.context.properties.source.ConfigurationPropertyS
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.core.io.DefaultResourceLoader;
 
 import com.davidparry.factory.adapter.llm.CostBudget;
-import com.davidparry.factory.adapter.llm.ModelProfiles;
-import com.davidparry.factory.domain.run.RunLimits;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
- * The demo-day hard stop: dollar caps on the two priced models, and a run long enough to finish
- * code generation and both spec-fix rounds.
+ * The demo-day hard stop: dollar caps on the two priced models, and a pass whose Embabel budget is
+ * long enough to finish code generation and both spec-fix rounds.
  */
 class ConfiguredSpendLimitsTest {
 
@@ -37,31 +34,31 @@ class ConfiguredSpendLimitsTest {
     }
 
     @Test
-    void aDemoDayStopsAtTheSonnetAndMiniDollarCaps() {
+    void aDemoDayStopsAtTheSonnetAndSolDollarCaps() {
         ModelsProperties models = yaml.bind("factory.models", ModelsProperties.class).get();
-        ModelProfiles profiles = ModelProfiles.load(new DefaultResourceLoader().getResource(ModelProfiles.SEEDS),
-                models.profiles());
 
         assertThat(models.costBudgets()).containsOnly(
                 Map.entry("claude-sonnet-5-5", new CostBudget(null, new BigDecimal("60"), new BigDecimal("320"))),
                 Map.entry("gpt-6.1-sol", new CostBudget(null, new BigDecimal("25"), new BigDecimal("150"))));
-        assertThatCode(() -> CostBudget.requirePriced(models.costBudgets(), profiles))
-                .as("startup refuses a cost budget on a model with no prices")
-                .doesNotThrowAnyException();
+        assertThat(models.prices()).as("startup refuses a cost budget on a model with no prices")
+                .containsKeys(models.budgeted().toArray(String[]::new));
     }
 
     /**
-     * {@code factory.runs} in {@code application.yml}, bound to {@link RunProperties}, gives a run
-     * 16 steps and 600000 tokens, the same limits as {@code RunLimits.defaults()}.
+     * {@code factory.runs} in {@code application.yml}, bound to {@link RunProperties}, gives a pass
+     * 40 actions, 600000 tokens, $20 and 30 minutes, the same limits {@link RunProperties} defaults to.
      */
     @Test
-    void aRunCanFinishBothSpecFixRounds() {
-        RunLimits limits = yaml.bind("factory.runs", RunProperties.class).get().toLimits();
+    void aPassCanFinishBothSpecFixRounds() {
+        RunProperties runs = yaml.bind("factory.runs", RunProperties.class).get();
 
-        assertThat(limits.maxSteps()).as("3 clarification rounds plus design, codegen, and two fix rounds is 14")
-                .isEqualTo(16);
-        assertThat(limits.maxTokens()).as("that loop with one semantic retry is about 400000 tokens")
+        assertThat(runs.maxActions()).as("14 steps with a retry or a person's request for most of them")
+                .isEqualTo(40);
+        assertThat(runs.maxTokens()).as("that loop with one semantic retry is about 400000 tokens")
                 .isEqualTo(600_000);
-        assertThat(limits).isEqualTo(RunLimits.defaults());
+        assertThat(runs.maxCost()).isEqualTo(20.0);
+        assertThat(runs.maxDuration()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(runs).usingRecursiveComparison().ignoringFields("retry")
+                .isEqualTo(new RunProperties(null, null, null, null, null, null));
     }
 }

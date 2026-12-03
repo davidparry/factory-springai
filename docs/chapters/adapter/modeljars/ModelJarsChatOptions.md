@@ -30,7 +30,7 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 - **Spring AI `ChatOptions`.** Per-call options such as temperature, the model name, and provider-specific settings. ModelJarsChatOptions uses `ChatOptions` in this file.
 - **Spring AI `DefaultToolCallingChatOptions`.** Spring AI's own ToolCallingChatOptions, with a builder that merges two option sets. ModelJarsChatOptions extends it with the window, seed and think switch the in-JVM models read. ModelJarsChatOptions extends `DefaultToolCallingChatOptions`.
-- **Spring AI `ToolCallback`, `ToolDefinition`, and `ToolMetadata`.** One tool the model may call. The factory wraps callbacks to cap results, count pack-tool calls, and trace MCP calls. MCP callbacks stay uncounted. ModelJarsChatOptions uses `ToolCallback` in this file.
+- **Spring AI `ToolCallback`.** One tool the model may call. ModelJarsChatOptions carries the list a request names. ModelJarsChatOptions uses `ToolCallback` in this file.
 
 ## Training
 

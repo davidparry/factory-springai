@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.kafka;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import tools.jackson.databind.json.JsonMapper;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -67,7 +68,8 @@ public class KafkaMessagingAutoConfiguration {
     @Bean
     @ConditionalOnBackend(component = BackendComponent.EVENTS, value = "kafka")
     KafkaBoardEvents kafkaBoardEvents(KafkaSender sender, KafkaBackendProperties kafka, BoardEventCodec codec,
-            MemoryProperties memory, MeterRegistry registry) {
-        return new KafkaBoardEvents(sender, kafka.getEventsTopic(), codec, memory.includeEventPayload(), registry);
+            MemoryProperties memory, MeterRegistry registry, JsonMapper json) {
+        return new KafkaBoardEvents(sender, kafka.getEventsTopic(), codec, memory.includeEventPayload(), registry,
+                json);
     }
 }

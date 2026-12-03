@@ -1,195 +1,103 @@
 package com.davidparry.factory.adapter.llm;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.LlmOptions;
-import com.davidparry.factory.domain.agent.ModelRole;
-import com.davidparry.factory.domain.model.PromptCache;
-import com.davidparry.factory.testsupport.Models;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class ModelSettingsTest {
 
-    private static final ModelSettings.Layer CLAUDE = ModelSettings.Layer.category(ModelRole.DESIGN,
-            Models.anthropic("claude-sonnet-5-5").temperature(0.2).topP(0.9).seed(3).maxTokens(16000).effort("medium")
-                    .promptCache(PromptCache.CONVERSATION).promptCacheTtl("1h").settings());
-
-    private static final ModelSettings.Layer JUDGE = ModelSettings.Layer.category(ModelRole.DECISION,
-            Models.ollama("qwen3:4b-thinking-2507-q4_K_M").maxTokens(1024).settings());
+    private static final ModelSettings ROLE = new ModelSettings(ModelProvider.ANTHROPIC, "claude-sonnet-5-5", 0.2, 0.9,
+            40, 7, 4096, "high", null, true, PromptCache.SYSTEM, "1h", 120_000);
 
     @Test
-    void aHigherLayerWinsKeyByKeyAndEachKeyNamesWhereItWasSet() {
-        ModelSettings.Merged merged = ModelSettings.merge(ModelRole.DESIGN, List.of(CLAUDE,
-                pack(AgentId.DESIGN_COMPONENTS, Models.keys().maxTokens(12000)),
-                environment(AgentId.DESIGN_COMPONENTS, Models.keys().effort("high"))));
+    void aHigherLayerWinsKeyByKey() {
+        ModelSettings agent = new ModelSettings(null, null, 0.0, null, null, null, 8192, null, null, null, null, null,
+                null);
 
-        assertThat(merged.settings().maxTokens()).isEqualTo(12000);
-        assertThat(merged.settings().effort()).isEqualTo("high");
-        assertThat(merged.settings().temperature()).isEqualTo(0.2);
-        assertThat(merged.keyOf("max-tokens")).isEqualTo("llm.max-tokens in agent pack 'design.components'");
-        assertThat(merged.keyOf("effort")).isEqualTo("factory.models.agents.[design.components].effort");
-        assertThat(merged.keyOf("temperature")).isEqualTo("factory.models.design.temperature");
-        assertThat(merged.keyOf("top-k")).as("unset keys point where the category would set them")
-                .isEqualTo("factory.models.design.top-k");
+        ModelSettings merged = agent.over(ROLE);
+
+        assertThat(merged).isEqualTo(new ModelSettings(ModelProvider.ANTHROPIC, "claude-sonnet-5-5", 0.0, 0.9, 40, 7,
+                8192, "high", null, true, PromptCache.SYSTEM, "1h", 120_000));
     }
 
     @Test
     void anotherModelKeepsTheSamplingKeysAndDropsTheModelKeysBelowIt() {
-        ModelSettings.Merged local = ModelSettings.merge(ModelRole.DESIGN,
-                List.of(CLAUDE,
-                        environment(AgentId.DESIGN_COMPONENTS, Models.ollama("qwen3:4b-thinking-2507-q4_K_M"))));
+        ModelSettings merged = ModelSettings.of(null, "claude-haiku-5").over(ROLE);
 
-        assertThat(local.settings().provider()).isEqualTo(ModelProvider.OLLAMA);
-        assertThat(local.settings().temperature()).isEqualTo(0.2);
-        assertThat(local.settings().topP()).isEqualTo(0.9);
-        assertThat(local.settings().seed()).isEqualTo(3);
-        assertThat(local.settings().maxTokens()).as("Claude's output limit").isNull();
-        assertThat(local.settings().effort()).as("Claude's effort never lands on Ollama").isNull();
-        assertThat(local.keyOf("max-tokens")).isEqualTo("factory.models.design.max-tokens");
+        assertThat(merged.model()).isEqualTo("claude-haiku-5");
+        assertThat(merged.temperature()).isEqualTo(0.2);
+        assertThat(merged.seed()).isEqualTo(7);
+        assertThat(merged.maxTokens()).isNull();
+        assertThat(merged.effort()).isNull();
+        assertThat(merged.think()).isNull();
+        assertThat(merged.promptCache()).isNull();
+        assertThat(merged.maxPromptTokens()).isNull();
     }
 
     @Test
-    void aModelChangeOnTheSameProviderResetsModelKeysButRestatingTheModelDoesNot() {
-        ModelSettings.Merged haiku = ModelSettings.merge(ModelRole.DESIGN,
-                List.of(CLAUDE, pack(AgentId.READINESS, Models.keys().model("claude-haiku-5"))));
-        ModelSettings.Merged same = ModelSettings.merge(ModelRole.DESIGN,
-                List.of(CLAUDE, pack(AgentId.READINESS, Models.anthropic("claude-sonnet-5-5"))));
-
-        assertThat(haiku.settings().provider()).isEqualTo(ModelProvider.ANTHROPIC);
-        assertThat(haiku.settings().maxTokens()).isNull();
-        assertThat(haiku.settings().effort()).isNull();
-        assertThat(haiku.settings().promptCache()).as("the cache keys belong to the model they were set for")
-                .isNull();
-        assertThat(haiku.settings().promptCacheTtl()).isNull();
-        assertThat(same.settings().maxTokens()).isEqualTo(16000);
-        assertThat(same.settings().effort()).isEqualTo("medium");
-        assertThat(same.settings().promptCache()).isEqualTo(PromptCache.CONVERSATION);
-        assertThat(same.settings().promptCacheTtl()).isEqualTo("1h");
+    void restatingTheModelKeepsEveryKey() {
+        assertThat(ModelSettings.of(ModelProvider.ANTHROPIC, "claude-sonnet-5-5").over(ROLE)).isEqualTo(ROLE);
     }
 
     @Test
     void aProviderSwitchMustNameItsModel() {
-        assertThatIllegalStateException()
-                .isThrownBy(() -> ModelSettings.merge(ModelRole.DESIGN, List.of(CLAUDE,
-                        environment(AgentId.DESIGN_COMPONENTS, Models.keys().provider(ModelProvider.OLLAMA)))))
-                .withMessageContaining("factory.models.agents.[design.components].provider switches the provider to ollama")
-                .withMessageContaining("set factory.models.agents.[design.components].model too");
-    }
-
-    @Test
-    void aCategoryNeedsAProviderAndAModel() {
-        assertThatIllegalStateException()
-                .isThrownBy(() -> ModelSettings.merge(ModelRole.DESIGN,
-                        List.of(ModelSettings.Layer.category(ModelRole.DESIGN, Models.keys().maxTokens(10).settings()))))
-                .withMessageContaining("factory.models.design needs both a provider and a model");
-    }
-
-    @Test
-    void decisionAgentsMaySetNoSamplingKeyAtAnyLayer() {
-        assertThatIllegalStateException()
-                .isThrownBy(() -> ModelSettings.merge(ModelRole.DECISION, List.of(ModelSettings.Layer.category(
-                        ModelRole.DECISION,
-                        Models.ollama("qwen3:4b-thinking-2507-q4_K_M").temperature(0.4).settings()))))
-                .withMessageContaining("factory.models.decision.temperature is set")
-                .withMessageContaining("temperature 0");
-        assertThatIllegalStateException()
-                .isThrownBy(() -> ModelSettings.merge(ModelRole.DECISION,
-                        List.of(JUDGE, pack(AgentId.READINESS, Models.keys().topP(0.5)))))
-                .withMessageContaining("llm.top-p in agent pack 'readiness' is set");
-        assertThatIllegalStateException()
-                .isThrownBy(() -> ModelSettings.merge(ModelRole.DECISION,
-                        List.of(JUDGE, environment(AgentId.READINESS, Models.keys().topK(5)))))
-                .withMessageContaining("factory.models.agents.[readiness].top-k is set");
-
-        ModelSettings.Merged seeded = ModelSettings.merge(ModelRole.DECISION,
-                List.of(JUDGE, environment(AgentId.READINESS, Models.keys().seed(42))));
-        assertThat(seeded.settings().seed()).as("a seed makes a verdict more reproducible, not less").isEqualTo(42);
-    }
-
-    @Test
-    void aPackNamesItsProviderAsTextAndAnEmptyBlockAddsNoLayer() {
-        LlmOptions gemini = new LlmOptions("gemini", "gemini-3", null, null, null, null, null, null, null, null, null,
-                null);
-        LlmOptions ollama = new LlmOptions("Ollama", "qwen3:4b-thinking-2507-q4_K_M", null, null, null, null, null, null,
-                null, null, null, null);
-
-        assertThatIllegalStateException().isThrownBy(() -> ModelSettings.fromPack(AgentId.DESIGN_COMPONENTS, gemini))
-                .withMessageContaining("llm.provider in agent pack 'design.components' is 'gemini'")
-                .withMessageContaining("anthropic, modeljars, ollama or openai");
-        assertThat(ModelSettings.fromPack(AgentId.DESIGN_COMPONENTS, ollama).provider()).isEqualTo(ModelProvider.OLLAMA);
-        assertThat(ModelSettings.fromPack(AgentId.DESIGN_COMPONENTS, LlmOptions.none())).isNull();
-        assertThat(ModelSettings.fromPack(AgentId.DESIGN_COMPONENTS, null)).isNull();
+        assertThatIllegalStateException().isThrownBy(() -> ModelSettings.of(ModelProvider.OLLAMA, null).over(ROLE))
+                .withMessage("Switching the provider to ollama needs a model too");
+        assertThat(ModelSettings.of(ModelProvider.OLLAMA, "qwen3:8b").over(ROLE).provider())
+                .isEqualTo(ModelProvider.OLLAMA);
     }
 
     @Test
     void aFallbackRunsTheAgentsSamplingOnItsOwnModelKeys() {
-        ModelSettings.Merged own = ModelSettings.merge(ModelRole.DESIGN,
-                List.of(CLAUDE, environment(AgentId.DESIGN_COMPONENTS, Models.keys().temperature(0.3))));
-        ModelSettings.Layer fallback = ModelSettings.Layer.yaml("factory.models.design.fallbacks[0]",
-                Models.ollama("qwen3.6:35b-a3b-coding-mtp-q4_K_M").maxTokens(4096).settings());
+        ModelSettings agent = new ModelSettings(null, null, 0.7, null, 50, null, 9000, null, null, null, null, null,
+                null);
+        ModelSettings fallback = new ModelSettings(ModelProvider.OLLAMA, "qwen3:8b", 0.1, 0.5, null, 3, 2048, null,
+                16384, false, null, null, null);
 
-        ModelSettings.Merged onFallback = own.fallbackTo(fallback);
+        ModelSettings sampled = fallback.sampledAs(agent);
 
-        assertThat(onFallback.settings().model()).isEqualTo("qwen3.6:35b-a3b-coding-mtp-q4_K_M");
-        assertThat(onFallback.settings().temperature()).isEqualTo(0.3);
-        assertThat(onFallback.settings().maxTokens()).isEqualTo(4096);
-        assertThat(onFallback.settings().effort()).isNull();
-        assertThat(onFallback.keyOf("max-tokens")).isEqualTo("factory.models.design.fallbacks[0].max-tokens");
-        assertThat(onFallback.keyOf("temperature")).isEqualTo("factory.models.agents.[design.components].temperature");
+        assertThat(sampled).isEqualTo(new ModelSettings(ModelProvider.OLLAMA, "qwen3:8b", 0.7, 0.5, 50, 3, 2048, null,
+                16384, false, null, null, null));
     }
 
     @Test
-    void theCategoryDefaultAsAFallbackBringsItsModelKeysButNotItsSampling() {
-        ModelSettings.Merged own = ModelSettings.merge(ModelRole.DESIGN,
-                List.of(CLAUDE, environment(AgentId.DESIGN_COMPONENTS,
-                        Models.ollama("qwen3:4b-thinking-2507-q4_K_M").temperature(0.5))));
-
-        ModelSettings.Merged back = own.fallbackTo(CLAUDE.withoutSampling());
-
-        assertThat(back.settings().model()).isEqualTo("claude-sonnet-5-5");
-        assertThat(back.settings().maxTokens()).isEqualTo(16000);
-        assertThat(back.settings().effort()).isEqualTo("medium");
-        assertThat(back.settings().temperature()).as("the agent's own").isEqualTo(0.5);
-        assertThat(back.settings().topP()).as("still the category's, through the agent").isEqualTo(0.9);
+    void samplingIsAnyOfTemperatureTopPTopKOrSeed() {
+        assertThat(ModelSettings.of(ModelProvider.OLLAMA, "qwen3:8b").samples()).isFalse();
+        assertThat(ROLE.samples()).isTrue();
+        assertThat(new ModelSettings(null, null, null, null, null, 1, null, null, null, null, null, null, null)
+                .samples()).isTrue();
+        assertThat(new ModelSettings(null, null, null, null, 5, null, null, null, null, null, null, null, null)
+                .samples()).isTrue();
+        assertThat(new ModelSettings(null, null, null, 0.5, null, null, null, null, null, null, null, null, null)
+                .samples()).isTrue();
     }
 
     @Test
-    void aFallbackSetsNoSamplingAndNamesItsModel() {
-        ModelSettings.Merged own = ModelSettings.merge(ModelRole.DESIGN, List.of(CLAUDE));
-
+    void aRoleNeedsAProviderAndAModel() {
+        assertThat(ROLE.requireComplete("factory.models.design")).isSameAs(ROLE);
         assertThatIllegalStateException()
-                .isThrownBy(() -> own.fallbackTo(ModelSettings.Layer.yaml("factory.models.design.fallbacks[1]",
-                        Models.ollama("qwen3:4b-thinking-2507-q4_K_M").temperature(0.9).settings())))
-                .withMessageContaining("factory.models.design.fallbacks[1].temperature is set")
-                .withMessageContaining("agent's own sampling keys");
+                .isThrownBy(() -> ModelSettings.of(ModelProvider.OLLAMA, " ").requireComplete("factory.models.design"))
+                .withMessage("factory.models.design needs both a provider and a model");
         assertThatIllegalStateException()
-                .isThrownBy(() -> own.fallbackTo(ModelSettings.Layer.yaml("factory.models.design.fallbacks[0]",
-                        Models.keys().maxTokens(100).settings())))
-                .withMessageContaining("factory.models.design.fallbacks[0] needs both a provider and a model");
+                .isThrownBy(() -> ModelSettings.of(null, "qwen3:8b").requireComplete("factory.models.decision"));
     }
 
     @Test
-    void blankTextMeansUnset() {
+    void blankTextMeansUnsetAndEffortIsLowMediumOrHigh() {
         ModelSettings blank = new ModelSettings(ModelProvider.OLLAMA, " ", null, null, null, null, null, " ", null,
-                null, null, " ");
+                null, null, " ", null);
 
         assertThat(blank.model()).isNull();
         assertThat(blank.effort()).isNull();
         assertThat(blank.promptCacheTtl()).isNull();
-        assertThat(ModelSettings.of(ModelProvider.OLLAMA, " qwen3:4b-thinking-2507-q4_K_M ").model())
-                .isEqualTo("qwen3:4b-thinking-2507-q4_K_M");
-    }
-
-    private static ModelSettings.Layer pack(AgentId agent, Models settings) {
-        return ModelSettings.Layer.pack(agent, settings.settings());
-    }
-
-    private static ModelSettings.Layer environment(AgentId agent, Models settings) {
-        return ModelSettings.Layer.yaml("factory.models.agents.[%s]".formatted(agent.value()), settings.settings());
+        assertThat(new ModelSettings(null, " m ", null, null, null, null, null, " MEDIUM ", null, null, null, " 5m ",
+                null)).extracting(ModelSettings::model, ModelSettings::effort, ModelSettings::promptCacheTtl)
+                .containsExactly("m", "medium", "5m");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new ModelSettings(null, null, null, null, null, null, null, "max", null, null, null,
+                        null, null))
+                .withMessage("A model's effort is low, medium or high, not max");
     }
 }

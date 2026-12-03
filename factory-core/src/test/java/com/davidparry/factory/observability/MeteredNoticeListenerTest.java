@@ -1,11 +1,13 @@
 package com.davidparry.factory.observability;
 
+import java.time.Clock;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
+import com.davidparry.factory.adapter.pass.RunStates;
 import com.davidparry.factory.domain.agent.AgentId;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,7 +37,7 @@ class MeteredNoticeListenerTest {
 
     @Test
     void requestsDecisionsAndTheWaitAreMeteredByKindRuleAndOutcome() {
-        MeteredWorkflowObserver observer = new MeteredWorkflowObserver(this.registry);
+        FactoryMeters observer = new FactoryMeters(this.registry, new RunStates(Clock.systemUTC()));
 
         observer.humanRequested(AgentId.DESIGN_COMPONENTS, "review", "always");
         observer.humanDecided("review", "approve", Duration.ofMinutes(5));

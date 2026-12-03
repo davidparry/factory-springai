@@ -15,18 +15,19 @@ import java.util.random.RandomGenerator;
 
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryStore;
+import com.embabel.agent.spi.ContextRepository;
+
+import com.davidparry.factory.adapter.memory.InMemoryContexts;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.HumanDelivery;
-import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotice;
-import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class InboxNotifierTest {
 
@@ -36,11 +37,7 @@ class InboxNotifierTest {
 
     private final MutableClock clock = new MutableClock(NOW);
 
-    private final MemoryStore memory = new InMemoryMemoryStore(this.clock);
-
-    private final MemoryCodec codec = JsonFixtures.codec();
-
-    private final HumanLinks links = new HumanLinks(this.memory, this.codec);
+    private final HumanLinks links = new HumanLinks(new InMemoryContexts());
 
     private final List<Duration> sleeps = new ArrayList<>();
 
@@ -103,7 +100,7 @@ class InboxNotifierTest {
         notifier(Map.of("capped", capped), List.of()).opened(notice(List.of("capped")));
         notifier(Map.of("expiring", expiring), List.of()).opened(new HumanNotice(new WorkId("REQ-1"), "request-1",
                 "review", "design.components", "design.components#1", "always", "Review",
-                this.clock.instant().plusSeconds(3).toEpochMilli(), HumanLinks.work(HASH),
+                this.clock.instant().plusSeconds(3).toEpochMilli(), new WorkId(HumanLinks.context(HASH)),
                 "https://hitl.example.test/r#t", "", List.of("expiring")));
 
         assertThat(capped.sent).hasSize(5);
@@ -149,7 +146,7 @@ class InboxNotifierTest {
 
         notifier.opened(notice(List.of()));
         notifier.decided(new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components",
-                "design.components#1", "always", "Review", NOW.plusSeconds(60).toEpochMilli(), HumanLinks.work(HASH),
+                "design.components#1", "always", "Review", NOW.plusSeconds(60).toEpochMilli(), new WorkId(HumanLinks.context(HASH)),
                 "", "approve", List.of()));
 
         assertThat(team.sent).hasSize(1);
@@ -181,12 +178,9 @@ class InboxNotifierTest {
         HumanNotice unindexed = new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components",
                 "design.components#1", "always", "Review", NOW.plusSeconds(60).toEpochMilli(),
                 new WorkId("not-a-link-work"), "https://hitl.example.test/r#t", "", List.of("team"));
-        HumanLinks broken = new HumanLinks(new InMemoryMemoryStore(this.clock) {
-            @Override
-            public long head(WorkId work) {
-                throw new IllegalStateException("store down");
-            }
-        }, this.codec);
+        ContextRepository down = mock(ContextRepository.class);
+        when(down.findById(any())).thenThrow(new IllegalStateException("store down"));
+        HumanLinks broken = new HumanLinks(down);
 
         new InboxNotifier(Map.of("team", slack), List.of(), Runnable::run, broken, this::meter, this.clock,
                 this.sleeps::add, this.retries, this.lowest).opened(unindexed);
@@ -248,7 +242,7 @@ class InboxNotifierTest {
 
         memoryInbox.send(notice(List.of()), "d1");
         memoryInbox.send(new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components",
-                "design.components#1", "always", "Review", NOW.plusSeconds(60).toEpochMilli(), HumanLinks.work(HASH),
+                "design.components#1", "always", "Review", NOW.plusSeconds(60).toEpochMilli(), new WorkId(HumanLinks.context(HASH)),
                 "", "approve", List.of()), "d2");
 
         assertThat(memoryInbox.type()).isEqualTo("memory");
@@ -279,7 +273,7 @@ class InboxNotifierTest {
 
     private static HumanNotice notice(List<String> inboxes) {
         return new HumanNotice(new WorkId("REQ-1"), "request-1", "review", "design.components", "design.components#1",
-                "always", "Review", NOW.plus(Duration.ofHours(72)).toEpochMilli(), HumanLinks.work(HASH),
+                "always", "Review", NOW.plus(Duration.ofHours(72)).toEpochMilli(), new WorkId(HumanLinks.context(HASH)),
                 "https://hitl.example.test/r#token-1", "", inboxes);
     }
 

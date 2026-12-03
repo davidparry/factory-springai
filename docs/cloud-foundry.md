@@ -1,6 +1,6 @@
 # Cloud Foundry
 
-The factory runs on Cloud Foundry as `factory-springai`, on GCP, Azure, AWS, or this machine, beside `factory-hitl`, the page a person answers a [request](asdlc-human-review.md) on. Long-term memory lives in a Postgres you bind, and the board, contexts, locks and spend live in a Redis you bind: Cloud SQL and Memorystore, Azure Database and Azure Cache, Amazon RDS and ElastiCache, or the laptop's containers. Run messages travel through a Kafka you bring. Every commit CI passes on `trunk` is deployed to a `staging` space, and a release tag is deployed to `production` once someone approves it. The same profile runs on a Mac against containers, so what you run locally is what Cloud Foundry runs.
+The factory runs on Cloud Foundry as `factory-springai`, on GCP, Azure, AWS, or this machine, beside `factory-hitl`, the page a person answers a [request](asdlc-human-review.md) on. Long-term memory lives in a Postgres you bind, and the board, contexts and spend live in a Redis you bind: Cloud SQL and Memorystore, Azure Database and Azure Cache, Amazon RDS and ElastiCache, or the laptop's containers. Run messages travel through a Kafka you bring. Every commit CI passes on `trunk` is deployed to a `staging` space, and a release tag is deployed to `production` once someone approves it. The same profile runs on a Mac against containers, so what you run locally is what Cloud Foundry runs.
 
 ```mermaid
 flowchart LR
@@ -34,13 +34,13 @@ The app is a worker. Work arrives on Kafka, so its one route is internal: `facto
 
 ```json
 "backends": {
-  "board": "redis", "context": "redis", "long-term": "jdbc", "locks": "redis",
+  "board": "redis", "context": "redis", "long-term": "jdbc",
   "events": [], "spend": "redis", "messages": "kafka", "archive": "local", "secrets": "local",
   "screen": "phrases", "improvement": "jdbc"
 }
 ```
 
-- **Shared state.** Every instance reads and writes the same board, contexts and locks, and counts spend against the same budgets, so instances can come and go.
+- **Shared state.** Every instance reads and writes the same board and contexts, and counts spend against the same budgets, so instances can come and go. A run waiting for a person is a snapshot on the board, so the instance a person's answer reaches rebuilds the run from it and goes on.
 - **Kafka.** Every instance joins the consumer group `factory-intake` on `factory-runs`. Kafka gives each partition to one instance, so instances beyond the partition count stand by. The app creates `factory-runs` and `factory-run-status` at startup with the broker's default partition count. To spread work over more instances, create `factory-runs` first, with at least as many partitions as instances.
 - **Not kept.** The archive keeps nothing, as in the `local` profile.
 
@@ -65,6 +65,8 @@ cf restart factory-springai --strategy rolling
 
 An `email` inbox on `smtp` also needs the relay, as `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME` and `SPRING_MAIL_PASSWORD`. Each inbox calls a service outside the foundation, so the space's application security groups must let the app reach it on 443: `hooks.slack.com` for Slack, the workflow's host for Teams, `login.microsoftonline.com` for an `entra` block, `graph.microsoft.com` for Graph mail, and the relay's port for SMTP. Security groups match IP ranges rather than names, so a foundation often sends this traffic through an egress proxy instead. A notice that cannot go out never stops a run. The work page in the admin UI shows it as failed, and "New link" sends it again.
 
+Long-term memory's embedding model comes from outside too. A Cloud Foundry container starts with an empty home directory, so each instance downloads all-MiniLM-L6-v2, about 90 MB, from `huggingface.co` into `~/.embabel/models` before it starts, and an instance that cannot download it does not start. Let the app reach Hugging Face over 443, or point `EMBABEL_AGENT_PLATFORM_MODELS_ONNX_EMBEDDINGS_MODEL_URI` and `EMBABEL_AGENT_PLATFORM_MODELS_ONNX_EMBEDDINGS_TOKENIZER_URI` at a copy the app can reach, or set `EMBABEL_AGENT_PLATFORM_MODELS_ONNX_EMBEDDINGS_ENABLED` to `false`, and long-term memory finds propositions by their words.
+
 ## How the profile reads the bindings
 
 Spring Boot turns `VCAP_SERVICES` into `vcap.services.<instance>.credentials.*`, keyed by the service instance's name. The profile maps those to Spring's own settings, so the names are fixed:
@@ -72,7 +74,7 @@ Spring Boot turns `VCAP_SERVICES` into `vcap.services.<instance>.credentials.*`,
 | Binding | Service | Credentials the profile reads | Used for |
 | --- | --- | --- | --- |
 | `factory-db` | user-provided | `hostname`, `port`, `dbname`, `username`, `password`, `sslrootcert` | Long-term memory. Flyway creates the tables at startup. |
-| `factory-redis` | user-provided | `uri`, `tls.ca` | The board, contexts, locks and spend |
+| `factory-redis` | user-provided | `uri`, `tls.ca` | The board, contexts and spend |
 | `factory-kafka` | user-provided | `bootstrap-servers`; `username` and `password`, or `sasl-jaas-config`; `security-protocol` and `sasl-mechanism` | Run messages and notices |
 | `factory-llm` | user-provided | `anthropic-api-key`, `openai-api-key` | The design models |
 | `factory-ollama` | user-provided | `url` | The judge, and design's fallback |
@@ -99,7 +101,7 @@ The app does not create Postgres or Redis. `create-services.sh` records the addr
 - **AWS.** Amazon RDS for PostgreSQL and ElastiCache for Redis.
 - **This machine.** The containers [compose.yaml](../ops/cloudfoundry/local/compose.yaml) starts.
 
-Postgres 16 or newer is enough. The migrations use nothing newer than 16. Use one Redis node: the factory does not speak Redis Cluster. The board, contexts, locks and spend are data rather than a cache, so a full Redis should refuse writes instead of dropping keys.
+Postgres 16 or newer is enough. The migrations use nothing newer than 16. Use one Redis node: the factory does not speak Redis Cluster. The board, contexts and spend are data rather than a cache, so a full Redis should refuse writes instead of dropping keys.
 
 ### 2. A Kafka the app can reach
 
@@ -270,7 +272,7 @@ The requirement names its owner, the person accountable for the work, because th
 The laptop differs from a cloud foundation in six ways:
 
 - **No TLS.** The laptop's bindings turn it off with `"sslmode": "disable"` and `"ssl": false`, and Kafka speaks `PLAINTEXT`.
-- **Redis 8.6.** Managed Redis on these clouds is often 7, where the context locks fall back to their Lua scripts. CI's `redis on redis 7.0` job runs the Redis module's tests on 7.0, and `mvn verify -pl backends/factory-redis -Dredis.server=redis-7.0` does the same locally after the install step in [Tests for each configuration](running-configurations.md#tests-for-each-configuration).
+- **Redis 8.6.** Managed Redis on these clouds is often 7. The snapshots and contexts are written by Lua scripts that check the stored version first, which run the same on 7 and 8. CI's `redis on redis 7.0` job runs the Redis module's tests on 7.0, and `mvn verify -pl backends/factory-redis -Dredis.server=redis-7.0` does the same locally after the install step in [Tests for each configuration](running-configurations.md#tests-for-each-configuration).
 - **Postgres 18.1.** Cloud SQL, Azure Database, and RDS are often 16. The migrations use nothing newer than 16.
 - **One ERROR line on macOS.** Netty logs `Unable to load io.netty.resolver.dns.macos.MacOSDnsServerAddressStreamProvider` and falls back to the system's DNS resolution. It needs no action, and Cloud Foundry's Linux does not log it.
 - **Prometheus.** The laptop stores every scraped sample. A cloud foundation does not run that store until `FACTORY_PROMETHEUS_URL` names one.

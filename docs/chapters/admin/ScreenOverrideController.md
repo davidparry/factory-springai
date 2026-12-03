@@ -10,7 +10,7 @@ Annotations: `@RestController`, `@RequestMapping("/api/admin/screen-overrides")`
 
 Public surface:
 
-- `ScreenOverrideController(ScreenOverride override, MemoryStore boards, MemoryCodec codec)`
+- `ScreenOverrideController(ScreenOverride override, Runs runs)`
 - `RunController.RunView override(OverrideRequest request)`: Allows the refused texts on `request.work()` and runs one pass.
 
 Nested record `ScreenOverrideController.OverrideRequest`: The work to overrule and the person who overruled it.

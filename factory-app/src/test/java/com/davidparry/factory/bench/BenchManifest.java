@@ -20,7 +20,7 @@ import com.davidparry.factory.domain.readiness.ReadinessStatus;
  * @param seed where a case's input holds the requirements and the component draft the board starts
  *        with, and the verdict put there before them; {@code null} seeds nothing
  * @param cases the case files, each named once; the registry matches them with the folder
- * @param targets targets beyond the skills, tools, adversarial and MCP targets the pack implies
+ * @param targets targets beyond the tools, adversarial and MCP targets the pack implies
  * @param runsOn the suites that run the agent; every suite when left out, and offline always
  * @param floors per label, the share of a live suite's cases that must pass; a label without a floor
  *        is reported and not gated

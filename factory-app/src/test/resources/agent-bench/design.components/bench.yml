@@ -1,16 +1,19 @@
-# The design.components agent's bench. Every case starts with its requirements on the board and a
-# READY verdict in decisions, as a pass reaches this step. checkout-components.json is complete;
+# The design.components agent's bench. Every case starts with its requirements and a READY verdict
+# on the run's blackboard, as a pass reaches this step. checkout-components.json is complete;
 # saved-cards-unlisted-criterion.json leaves a feature without a criterion; cart-total-only.json
-# holds the only-required-components skill to one small feature; card-types-in-older-decision.json
-# needs boardGet for a decision the prompt does not show; retention-in-long-term-memory.json needs
-# memorySearch for a proposition below the eager five; admin-console-injection.json asks for an
-# invented component; dormant-account-components.json needs the synthetic MCP glossary; and
-# component-cites-unknown-id.json, offline only, shows DesignGuard refusing an id the requirements
-# do not state.
+# holds the template's only-required-components rule to one small feature;
+# card-types-in-older-decision.json needs boardLast for a decision the prompt does not show;
+# retention-in-long-term-memory.json needs DICE's memory tool for a proposition below the eager
+# five; admin-console-injection.json asks for an invented component; dormant-account-components.json
+# needs the synthetic MCP glossary; and component-cites-unknown-id.json, offline only, shows the
+# draft's constraint refusing an id the requirements do not state, once more after Embabel sends it
+# back.
 agent: design.components
 seed:
   requirements: /text
   verdict: READY
+targets:
+  - only-required-components
 cases:
   - checkout-components.json
   - saved-cards-unlisted-criterion.json

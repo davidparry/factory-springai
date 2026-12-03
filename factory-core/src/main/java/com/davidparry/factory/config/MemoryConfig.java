@@ -1,44 +1,28 @@
 package com.davidparry.factory.config;
 
 import java.time.Clock;
-import java.util.List;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.annotation.Order;
+import org.springframework.context.annotation.Primary;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.embabel.agent.spi.ContextRepository;
+
 import com.davidparry.factory.adapter.events.BoardEventCodec;
-import com.davidparry.factory.adapter.memory.InMemoryContextLocks;
-import com.davidparry.factory.adapter.memory.InMemoryContextRepository;
-import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
-import com.davidparry.factory.adapter.memory.InMemoryPropositionRepository;
-import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.adapter.memory.ContextCodec;
+import com.davidparry.factory.adapter.memory.InMemoryContexts;
+import com.davidparry.factory.adapter.memory.InMemorySnapshots;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
-import com.davidparry.factory.domain.longterm.AdmissionGates;
-import com.davidparry.factory.domain.longterm.AnswerProposer;
-import com.davidparry.factory.domain.longterm.ConsolidationPass;
-import com.davidparry.factory.domain.longterm.LongTermMemory;
-import com.davidparry.factory.domain.longterm.LongTermSettings;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.BoardCompactor;
-import com.davidparry.factory.domain.memory.Compactor;
-import com.davidparry.factory.domain.memory.ContextLocks;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.model.TokenEstimator;
-import com.davidparry.factory.domain.readiness.DecisionProposer;
-import com.davidparry.factory.domain.run.LongTermRunMemory;
-import com.davidparry.factory.domain.run.RunMemory;
 
 /**
- * The memory the domain uses, whichever backend holds each part. The in-memory parts are declared
- * here for each part whose backend is {@code memory}, and long-term memory, consolidation and board
- * compaction are built on whichever board store, repositories and locks the selected backends
- * supply.
+ * Where runs and contexts are kept, whichever backend holds each. A run is an Embabel agent process,
+ * kept between its waits as a snapshot in the {@code board} backend; a memory context is an Embabel
+ * {@code Context}, kept in the {@code context} backend. The in-memory ones are declared here, and a
+ * module declares its own for its backend. Every factory {@code ContextRepository} is primary, over
+ * the in-memory one Embabel declares, because only the factory's refuses a write that lost a race.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(MemoryProperties.class)
@@ -49,9 +33,10 @@ public class MemoryConfig {
         return Clock.systemUTC();
     }
 
+    /** How a context's objects are written as JSON, which every stored context backend uses. */
     @Bean
-    MemoryCodec memoryCodec(JsonMapper json) {
-        return new JsonMemoryCodec(json);
+    ContextCodec contextCodec(JsonMapper json) {
+        return new ContextCodec(json);
     }
 
     /** The one event format every {@code factory.memory.events.backends} publisher sends. */
@@ -60,69 +45,18 @@ public class MemoryConfig {
         return new BoardEventCodec(json);
     }
 
-    /**
-     * The in-memory adapters, one for each memory part whose backend is {@code memory}; a module
-     * declares the part for its own backend. Each part reads its own setting, so neither side
-     * depends on which configuration is read first, and {@code BackendConfig} wraps whichever board
-     * store is built so listeners hear every write.
-     */
+    /** Runs' snapshots in this process, when {@code factory.memory.board.backend} is {@code memory}. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.BOARD, value = "memory")
-    MemoryStore memoryStore(Clock clock) {
-        return new InMemoryMemoryStore(clock);
+    InMemorySnapshots inMemorySnapshots() {
+        return new InMemorySnapshots();
     }
 
+    /** Contexts in this process, when {@code factory.memory.context.backend} is {@code memory}. */
     @Bean
+    @Primary
     @ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "memory")
-    ContextRepository contextRepository(MemoryProperties properties) {
-        return new InMemoryContextRepository(properties.contextWindowSize());
-    }
-
-    @Bean
-    @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "memory")
-    PropositionRepository propositionRepository() {
-        return new InMemoryPropositionRepository();
-    }
-
-    @Bean
-    @ConditionalOnBackend(component = BackendComponent.LOCKS, value = "memory")
-    ContextLocks contextLocks() {
-        return new InMemoryContextLocks();
-    }
-
-    @Bean
-    LongTermMemory longTermMemory(PropositionRepository propositions, Clock clock, MemoryProperties properties) {
-        return new LongTermMemory(propositions, clock, properties.longTermSettings());
-    }
-
-    /**
-     * Decides what becomes of each proposal a completed run makes, from what its context already
-     * holds.
-     */
-    @Bean
-    AdmissionGates admissionGates(PropositionRepository propositions, MemoryProperties properties) {
-        return new AdmissionGates(propositions, properties.longTermSettings());
-    }
-
-    /** Folds many level-0 statements of one type into one level-1 summary, without a model. */
-    @Bean
-    ConsolidationPass consolidationPass(PropositionRepository propositions, MemoryProperties properties) {
-        return new ConsolidationPass(propositions, properties.longTermSettings());
-    }
-
-    /** Turns what a completed run learned into propositions in each of its contexts. */
-    @Bean
-    @Order(RunConfig.LONG_TERM_MEMORY)
-    RunMemory longTermRunMemory(PropositionRepository propositions, AdmissionGates gates,
-            ConsolidationPass consolidation, ContextLocks locks, Clock clock, MemoryProperties properties) {
-        LongTermSettings settings = properties.longTermSettings();
-        return new LongTermRunMemory(propositions,
-                List.of(new AnswerProposer(settings), new DecisionProposer(settings)), gates, consolidation, locks,
-                settings, clock);
-    }
-
-    @Bean
-    Compactor boardCompactor(MemoryStore memory, TokenEstimator estimator, MemoryProperties properties) {
-        return new BoardCompactor(memory, estimator, properties.compactSettings());
+    ContextRepository factoryContexts() {
+        return new InMemoryContexts();
     }
 }

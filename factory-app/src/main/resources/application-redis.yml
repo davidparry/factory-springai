@@ -1,5 +1,5 @@
-# Short-term memory in Redis or Valkey: the run board, memory contexts and context locks are shared by
-# every instance and survive a restart as long as the server keeps its data (run it with
+# Short-term memory in Redis or Valkey: each run's process snapshots and the memory contexts are
+# shared by every instance and survive a restart as long as the server keeps its data (run it with
 # --appendonly yes). Long-term memory stays wherever factory.memory.backend puts it, so pair this
 # profile with a database profile, for example --spring.profiles.active=local,jdbc,redis. Boot builds
 # the client from spring.data.redis.*, and SPRING_DATA_REDIS_HOST, SPRING_DATA_REDIS_PORT and
@@ -16,6 +16,4 @@ factory:
     board:
       backend: redis
     context:
-      backend: redis
-    locks:
       backend: redis

@@ -4,7 +4,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.backend`. So
 
 ## The suite
 
-The jar this build packaged, started in a JVM of its own on nothing but what the jar holds. Every other test runs on the test classpath, which has every module and all they depend on, so a class the jar leaves out fails here and nowhere else, as one can when a build leaves a module out: CI runs this test on the Cloud Foundry jar too. The model check asks the provider of every model the configuration names, Claude's among them, so it answers only when each provider's client loads; LocalLimitsCheckIT runs the same check on the test classpath. The providers point at a port nothing listens on, so no call leaves the machine and every check comes back unverified.
+The jar this build packaged, started in a JVM of its own on nothing but what the jar holds. Every other test runs on the test classpath, which has every module and all they depend on, so a class the jar leaves out fails here and nowhere else, as one can when a build leaves a module out: CI runs this test on the Cloud Foundry jar too. The factory builds the service of every model the configuration names at startup, through each provider's own client, and registers it with Embabel, which lists them; so a jar that starts has a service for every model it names. The providers point at a port nothing listens on, so no call leaves the machine.
 
 Annotations: `@Timeout(value = 2, unit = TimeUnit.MINUTES)`.
 
@@ -12,7 +12,7 @@ How it runs: every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/
 
 Tests:
 
-- `theModelCheckAsksEveryProviderFromThePackagedJar`: The model check asks every provider from the packaged jar.
+- `thePackagedJarStartsWithAServiceForEveryModelItNames`: The packaged jar starts with a service for every model it names.
 
 ## Training
 
@@ -23,5 +23,5 @@ Tests:
 ### Answers
 
 1. The jar this build packaged, started in a JVM of its own on nothing but what the jar holds.
-2. `theModelCheckAsksEveryProviderFromThePackagedJar`.
+2. `thePackagedJarStartsWithAServiceForEveryModelItNames`.
 3. every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/*E2EIT.java`, `**/*OllamaIT.java`, `**/*ModelJarsIT.java`, `**/*AnthropicIT.java`.

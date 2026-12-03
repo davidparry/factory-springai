@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-Spring AI's JTokkit estimator on `o200k_base`: exact for OpenAI's current models, and a close stand-in for Qwen and Claude once the profile's token-multiplier is applied.
+Spring AI's JTokkit estimator on `o200k_base`: exact for OpenAI's current models, and a close stand-in for Qwen and Claude, for the prompt guard's estimate of what a call sends.
 
 Public surface:
 
@@ -14,17 +14,18 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **JTokkit.** The tokenizer under Spring AI's JTokkitTokenCountEstimator. EncodingType picks the o200k_base encoding. JTokkitTokenEstimator uses `EncodingType` in this file.
-- **Spring AI `JTokkitTokenCountEstimator`.** A local token count on the o200k_base encoding. It is exact for current OpenAI models and a stand-in for Qwen and Claude once a profile's token multiplier is applied. JTokkitTokenEstimator uses `JTokkitTokenCountEstimator` in this file.
+- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. JTokkitTokenEstimator implements `TokenCountEstimator`.
+- **JTokkit.** The tokenizer under Spring AI's JTokkitTokenCountEstimator, which JTokkitTokenEstimator hands Embabel's prompt guard. EncodingType picks the o200k_base encoding. JTokkitTokenEstimator uses `EncodingType` in this file.
+- **Spring AI `JTokkitTokenCountEstimator`.** A local token count on the o200k_base encoding. It is exact for current OpenAI models and a close stand-in for Qwen and Claude. JTokkitTokenEstimator uses `JTokkitTokenCountEstimator` in this file.
 
 ## Training
 
 1. What is `JTokkitTokenEstimator` responsible for?
 2. Which methods does `JTokkitTokenEstimator` expose?
-3. What does the test `theJTokkitEstimatorCountsNothingForNothing` cover?
+3. Which project types use `JTokkitTokenEstimator`?
 
 ### Answers
 
-1. Spring AI's JTokkit estimator on `o200k_base`: exact for OpenAI's current models, and a close stand-in for Qwen and Claude once the profile's token-multiplier is applied.
+1. Spring AI's JTokkit estimator on `o200k_base`: exact for OpenAI's current models, and a close stand-in for Qwen and Claude, for the prompt guard's estimate of what a call sends.
 2. `estimate`.
-3. `theJTokkitEstimatorCountsNothingForNothing` in [factory-core/src/test/java/com/davidparry/factory/adapter/llm/CalibratedTokenEstimatorTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/llm/CalibratedTokenEstimatorTest.java): `JTokkitTokenEstimator` counts no tokens for null or empty text, and 8 to 16 for a nine-word sentence.
+3. [LlmConfig](../../config/LlmConfig.md).

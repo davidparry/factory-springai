@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request. Nothing here names the person.
+What a person decided on a request, added to the run's blackboard by their answer, so the admin API shows `Producer.human()` as who put it there. Nothing here names the person.
 
 Public surface:
 
@@ -19,6 +19,6 @@ Public surface:
 
 ### Answers
 
-1. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request.
+1. What a person decided on a request, added to the run's blackboard by their answer, so the admin API shows `Producer.human()` as who put it there.
 2. `toString`.
 3. `aDecisionFillsTheTextItWasNotGivenAndNeedsATime` in [factory-core/src/test/java/com/davidparry/factory/domain/run/HumanDecisionTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/HumanDecisionTest.java) is the first test of `HumanDecision`. It exercises the behavior named by that method: a decision fills the text it was not given and needs a time. Other tests in that file: `aDecisionsStringLeavesOutThePersonsWords`.

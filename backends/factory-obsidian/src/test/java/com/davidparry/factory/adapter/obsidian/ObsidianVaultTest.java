@@ -11,8 +11,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import com.davidparry.factory.domain.memory.ContextId;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
@@ -24,49 +22,34 @@ class ObsidianVaultTest {
     Path root;
 
     @ParameterizedTest
-    @ValueSource(strings = { "billing", "a", "w-17_draft", "0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqr" })
-    void aContextIdThatIsAlreadyAPlainFolderNameIsUsedAsItIs(String id) {
-        assertThat(ObsidianVault.folderName(new ContextId(id))).isEqualTo(id);
+    @ValueSource(strings = { "billing", "a", "w-17_draft", "3f6c1d2e-0000-4000-8000-00000000002a",
+            "0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqr" })
+    void anIdThatIsAlreadyAPlainFileNameIsUsedAsItIs(String id) {
+        assertThat(ObsidianVault.fileName(id)).isEqualTo(id);
     }
 
     @ParameterizedTest
     @ValueSource(strings = { "product:billing", "Billing", "con", "COM1", "lpt9", "aux", "nul", "prn", "-leading",
             "with space", "../escape", "a/b\\c", "0123456789abcdefghijklmnopqrstuvwxyz0123456789abcdefghijklmnopqrs" })
     void anyOtherIdBecomesASlugAndAHashOfIt(String id) {
-        String folder = ObsidianVault.folderName(new ContextId(id));
+        String name = ObsidianVault.fileName(id);
 
-        assertThat(folder).matches(SAFE + "-[0-9a-f]{8}").isNotEqualTo(id).hasSizeLessThanOrEqualTo(48 + 9);
+        assertThat(name).matches(SAFE + "-[0-9a-f]{8}").isNotEqualTo(id).hasSizeLessThanOrEqualTo(48 + 9);
     }
 
     @Test
     void theSlugKeepsTheIdReadable() {
-        assertThat(ObsidianVault.folderName(new ContextId("product:billing"))).startsWith("product-billing-");
-        assertThat(ObsidianVault.folderName(new ContextId("日本語"))).matches("context-[0-9a-f]{8}");
-        assertThat(ObsidianVault.folderName(new ContextId("A".repeat(200)))).matches("a{48}-[0-9a-f]{8}");
-        assertThat(ObsidianVault.folderName(new ContextId("a".repeat(47) + ":b"))).matches("a{47}-[0-9a-f]{8}");
+        assertThat(ObsidianVault.fileName("product:billing")).startsWith("product-billing-");
+        assertThat(ObsidianVault.fileName("日本語")).matches("context-[0-9a-f]{8}");
+        assertThat(ObsidianVault.fileName("A".repeat(200))).matches("a{48}-[0-9a-f]{8}");
+        assertThat(ObsidianVault.fileName("a".repeat(47) + ":b")).matches("a{47}-[0-9a-f]{8}");
     }
 
     @Test
-    void idsThatSlugAlikeStillGetFoldersOfTheirOwn() {
-        assertThat(ObsidianVault.folderName(new ContextId("product:billing")))
-            .isNotEqualTo(ObsidianVault.folderName(new ContextId("product/billing")))
-            .isNotEqualTo(ObsidianVault.folderName(new ContextId("Product:Billing")));
-        assertThat(ObsidianVault.folderName(new ContextId("Billing"))).isNotEqualTo("billing");
-    }
-
-    @Test
-    void theCounterIsEmptyUntilWrittenAndWhenItHoldsNoPositiveNumber() throws IOException {
-        ObsidianVault vault = opened();
-        Path counter = vault.folder().resolve(".factory/next-id");
-
-        assertThat(vault.nextId()).isEmpty();
-        vault.nextId(12);
-        assertThat(vault.nextId()).hasValue(12);
-        assertThat(counter).hasContent("12");
-        for (String content : new String[] { "garbage", "0", "-5", "" }) {
-            Files.writeString(counter, content);
-            assertThat(vault.nextId()).as(content).isEmpty();
-        }
+    void idsThatSlugAlikeStillGetNamesOfTheirOwn() {
+        assertThat(ObsidianVault.fileName("product:billing")).isNotEqualTo(ObsidianVault.fileName("product/billing"))
+            .isNotEqualTo(ObsidianVault.fileName("Product:Billing"));
+        assertThat(ObsidianVault.fileName("Billing")).isNotEqualTo("billing");
     }
 
     @Test
@@ -89,6 +72,17 @@ class ObsidianVaultTest {
 
         assertThatExceptionOfType(IOException.class).isThrownBy(() -> vault.write(target, "note"));
         assertThat(entries(target.getParent())).containsExactly(target);
+    }
+
+    @Test
+    void aDeleteSaysWhetherTheFileWasThere() throws IOException {
+        ObsidianVault vault = opened();
+        Path target = vault.folder().resolve("billing/1.md");
+        vault.write(target, "note");
+
+        assertThat(vault.delete(target)).isTrue();
+        assertThat(vault.delete(target)).isFalse();
+        assertThat(target).doesNotExist();
     }
 
     @Test
@@ -130,12 +124,27 @@ class ObsidianVaultTest {
     }
 
     @Test
-    void accessTimesLiveInTheFactorysOwnFolder() {
+    void notesGoInTheirContextsFolderAndTheFactorysOwnFilesInAHiddenOne() {
         ObsidianVault vault = new ObsidianVault(this.root.resolve("vault/factory"));
+        Path billing = vault.contextFolder("billing");
 
-        assertThat(vault.accessFile(vault.folder().resolve("billing")))
-            .isEqualTo(vault.folder().resolve(".factory/accessed/billing.json"));
-        assertThat(vault.contextFolder(new ContextId("billing"))).isEqualTo(vault.folder().resolve("billing"));
+        assertThat(billing).isEqualTo(vault.folder().resolve("billing"));
+        assertThat(vault.contextFolder("product:billing").getFileName())
+            .hasToString(ObsidianVault.fileName("product:billing"));
+        assertThat(vault.newNote(billing, "p-1")).isEqualTo(billing.resolve("p-1.md"));
+        assertThat(vault.newNote(billing, "P 1")).isEqualTo(billing.resolve(ObsidianVault.fileName("P 1") + ".md"));
+        assertThat(vault.accessFile(billing)).isEqualTo(vault.folder().resolve(".factory/accessed/billing.json"));
+        assertThat(vault.embeddingFile(billing)).isEqualTo(vault.folder().resolve(".factory/embeddings/billing.json"));
+    }
+
+    @Test
+    void aNewNoteNeverTakesTheNameOfAFileAlreadyThere() throws IOException {
+        ObsidianVault vault = opened();
+        Path billing = vault.contextFolder("billing");
+        vault.write(billing.resolve("p-1.md"), "a note a person left");
+        vault.write(billing.resolve("p-1-2.md"), "another");
+
+        assertThat(vault.newNote(billing, "p-1")).isEqualTo(billing.resolve("p-1-3.md"));
     }
 
     private ObsidianVault opened() throws IOException {

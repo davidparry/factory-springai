@@ -8,23 +8,23 @@ Leave the token box empty while the `local` profile is active. Outside that prof
 
 | You want to know | Open |
 | --- | --- |
-| How many passes sit in each state, which backend each component uses, and which `app.ai.*` meters this process is publishing | Overview |
+| How many passes sit in each state, which backend each component uses, and which `app.ai.*` and `embabel.*` meters this process is publishing | Overview |
 | The work id, the factory status, and the improvement state of a pass | Runs, then the run |
 | The suggestion, the kind, the publish note, the local ref, the diff, and the conversation the worker read | Improvements, or the judgments on the run |
 | Board events for a work | Events |
 | Samples and alerts from a Prometheus server | Prometheus |
 | The chapter for a type, from inside the UI | A chapter link |
 
-A suggestion can be deleted once the improvement row is no longer open. The Prometheus page reads the server named by `factory.prometheus.url`. It does not scrape this process. The `local` profile points that URL at `http://127.0.0.1:9090`, which is the Prometheus in the Cloud Foundry laptop stack. An empty URL leaves the page with nothing to chart. Overview still lists the meters this process publishes, including `app.ai.run.status`, `app.ai.screen`, `app.ai.step.attempt`, and `app.ai.guardrail.violation`. `app.ai.verdict` and `app.ai.clarification.round` are reserved names. They do not appear because nothing registers them.
+A suggestion can be deleted once the improvement row is no longer open. The Prometheus page reads the server named by `factory.prometheus.url`. It does not scrape this process. The `local` profile points that URL at `http://127.0.0.1:9090`, which is the Prometheus in the Cloud Foundry laptop stack. An empty URL leaves the page with nothing to chart. Overview still lists the meters this process publishes, including `app.ai.run.status`, `app.ai.screen`, `app.ai.step.attempt`, and `app.ai.guardrail.violation`. Model calls, their tokens and cost, and tool calls are Embabel's meters, `embabel.llm.*` and `embabel.tool.*`.
 
 ## Settings that change a lesson
 
 These are the switches the earlier lessons depend on. The shipped values are in [application.yml](../factory-app/src/main/resources/application.yml).
 
-- `factory.screen.backend` is `phrases`. The screen lesson's malware text reaches `readiness` until this is `modeljars`.
+- `factory.screen.backend` is `phrases`. The screen lesson's malware text reaches `readiness` until this is `modeljars`, or `llm` with a model named for the screen role.
 - `factory.improvement.git.enabled` is false. An accepted, allowlisted judgment still gets a local `improve/` ref, and the publish note says the remote pull request was not opened. `true` asks GitHub, and only when `factory-github-token` resolves. The publisher still never merges.
 - `factory.improvement.enabled` is true. `false` leaves the daemon thread off, and pending rows wait.
-- The `jdbc` profile sets `factory.improvement.backend` to `jdbc`, so the replay survives a restart. Without it the replay is in the process, including when Redis or the vault holds the board.
+- The `jdbc` profile sets `factory.improvement.backend` to `jdbc`, so the replay survives a restart. Without it the replay is in the process, including when Redis holds the run snapshots or the vault holds long-term memory.
 - `factory.governance.kill-switch` and `POST /api/admin/governance/kill-switch` stop the next factory step in this process. They do not delete a judgment already stored.
 - `factory.runs.max-clarification-rounds` is 3. The third readiness verdict that still needs a citation or an answer escalates.
 
@@ -38,4 +38,4 @@ Decide the settings, and decide what those settings still must not do.
 
 ### Answer
 
-Set `factory.screen.backend` to `modeljars`. Run with the `jdbc` profile so the replay is in Postgres. Set `factory.improvement.git.enabled` to true and provide a secret that resolves `factory-github-token`. The pull request can open. It must not merge. A path outside the allowlist must still be stored as `instruction` with `review rejected the draft`, and the publisher must not be called for it. The factory run's tools stay read-only, so the risk tier still adds no approval step around `board` or `memorySearch`.
+Set `factory.screen.backend` to `modeljars`. Run with the `jdbc` profile so the replay is in Postgres. Set `factory.improvement.git.enabled` to true and provide a secret that resolves `factory-github-token`. The pull request can open. It must not merge. A path outside the allowlist must still be stored as `instruction` with `review rejected the draft`, and the publisher must not be called for it. The factory run's tools stay read-only, so the risk tier still adds no approval step around the `board` tool or DICE's memory search.

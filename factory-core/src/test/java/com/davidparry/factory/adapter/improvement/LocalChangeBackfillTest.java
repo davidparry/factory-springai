@@ -25,10 +25,10 @@ class LocalChangeBackfillTest {
         var pass = store.open(new WorkId("billing"), Instant.parse("2026-11-23T12:00:00Z"));
         store.finish(pass, RunStatus.FAILED, "tokens=1");
         store.saveJudgment(pass, new Judgment("design.components", Verdict.MISSED, ChangeKind.PACK, "cite real ids",
-                List.of(new FileEdit("agents/design-components/system.md", "only real ids")), null,
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/design-components.jinja", "only real ids")), null,
                 "git publishing is off"));
         store.saveJudgment(pass, new Judgment("readiness", Verdict.PARTIAL, ChangeKind.INSTRUCTION, "ask one question",
-                List.of(new FileEdit("agents/readiness/system.md", "ask")), null));
+                List.of(new FileEdit("factory-core/src/main/resources/prompts/readiness.jinja", "ask")), null));
         int turns = store.turns(pass).size();
 
         new LocalChangeBackfill(store, new LocalChanges() {
@@ -53,7 +53,7 @@ class LocalChangeBackfillTest {
             assertThat(pack.diff()).isEqualTo("diff design.components");
         }, instruction -> {
             assertThat(instruction.branch()).isNull();
-            assertThat(instruction.diff()).isEqualTo("preview agents/readiness/system.md");
+            assertThat(instruction.diff()).isEqualTo("preview factory-core/src/main/resources/prompts/readiness.jinja");
             assertThat(instruction.publishNote()).isNull();
         });
     }

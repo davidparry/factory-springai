@@ -24,4 +24,4 @@ Public surface:
 
 1. Where a request stands, worked out from the board each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open.
 2. `code`.
-3. [HitlController](../../hitl/HitlController.md) and [HumanDesk](HumanDesk.md).
+3. [HitlController](../../hitl/HitlController.md) and [HumanDesk](../../adapter/pass/HumanDesk.md).

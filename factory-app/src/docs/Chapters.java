@@ -134,15 +134,14 @@ public class Chapters {
                     + " containers compose.yaml starts. The model keys and Ollama are not bound here; run.sh leaves"
                     + " them to the shell's environment.",
             "backends/factory-jdbc/src/main/resources/db/migration/V1__memory.sql",
-            "The tables the jdbc backend keeps memory in, which Flyway creates on the first startup a component uses"
-                    + " jdbc: memory_board and memory_entry for the board JdbcMemoryStore keeps, memory_context,"
-                    + " context_entry and context_binding for the contexts of JdbcContextRepository, and proposition"
-                    + " for the long-term memory of JdbcPropositionRepository, and improvement_pass, improvement_turn"
-                    + " and improvement_judgment for the replay a finished pass leaves for the improvement workflow."
-                    + " publish_note says why a remote pull request was not opened. branch and diff are the local"
-                    + " change, kept even when no pull request was opened. One active proposition per subject is a"
-                    + " unique index on proposition. The context locks need no table: they are Postgres advisory"
-                    + " locks. Nothing is deployed, so this script is the whole schema.");
+            "The first schema of the jdbc backend, which Flyway applies on the first startup a component uses jdbc:"
+                    + " memory_board and memory_entry for the board, memory_context, context_entry and context_binding"
+                    + " for the contexts, and proposition for long-term memory, as 0.0.13 kept them before Embabel,"
+                    + " and improvement_pass, improvement_turn and improvement_judgment for the replay a finished pass"
+                    + " leaves for the improvement workflow. publish_note says why a remote pull request was not"
+                    + " opened. branch and diff are the local change, kept even when no pull request was opened."
+                    + " V2__embabel.sql drops the board, context and proposition tables and creates Embabel's and"
+                    + " DICE's in their place; the improvement tables stay as this script made them.");
 
     /** The most users a training answer names before it counts the rest. */
     private static final int USERS_SHOWN = 8;
@@ -173,15 +172,16 @@ public class Chapters {
             "domain.run", "Domain: runs",
             "domain.design", "Domain: design",
             "domain.readiness", "Domain: readiness",
-            "domain.memory", "Domain: board",
-            "domain.model", "Domain: models",
-            "domain.longterm", "Domain: long-term memory",
+            "domain.memory", "Domain: work and context ids",
             "domain.improvement", "Domain: improvement",
-            "adapter.agent", "Adapter: agents and Spring AI",
-            "adapter.improvement", "Adapter: improvement",
-            "adapter.human", "Adapter: asking a person",
+            "adapter.pass", "Adapter: the factory pass on Embabel",
             "adapter.llm", "Adapter: models and budgets",
-            "adapter.memory", "Adapter: board storage",
+            "adapter.tools", "Adapter: tools",
+            "adapter.screen", "Adapter: the input screen",
+            "adapter.human", "Adapter: asking a person",
+            "adapter.memory", "Adapter: run snapshots and contexts",
+            "adapter.longterm", "Adapter: long-term memory on DICE",
+            "adapter.improvement", "Adapter: improvement",
             "adapter.events", "Adapter: board events",
             "adapter.messages", "Adapter: run messages",
             "adapter.archive", "Adapter: run archive",
@@ -236,35 +236,66 @@ public class Chapters {
                             + " depend on. DomainModulesTest verifies those declarations and draws"
                             + " docs/domain-modules.md from them.",
                     "org.springframework.modulith."),
+            library("Embabel Agent", "Embabel Agent",
+                    "Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State"
+                            + " records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans"
+                            + " the next action after each one, and stops it at its Budget or at an"
+                            + " EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on"
+                            + " its role's LlmService and bind the reply, asking again when it breaks a constraint."
+                            + " Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository"
+                            + " are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are"
+                            + " the tools a step may call, and the AgenticEventListener events drive the notices,"
+                            + " the archive, board events and the factory's meters.",
+                    "com.embabel.agent.", "com.embabel.chat."),
+            library("Embabel common", "Embabel Agent",
+                    "The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the"
+                            + " ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each"
+                            + " LlmService carries, the DecisionService the input screen asks its questions through,"
+                            + " and the EmbeddingService DICE embeds propositions with.",
+                    "com.embabel.common."),
+            library("DICE", "DICE",
+                    "Long-term memory as Embabel's DICE keeps it: a Proposition with its confidence, decay and"
+                            + " pinning, the PropositionRepository SPI every long-term backend implements with"
+                            + " embedding search, PropositionQuery, the LLM reviser that merges, reinforces or"
+                            + " contradicts what a run proposes, the passes that abstract, resolve contradictions and"
+                            + " decay, and Memory, which gives a step its key propositions and a search tool.",
+                    "com.embabel.dice."),
+            library("Jakarta Validation", "Jakarta Validation",
+                    "The constraint annotations and ConstraintValidators on the design records. Embabel validates a"
+                            + " bound reply against them and asks the model again with the violations, which is how a"
+                            + " draft that cites no requirement, or a plan that misses one, is retried.",
+                    "jakarta.validation."),
             library("Jackson", "Jackson",
-                    "Jackson 3's JsonMapper reads and writes the factory's JSON: board payloads, intake messages,"
-                            + " status notices and board events, the Redis store's documents, the JDBC store's"
-                            + " proposition sources, and model replies. Its YAMLMapper writes and reads the properties"
-                            + " at the top of each Obsidian note. Records bind through their canonical constructors; a body that is"
-                            + " checked or edited in place, such as a reply against its schema or an Ollama request,"
-                            + " is read as a tree.",
+                    "Jackson 3's JsonMapper reads and writes the factory's JSON: the objects a context holds,"
+                            + " intake messages, status notices and board events, DICE propositions in every store,"
+                            + " a person's answers, and the summary a finished run is archived as. Its YAMLMapper"
+                            + " writes and reads the properties at the top of each Obsidian note. Records bind through"
+                            + " their canonical constructors; a stored context is read as a tree first, so each"
+                            + " object's type name is checked before it is bound.",
                     "tools.jackson."),
             library("Jackson 2", "Jackson 2",
-                    "The Cosmos DB SDK's own JSON library. It sizes documents the way Cosmos DB will, so a batch over"
-                            + " the limits is refused before it is sent.",
+                    "The Cosmos DB SDK's own JSON library. It sizes documents the way Cosmos DB will, so a document"
+                            + " over Cosmos DB's limit is refused before it is sent.",
                     "com.fasterxml.jackson."),
             library("SLF4J", "SLF4J", "The logging API. Adapters log. The domain does not.", "org.slf4j."),
             library("Micrometer", "Micrometer",
-                    "MeterRegistry, Counter, Timer, DistributionSummary, and Observation. AppMeters names the"
-                            + " factory's own meters and the only tag keys they may carry, and the Prometheus registry"
-                            + " publishes them. Spring AI's chat client observations go through the same"
-                            + " ObservationRegistry under Spring AI's own names.",
+                    "MeterRegistry, Counter, Timer, MeterFilter, and ObservationRegistry. AppMeters names the"
+                            + " factory's own meters and the only tag keys they may carry, MetricTagGuard keeps"
+                            + " unbounded tags off them, and the Prometheus registry publishes them beside Embabel's"
+                            + " embabel.* meters. The model services are built with the application's"
+                            + " ObservationRegistry, so each chat call is also timed under Spring AI's own name.",
                     "io.micrometer."),
             library("JDBC", "JDBC",
-                    "java.sql together with Spring JdbcClient holds the board, contexts and propositions when a memory"
-                            + " part uses jdbc, and takes the Postgres advisory lock JdbcContextLocks holds for the"
-                            + " length of one transaction.",
+                    "java.sql together with Spring JdbcClient and JdbcTemplate holds runs, contexts and propositions"
+                            + " when a memory part uses jdbc: Embabel's JdbcAgentProcessSnapshotStore keeps each run's"
+                            + " snapshot, JdbcContexts saves a context only while its row is still at the version it"
+                            + " read, and JdbcPropositions keeps each proposition as a JSON row beside its embedding.",
                     "java.sql.", "org.springframework.jdbc."),
             library("JDK `java.net.http`", "JDK HTTP client",
                     "The JDK's own HTTP client. GcpHttp sends every GCP REST call through one, on Google or on an"
                             + " emulator, with a 10-second connect timeout and a 30-second request timeout, so the"
                             + " Pub/Sub, Cloud Storage and Secret Manager adapters need no Google REST SDK."
-                            + " ProviderFailureClassifier reads its HttpTimeoutException as a timeout.",
+                            + " StepFailures reads its HttpTimeoutException as a timeout.",
                     "java.net.http."),
             library("AWS SDK client setup", "AWS SDK",
                     "AwsClientBuilder, Region, StaticCredentialsProvider, and ProfileFile build one client. Without an"
@@ -278,20 +309,20 @@ public class Chapters {
                     "An AWS region by its id. AwsEndpoint gives each client its region, and S3ObjectStore creates a"
                             + " bucket outside us-east-1 with its region as the location constraint.",
                     "software.amazon.awssdk.regions."),
-            library("AWS SDK `SdkException`", "AWS SDK",
-                    "The SDK's own failure. The DynamoDB board, context and proposition stores catch it and rethrow"
-                            + " it as an illegal state that says what could not be read or written, such as the work,"
-                            + " the context or the proposition, and leaves the payload out.",
-                    "software.amazon.awssdk.core.exception."),
             library("AWS SDK `RequestBody`", "AWS SDK",
-                    "The bytes of one S3 put. The archive stores the board snapshot as that body.",
+                    "The bytes of one S3 put. The archive stores a finished run's summary as that body.",
                     "software.amazon.awssdk.core.sync.RequestBody"),
+            library("AWS SDK `SdkBytes`", "AWS SDK",
+                    "A binary attribute value. A snapshot's or a context's body goes into DynamoDB as chunks of"
+                            + " bytes, one item each, so a body larger than one item is kept whole.",
+                    "software.amazon.awssdk.core.SdkBytes"),
             library("AWS SDK `DynamoDbClient`", "AWS SDK",
-                    "DynamoDB tables: factory-spend holds the shared token ledger, one item per recorded spend, when"
-                            + " factory.spend.backend is dynamodb, and the memory tables hold the board, contexts,"
-                            + " propositions and context leases when a memory part uses dynamodb. The board, context"
-                            + " and proposition stores write each change as one TransactWriteItems call, so its checks"
-                            + " and writes land together or not at all; a lease changes with one conditional write.",
+                    "DynamoDB tables: factory-spend holds the shared spend, one item per recorded call, when"
+                            + " factory.spend.backend is dynamodb, and the memory tables hold run snapshots, contexts"
+                            + " and propositions when a memory part uses dynamodb. A snapshot or a context is one"
+                            + " versioned document whose body may span several items, and a save writes them in one"
+                            + " TransactWriteItems call on the condition that the version is still the one it read. A"
+                            + " proposition and the index item naming its context go in one transaction too.",
                     "software.amazon.awssdk.services.dynamodb."),
             library("AWS SDK `SqsClient`", "AWS SDK",
                     "One SQS queue. The factory uses it for run intake when the messages backend is aws. Receiving"
@@ -304,7 +335,7 @@ public class Chapters {
             library("AWS SDK `S3Client`", "AWS SDK",
                     "One bucket, addressed by its DNS name on AWS and path-style on an emulator such as Floci. Outside"
                             + " us-east-1 a new bucket is created with the region as its location constraint, which S3"
-                            + " requires. The object is the completed board snapshot for one work.",
+                            + " requires. The object is one finished run's summary.",
                     "software.amazon.awssdk.services.s3."),
             library("AWS SDK `S3Configuration`", "AWS SDK",
                     "Turns on path-style access when the client has an endpoint override.",
@@ -336,11 +367,10 @@ public class Chapters {
                     "com.google.auth.oauth2.GoogleCredentials"),
             library(null, null, null, "com.google."),
             library("Azure Cosmos DB SDK", "Azure Cosmos DB SDK",
-                    "CosmosClient, CosmosContainer, CosmosBatch, and CosmosPatchOperations in gateway mode. Writes"
-                            + " that must land together, such as a board append or hide, a context addition or a"
-                            + " proposition update, go as one transactional batch in one partition, and a replace"
-                            + " names the ETag of the document it read, so Cosmos DB refuses it when another writer"
-                            + " got there first.",
+                    "CosmosClient and CosmosContainer in gateway mode. A run's snapshot and a context are each one"
+                            + " document, and a replace names the ETag of the document it read, so Cosmos DB refuses it"
+                            + " when another writer got there first. A proposition is one document in its context's"
+                            + " partition.",
                     "com.azure."),
             library("Spring for Apache Kafka", "Spring for Apache Kafka",
                     "KafkaTemplate, ProducerFactory, ConsumerFactory, and TopicBuilder, over the Apache Kafka client."
@@ -354,40 +384,32 @@ public class Chapters {
                     "org.apache.kafka."),
             library("Spring Data Redis", "Spring Data Redis",
                     "StringRedisTemplate, RedisScript, and RedisConnectionFactory on Lettuce, built by Boot from"
-                            + " spring.data.redis.*. A board append or hide, a context save or addition, and a"
-                            + " proposition save each run as one Lua script, so its checks and writes are one atomic"
-                            + " step.",
+                            + " spring.data.redis.*. A snapshot save, a context save and a context's propositions each"
+                            + " run as one Lua script, so the version check and the writes are one atomic step.",
                     "org.springframework.data.redis."),
-            library("Spring Integration `RedisLockRegistry`", "Spring Integration",
-                    "A lease lock in Redis that renews itself while its holder works. A holder that stops renewing"
-                            + " loses the lock when the lease runs out.",
-                    "org.springframework.integration.redis."),
             library("Spring Data MongoDB", "Spring Data MongoDB",
                     "MongoDatabaseFactory, which Boot builds from the spring.mongodb settings. The module takes its"
-                            + " database from it and opens the client sessions its transactions run in.",
+                            + " database from it.",
                     "org.springframework.data.mongodb."),
             library("MongoDB Java driver", "MongoDB Java driver",
-                    "MongoDatabase, MongoCollection, ClientSession, Filters, Updates, and Indexes. Board appends and"
-                            + " hides and context saves, additions, reads and deletes run in transactions, which need a"
-                            + " replica set; proposition and lease writes are single-document writes, and a partial"
-                            + " unique index keeps one active proposition per subject.",
+                    "MongoDatabase, MongoCollection, Filters, Updates, Indexes, and ReplaceOptions. A snapshot or a"
+                            + " context save replaces its document only while the stored version is still the one"
+                            + " expected, and a proposition is one document keyed by its id, indexed by its context.",
                     "com.mongodb.", "org.bson."),
             library("Anthropic Java SDK", "Anthropic Java SDK",
-                    "The Anthropic client under Spring AI's Claude model. AnthropicSupport classifies its errors,"
-                            + " reads a refused call's retry-after and rate-limit headers for the wait before a retry,"
-                            + " sets effort on each request, and splits a reply's usage into input, cache-read, and"
-                            + " five-minute and hour-long cache-write tokens; AnthropicLimitsSource asks it what a"
-                            + " model can hold and do.",
+                    "The Anthropic client under Embabel's Claude models. StepFailures reads its errors: a service"
+                            + " error by its status code, a billing error as a spend limit, and an I/O or retryable"
+                            + " error as the provider being unreachable.",
                     "com.anthropic."),
             library("OpenAI Java SDK", "OpenAI Java SDK",
-                    "The OpenAI client under Spring AI's OpenAI model. OpenAiSupport reads its errors to classify a"
-                            + " failed call and its usage details to count cache-write tokens.",
+                    "The OpenAI client under Embabel's OpenAI-compatible models. StepFailures reads its errors the"
+                            + " same way it reads Anthropic's.",
                     "com.openai."),
             library("ModelJars", "ModelJars",
                     "Marker JARs that name a GGUF model by a Maven coordinate, pin the SHA-256 of its weights and"
                             + " record the chat templates it was qualified with. ModelJarsCatalog reads the markers on"
                             + " the classpath, which loads no weights. ModelJarsChatModel opens a model through"
-                            + " ModelJars.openRuntime with the window its num-ctx sets, and ModelJarsScreenModel opens"
+                            + " ModelJars.openRuntime with the window its num-ctx sets, and ModelJarsDecisions opens"
                             + " one through ModelJars.openDecisionRuntime; on first use either downloads the weights"
                             + " into ~/.modeljars/cache and checks them against the marker's SHA-256.",
                     "org.modeljars."),
@@ -401,18 +423,17 @@ public class Chapters {
                             + " probability of each label from the model's next-token logits, with nothing generated.",
                     "com.integrallis.models."),
             library("JTokkit", "JTokkit",
-                    "The tokenizer under Spring AI's JTokkitTokenCountEstimator. EncodingType picks the o200k_base"
-                            + " encoding.",
+                    "The tokenizer under Spring AI's JTokkitTokenCountEstimator, which JTokkitTokenEstimator hands"
+                            + " Embabel's prompt guard. EncodingType picks the o200k_base encoding.",
                     "com.knuddels.jtokkit."),
             library("JSON Schema Validator", "JSON Schema Validator",
-                    "networknt's validator for JSON Schema draft 2020-12. A reply is checked against the schema of its"
-                            + " output record, and up to five of its errors are named before the reply is parsed."
-                            + " A pack's human rules use it too: an output rule's schema is matched against the step's"
-                            + " result, and a person's answer is checked against its request's form.",
+                    "networknt's validator for JSON Schema draft 2020-12. A step's human rules use it: an output"
+                            + " rule's schema is matched against the step's result, and a person's answer is checked"
+                            + " against its request's form.",
                     "com.networknt.schema."),
             library("commonmark-java", "commonmark-java",
-                    "Renders a request's page from the Markdown a pack's rule writes, with raw HTML escaped and unsafe"
-                            + " URLs dropped. Values from the board go in as escaped text, so a model's output cannot"
+                    "Renders a request's page from the Markdown a step's rule writes, with raw HTML escaped and unsafe"
+                            + " URLs dropped. Values from the run go in as escaped text, so a model's output cannot"
                             + " add a link, an image or markup to the page a person reads.",
                     "org.commonmark."),
             library("Jakarta Mail", "Jakarta Mail",
@@ -421,8 +442,8 @@ public class Chapters {
                             + " spring.mail relay.",
                     "jakarta.mail."),
             library("SnakeYAML", "SnakeYAML",
-                    "Parses YAML into maps and lists: an agent pack's front matter and the model profile seeds."
-                            + " YamlBinding then binds the maps to records.",
+                    "Parses YAML into maps and lists: the front matter of an agent pack's agent.md. YamlBinding then"
+                            + " binds the maps to records.",
                     "org.yaml.snakeyaml."),
             library("JUnit Jupiter", "JUnit",
                     "JUnit's test engine for the JUnit Platform. A contract suite is an abstract class of @Test methods with a"
@@ -446,163 +467,58 @@ public class Chapters {
                             + " depend on, call or declare, and the reason a broken rule reports.",
                     "com.tngtech.archunit."),
             library(null, null, null, "org.springframework.ai."),
-            library("Spring AI `ChatClient`", "Spring AI",
-                    "Sends one prompt and returns a reply, including the tool loop. This project builds one client per"
-                            + " model an agent may run on, instead of using Spring AI's single auto-configured"
-                            + " builder.",
-                    "org.springframework.ai.chat.client.ChatClient"),
-            library("Spring AI `ChatClientAttributes`", "Spring AI",
-                    "Request attributes an advisor can read. CallGuardAdvisor reads Spring AI's own: whether the"
-                            + " provider's structured output is on, and otherwise the format instructions it counts as"
-                            + " part of the prompt.",
-                    "org.springframework.ai.chat.client.ChatClientAttributes"),
-            library("Spring AI `ChatClientRequest` and `ChatClientResponse`", "Spring AI",
-                    "The objects an advisor sees for one call: the outgoing prompt and the incoming reply.",
-                    "org.springframework.ai.chat.client.ChatClientRequest",
-                    "org.springframework.ai.chat.client.ChatClientResponse"),
-            library("Spring AI `ResponseEntity`", "Spring AI",
-                    "A reply already parsed into a Java type, paired with the ChatResponse it came from.",
-                    "org.springframework.ai.chat.client.ResponseEntity"),
-            library("Spring AI `ToolCallingAdvisor`", "Spring AI",
-                    "Runs the model's tool loop. GuardedChatClientFactory hands Spring AI's auto-configured builder"
-                            + " for it to every ChatClient it builds. A contract advisor sits at a higher order so its"
-                            + " after-step runs once the tool rounds return.",
-                    "org.springframework.ai.chat.client.advisor.ToolCallingAdvisor"),
-            library("Spring AI `StructuredOutputValidationAdvisor`", "Spring AI",
-                    "Checks a typed reply against its JSON schema and asks the model to fix an invalid one, up to"
-                            + " three times. AgentRequests places it outside the tool loop, so it reads the reply the"
-                            + " loop ends with.",
-                    "org.springframework.ai.chat.client.advisor.StructuredOutputValidationAdvisor"),
-            library("Spring AI `Advisor`", "Spring AI",
-                    "The list of hooks attached to a ChatClient. The factory passes one list so a second call does not"
-                            + " replace the first.",
-                    "org.springframework.ai.chat.client.advisor.api.Advisor"),
-            library("Spring AI `CallAdvisor` and `CallAdvisorChain`", "Spring AI",
-                    "A hook around one model call. adviseCall sees the request, calls chain.nextCall to continue, then"
-                            + " sees the response. The chain is not a functional interface, so a test supplies an"
-                            + " object.",
-                    "org.springframework.ai.chat.client.advisor.api.CallAdvisor",
-                    "org.springframework.ai.chat.client.advisor.api.CallAdvisorChain"),
-            library("Spring AI observation conventions", "Spring AI",
-                    "ChatClientObservationConvention and AdvisorObservationConvention name the Micrometer observations"
-                            + " for a chat client and its advisors.",
-                    "org.springframework.ai.chat.client.advisor.observation.AdvisorObservationConvention",
-                    "org.springframework.ai.chat.client.observation.ChatClientObservationConvention"),
-            library("Spring AI prompt messages", "Spring AI",
-                    "Message, AssistantMessage, ToolResponseMessage, Prompt, and MessageType are the pieces of a"
-                            + " prompt. The token estimator measures them, including earlier tool calls and tool"
-                            + " results, and AnthropicSupport gives every message type the same prompt-cache lifetime.",
-                    "org.springframework.ai.chat.messages.", "org.springframework.ai.chat.prompt.Prompt"),
-            library("Spring AI `RateLimit`", "Spring AI",
-                    "Provider headroom after a call. The router keeps it so a later call can be skipped before the"
-                            + " provider refuses, and AnthropicSupport reads the reset times from a refused call's"
-                            + " headers to say how long to wait.",
-                    "org.springframework.ai.chat.metadata.RateLimit"),
-            library("Spring AI `Usage`", "Spring AI",
-                    "Prompt and completion tokens the provider reported for a call. The factory records these on the"
-                            + " attempt and in the token ledger.",
-                    "org.springframework.ai.chat.metadata.Usage"),
+            library("Spring AI prompt", "Spring AI",
+                    "Prompt, the messages of one call, which ModelJarsChatModel formats with the model's chat"
+                            + " template.",
+                    "org.springframework.ai.chat.prompt.Prompt"),
             library("Spring AI `ChatModel`", "Spring AI",
-                    "One provider's model. The factory looks up the bean for a provider and never calls the provider"
-                            + " SDK from the domain.",
+                    "One provider's model. Embabel's LlmServices wrap one each, and ModelJarsChatModel is the one"
+                            + " for the models ModelJars runs inside the JVM.",
                     "org.springframework.ai.chat.model.ChatModel"),
             library("Spring AI `ChatResponse`", "Spring AI",
                     "The raw reply, including metadata such as usage and finish reason.",
                     "org.springframework.ai.chat.model.ChatResponse"),
             library("Spring AI `Generation`", "Spring AI",
-                    "One generation inside a ChatResponse. The factory reads the assistant text and the finish reason"
-                            + " from it.",
+                    "One generation inside a ChatResponse. ModelJarsChatModel returns the assistant text in one.",
                     "org.springframework.ai.chat.model.Generation"),
-            library("Spring AI `ToolContext`", "Spring AI",
-                    "Values carried into a tool call and kept out of the prompt. The factory puts the work id, the"
-                            + " slices the agent reads, its long-term scope, the agent id and the attempt's tool-call"
-                            + " and MCP ledgers here. FactoryMcpMetaConverter copies only the agent id and the call's"
-                            + " id into MCP params._meta.",
-                    "org.springframework.ai.chat.model.ToolContext"),
             library("Spring AI `ChatOptions`", "Spring AI",
                     "Per-call options such as temperature, the model name, and provider-specific settings.",
                     "org.springframework.ai.chat.prompt.ChatOptions"),
-            library("Spring AI `BeanOutputConverter`", "Spring AI",
-                    "Turns a record into the JSON schema the model must fill, and parses the reply back into that"
-                            + " record.",
-                    "org.springframework.ai.converter.BeanOutputConverter"),
-            library("Spring AI response text cleaners", "Spring AI",
-                    "CompositeResponseTextCleaner, MarkdownCodeBlockCleaner, ThinkingTagCleaner, WhitespaceCleaner, and"
-                            + " ResponseTextCleaner strip markdown fences, thinking tags, and extra whitespace before"
-                            + " JSON is parsed.",
-                    "org.springframework.ai.converter.CompositeResponseTextCleaner",
-                    "org.springframework.ai.converter.MarkdownCodeBlockCleaner",
-                    "org.springframework.ai.converter.ResponseTextCleaner",
-                    "org.springframework.ai.converter.ThinkingTagCleaner",
-                    "org.springframework.ai.converter.WhitespaceCleaner"),
-            library("Spring AI `StructuredOutputConverter`", "Spring AI",
-                    "The parse seam a call uses after the model answers. BeanOutputConverter is the implementation for"
-                            + " record outputs.",
-                    "org.springframework.ai.converter.StructuredOutputConverter"),
             library("Spring AI `SyncMcpToolCallbackProvider`", "Spring AI",
-                    "Exposes MCP tools as ToolCallbacks. Those callbacks are not counted toward a pack's tool-minimum"
-                            + " contract.",
+                    "Exposes a configured MCP client's tools as ToolCallbacks. RunConfig wraps each as an Embabel"
+                            + " tool that sends only the allowed metadata and reports the call.",
                     "org.springframework.ai.mcp.SyncMcpToolCallbackProvider"),
-            library("Spring AI `ToolContextToMcpMetaConverter`", "Spring AI",
-                    "Copies selected tool-context values into an MCP call's params._meta. This factory's converter is"
-                            + " the only one, and it copies the agent id and the call's id alone.",
-                    "org.springframework.ai.mcp.ToolContextToMcpMetaConverter"),
-            library("Spring AI `ChatClientBuilderConfigurer`", "Spring AI",
-                    "Applies the context's ChatClientCustomizer beans to a ChatClient.Builder. GuardedChatClientFactory"
-                            + " runs it on the builder it makes for each model.",
-                    "org.springframework.ai.model.chat.client.autoconfigure.ChatClientBuilderConfigurer"),
-            library("Spring AI `ChatMemoryAutoConfiguration`", "Spring AI",
-                    "Spring AI's in-chat memory. FactoryApplication excludes it so agent history stays on the board"
-                            + " and nothing reads the auto-configured memory.",
-                    "org.springframework.ai.model.chat.memory.autoconfigure.ChatMemoryAutoConfiguration"),
-            library("Spring AI `ToolCallLimitExceededException`", "Spring AI",
-                    "The tool loop hit its cap. The failure classifier treats the exception as a failed attempt"
-                            + " rather than a provider outage, and FinishReasons reads a reply whose finish reason"
-                            + " names that cap as the same failure.",
-                    "org.springframework.ai.model.tool.ToolCallLimitExceededException"),
-            library("Spring AI `ToolCallingChatOptions`", "Spring AI",
-                    "Chat options that also carry the tool list. The token estimator counts those tool schemas before"
-                            + " the call is sent.",
-                    "org.springframework.ai.model.tool.ToolCallingChatOptions"),
+            library("Spring AI `ToolCallingManager`", "Spring AI",
+                    "Runs a chat model's tool calls. OllamaModels builds one on the application's"
+                            + " ObservationRegistry, so each tool call is observed like the chat call around it.",
+                    "org.springframework.ai.model.tool.ToolCallingManager"),
             library("Spring AI `DefaultToolCallingChatOptions`", "Spring AI",
                     "Spring AI's own ToolCallingChatOptions, with a builder that merges two option sets."
                             + " ModelJarsChatOptions extends it with the window, seed and think switch the in-JVM"
                             + " models read.",
                     "org.springframework.ai.model.tool.DefaultToolCallingChatOptions"),
             library("Spring AI Anthropic client", "Spring AI",
-                    "AnthropicChatModel, AnthropicChatOptions, AnthropicCacheOptions, AnthropicCacheStrategy,"
-                            + " AnthropicCacheTtl, and AnthropicRateLimit are Claude, its prompt cache, and its"
-                            + " rate-limit headers.",
+                    "AnthropicCacheTtl, the lifetime of what Embabel's Anthropic caching writes: five minutes, or an"
+                            + " hour when prompt-cache-ttl is 1h.",
                     "org.springframework.ai.anthropic."),
             library("Spring AI Ollama client", "Spring AI",
-                    "OllamaChatModel, OllamaApi, OllamaChatOptions, and ThinkOption are a local Ollama model, its show"
-                            + " and tags API, and the think switch.",
+                    "OllamaChatModel, OllamaApi, and OllamaChatOptions are a local Ollama model, its API, and the"
+                            + " options OllamaModels sends with each call: the window, the seed, the think switch,"
+                            + " keep-alive, and truncate off.",
                     "org.springframework.ai.ollama."),
-            library("Spring AI OpenAI client", "Spring AI",
-                    "OpenAiChatModel and OpenAiChatOptions are the OpenAI chat model and its per-call options.",
-                    "org.springframework.ai.openai."),
             library("Spring AI retry exceptions", "Spring AI",
                     "NonTransientAiException and TransientAiException are Spring AI's split between failures that must"
-                            + " not be retried and failures that may be. The failure classifier trusts an HTTP status"
-                            + " at the start of the message over that split, so a NonTransientAiException that starts"
-                            + " with 429 is still a rate limit.",
+                            + " not be retried and failures that may be. StepFailures trusts an HTTP status at the"
+                            + " start of the message over that split, so a NonTransientAiException that starts with"
+                            + " 429 is still a rate limit.",
                     "org.springframework.ai.retry."),
-            library("Spring AI `ToolCallbacks`", "Spring AI",
-                    "Builds ToolCallback instances from objects whose methods are annotated with @Tool.",
-                    "org.springframework.ai.support.ToolCallbacks"),
             library("Spring AI `JTokkitTokenCountEstimator`", "Spring AI",
                     "A local token count on the o200k_base encoding. It is exact for current OpenAI models and a"
-                            + " stand-in for Qwen and Claude once a profile's token multiplier is applied.",
+                            + " close stand-in for Qwen and Claude.",
                     "org.springframework.ai.tokenizer.JTokkitTokenCountEstimator"),
-            library("Spring AI `ToolCallback`, `ToolDefinition`, and `ToolMetadata`", "Spring AI",
-                    "One tool the model may call. The factory wraps callbacks to cap results, count pack-tool calls,"
-                            + " and trace MCP calls. MCP callbacks stay uncounted.",
-                    "org.springframework.ai.tool.ToolCallback", "org.springframework.ai.tool.definition.ToolDefinition",
-                    "org.springframework.ai.tool.metadata.ToolMetadata"),
-            library("Spring AI `@Tool` and `@ToolParam`", "Spring AI",
-                    "Marks a Java method as a model tool and names its parameters. Board and memory-search tools are"
-                            + " written this way.",
-                    "org.springframework.ai.tool.annotation."));
+            library("Spring AI `ToolCallback`", "Spring AI",
+                    "One tool the model may call. ModelJarsChatOptions carries the list a request names.",
+                    "org.springframework.ai.tool.ToolCallback"));
 
     /** A project type that holds a library for its callers, which then use the library without importing it. */
     private record Indirect(String library, String sentence, String catalogSuffix) {
@@ -671,7 +587,7 @@ public class Chapters {
     }
 
     private record Pack(String name, String dir, String id, String role, String frontMatter, String firstLine,
-            List<String> skills) {
+            String template) {
     }
 
     /** A titled list of chapters, as the index and the sidebar show it. */
@@ -1083,11 +999,20 @@ public class Chapters {
         Registration registration = new Registration(rel(this.root, file), module, role, loader, classes);
         this.registrations.add(registration);
         for (String name : classes) {
-            if (!this.typesByFqn.containsKey(name)) {
+            String owner = topLevelType(name.replace('$', '.'));
+            if (owner == null) {
                 throw new IllegalStateException(registration.rel() + " names " + name + ", which is not a project type");
             }
-            this.registeredBy.computeIfAbsent(name, key -> new ArrayList<>()).add(registration);
+            List<Registration> by = this.registeredBy.computeIfAbsent(owner, key -> new ArrayList<>());
+            if (!by.contains(registration)) {
+                by.add(registration);
+            }
         }
+    }
+
+    /** A registered class's name as its source spells it: {@code Outer.Inner} for a nested class's {@code Outer$Inner}. */
+    private static String registered(String binaryName) {
+        return binaryName.substring(binaryName.lastIndexOf('.') + 1).replace('$', '.');
     }
 
     private static List<String> classLines(Path file) throws IOException {
@@ -1988,17 +1913,17 @@ public class Chapters {
                                 + " has no front matter between --- lines");
                     }
                     List<String> front = lines.subList(1, end);
-                    String firstLine = Files.readAllLines(dir.resolve("system.md")).stream()
-                            .filter(l -> !l.isBlank()).findFirst().orElse("").strip();
-                    List<String> skills = new ArrayList<>();
-                    if (Files.isDirectory(dir.resolve("skills"))) {
-                        try (Stream<Path> files = Files.list(dir.resolve("skills"))) {
-                            files.filter(f -> f.toString().endsWith(".md")).sorted()
-                                    .forEach(f -> skills.add(rel(this.root, f)));
-                        }
+                    String id = yamlValue(front, "id");
+                    Path template = agents.resolveSibling("prompts").resolve(id + ".jinja");
+                    if (!Files.isRegularFile(template)) {
+                        throw new IllegalStateException(rel(this.root, dir.resolve("agent.md")) + " has id " + id
+                                + ", but " + rel(this.root, template) + " does not exist");
                     }
-                    packs.add(new Pack(dir.getFileName().toString(), rel(this.root, dir), yamlValue(front, "id"),
-                            yamlValue(front, "model-role"), String.join("\n", front), firstLine, skills));
+                    String firstLine = Files.readAllLines(template).stream()
+                            .filter(l -> !l.isBlank()).findFirst().orElse("").strip();
+                    packs.add(new Pack(dir.getFileName().toString(), rel(this.root, dir), id,
+                            yamlValue(front, "model-role"), String.join("\n", front), firstLine,
+                            rel(this.root, template)));
                 }
             }
         }
@@ -2012,8 +1937,7 @@ public class Chapters {
 
     private String packChapter(Pack pack) {
         String here = CHAPTERS + "/agents";
-        List<String> files = new ArrayList<>(List.of(pack.dir() + "/agent.md", pack.dir() + "/system.md"));
-        files.addAll(pack.skills());
+        List<String> files = List.of(pack.dir() + "/agent.md", pack.template());
         List<String> out = new ArrayList<>();
         out.add("# " + pack.name());
         out.add("");
@@ -2021,9 +1945,11 @@ public class Chapters {
         out.add("");
         out.add("## The type");
         out.add("");
-        out.add("Agent id `" + pack.id() + "`. Model role `" + pack.role() + "`. The loader reads `agent.md`, which"
-                + " must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the"
-                + " `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules"
+        out.add("Agent id `" + pack.id() + "`. Model role `" + pack.role() + "`. `AgentPacks` reads `agent.md`, which"
+                + " must set `id` and `model-role`, and requires the prompt template `prompts/" + pack.id()
+                + ".jinja`, which Embabel renders with Jinja for each try of the step, from the requirements,"
+                + " people's answers, a reviewer's note and the components drafted before it. A `human` block in the"
+                + " front matter holds the rules"
                 + " that stop the run at this agent's step for a person's decision, with the page, outcomes, answer"
                 + " form and inboxes of each; "
                 + (pack.frontMatter().lines().anyMatch(l -> l.startsWith("human:")) ? "this pack's are below."
@@ -2035,23 +1961,23 @@ public class Chapters {
         out.add(pack.frontMatter());
         out.add("```");
         out.add("");
-        out.add("System prompt, first line:");
+        out.add("Prompt template, first line:");
         out.add("");
         out.add(pack.firstLine());
         out.add("");
         out.add("## Training");
         out.add("");
         out.add("1. What model role does the `" + pack.name() + "` pack use?");
-        out.add("2. What is the first line of the system prompt?");
+        out.add("2. What is the first line of the prompt template?");
         out.add("3. Who loads this pack?");
         out.add("");
         out.add("### Answers");
         out.add("");
         out.add("1. `" + pack.role() + "`.");
         out.add("2. " + pack.firstLine());
-        out.add("3. `ClasspathAgentPackLoader` reads every `classpath*:agents/*/agent.md`, its sibling `system.md`"
-                + " and the `skills/*.md` files it lists; `AgentComposer` joins each pack to its `AgentBinding` from"
-                + " `AgentConfig` when the agent catalog is built at startup.");
+        out.add("3. `AgentPacks` reads every `classpath*:agents/*/agent.md` at startup and checks that its template"
+                + " `prompts/<id>.jinja` exists; each try of the step asks Embabel for the agent's object through"
+                + " that template, on the model the agent's role resolves to.");
         out.add("");
         return String.join("\n", out);
     }
@@ -2183,7 +2109,7 @@ public class Chapters {
         out.add("");
         out.add("### Agent packs");
         out.add("");
-        out.add("Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a library.");
+        out.add("Prompt packs owned by this repository, loaded by AgentPacks. Not a library.");
         out.add("");
         Map<String, Pack> byName = new LinkedHashMap<>();
         packs.forEach(p -> byName.put(p.name(), p));
@@ -2192,8 +2118,7 @@ public class Chapters {
         for (String name : order) {
             Pack pack = byName.get(name);
             String description = descriptions.getOrDefault(name, pack.firstLine());
-            List<String> files = new ArrayList<>(List.of("`" + pack.dir() + "/agent.md`", "`system.md`"));
-            pack.skills().forEach(skill -> files.add("`" + skill.substring(pack.dir().length() + 1) + "`"));
+            List<String> files = List.of("`" + pack.dir() + "/agent.md`", "`" + pack.template() + "`");
             out.add("- **" + name + "**. " + description + " Model role " + pack.role() + ". Files: " + list(files)
                     + ".");
         }
@@ -2338,8 +2263,10 @@ public class Chapters {
             out.add("Registers:");
             out.add("");
             for (Registration registration : registered) {
-                List<String> classes = registration.classes().stream().map(this.typesByFqn::get)
-                        .map(t -> "[" + t.name() + "](" + relative(here, chapterPath(t)) + ")").toList();
+                List<String> classes = registration.classes().stream()
+                        .map(binary -> "[" + registered(binary) + "](" + relative(here,
+                                chapterPath(this.typesByFqn.get(topLevelType(binary.replace('$', '.'))))) + ")")
+                        .toList();
                 out.add("- " + link(here, registration.rel(), code(registrationName(registration.rel()))) + ": "
                         + list(classes) + (classes.size() == 1 ? ", " : ", each ") + registration.role() + ".");
             }
@@ -2429,8 +2356,8 @@ public class Chapters {
         String[] q3;
         if (!registered.isEmpty()) {
             q3 = new String[] {"How does `" + name + "` register its classes?", registered.stream()
-                .map(r -> "`" + registrationName(r.rel()) + "` names " + names(r.classes().stream().map(Chapters::simple)
-                        .toList()))
+                .map(r -> "`" + registrationName(r.rel()) + "` names " + names(r.classes().stream()
+                        .map(Chapters::registered).toList()))
                 .collect(Collectors.joining("; ")) + "."};
         }
         else if (!profileIds.isEmpty()) {
@@ -3312,8 +3239,7 @@ public class Chapters {
         reactor.forEach(module -> claimed.add(module.pom()));
         for (Pack pack : packs) {
             claimed.add(pack.dir() + "/agent.md");
-            claimed.add(pack.dir() + "/system.md");
-            claimed.addAll(pack.skills());
+            claimed.add(pack.template());
         }
         this.registrations.forEach(registration -> claimed.add(registration.rel()));
         List<String> unclaimed = new ArrayList<>();
@@ -3353,7 +3279,7 @@ public class Chapters {
         if (DESCRIPTIONS.containsKey(rel)) {
             comment.add(DESCRIPTIONS.get(rel));
         }
-        else if (name.matches(".*\\.(ya?ml|sh|properties|sql|conf)")) {
+        else if (name.matches(".*\\.(ya?ml|sh|properties|factories|sql|conf)")) {
             String marker = name.endsWith(".sql") ? "--" : "#";
             List<String> lines = fileText(rel).lines().toList();
             for (int i = !lines.isEmpty() && lines.getFirst().startsWith("#!") ? 1 : 0; i < lines.size(); i++) {

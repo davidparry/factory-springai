@@ -1,172 +1,191 @@
 package com.davidparry.factory.contract;
 
-import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.domain.longterm.KnowledgeType;
-import com.davidparry.factory.domain.longterm.Proposition;
-import com.davidparry.factory.domain.longterm.PropositionQuery;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.longterm.PropositionStatus;
-import com.davidparry.factory.domain.longterm.SourceRef;
-import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.WorkId;
+import com.embabel.agent.rag.service.RetrievableIdentifier;
+import com.embabel.common.ai.model.EmbeddingService;
+import com.embabel.common.core.types.SimilarityResult;
+import com.embabel.common.core.types.TextSimilaritySearchRequest;
+import com.embabel.dice.proposition.EntityMention;
+import com.embabel.dice.proposition.MentionRole;
+import com.embabel.dice.proposition.Proposition;
+import com.embabel.dice.proposition.PropositionQuery;
+import com.embabel.dice.proposition.PropositionRepository;
+import com.embabel.dice.proposition.PropositionStatus;
 
+import com.davidparry.factory.testsupport.WordEmbeddings;
+
+import static com.davidparry.factory.contract.ContractNames.unique;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 /**
- * What every {@link PropositionRepository} adapter must do: give each new proposition its own GUID
- * and replace it when it is saved again, refuse an id it did not give, hold one active
- * proposition per subject in a context, answer a query from its own context in the query's order,
- * limit and text filter, record an access without revising, and keep the board entries a proposition
- * was drawn from. Each backend's test extends this class and supplies an empty repository through
- * {@link #newRepository}.
+ * What every store of DICE propositions must do: keep a proposition whole under its id, file it
+ * under its context, find it by what it mentions, its status, its grounding and its level, answer
+ * DICE's queries over a context, and delete it; with an embedding model, find propositions by
+ * meaning, and without one, by words. Each backend's test extends this class and supplies a
+ * repository on a reachable backend through {@link #newPropositions(EmbeddingService)}.
  */
 public abstract class PropositionRepositoryContract {
 
-    protected static final ContextId BILLING = new ContextId("product:billing");
+    private static final Instant NOW = Instant.parse("2026-10-01T12:00:00Z");
 
-    protected static final ContextId SEARCH = new ContextId("product:search");
+    /** A repository on a reachable backend, embedding with {@code embeddings}, or by words only when it is {@code null}. */
+    protected abstract PropositionRepository newPropositions(EmbeddingService embeddings);
 
-    protected static final Instant NOW = Instant.parse("2026-10-01T00:00:00Z");
+    @Test
+    void keepsAPropositionWholeUnderItsId() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        Proposition kept = Proposition.create(UUID.randomUUID().toString(), unique("product"),
+                "Q: Which currency do invoices use? A: Euros.",
+                List.of(new EntityMention("Which currency do invoices use?", "Question", "qa:which currency",
+                        MentionRole.SUBJECT, Map.of("source", "answer"))),
+                1.0, 0.0, 0.8, "A person answered run work-1", List.of("work-1"), NOW, NOW.plusSeconds(60),
+                NOW.plusSeconds(120), PropositionStatus.ACTIVE, 0, List.of(), 2, Map.of("work", "work-1"), null, null,
+                List.of(), NOW, NOW, true);
 
-    private PropositionRepository repository;
+        propositions.save(kept);
 
-    /** A repository that holds no propositions. */
-    protected abstract PropositionRepository newRepository();
-
-    @BeforeEach
-    void setUp() {
-        this.repository = newRepository();
+        assertThat(propositions.findById(kept.getId())).isEqualTo(kept);
+        assertThat(propositions.findById(UUID.randomUUID().toString())).isNull();
     }
 
     @Test
-    void savingANewPropositionAssignsAnIdAndSavingItAgainReplacesIt() {
-        Proposition first = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9));
-        Proposition second = this.repository.save(stated(BILLING, "qa:scope", "Q: scope? A: billing only", 0.9));
+    void replacesWhatItsIdHeld() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String context = unique("product");
+        Proposition first = proposition(context, "Invoices are sent monthly.", 0.5, List.of("work-1"));
+        Proposition revised = first.withText("Invoices are sent weekly.").withConfidence(0.9);
 
-        assertThat(first.id()).isNotNull();
-        assertThat(second.id()).isNotEqualTo(first.id());
-        this.repository.save(first.withStatus(PropositionStatus.SUPERSEDED));
-        assertThat(this.repository.findById(first.id())).hasValueSatisfying(
-                stored -> assertThat(stored.status()).isEqualTo(PropositionStatus.SUPERSEDED));
-        assertThat(this.repository.findById(UUID.randomUUID())).isEmpty();
+        propositions.save(first);
+        propositions.save(revised);
+
+        assertThat(propositions.findById(first.getId())).isEqualTo(revised);
+        assertThat(propositions.findByContextIdValue(context)).containsExactly(revised);
     }
 
     @Test
-    void anIdTheRepositoryDidNotAssignIsRefusedRatherThanStored() {
-        UUID foreignId = UUID.randomUUID();
-        Proposition foreign = stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9).withId(foreignId);
+    void filesEachPropositionUnderItsContext() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String billing = unique("billing");
+        String shipping = unique("shipping");
+        Proposition invoices = propositions.save(proposition(billing, "Invoices carry tax.", 0.5, List.of("work-1")));
+        Proposition parcels = propositions.save(proposition(shipping, "Parcels ship daily.", 0.5, List.of("work-2")));
 
-        assertThatIllegalStateException().isThrownBy(() -> this.repository.save(foreign));
-        assertThat(this.repository.findById(foreignId)).isEmpty();
-        assertThat(this.repository.findBySubject(BILLING, "qa:currency")).isEmpty();
+        assertThat(propositions.findByContextIdValue(billing)).containsExactly(invoices);
+        assertThat(propositions.findByContextIdValue(shipping)).containsExactly(parcels);
+        assertThat(propositions.findAll()).contains(invoices, parcels);
+
+        assertThat(propositions.clearByContext(billing)).isEqualTo(1);
+        assertThat(propositions.findByContextIdValue(billing)).isEmpty();
+        assertThat(propositions.findByContextIdValue(shipping)).containsExactly(parcels);
     }
 
     @Test
-    void aQuerySeesOnlyItsOwnContext() {
-        this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9));
-        this.repository.save(stated(SEARCH, "qa:currency", "Q: currency? A: USD", 0.9));
+    void findsPropositionsByMentionStatusGroundingAndLevel() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String context = unique("product");
+        String entity = "readiness:" + unique("work");
+        String chunk = unique("work");
+        Proposition verdict = propositions.save(proposition(context, "Requirements were judged ready.", 0.5,
+                List.of(chunk), List.of(new EntityMention(chunk, "Requirements", entity, MentionRole.SUBJECT, Map.of())),
+                List.of()));
+        Proposition stale = propositions.save(proposition(context, "Refunds take a week.", 0.5, List.of("other"))
+                .withStatus(PropositionStatus.STALE));
+        Proposition summary = propositions.save(proposition(context, "Billing settles on euros.", 0.5, List.of("other"),
+                List.of(), List.of(verdict.getId(), stale.getId())));
 
-        assertThat(this.repository.query(PropositionQuery.forContext(BILLING), NOW))
-                .extracting(Proposition::text).containsExactly("Q: currency? A: EUR");
+        assertThat(propositions.findByEntity(new RetrievableIdentifier(entity, "Requirements"))).containsExactly(verdict);
+        assertThat(inContext(propositions.findByStatus(PropositionStatus.STALE), context)).containsExactly(stale);
+        assertThat(propositions.findByGrounding(chunk)).containsExactly(verdict);
+        assertThat(inContext(propositions.findByMinLevel(1), context)).containsExactly(summary);
     }
 
     @Test
-    void aQueryKeepsItsOrderLimitAndTextFilter() {
-        this.repository.save(stated(BILLING, "a", "Q: retention? A: 90 days", 0.6));
-        this.repository.save(stated(BILLING, "b", "Q: currency? A: EUR", 0.9));
-        this.repository.save(stated(BILLING, "c", "Q: retention of logs? A: 30 days", 0.7));
+    void answersDiceQueriesOverAContext() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String context = unique("product");
+        Proposition answer = propositions.save(proposition(context, "Refunds go to the card.", 0.8, List.of("a")));
+        Proposition convention = propositions.save(proposition(context, "Reports are weekly.", 0.7, List.of("b")));
+        propositions.save(proposition(context, "Requirements were judged ready.", 0.5, List.of("c")));
+        propositions.save(proposition(unique("other"), "Refunds are instant.", 0.9, List.of("d")));
 
-        assertThat(this.repository.query(PropositionQuery.forContext(BILLING).withLimit(2), NOW))
-                .extracting(Proposition::subject).containsExactly("b", "c");
-        assertThat(this.repository.query(PropositionQuery.forContext(BILLING).withText("retention"), NOW))
-                .extracting(Proposition::subject).containsExactly("c", "a");
+        List<Proposition> important = propositions.query(PropositionQuery.againstContext(context)
+                .withMinImportance(0.6)
+                .withOrderBy(PropositionQuery.OrderBy.IMPORTANCE_DESC));
+
+        assertThat(important).containsExactly(answer, convention);
+        assertThat(propositions.query(PropositionQuery.againstContext(context)
+                .withOrderBy(PropositionQuery.OrderBy.IMPORTANCE_DESC)
+                .withLimit(1))).containsExactly(answer);
     }
 
     @Test
-    void findBySubjectReturnsEveryStatusWithinTheContext() {
-        Proposition old = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: USD", 0.9));
-        this.repository.save(old.withStatus(PropositionStatus.SUPERSEDED));
-        this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9));
-        this.repository.save(stated(SEARCH, "qa:currency", "Q: currency? A: GBP", 0.9));
+    void deletesOneProposition() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String context = unique("product");
+        Proposition gone = propositions.save(proposition(context, "Invoices are paper.", 0.5, List.of("a")));
+        Proposition kept = propositions.save(proposition(context, "Invoices are emailed.", 0.5, List.of("b")));
 
-        assertThat(this.repository.findBySubject(BILLING, "qa:currency")).extracting(Proposition::status)
-                .containsExactlyInAnyOrder(PropositionStatus.SUPERSEDED, PropositionStatus.ACTIVE);
+        assertThat(propositions.delete(gone.getId())).isTrue();
+        assertThat(propositions.delete(gone.getId())).isFalse();
+        assertThat(propositions.findById(gone.getId())).isNull();
+        assertThat(propositions.findByContextIdValue(context)).containsExactly(kept);
     }
 
     @Test
-    void aContextHoldsOneActivePropositionPerSubject() {
-        Proposition first = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: USD", 0.9));
+    void findsPropositionsByMeaningWithAnEmbeddingModel() {
+        PropositionRepository propositions = newPropositions(new WordEmbeddings());
+        String context = unique("product");
+        Proposition refunds = propositions.save(proposition(context, "A refund reverses the invoice.", 0.8, List.of("a")));
+        Proposition logins = propositions.save(proposition(context, "A login needs a password.", 0.5, List.of("b")));
+        propositions.save(proposition(unique("other"), "A refund reverses the invoice twice.", 0.8, List.of("c")));
 
-        assertThatIllegalStateException()
-                .isThrownBy(() -> this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9)));
-        this.repository.save(first.withStatus(PropositionStatus.SUPERSEDED));
-        Proposition second = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9, NOW.plusSeconds(1)));
-        this.repository.save(stated(SEARCH, "qa:currency", "Q: currency? A: GBP", 0.9));
+        List<SimilarityResult<Proposition>> similar = propositions.findSimilarWithScores(
+                TextSimilaritySearchRequest.create("refund an invoice", 0.5, 5), PropositionQuery.againstContext(context));
 
-        assertThat(this.repository.findBySubject(BILLING, "qa:currency")).extracting(Proposition::text)
-                .containsExactly("Q: currency? A: USD", "Q: currency? A: EUR");
-        assertThatIllegalStateException().as("nor can a superseded one come back while another is active")
-                .isThrownBy(() -> this.repository.save(first.withStatus(PropositionStatus.ACTIVE)));
-        assertThat(this.repository.findById(second.id())).hasValueSatisfying(
-                stored -> assertThat(stored.status()).isEqualTo(PropositionStatus.ACTIVE));
+        assertThat(propositions.getSupportsVector()).isTrue();
+        assertThat(similar).extracting(SimilarityResult::getMatch).containsExactly(refunds);
+        assertThat(similar.getFirst().getScore()).isGreaterThan(0.9);
+        assertThat(propositions.findSimilarWithScores(TextSimilaritySearchRequest.create("password login", 0.5, 5),
+                PropositionQuery.againstContext(context).withMinImportance(0.6))).isEmpty();
+        assertThat(propositions.findSimilarWithScores(TextSimilaritySearchRequest.create("password login", 0.5, 5),
+                PropositionQuery.againstContext(context))).extracting(SimilarityResult::getMatch).containsExactly(logins);
     }
 
     @Test
-    void touchingRecordsAccessWithoutRevisingTheContent() {
-        Proposition saved = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9));
-        Instant later = NOW.plus(Duration.ofHours(5));
+    void searchesByWordsWithoutAnEmbeddingModel() {
+        PropositionRepository propositions = newPropositions(null);
+        String context = unique("product");
+        Proposition refunds = propositions.save(proposition(context, "A refund reverses the invoice.", 0.8, List.of("a")));
+        propositions.save(proposition(context, "A login needs a password.", 0.5, List.of("b")));
 
-        this.repository.touchAccessed(List.of(saved.id(), UUID.randomUUID()), later);
-
-        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(stored -> {
-            assertThat(stored.lastAccessed()).isEqualTo(later);
-            assertThat(stored.revised()).isEqualTo(NOW);
-        });
+        assertThat(propositions.getSupportsVector()).isFalse();
+        assertThat(propositions.findSimilarWithScores(TextSimilaritySearchRequest.create("refund", 0.0, 5),
+                PropositionQuery.againstContext(context))).isEmpty();
+        assertThat(propositions.keywordOverlap(PropositionQuery.againstContext(context), List.of("refund"), 5))
+                .containsExactly(refunds);
     }
 
-    @Test
-    void touchingNothingTheRepositoryAssignedChangesNothing() {
-        Proposition saved = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9));
-
-        this.repository.touchAccessed(List.of(), NOW.plus(Duration.ofHours(5)));
-        this.repository.touchAccessed(Arrays.asList(null, UUID.randomUUID()), NOW.plus(Duration.ofHours(5)));
-
-        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(
-                stored -> assertThat(stored.lastAccessed()).isEqualTo(NOW));
+    private static Proposition proposition(String context, String text, double importance, List<String> grounding) {
+        return proposition(context, text, importance, grounding, List.of(), List.of());
     }
 
-    @Test
-    void aPropositionKeepsTheBoardEntriesItWasDrawnFrom() {
-        List<SourceRef> sources = List.of(new SourceRef(new WorkId("REQ-1"), 3), new SourceRef(new WorkId("REQ-2"), 7));
-
-        Proposition saved = this.repository.save(stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9)
-                .withSources(sources));
-
-        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(
-                stored -> assertThat(stored.sources()).containsExactlyElementsOf(sources));
-        assertThat(this.repository.query(PropositionQuery.forContext(BILLING), NOW)).singleElement()
-                .satisfies(found -> assertThat(found.sources()).containsExactlyElementsOf(sources));
-        this.repository.save(saved.withSources(List.of(sources.getLast())));
-        assertThat(this.repository.findBySubject(BILLING, "qa:currency")).singleElement()
-                .satisfies(found -> assertThat(found.sources()).containsExactly(sources.getLast()));
+    /** A proposition abstracted from {@code sources} is a level above them; one with none is level 0. */
+    private static Proposition proposition(String context, String text, double importance, List<String> grounding,
+            List<EntityMention> mentions, List<String> sources) {
+        Instant created = NOW.minus(1, ChronoUnit.DAYS);
+        return Proposition.create(UUID.randomUUID().toString(), context, text, mentions, 0.9, 0.0, importance,
+                "contract", grounding, created, created, created, PropositionStatus.ACTIVE, sources.isEmpty() ? 0 : 1,
+                sources, 0, Map.of(), null, null, List.of(), created, created, false);
     }
 
-    private static Proposition stated(ContextId context, String subject, String text, double confidence) {
-        return stated(context, subject, text, confidence, NOW);
-    }
-
-    /** {@code at} is the created time, so a later statement sorts after an earlier one when timestamps tie. */
-    private static Proposition stated(ContextId context, String subject, String text, double confidence, Instant at) {
-        return Proposition.stated(context, subject, text, KnowledgeType.SEMANTIC, confidence, 0.5, 0, false, null,
-                "human:human", at);
+    private static List<Proposition> inContext(List<Proposition> propositions, String context) {
+        return propositions.stream().filter(proposition -> context.equals(proposition.getContextIdValue())).toList();
     }
 }

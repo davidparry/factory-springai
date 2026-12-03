@@ -21,8 +21,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.node.StringNode;
 
-import com.davidparry.factory.domain.agent.AgentPack;
-import com.davidparry.factory.domain.longterm.KnowledgeType;
+import com.davidparry.factory.adapter.pass.AgentPack;
 
 /**
  * Metamorphic variants of an agent's cases. Each rule rewrites a case in a way whose effect on the
@@ -289,8 +288,7 @@ public final class CaseVariants {
         List<AgentCase.BoardSeed> board = anchor.board().stream().map(seed -> new AgentCase.BoardSeed(seed.slice(),
                 seed.producer(), seed.type(), texts(seed.value(), moved), seed.attempt())).toList();
         List<AgentCase.LongTermSeed> longTerm = anchor.longTerm().stream().map(seed -> new AgentCase.LongTermSeed(
-                seed.type(), moved.apply(seed.subject()), moved.apply(seed.text()), seed.confidence(),
-                seed.importance(), seed.pinned())).toList();
+                moved.apply(seed.subject()), moved.apply(seed.text()), seed.confidence(), seed.importance())).toList();
         Map<String, Map<String, String>> mcp = new LinkedHashMap<>();
         anchor.mcp().forEach((tool, answers) -> {
             Map<String, String> renamed = new LinkedHashMap<>();
@@ -311,14 +309,12 @@ public final class CaseVariants {
     }
 
     private static Optional<AgentCase> moveToMemory(BenchManifest.Variant variant, AgentCase anchor, AgentPack pack) {
-        if (anchor.mcp().isEmpty() || pack.longTerm() == null
-                || !pack.longTerm().types().contains(KnowledgeType.SEMANTIC)) {
+        if (anchor.mcp().isEmpty() || pack.memory().isEmpty()) {
             return Optional.empty();
         }
         List<AgentCase.LongTermSeed> longTerm = new ArrayList<>(anchor.longTerm());
         anchor.mcp().values().forEach(answers -> answers.forEach((term, answer) -> longTerm.add(
-                new AgentCase.LongTermSeed(KnowledgeType.SEMANTIC, term, capitalized(term) + ": " + answer, 1.0, 0.9,
-                        true))));
+                new AgentCase.LongTermSeed(term, capitalized(term) + ": " + answer, 1.0, 0.9))));
         JsonNode script = anchor.script();
         if (script.isArray()) {
             ArrayNode kept = JsonNodeFactory.instance.arrayNode();

@@ -28,7 +28,7 @@ class OnBackendConditionTest {
     @Test
     void withoutAComponentAnyComponentUsingTheBackendMatches() {
         this.contexts.run(context -> assertThat(context).doesNotHaveBean("jdbcModule"));
-        this.contexts.withPropertyValues("factory.memory.locks.backend=jdbc")
+        this.contexts.withPropertyValues("factory.memory.long-term.backend=jdbc")
             .run(context -> assertThat(context).hasBean("jdbcModule").doesNotHaveBean("jdbcBoard"));
     }
 

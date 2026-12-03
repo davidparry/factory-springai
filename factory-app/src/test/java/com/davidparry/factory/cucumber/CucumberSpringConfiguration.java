@@ -2,8 +2,15 @@ package com.davidparry.factory.cucumber;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 import io.cucumber.spring.CucumberContextConfiguration;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -11,129 +18,194 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.embabel.agent.core.AgentPlatform;
+import com.embabel.agent.core.AgentProcessRepository;
+import com.embabel.agent.core.persistence.BlackboardEntrySerializer;
+import com.embabel.agent.spi.config.spring.AgentProcessPersistenceProperties;
+import com.embabel.agent.spi.config.spring.ProcessRepositoryProperties;
+import com.embabel.agent.spi.persistence.AgentProcessPersistence;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+import com.embabel.agent.spi.support.InMemoryAgentProcessRepository;
+import com.embabel.common.util.EmbabelObjectMapperHolder;
+
 import com.davidparry.factory.FactoryApplication;
-import com.davidparry.factory.adapter.llm.InMemoryTokenLedger;
-import com.davidparry.factory.adapter.llm.ModelHealth;
-import com.davidparry.factory.adapter.llm.TokenLedger;
-import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.Sleeper;
+import com.davidparry.factory.adapter.llm.InMemorySpendStore;
+import com.davidparry.factory.adapter.llm.ModelCooldowns;
+import com.davidparry.factory.adapter.llm.SpendStore;
+import com.davidparry.factory.adapter.pass.AgentPack;
+import com.davidparry.factory.adapter.pass.StepTools;
+import com.davidparry.factory.config.ModelsProperties;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
 import com.davidparry.factory.testsupport.MutableClock;
 import com.davidparry.factory.testsupport.ScriptedModels;
-import com.davidparry.factory.testsupport.ScriptedScreenModel;
+import com.davidparry.factory.testsupport.ScriptedScreen;
 
 /**
- * One application for every scenario, with scripted models behind both providers and the screen, a
- * daily dollar budget on Claude, and a per-call and daily one for the design agent on Claude, for
- * the scenarios that spend them. The fixture packs' human rules stay off until a scenario turns
- * them on, and send their links to a memory inbox.
+ * One application for every scenario, with every model scripted, the screen's decision service
+ * scripted, retries that wait a millisecond, and a daily dollar budget for the design agent on
+ * Claude, for the scenarios that spend it. The fixture packs' human rules stay off until a scenario
+ * turns them on, and send their links to a memory inbox. What one scenario leaves behind that would
+ * steer the next, {@link Scenarios} forgets before each.
  */
 @CucumberContextConfiguration
 @SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = { "factory.models.cost-budgets.[claude-sonnet-5-5].per-day=25",
-                "factory.models.agent-cost-budgets.[design.components].[claude-sonnet-5-5].per-call=0.30",
+        properties = { "factory.runs.retry.backoff-millis=1", "factory.runs.retry.backoff-multiplier=1.1",
+                "factory.runs.retry.backoff-max-interval=2",
                 "factory.models.agent-cost-budgets.[design.components].[claude-sonnet-5-5].per-day=5",
-                "factory.hitl.inboxes.local.type=memory" })
+                "factory.hitl.inboxes.local.type=memory",
+                "embabel.models.decision.roles.screen=" + ScriptedScreen.NAME })
 @ActiveProfiles("local")
-@Import({ ScriptedModels.class, CucumberSpringConfiguration.NoBackoff.class,
-        CucumberSpringConfiguration.FreshRouting.class, CucumberSpringConfiguration.UnlistedTools.class,
-        CucumberSpringConfiguration.ScriptedScreen.class, FixtureHumanRules.Beans.class })
+@Import({ ScriptedModels.class, FixtureHumanRules.Beans.class, CucumberSpringConfiguration.ScenarioBeans.class })
 public class CucumberSpringConfiguration {
 
-    /**
-     * The screen's model, which every run's text now passes on its way to the agents. The screen
-     * remembers its verdict on each text for the whole application, so a scenario that scripts one
-     * uses text no other scenario sends.
-     */
     @TestConfiguration(proxyBeanMethods = false)
-    static class ScriptedScreen {
+    static class ScenarioBeans {
 
         @Bean
-        ScriptedScreenModel scriptedScreenModel() {
-            return new ScriptedScreenModel();
+        Scenarios scenarios() {
+            return new Scenarios();
         }
-    }
 
-    /** A retry still happens, without the scenario waiting out its backoff. */
-    @TestConfiguration(proxyBeanMethods = false)
-    static class NoBackoff {
-
-        @Bean
-        @Primary
-        Sleeper noBackoff() {
-            return pause -> {
-            };
-        }
-    }
-
-    /**
-     * A cooldown or the tokens spent in one scenario would steer the models of the next, because
-     * every scenario shares the application. {@link RouterMemory#forget()} clears both.
-     */
-    @TestConfiguration(proxyBeanMethods = false)
-    static class FreshRouting {
-
-        @Bean
-        RouterMemory routerMemory() {
-            return new RouterMemory();
+        @Bean(ScriptedScreen.NAME)
+        ScriptedScreen scriptedScreen(Scenarios scenarios) {
+            return scenarios.screen;
         }
 
         @Bean
-        @Primary
-        ModelHealth scenarioHealth(RouterMemory memory) {
-            return memory.health;
+        StepSpend stepSpend(Scenarios scenarios) {
+            return scenarios.steps;
         }
 
-        @Bean
-        @Primary
-        TokenLedger scenarioLedger(RouterMemory memory) {
-            return memory.ledger;
-        }
-    }
-
-    /** A tool the application holds that no agent may call, for the scenario that names it. */
-    @TestConfiguration(proxyBeanMethods = false)
-    static class UnlistedTools {
-
+        /** A tool the application holds that no agent pack lists, for the scenario that names it. */
         @Bean
         UnlistedTool deployTool() {
             return new UnlistedTool("deployTool");
         }
+
+        @Bean
+        @Primary
+        ModelCooldowns scenarioCooldowns(Scenarios scenarios, ModelsProperties models) {
+            return new ModelCooldowns(scenarios.clock, models.cooldown());
+        }
+
+        @Bean
+        @Primary
+        SpendStore scenarioSpend(Scenarios scenarios) {
+            return scenarios.spend;
+        }
+
+        @Bean
+        @Primary
+        StepTools scenarioTools(@Qualifier("stepTools") StepTools tools, Scenarios scenarios) {
+            return (runner, pack, context) -> tools.equip(runner, scenarios.equipping(pack), context);
+        }
+
+        /**
+         * Embabel's repository as it builds it, over a runtime repository a scenario can empty, so a
+         * restart loses the live processes and keeps the snapshot store.
+         */
+        @Bean
+        @Primary
+        AgentProcessRepository scenarioProcesses(Scenarios scenarios, ProcessRepositoryProperties repository,
+                AgentProcessPersistenceProperties persistence, AgentProcessSnapshotStore snapshots,
+                ObjectProvider<BlackboardEntrySerializer> serializers, EmbabelObjectMapperHolder mapper,
+                ObjectProvider<AgentPlatform> platform) {
+            scenarios.live = new InMemoryAgentProcessRepository(repository);
+            return AgentProcessPersistence.INSTANCE.persistentRepository(scenarios.live, snapshots, mapper.get(),
+                    () -> platform.getObject().agents(), () -> platform.getObject().getPlatformServices(),
+                    persistence.resolveCheckpointPolicy(), serializers.orderedStream().toList(),
+                    java.time.Clock.systemUTC());
+        }
     }
 
-    /** What the router has learned: health on a clock of its own, and the tokens spent. */
-    static final class RouterMemory {
+    /**
+     * What a scenario leaves behind in the shared application: cooldowns on a clock of their own,
+     * the spend, the screen's script, the step costs seen, tool minimums and the live processes.
+     */
+    static final class Scenarios {
 
-        private final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
+        final MutableClock clock = new MutableClock(Instant.parse("2026-01-01T00:00:00Z"));
 
-        private final ModelHealth health = new ModelHealth(this.clock);
+        final ForgettableSpend spend = new ForgettableSpend();
 
-        private final ReplaceableLedger ledger = new ReplaceableLedger();
+        final ScriptedScreen screen = new ScriptedScreen();
 
-        /** Ends every cooldown and reported headroom, and forgets every token spent. */
+        final StepSpend steps = new StepSpend();
+
+        private final Map<String, Map<String, Integer>> minimums = new ConcurrentHashMap<>();
+
+        private final Set<String> stopping = ConcurrentHashMap.newKeySet();
+
+        private InMemoryAgentProcessRepository live;
+
+        /** Ends every cooldown, forgets the spend, the screen's script, every tool minimum and stop. */
         void forget() {
             this.clock.advance(Duration.ofDays(1));
-            this.ledger.spent = new InMemoryTokenLedger();
+            this.spend.forget();
+            this.screen.reset();
+            this.minimums.clear();
+            this.stopping.clear();
+        }
+
+        /** Stops the thread running the next try of {@code agent}'s step, as a restart does. */
+        void stopAt(String agent) {
+            this.stopping.add(agent);
+        }
+
+        /**
+         * Drops every live process, as a restart does, and keeps the snapshot store, which stands for
+         * the board backend a deployment keeps snapshots in.
+         */
+        void restart() {
+            this.live.clear();
+        }
+
+        /** Makes {@code agent}'s replies need {@code calls} calls to the tools of pack tool {@code tool}. */
+        void require(String agent, String tool, int calls) {
+            this.minimums.computeIfAbsent(agent, ignored -> new ConcurrentHashMap<>()).put(tool, calls);
+        }
+
+        /** {@code pack} with the tool minimums a scenario added, as its step's try is equipped. */
+        AgentPack equipping(AgentPack pack) {
+            if (this.stopping.remove(pack.id().value())) {
+                throw new Restart();
+            }
+            Map<String, Integer> extra = this.minimums.get(pack.id().value());
+            if (extra == null) {
+                return pack;
+            }
+            Map<String, Integer> minimums = new HashMap<>(pack.toolMinimums());
+            minimums.putAll(extra);
+            return new AgentPack(pack.id(), pack.role(), pack.scope(), pack.tools(), minimums, pack.longTerm(),
+                    pack.human(), pack.directory());
         }
     }
 
-    private static final class ReplaceableLedger implements TokenLedger {
+    /** What a restart does to the thread running a step: nothing catches it, and the step never ends. */
+    static final class Restart extends Error {
 
-        private volatile TokenLedger spent = new InMemoryTokenLedger();
+        Restart() {
+            super("The factory restarted", null, false, false);
+        }
+    }
 
-        @Override
-        public void record(AgentId agent, String model, long tokens, long costMicros, Instant at) {
-            this.spent.record(agent, model, tokens, costMicros, at);
+    /** A spend store a scenario can empty. */
+    static final class ForgettableSpend implements SpendStore {
+
+        private volatile InMemorySpendStore spent = new InMemorySpendStore();
+
+        void forget() {
+            this.spent = new InMemorySpendStore();
         }
 
         @Override
-        public Spend spentSince(String model, Instant since) {
-            return this.spent.spentSince(model, since);
+        public void add(String key, Instant at, long tokens, long costMicros) {
+            this.spent.add(key, at, tokens, costMicros);
         }
 
         @Override
-        public Spend spentSince(AgentId agent, String model, Instant since) {
-            return this.spent.spentSince(agent, model, since);
+        public List<Entry> since(String key, Instant since) {
+            return this.spent.since(key, since);
         }
     }
 }

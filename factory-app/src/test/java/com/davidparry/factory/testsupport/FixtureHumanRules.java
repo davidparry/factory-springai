@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.DefaultResourceLoader;
 
-import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.pass.AgentPacks;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.HumanRulebook;
 import com.davidparry.factory.domain.agent.HumanRules;
@@ -26,7 +26,7 @@ import com.davidparry.factory.domain.agent.HumanRules;
  */
 public final class FixtureHumanRules implements HumanRulebook {
 
-    private final Map<AgentId, HumanRules> fixture = HumanRulebook.of(packs().load()).all();
+    private final Map<AgentId, HumanRules> fixture = packs().rulebook().all();
 
     private volatile Set<AgentId> on = Set.of();
 
@@ -57,12 +57,12 @@ public final class FixtureHumanRules implements HumanRulebook {
         return asking.stream().collect(Collectors.toUnmodifiableMap(agent -> agent, this.fixture::get));
     }
 
-    private static ClasspathAgentPackLoader packs() {
+    private static AgentPacks packs() {
         URL root = FixtureHumanRules.class.getClassLoader().getResource("hitl-packs/");
         if (root == null) {
             throw new IllegalStateException("hitl-packs/ is not on the test classpath");
         }
-        return new ClasspathAgentPackLoader(new DefaultResourceLoader(new URLClassLoader(new URL[] { root }, null)));
+        return AgentPacks.load(new DefaultResourceLoader(new URLClassLoader(new URL[] { root }, null)));
     }
 
     /** The fixture rulebook, ahead of the one the shipped packs give. */

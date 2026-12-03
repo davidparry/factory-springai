@@ -1,43 +1,65 @@
 package com.davidparry.factory.config;
 
 import java.time.Duration;
-import java.util.List;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.davidparry.factory.domain.agent.RetryPolicy;
-import com.davidparry.factory.domain.run.RunLimits;
+import com.embabel.agent.core.Budget;
+
+import com.davidparry.factory.adapter.pass.PassSettings;
 
 /**
- * {@code factory.runs}: how a run retries its steps, when it stops, and which board slices it
- * promotes to its memory contexts when it completes. Anything left out keeps the default of
- * {@link RetryPolicy#defaults()} or {@link RunLimits#defaults()}.
+ * {@code factory.runs}: when a run stops, and how each step retries. The token, action and dollar
+ * limits are the run's Embabel {@link Budget}; the duration is a policy of the factory's own,
+ * because a run's waits for people do not count against it. {@code factory.runs.retry} is the
+ * Embabel action retry every step's action reads: {@code max-attempts}, {@code backoff-millis},
+ * {@code backoff-multiplier} and {@code backoff-max-interval}.
+ *
+ * @param maxTokens prompt and completion tokens over every call of the run
+ * @param maxActions actions the run may take, every try of every step included
+ * @param maxCost US dollars the run may spend, at the models' {@code factory.models.prices}
+ * @param maxDuration wall time from the run's start, less its waits for people's decisions
+ * @param maxClarificationRounds readiness rounds before a run that still needs answers is escalated
+ * @param retry how each step's tries are retried
  */
 @ConfigurationProperties("factory.runs")
-public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds,
-        Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries,
-        Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff,
-        List<String> promoteSlices) {
+public record RunProperties(Integer maxTokens, Integer maxActions, Double maxCost, Duration maxDuration,
+        Integer maxClarificationRounds, Retry retry) {
 
-    RetryPolicy toRetryPolicy() {
-        RetryPolicy defaults = RetryPolicy.defaults();
-        return new RetryPolicy(or(this.transientRetries, defaults.transientRetries()),
-                or(this.conflictRetries, defaults.conflictRetries()),
-                or(this.semanticRetries, defaults.semanticRetries()),
-                or(this.maxConsecutiveFailures, defaults.maxConsecutiveFailures()),
-                or(this.initialBackoff, defaults.initialBackoff()), or(this.backoffMultiplier, defaults.multiplier()),
-                or(this.maxBackoff, defaults.maxBackoff()), or(this.stepDeadline, defaults.stepDeadline()));
+    static final int MAX_TOKENS = 600_000;
+
+    static final int MAX_ACTIONS = 40;
+
+    static final double MAX_COST = 20.0;
+
+    static final Duration MAX_DURATION = Duration.ofMinutes(30);
+
+    static final int MAX_CLARIFICATION_ROUNDS = 3;
+
+    public RunProperties {
+        maxTokens = maxTokens == null ? MAX_TOKENS : maxTokens;
+        maxActions = maxActions == null ? MAX_ACTIONS : maxActions;
+        maxCost = maxCost == null ? MAX_COST : maxCost;
+        maxDuration = maxDuration == null ? MAX_DURATION : maxDuration;
+        maxClarificationRounds = maxClarificationRounds == null ? MAX_CLARIFICATION_ROUNDS : maxClarificationRounds;
+        retry = retry == null ? new Retry(null, null, null, null) : retry;
     }
 
-    RunLimits toLimits() {
-        RunLimits defaults = RunLimits.defaults();
-        return new RunLimits(or(this.maxSteps, defaults.maxSteps()), or(this.maxTokens, defaults.maxTokens()),
-                or(this.maxDuration, defaults.maxDuration()),
-                or(this.maxClarificationRounds, defaults.maxClarificationRounds()),
-                this.promoteSlices == null ? defaults.promoteSlices() : this.promoteSlices);
+    Budget budget() {
+        return new Budget(this.maxCost, this.maxActions, this.maxTokens);
     }
 
-    private static <T> T or(T value, T fallback) {
-        return value == null ? fallback : value;
+    PassSettings settings() {
+        return new PassSettings(this.retry.maxAttempts(), this.maxClarificationRounds, this.maxDuration);
+    }
+
+    /** Embabel's action retry for every step, which a failed try's exception goes through. */
+    public record Retry(Integer maxAttempts, Long backoffMillis, Double backoffMultiplier, Long backoffMaxInterval) {
+
+        static final int MAX_ATTEMPTS = 3;
+
+        public Retry {
+            maxAttempts = maxAttempts == null ? MAX_ATTEMPTS : maxAttempts;
+        }
     }
 }

@@ -19,7 +19,6 @@ import software.amazon.awssdk.services.dynamodb.model.DynamoDbException;
 import software.amazon.awssdk.services.dynamodb.model.ResourceInUseException;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
-import software.amazon.awssdk.services.dynamodb.model.UpdateTimeToLiveRequest;
 import software.amazon.awssdk.services.dynamodb.waiters.DynamoDbWaiter;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,8 +46,8 @@ class DynamoMemoryTablesTest {
 
     @Test
     void everyTableIsNamedFromThePrefix() {
-        assertThat(List.of(this.tables.board(), this.tables.contexts(), this.tables.propositions(), this.tables.locks()))
-                .containsExactly("factory-board", "factory-contexts", "factory-propositions", "factory-context-locks");
+        assertThat(List.of(this.tables.snapshots(), this.tables.contexts(), this.tables.propositions()))
+                .containsExactly("factory-snapshots", "factory-memory-contexts", "factory-dice-propositions");
     }
 
     @Test
@@ -57,10 +56,9 @@ class DynamoMemoryTablesTest {
                 .willThrow(ResourceInUseException.builder().message("Table already exists").build());
         given(this.dynamo.waiter()).willReturn(mock(DynamoDbWaiter.class));
 
-        assertThat(DynamoMemoryTables.ensured(this.dynamo, "factory").board()).isEqualTo("factory-board");
+        assertThat(DynamoMemoryTables.ensured(this.dynamo, "factory").snapshots()).isEqualTo("factory-snapshots");
 
-        verify(this.dynamo, times(4)).createTable(any(CreateTableRequest.class));
-        verify(this.dynamo, never()).updateTimeToLive(anyTimeToLive());
+        verify(this.dynamo, times(3)).createTable(any(CreateTableRequest.class));
         verify(this.dynamo, never()).close();
     }
 
@@ -77,14 +75,15 @@ class DynamoMemoryTablesTest {
     void writesDynamodbKeptBackAreSentAgainUntilItGivesUp() {
         given(this.dynamo.batchWriteItem(anyBatch())).willAnswer(keptBack(1));
 
-        this.tables.putAll("factory-board", List.of(Map.of("work", AttributeValue.fromS("w"))));
+        this.tables.deleteAll("factory-snapshots", List.of(DynamoMemoryTables.key("w", DynamoMemoryTables.HEAD)));
 
         verify(this.dynamo, times(2)).batchWriteItem(anyBatch());
 
         given(this.dynamo.batchWriteItem(anyBatch())).willAnswer(keptBack(Integer.MAX_VALUE));
         assertThatIllegalStateException()
-                .isThrownBy(() -> this.tables.deleteAll("factory-board", List.of(Map.of("work", AttributeValue.fromS("w")))))
-                .withMessage("DynamoDB kept back part of a batch write to factory-board");
+                .isThrownBy(() -> this.tables.deleteAll("factory-snapshots",
+                        List.of(DynamoMemoryTables.key("w", DynamoMemoryTables.HEAD))))
+                .withMessage("DynamoDB kept back part of a batch write to factory-snapshots");
     }
 
     /** Keeps back every write it is sent for {@code times} calls, then takes them all. */
@@ -105,11 +104,6 @@ class DynamoMemoryTablesTest {
         return any(Consumer.class);
     }
 
-    @SuppressWarnings("unchecked")
-    private static Consumer<UpdateTimeToLiveRequest.Builder> anyTimeToLive() {
-        return any(Consumer.class);
-    }
-
     @Test
     void aPrefixDynamodbCannotNameATableWithIsRefused() {
         for (String prefix : new String[] { null, "", "has space", "brace{", "x".repeat(201) }) {
@@ -122,8 +116,8 @@ class DynamoMemoryTablesTest {
     void moreWritesThanATransactionTakesAreRefused() {
         List<TransactWriteItem> writes = Collections.nCopies(101, put("small"));
 
-        assertThatIllegalArgumentException().isThrownBy(() -> this.tables.transact(writes, "An append to work 'w'"))
-                .withMessage("An append to work 'w' needs 101 writes, but a DynamoDB transaction takes at most 100, and "
+        assertThatIllegalArgumentException().isThrownBy(() -> this.tables.transact(writes, "The snapshot of process w"))
+                .withMessage("The snapshot of process w needs 101 writes, but a DynamoDB transaction takes at most 100, and "
                         + "splitting it would lose all-or-nothing");
     }
 
@@ -131,8 +125,8 @@ class DynamoMemoryTablesTest {
     void anItemOverFourHundredKilobytesIsRefusedWithoutItsContent() {
         String payload = "SECRET" + "x".repeat(DynamoMemoryTables.MAX_ITEM_BYTES);
 
-        assertThatIllegalArgumentException().isThrownBy(() -> this.tables.transact(List.of(put(payload)), "Work 'w'"))
-                .withMessageStartingWith("Work 'w' holds an item of 401 KB")
+        assertThatIllegalArgumentException().isThrownBy(() -> this.tables.transact(List.of(put(payload)), "The snapshot of process w"))
+                .withMessageStartingWith("The snapshot of process w holds an item of 401 KB")
                 .withMessageNotContaining("SECRET");
     }
 
@@ -140,7 +134,7 @@ class DynamoMemoryTablesTest {
     void moreThanFourMegabytesInOneTransactionIsRefused() {
         List<TransactWriteItem> writes = Collections.nCopies(11, put("x".repeat(390 * 1024)));
 
-        assertThatIllegalArgumentException().isThrownBy(() -> this.tables.transact(writes, "Work 'w'"))
+        assertThatIllegalArgumentException().isThrownBy(() -> this.tables.transact(writes, "The snapshot of process w"))
                 .withMessageContaining("takes at most 4 MB");
     }
 
@@ -170,8 +164,8 @@ class DynamoMemoryTablesTest {
 
     private static TransactWriteItem put(String payload) {
         return TransactWriteItem.builder()
-                .put(put -> put.tableName("factory-board")
-                        .item(Map.of("work", AttributeValue.fromS("w"), "payload", AttributeValue.fromS(payload))))
+                .put(put -> put.tableName("factory-snapshots")
+                        .item(Map.of("id", AttributeValue.fromS("w"), "data", AttributeValue.fromS(payload))))
                 .build();
     }
 }

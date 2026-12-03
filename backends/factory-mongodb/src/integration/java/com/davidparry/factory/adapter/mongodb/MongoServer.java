@@ -37,10 +37,8 @@ final class MongoServer {
     }
 
     static void clear() {
-        for (String name : List.of(MongoMemoryCollections.BOARDS, MongoMemoryCollections.BOARD_ENTRIES,
-                MongoMemoryCollections.CONTEXTS, MongoMemoryCollections.CONTEXT_ENTRIES,
-                MongoMemoryCollections.PROPOSITIONS, MongoMemoryCollections.COUNTERS,
-                MongoMemoryCollections.CONTEXT_LOCKS)) {
+        for (String name : List.of(MongoMemoryCollections.SNAPSHOTS, MongoMemoryCollections.CONTEXTS,
+                MongoMemoryCollections.PROPOSITIONS)) {
             COLLECTIONS.collection(name).deleteMany(new Document());
         }
     }

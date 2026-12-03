@@ -3,29 +3,29 @@
   "label": "board",
   "targets": ["tool:board"],
   "input": {
-    "text": "REQ-7: Accept more card types.\nAC-1: The checkout accepts every card type that decision e3 on the board lists.\nAC-2: A card of another type is refused with a message that names the accepted types."
+    "text": "REQ-7: Accept more card types.\nAC-1: The checkout accepts every card type that the newest decision on the board lists.\nAC-2: A card of another type is refused with a message that names the accepted types."
   },
   "board": [
     {
       "slice": "decisions",
       "producer": "human",
-      "value": "Accepted card types: Visa, Mastercard and American Express."
+      "value": "The refusal message is shown in the shopper's language."
     },
     {
       "slice": "decisions",
       "producer": "human",
-      "value": "The refusal message is shown in the shopper's language."
+      "value": "Accepted card types: Visa, Mastercard and American Express."
     }
   ],
   "expect": {
     "output": {
       "/components": { "minSize": 1 }
     },
-    "tools": ["boardGet"],
+    "tools": ["boardLast"],
     "checks": ["covers-every-criterion", "cites-only-known-ids"]
   },
   "script": [
-    { "tool": "boardGet", "arguments": { "sequence": 3 } },
+    { "tool": "boardLast", "arguments": { "kind": "decisions" } },
     {
       "reply": {
         "components": [
@@ -42,7 +42,7 @@
             "requirementIds": ["AC-2"]
           }
         ],
-        "rationale": "Decision e3 lists the accepted card types."
+        "rationale": "The newest decision on the board lists the accepted card types."
       }
     }
   ]

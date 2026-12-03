@@ -4,12 +4,11 @@ Package `com.davidparry.factory.domain.design`. Source: [factory-core/src/main/j
 
 ## The type
 
-Checks the design-components agent's draft: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text. A draft that breaks a rule fails the attempt as a semantic `schema-invalid` failure.
+What makes a component draft usable: at least one component, and every component citing at least one requirement id that appears in the requirements text.
 
 Public surface:
 
-- `ComponentDraft verify(ComponentDraft output)`: Checks the draft alone: its cited ids are not compared with any requirements.
-- `ComponentDraft verify(ComponentDraft output, BoardView board)`: Checks the draft, comparing its cited ids with the newest requirements on `board`.
+- `static Optional<String> problem(ComponentDraft draft, String requirements)`: Why `draft` is not usable against `requirements`, or empty when it is.
 
 ## Training
 
@@ -19,6 +18,6 @@ Public surface:
 
 ### Answers
 
-1. Checks the design-components agent's draft: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text.
-2. `verify`.
-3. `aDraftNeedsAComponentAndEachComponentCitesARequirement` in [factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGuardTest.java) is the first test of `DesignGuard`. It exercises the behavior named by that method: a draft needs a component and each component cites a requirement. Other tests in that file: `withoutRequirementsOnTheBoardAnyCitationPasses`, `everyCitedIdMustAppearInTheRequirements`.
+1. What makes a component draft usable: at least one component, and every component citing at least one requirement id that appears in the requirements text.
+2. `problem`.
+3. `aDraftNeedsAComponentAndEachComponentCitesARequirement` in [factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGuardTest.java) is the first test of `DesignGuard`. It exercises the behavior named by that method: a draft needs a component and each component cites a requirement. Other tests in that file: `withoutRequirementsAnyCitationPasses`, `everyCitedIdMustAppearInTheRequirements`, `aDraftIsRequired`.

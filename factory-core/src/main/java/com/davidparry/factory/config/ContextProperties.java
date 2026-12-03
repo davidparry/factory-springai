@@ -2,24 +2,23 @@ package com.davidparry.factory.config;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-import com.davidparry.factory.adapter.agent.ContextSettings;
-
 /**
- * {@code factory.context}: the room every agent budget sets aside besides its prompt and reply, and
- * when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Unset
- * values take the {@link ContextSettings#defaults() defaults}.
+ * {@code factory.context}: what a step's tools may put in front of its model. Embabel's tool loop
+ * caps the rounds of one call ({@code embabel.agent.platform.toolloop.max-iterations}); these cap
+ * each tool within a try and the size of what one call returns.
+ *
+ * @param toolResultMaxTokens a tool result is cut to about this many tokens before the model sees it
+ * @param maxCallsPerTool calls one try may make to one tool; the next one fails the try
  */
 @ConfigurationProperties("factory.context")
-public record ContextProperties(Integer toolResultMaxTokens, Integer reservedToolCalls, Integer safetyMarginTokens,
-        Double truncationRatio, Integer truncationMinTokens) {
+public record ContextProperties(Integer toolResultMaxTokens, Integer maxCallsPerTool) {
 
-    public ContextSettings toSettings() {
-        ContextSettings defaults = ContextSettings.defaults();
-        return new ContextSettings(
-                this.toolResultMaxTokens != null ? this.toolResultMaxTokens : defaults.toolResultMaxTokens(),
-                this.reservedToolCalls != null ? this.reservedToolCalls : defaults.reservedToolCalls(),
-                this.safetyMarginTokens != null ? this.safetyMarginTokens : defaults.safetyMarginTokens(),
-                this.truncationRatio != null ? this.truncationRatio : defaults.truncationRatio(),
-                this.truncationMinTokens != null ? this.truncationMinTokens : defaults.truncationMinTokens());
+    static final int TOOL_RESULT_MAX_TOKENS = 1000;
+
+    static final int MAX_CALLS_PER_TOOL = 5;
+
+    public ContextProperties {
+        toolResultMaxTokens = toolResultMaxTokens == null ? TOOL_RESULT_MAX_TOKENS : toolResultMaxTokens;
+        maxCallsPerTool = maxCallsPerTool == null ? MAX_CALLS_PER_TOOL : maxCallsPerTool;
     }
 }

@@ -4,14 +4,13 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-`factory.context`: the room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Unset values take the defaults.
+`factory.context`: what a step's tools may put in front of its model. Embabel's tool loop caps the rounds of one call (`embabel.agent.platform.toolloop.max-iterations`); these cap each tool within a try and the size of what one call returns.
 
 Annotations: `@ConfigurationProperties("factory.context")`.
 
 Public surface:
 
-- `ContextProperties(Integer toolResultMaxTokens, Integer reservedToolCalls, Integer safetyMarginTokens, Double truncationRatio, Integer truncationMinTokens)`
-- `ContextSettings toSettings()`
+- `ContextProperties(Integer toolResultMaxTokens, Integer maxCallsPerTool)`
 
 ## Libraries in this chapter
 
@@ -22,11 +21,11 @@ These types belong to a library. The same explanation is repeated in every chapt
 ## Training
 
 1. What is `ContextProperties` responsible for?
-2. Which methods does `ContextProperties` expose?
+2. How is a `ContextProperties` constructed?
 3. Which project types use `ContextProperties`?
 
 ### Answers
 
-1. `factory.context`: the room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated.
-2. `toSettings`.
-3. [ChatModelConfig](ChatModelConfig.md).
+1. `factory.context`: what a step's tools may put in front of its model.
+2. `ContextProperties(Integer toolResultMaxTokens, Integer maxCallsPerTool)`
+3. [RunConfig](RunConfig.md).

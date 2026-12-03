@@ -18,7 +18,7 @@ Keys:
 - `jobs`
 - `jobs.verify`: Unit tests, the Cucumber workflow layer, ArchUnit, the coverage gate, and the adapter contract tests against the Floci emulators.
 - `jobs.redis-on-valkey`: The Redis module's tests again on Valkey, the BSD-licensed fork of Redis, which verify does not run them on.
-- `jobs.redis-on-redis-7`: The Redis module's tests again on Redis 7.0, the older engine managed Redis on GCP, Azure, and AWS still serves.
+- `jobs.redis-on-redis-7`: The Redis module's tests again on Redis 7.0, the older engine managed Redis on GCP, Azure, and AWS still serves, so the snapshot, context and proposition scripts run on it too.
 - `jobs.cloudfoundry-jar`: The jar ops/cloudfoundry pushes, built with the flags deploy.sh builds it with and started on its own by PackagedJarIT.
 - `jobs.e2e`: The same E2E suite runs once per stack, so every backend of every component runs end to end, on Floci, its own engine's container or in the application's process.
 - `jobs.admin-ui`: The admin UI's production build, which type-checks it, then Microsoft Playwright against it.

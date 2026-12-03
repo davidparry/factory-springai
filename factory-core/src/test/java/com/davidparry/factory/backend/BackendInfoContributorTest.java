@@ -27,7 +27,6 @@ class BackendInfoContributorTest {
                         Map.entry("board", "jdbc"),
                         Map.entry("context", "jdbc"),
                         Map.entry("long-term", "jdbc"),
-                        Map.entry("locks", "jdbc"),
                         Map.entry("events", List.of("kafka")),
                         Map.entry("spend", "memory"),
                         Map.entry("messages", "local"),

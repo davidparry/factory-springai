@@ -265,7 +265,6 @@ class CloudFoundryProfileTest {
         assertThat(environment.getProperty("factory.memory.backend")).isEqualTo("jdbc");
         assertThat(environment.getProperty("factory.memory.board.backend")).isEqualTo("redis");
         assertThat(environment.getProperty("factory.memory.context.backend")).isEqualTo("redis");
-        assertThat(environment.getProperty("factory.memory.locks.backend")).isEqualTo("redis");
         assertThat(environment.getProperty("factory.spend.backend")).isEqualTo("redis");
         assertThat(environment.getProperty("factory.messages.backend")).isEqualTo("kafka");
     }

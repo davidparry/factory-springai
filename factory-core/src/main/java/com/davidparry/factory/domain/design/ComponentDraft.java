@@ -1,13 +1,17 @@
 package com.davidparry.factory.domain.design;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Structured output of the design-components agent: each component names the requirement ids it
- * covers.
+ * covers. A draft whose components cite nothing, or cite an id the requirements do not hold, is
+ * refused, and the model is told why.
  */
+@CitesRequirements
 public record ComponentDraft(List<Component> components, String rationale) {
 
     public ComponentDraft {
@@ -18,6 +22,13 @@ public record ComponentDraft(List<Component> components, String rationale) {
     /** The component names, in draft order. */
     public List<String> names() {
         return this.components.stream().map(Component::name).toList();
+    }
+
+    /** Every requirement id a component cites, in draft order. */
+    public Set<String> cited() {
+        Set<String> ids = new LinkedHashSet<>();
+        this.components.forEach(component -> ids.addAll(component.requirementIds()));
+        return ids;
     }
 
     /** A draft whose components are named and each cite {@code AC-1}. */

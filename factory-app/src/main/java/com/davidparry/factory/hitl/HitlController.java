@@ -27,12 +27,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.davidparry.factory.adapter.human.AnswerProblem;
 import com.davidparry.factory.adapter.human.AnswerReader;
+import com.davidparry.factory.adapter.pass.HumanDesk;
 import com.davidparry.factory.domain.run.HumanDecision;
-import com.davidparry.factory.domain.run.HumanDesk;
 import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.HumanRequestStatus;
-import com.davidparry.factory.domain.run.RunCoordinator;
-import com.davidparry.factory.domain.run.RunRequest;
+import com.davidparry.factory.domain.run.Runs;
 import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -41,8 +40,9 @@ import tools.jackson.databind.json.JsonMapper;
  * The page a person answers a request on calls this, with the link's GUID as a bearer token. Every
  * unknown or malformed token gets the same 404. Opening a request never writes, because mail and
  * chat scanners open links on their own. An answer is checked against the request's schema,
- * recorded once, and answered 202 before the run goes on, because a pass can take minutes; sending
- * it again with the same {@code Idempotency-Key} and body returns the recorded decision.
+ * recorded once as the response to the request the run waits on, and answered 202 before the run is
+ * resumed, because a pass can take minutes; sending it again with the same {@code Idempotency-Key}
+ * and body returns the recorded decision.
  *
  * <p>Errors are RFC 9457 problem details with a {@code code}: 404 {@code not-found}, 409
  * {@code answered}, {@code closed} or {@code in-flight}, 410 {@code expired}, 413
@@ -65,13 +65,13 @@ public class HitlController {
 
     private final AnswerReader reader;
 
-    private final RunCoordinator runs;
+    private final Runs runs;
 
     private final Executor executor;
 
     private final JsonMapper json;
 
-    public HitlController(HumanDesk desk, AnswerReader reader, RunCoordinator runs,
+    public HitlController(HumanDesk desk, AnswerReader reader, Runs runs,
             @Qualifier("applicationTaskExecutor") Executor executor, JsonMapper json) {
         this.desk = desk;
         this.reader = reader;
@@ -80,7 +80,7 @@ public class HitlController {
         this.json = json;
     }
 
-    /** The request the bearer token opens, as the board has it now. */
+    /** The request the bearer token opens, as the run has it now. */
     @GetMapping
     public ResponseEntity<?> request(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)
             String authorization) {
@@ -140,7 +140,7 @@ public class HitlController {
         try {
             this.executor.execute(() -> {
                 try {
-                    this.runs.run(new RunRequest(found.work(), List.of()));
+                    this.runs.resume(found.work());
                 }
                 catch (RuntimeException ex) {
                     LOG.warn("Run did not go on after a decision: work={}, request={}", found.work(),

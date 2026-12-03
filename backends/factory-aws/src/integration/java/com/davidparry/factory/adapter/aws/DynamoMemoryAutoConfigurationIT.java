@@ -1,7 +1,5 @@
 package com.davidparry.factory.adapter.aws;
 
-import java.time.Clock;
-import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -10,19 +8,20 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+import com.embabel.dice.proposition.PropositionRepository;
 
 import com.davidparry.factory.adapter.llm.SpendStore;
-import com.davidparry.factory.adapter.memory.LeaseContextLocks;
+import com.davidparry.factory.adapter.longterm.LongTermEmbeddings;
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
+import com.davidparry.factory.adapter.memory.SnapshotIndex;
 import com.davidparry.factory.config.CloudProperties;
 import com.davidparry.factory.contract.ContractNames;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextLocks;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
-import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,27 +37,22 @@ class DynamoMemoryAutoConfigurationIT {
 
     /**
      * Puts every memory part on {@code dynamodb} and checks that each gets its DynamoDB adapter, that
-     * {@link DynamoMemoryProperties} binds the table prefix and lock lease, and that the board takes
-     * an append.
+     * {@link DynamoMemoryProperties} binds the table prefix, and that a context is kept.
      */
     @Test
     void everyMemoryPartOnDynamodbGetsItsAdapter() {
         String prefix = ContractNames.unique("config");
         this.contexts.withPropertyValues(onFloci("factory.memory.backend=dynamodb",
-                "factory.dynamodb.table-prefix=" + prefix, "factory.dynamodb.lock-lease=10s")).run(context -> {
-                    assertThat(context.getBean(MemoryStore.class)).isInstanceOf(DynamoMemoryStore.class);
-                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(DynamoContextRepository.class);
-                    assertThat(context.getBean(PropositionRepository.class))
-                            .isInstanceOf(DynamoPropositionRepository.class);
-                    assertThat(context.getBean(ContextLocks.class)).isInstanceOf(LeaseContextLocks.class);
-                    assertThat(context.getBean(DynamoMemoryProperties.class).getLockLease()).hasSeconds(10);
-                    assertThat(context.getBean(DynamoMemoryTables.class).board()).isEqualTo(prefix + "-board");
+                "factory.dynamodb.table-prefix=" + prefix)).run(context -> {
+                    assertThat(context.getBean(AgentProcessSnapshotStore.class)).isInstanceOf(CheckedSnapshots.class);
+                    assertThat(context.getBean(SnapshotIndex.class)).isSameAs(context.getBean(CheckedSnapshots.class));
+                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(CheckedContexts.class);
+                    assertThat(context.getBean(PropositionRepository.class)).isInstanceOf(DynamoPropositions.class);
+                    assertThat(context.getBean(DynamoMemoryTables.class).snapshots()).isEqualTo(prefix + "-snapshots");
 
-                    WorkId work = new WorkId("dynamodb-config");
-                    MemoryStore board = context.getBean(MemoryStore.class);
-                    board.append(work, board.head(work), Producer.human(),
-                            List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR")));
-                    assertThat(board.history(work)).isNotEmpty();
+                    ContextRepository contexts = context.getBean(ContextRepository.class);
+                    contexts.createWithId("dynamodb-config");
+                    assertThat(contexts.findById("dynamodb-config")).isNotNull();
                 });
     }
 
@@ -67,10 +61,9 @@ class DynamoMemoryAutoConfigurationIT {
         this.contexts.withPropertyValues(onFloci("factory.memory.board.backend=dynamodb",
                 "factory.dynamodb.table-prefix=" + ContractNames.unique("config")))
                 .run(context -> assertThat(context)
-                        .hasSingleBean(DynamoMemoryStore.class)
+                        .hasSingleBean(CheckedSnapshots.class)
                         .doesNotHaveBean(ContextRepository.class)
-                        .doesNotHaveBean(PropositionRepository.class)
-                        .doesNotHaveBean(ContextLocks.class));
+                        .doesNotHaveBean(PropositionRepository.class));
     }
 
     @Test
@@ -78,22 +71,17 @@ class DynamoMemoryAutoConfigurationIT {
         this.contexts.withPropertyValues(onFloci("factory.spend.backend=dynamodb")).run(context -> assertThat(context)
                 .hasSingleBean(SpendStore.class)
                 .doesNotHaveBean(DynamoMemoryTables.class)
-                .doesNotHaveBean(MemoryStore.class));
+                .doesNotHaveBean(AgentProcessSnapshotStore.class));
     }
 
     @Test
     void aSecondInstanceStartsOnTheTablesTheFirstCreated() {
         String[] properties = onFloci("factory.memory.backend=dynamodb",
                 "factory.dynamodb.table-prefix=" + ContractNames.unique("config"));
-        WorkId work = new WorkId("dynamodb-restart");
-        this.contexts.withPropertyValues(properties).run(first -> {
-            MemoryStore board = first.getBean(MemoryStore.class);
-            board.append(work, 0, Producer.human(),
-                    List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR")));
-        });
-
         this.contexts.withPropertyValues(properties)
-                .run(second -> assertThat(second.getBean(MemoryStore.class).head(work)).isEqualTo(1));
+                .run(first -> first.getBean(ContextRepository.class).createWithId("dynamodb-restart"));
+        this.contexts.withPropertyValues(properties).run(second -> assertThat(
+                second.getBean(ContextRepository.class).findById("dynamodb-restart")).isNotNull());
     }
 
     @Test
@@ -101,7 +89,7 @@ class DynamoMemoryAutoConfigurationIT {
         this.contexts.run(context -> assertThat(context).hasNotFailed()
                 .doesNotHaveBean(DynamoMemoryProperties.class)
                 .doesNotHaveBean(DynamoMemoryTables.class)
-                .doesNotHaveBean(MemoryStore.class));
+                .doesNotHaveBean(AgentProcessSnapshotStore.class));
     }
 
     private static String[] onFloci(String... properties) {
@@ -118,8 +106,13 @@ class DynamoMemoryAutoConfigurationIT {
     static class CoreBeans {
 
         @Bean
-        Clock clock() {
-            return Clock.systemUTC();
+        ContextCodec contextCodec() {
+            return new ContextCodec(JsonMapper.builder().build());
+        }
+
+        @Bean
+        LongTermEmbeddings longTermEmbeddings() {
+            return LongTermEmbeddings.none();
         }
     }
 }

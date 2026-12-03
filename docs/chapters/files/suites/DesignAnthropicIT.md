@@ -4,21 +4,21 @@ Integration suite in `factory-app`, package `com.davidparry.factory.live`. Sourc
 
 ## The suite
 
-The component draft on Anthropic's API: a smoke test that the real provider accepts the request this application builds, answers in JSON our records parse, and reads back from its prompt cache what an earlier call wrote, at the prices the budgets are kept at.
+The component draft on Anthropic's API: a smoke test that the real provider accepts the request Embabel builds for this application, answers in JSON our records parse, and reads back from its prompt cache what an earlier call wrote, with each call's spend at the configured prices.
 
-Annotations: `@SpringBootTest`, `@EnabledIfSystemProperty(named = "live.anthropic", matches = "true", disabledReason = "it spends real tokens; run it with mvn verify -Panthropic")`, `@TestInstance(TestInstance.Lifecycle.PER_CLASS)`, `@Timeout(value = 3, unit = TimeUnit.MINUTES)`.
+Annotations: `@SpringBootTest`, `@Import(DesignAnthropicIT.Usages.class)`, `@EnabledIfSystemProperty(named = "live.anthropic", matches = "true", disabledReason = "it spends real tokens; run it with mvn verify -Panthropic")`, `@TestInstance(TestInstance.Lifecycle.PER_CLASS)`, `@Timeout(value = 3, unit = TimeUnit.MINUTES)`.
 
 How it runs: `mvn verify -Panthropic` runs it: that profile's failsafe run includes `**/*AnthropicIT.java`. Smoke test of the design model on Anthropic's API.
 
 Tests:
 
-- `anthropicAgreesWithTheDesignProfile`: Anthropic agrees with the design profile.
 - `theDraftParsesAndTheCallIsReported`: The draft parses and the call is reported.
-- `aRepeatedPromptIsReadFromTheCacheAndCostsTheSameEverywhere`: The same long requirement drafted twice inside the cache's five minutes: the first call writes its prompt to the cache and the second reads it back.
+- `aRepeatedPromptIsReadFromTheCacheAndSpentAtTheConfiguredPrices`: The same long requirement drafted twice inside the cache's five minutes: the first call writes its prompt to the cache and the second reads it back.
 
 Helpers it uses:
 
 - [AnthropicApi](../../../../factory-app/src/integration/java/com/davidparry/factory/testsupport/AnthropicApi.java): Anthropic's API as this application reaches it, for the opt-in smoke test.
+- [LiveSteps](../../../../factory-app/src/integration/java/com/davidparry/factory/live/LiveSteps.java): One step of the factory pass outside a run, on its agent's models: the step's template with the values a run gives it, sent through Embabel's `Ai` under the agent's role and id, as `RoleStepModels` sends a run's step.
 
 ## Training
 
@@ -28,6 +28,6 @@ Helpers it uses:
 
 ### Answers
 
-1. The component draft on Anthropic's API: a smoke test that the real provider accepts the request this application builds, answers in JSON our records parse, and reads back from its prompt cache what an earlier call wrote, at the prices the budgets are kept at.
-2. `anthropicAgreesWithTheDesignProfile`, `theDraftParsesAndTheCallIsReported`, `aRepeatedPromptIsReadFromTheCacheAndCostsTheSameEverywhere`.
+1. The component draft on Anthropic's API: a smoke test that the real provider accepts the request Embabel builds for this application, answers in JSON our records parse, and reads back from its prompt cache what an earlier call wrote, with each call's spend at the configured prices.
+2. `theDraftParsesAndTheCallIsReported`, `aRepeatedPromptIsReadFromTheCacheAndSpentAtTheConfiguredPrices`.
 3. `mvn verify -Panthropic` runs it: that profile's failsafe run includes `**/*AnthropicIT.java`. Smoke test of the design model on Anthropic's API.

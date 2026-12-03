@@ -3,7 +3,6 @@ package com.davidparry.factory.adapter.improvement;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 import tools.jackson.databind.JsonNode;
@@ -166,17 +165,12 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
             }
             boolean code = path.startsWith("factory-core/src/main/java/") && path.endsWith(".java");
             boolean config = path.startsWith("factory-app/src/main/resources/application") && path.endsWith(".yml");
-            boolean pack = path.startsWith("agents/") && path.endsWith(".md") && !manifest(path);
+            boolean pack = path.startsWith(ImprovementSteps.PROMPTS) && path.endsWith(".jinja");
             if (!code && !config && !pack) {
                 return false;
             }
         }
         return !edits.isEmpty();
-    }
-
-    /** In any case: on a case-insensitive checkout, {@code Agent.md} is the same file. */
-    private static boolean manifest(String path) {
-        return path.toLowerCase(Locale.ROOT).endsWith("/agent.md");
     }
 
     static String branch(String work, String agent) {

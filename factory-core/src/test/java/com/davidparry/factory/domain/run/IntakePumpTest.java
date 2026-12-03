@@ -1,25 +1,14 @@
 package com.davidparry.factory.domain.run;
 
-import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
-import com.davidparry.factory.domain.agent.AgentCatalog;
-import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.RetryPolicy;
-import com.davidparry.factory.domain.agent.StepFailure;
-import com.davidparry.factory.domain.agent.StepFailureException;
-import com.davidparry.factory.domain.agent.StepRunner;
-import com.davidparry.factory.domain.memory.MemoryEntry;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.WorkId;
-import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -28,56 +17,51 @@ class IntakePumpTest {
 
     private static final WorkId WORK = new WorkId("REQ-1");
 
-    private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
-
     private final InMemoryRunIntake intake = new InMemoryRunIntake();
 
-    private final List<WorkId> ran = new ArrayList<>();
+    private final RecordingRuns runs = new RecordingRuns();
 
-    private final IntakePump pump = new IntakePump(this.intake, this.memory, coordinator(), "Ada Lovelace");
+    private final IntakePump pump = new IntakePump(this.intake, this.runs, "Ada Lovelace");
 
     @Test
-    void aStartAppendsRequirementsAndRuns() {
+    void aStartRunsTheRequirementsOnItsContextsForTheDeploymentOwnerAtLowRisk() {
         RunResult result = this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START,
                 "Charge the card. AC-1: the charge is in EUR.", List.of("billing")));
 
-        MemoryEntry entry = this.memory.visible(WORK, MemoryId.REQUIREMENTS).getFirst();
-        assertThat(entry.payload()).isEqualTo("Charge the card. AC-1: the charge is in EUR.");
-        assertThat(entry.producer()).isEqualTo(Producer.source("run-intake"));
-        assertThat(entry.type()).isEqualTo("String");
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(result.state().contexts()).containsExactly("billing");
-        assertThat(this.ran).containsExactly(WORK);
+        assertThat(this.runs.started).singleElement().satisfies(start -> {
+            assertThat(start.request()).isEqualTo(new RunRequest(WORK, List.of(new ContextId("billing")),
+                    "Ada Lovelace", RiskTier.LOW));
+            assertThat(start.requirements()).isEqualTo("Charge the card. AC-1: the charge is in EUR.");
+        });
     }
 
     @Test
-    void anAnswerAppendsPriorQaFromAHuman() {
+    void aStartKeepsTheOwnerAndTierItNames() {
+        this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.", List.of(), "Grace",
+                RiskTier.HIGH));
+
+        assertThat(this.runs.started).singleElement().satisfies(start -> {
+            assertThat(start.request().owner()).isEqualTo("Grace");
+            assertThat(start.request().riskTier()).isEqualTo(RiskTier.HIGH);
+        });
+    }
+
+    @Test
+    void anAnswerGoesToTheRunsWaitingQuestions() {
         this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.ANSWER, "EUR is required.", List.of()));
 
-        MemoryEntry entry = this.memory.visible(WORK, MemoryId.PRIOR_QA).getFirst();
-        assertThat(entry.payload()).isEqualTo("EUR is required.");
-        assertThat(entry.producer()).isEqualTo(Producer.human());
-        assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).isEmpty();
-        assertThat(this.ran).containsExactly(WORK);
-    }
-
-    @Test
-    void blankTextAppendsNothingAndStillRuns() {
-        RunResult result = this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "  ", List.of()));
-
-        assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).isEmpty();
-        assertThat(this.memory.visible(WORK, MemoryId.PRIOR_QA)).isEmpty();
-        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(this.ran).containsExactly(WORK);
+        assertThat(this.runs.answers).containsExactly(WORK.value() + ": EUR is required.");
+        assertThat(this.runs.started).isEmpty();
     }
 
     @Test
     void aStartWithNoOwnerAndNoDeploymentOwnerIsRefused() {
-        IntakePump unowned = new IntakePump(this.intake, this.memory, coordinator(), "");
+        IntakePump unowned = new IntakePump(this.intake, this.runs);
 
         assertThatThrownBy(() -> unowned.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.",
                 List.of()))).isInstanceOf(UnownedStart.class);
-        assertThat(this.memory.history(WORK)).isEmpty();
+        assertThat(this.runs.started).isEmpty();
     }
 
     @Test
@@ -87,32 +71,53 @@ class IntakePumpTest {
 
         assertThat(this.pump.drain(10)).isEqualTo(2);
         assertThat(this.pump.drain(10)).isZero();
-        assertThat(this.ran).extracting(WorkId::value).containsExactly("REQ-1", "REQ-2");
+        assertThat(this.runs.started).extracting(start -> start.request().work().value()).containsExactly("REQ-1");
+        assertThat(this.runs.answers).containsExactly("REQ-2: Second.");
     }
 
-    private RunCoordinator coordinator() {
-        StepRunner runner = new StepRunner(
-                error -> error instanceof StepFailureException step ? step.failure()
-                        : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()),
-                RetryPolicy.defaults(), Clock.systemUTC(), pause -> {
-                });
-        AgentCatalog catalog = new AgentCatalog() {
-            @Override
-            public <I, O> com.davidparry.factory.domain.agent.Agent<I, O> require(AgentId id, Class<I> inputType,
-                    Class<O> outputType) {
-                throw new IllegalStateException("the pump test completes without an agent");
-            }
+    private record Start(RunRequest request, String requirements) {
+    }
 
-            @Override
-            public Set<AgentId> registered() {
-                return Set.of();
-            }
-        };
-        return new RunCoordinator(catalog, this.memory, JsonFixtures.codec(), runner,
-                (board, limits) -> {
-                    this.ran.add(board.work());
-                    return new NextStep.Complete();
-                }, RunLimits.defaults(), Clock.systemUTC(), RunObserver.none(), RunMemory.none(), work -> {
-                }, new PromptScreen(), RunNotice.none(), RunArchive.none(), new KillSwitch(false));
+    private static final class RecordingRuns implements Runs {
+
+        private final List<Start> started = new ArrayList<>();
+
+        private final List<String> answers = new ArrayList<>();
+
+        @Override
+        public RunResult start(RunRequest request, String requirements) {
+            this.started.add(new Start(request, requirements));
+            return completed();
+        }
+
+        @Override
+        public RunResult answer(WorkId work, String text) {
+            this.answers.add(work.value() + ": " + text);
+            return completed();
+        }
+
+        @Override
+        public RunResult resume(WorkId work) {
+            return completed();
+        }
+
+        @Override
+        public Optional<RunState> state(WorkId work) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<RunGovernance> governance(WorkId work) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<List<Object>> board(WorkId work) {
+            return Optional.empty();
+        }
+
+        private static RunResult completed() {
+            return new RunResult(new RunState(RunStatus.COMPLETED, null, null, List.of(), 0L, 0L, 0L, 0), 0);
+        }
     }
 }

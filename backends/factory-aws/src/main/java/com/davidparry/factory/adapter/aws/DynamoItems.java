@@ -8,7 +8,6 @@ import java.util.Map;
 
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
-import com.davidparry.factory.adapter.memory.MemoryDocuments;
 
 /**
  * Memory documents as DynamoDB items and back. Strings, numbers, booleans, lists and maps keep
@@ -92,6 +91,7 @@ final class DynamoItems {
         return switch (value.type()) {
             case S -> utf8(value.s());
             case N -> value.n().length();
+            case B -> value.b().asByteArray().length;
             case BOOL, NUL -> 1;
             case L -> 3 + value.l().stream().mapToInt(element -> 1 + size(element)).sum();
             case M -> 3 + value.m().entrySet().stream()

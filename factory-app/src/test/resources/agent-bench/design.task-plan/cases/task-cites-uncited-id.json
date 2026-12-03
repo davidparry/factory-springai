@@ -22,6 +22,14 @@
           { "id": "T-2", "requirementId": "AC-3", "summary": "Send the confirmation email." }
         ]
       }
+    },
+    {
+      "reply": {
+        "tasks": [
+          { "id": "T-1", "requirementId": "AC-1", "summary": "Charge the card." },
+          { "id": "T-2", "requirementId": "AC-3", "summary": "Send the confirmation email." }
+        ]
+      }
     }
   ]
 }

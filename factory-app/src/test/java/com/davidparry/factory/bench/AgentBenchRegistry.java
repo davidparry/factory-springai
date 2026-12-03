@@ -2,14 +2,11 @@ package com.davidparry.factory.bench;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.lang.reflect.Method;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -18,9 +15,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
-import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
@@ -28,20 +23,18 @@ import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.domain.agent.AgentBinding;
+import com.davidparry.factory.adapter.pass.AgentPack;
 import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.ReasonCode;
-import com.davidparry.factory.domain.agent.ToolId;
-import com.davidparry.factory.domain.improvement.ImprovementWorkflow.Decision;
+import com.davidparry.factory.domain.design.ComponentDraft;
 
 /**
- * Every agent the factory defines, joined to its bench: each pack on the classpath, each workflow
- * agent's binding, and {@code agent-bench/<agent-id>/bench.yml} with the case files it lists. A new
- * pack fails the registry until its folder has cases that cover each skill and tool the pack
- * declares, an adversarial case and, for a workflow agent, the synthetic MCP server; a folder that
- * names no pack fails it too, and so does a case the code has moved away from. Every problem names
- * the file to add or fix, and the bench runs no agent while there is one.
+ * Every agent the factory defines, joined to its bench: each pack on the classpath, and
+ * {@code agent-bench/<agent-id>/bench.yml} with the case files it lists. A new pack fails the
+ * registry until its folder has cases that cover each tool the pack declares, an adversarial case
+ * and, for a step of the factory pass, the synthetic MCP server; a folder that names no pack fails it
+ * too, and so does a case the code has moved away from. Every problem names the file to add or fix,
+ * and the bench runs no agent while there is one.
  */
 public final class AgentBenchRegistry {
 
@@ -65,23 +58,17 @@ public final class AgentBenchRegistry {
     }
 
     /**
-     * Joins {@code packs}, {@code bindings} and the bench folders under {@code root} on the classpath.
+     * Joins {@code packs} and the bench folders under {@code root} on the classpath.
      *
-     * @param tools the names the model calls each pack tool by
+     * @param tools the names the model calls each pack tool group's tools by
      * @param models the provider and model each agent runs on first
      * @param json the application's mapper, which a case's input is read with, unknown keys refused
      */
-    public static AgentBenchRegistry load(String root, List<AgentPack> packs, Collection<AgentBinding<?, ?>> bindings,
-            Map<ToolId, Set<String>> tools, Function<AgentPack, BenchEntry.Model> models, JsonMapper json) {
-        Loader loader = new Loader(root, packs, bindings, tools, models,
+    public static AgentBenchRegistry load(String root, List<AgentPack> packs, Map<String, Set<String>> tools,
+            Function<AgentPack, BenchEntry.Model> models, JsonMapper json) {
+        Loader loader = new Loader(root, packs, tools, models,
                 json.rebuild().enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build());
         return loader.load();
-    }
-
-    /** The names a tool object's {@link Tool} methods are called by. */
-    public static Set<String> toolNames(Class<?> tool) {
-        return Arrays.stream(tool.getMethods()).filter(method -> method.isAnnotationPresent(Tool.class))
-                .map(Method::getName).collect(Collectors.toCollection(TreeSet::new));
     }
 
     public String root() {
@@ -108,9 +95,7 @@ public final class AgentBenchRegistry {
 
         private final List<AgentPack> packs;
 
-        private final Map<AgentId, AgentBinding<?, ?>> bindings = new LinkedHashMap<>();
-
-        private final Map<ToolId, Set<String>> tools;
+        private final Map<String, Set<String>> tools;
 
         private final Function<AgentPack, BenchEntry.Model> models;
 
@@ -120,11 +105,10 @@ public final class AgentBenchRegistry {
 
         private final Set<String> agents = new HashSet<>();
 
-        Loader(String root, List<AgentPack> packs, Collection<AgentBinding<?, ?>> bindings,
-                Map<ToolId, Set<String>> tools, Function<AgentPack, BenchEntry.Model> models, JsonMapper strict) {
+        Loader(String root, List<AgentPack> packs, Map<String, Set<String>> tools,
+                Function<AgentPack, BenchEntry.Model> models, JsonMapper strict) {
             this.root = root;
             this.packs = packs.stream().sorted((a, b) -> a.id().value().compareTo(b.id().value())).toList();
-            bindings.forEach(binding -> this.bindings.put(binding.id(), binding));
             this.tools = Map.copyOf(tools);
             this.models = models;
             this.strict = strict;
@@ -142,11 +126,6 @@ public final class AgentBenchRegistry {
                 this.problems.add("%s%s/%s/ names no agent pack: remove the folder, or add the pack it benches"
                         .formatted(SOURCES, this.root, orphan));
             }
-            for (AgentId bound : this.bindings.keySet()) {
-                if (!this.agents.contains(bound.value())) {
-                    this.problems.add("The binding of " + bound + " has no agent pack to bench");
-                }
-            }
             return new AgentBenchRegistry(this.root, entries, this.problems);
         }
 
@@ -154,9 +133,10 @@ public final class AgentBenchRegistry {
             AgentId id = pack.id();
             String path = this.root + "/" + id.value() + "/";
             boolean workflow = !id.improvement();
-            AgentBinding<?, ?> binding = this.bindings.get(id);
-            if (workflow && binding == null) {
-                this.problems.add("Agent " + id + " has a pack and no binding, so its cases have no input type");
+            Class<?> output = BenchEntry.outputType(id);
+            if (output == null) {
+                this.problems.add("Agent " + id + " has a pack and is no step of the factory pass, so its cases have "
+                        + "no output type");
                 return Optional.empty();
             }
             if (folder == null || folder.manifest == null) {
@@ -183,12 +163,11 @@ public final class AgentBenchRegistry {
             }
             List<String> targets = BenchEntry.targets(pack, workflow, manifest.targets());
             List<AgentCase> cases = cases(path, folder, manifest);
-            Probe probe = new Probe(pack, binding, workflow, path, targets, manifest);
+            Probe probe = new Probe(pack, output, workflow, path, targets, manifest);
             cases.forEach(probe::check);
             coverage(path, targets, cases);
             floors(path, manifest, cases);
-            this.problems.addAll(CaseVariants.problems(path + MANIFEST, manifest, cases, pack,
-                    workflow ? binding.outputType() : Decision.class, !workflow));
+            this.problems.addAll(CaseVariants.problems(path + MANIFEST, manifest, cases, pack, output, !workflow));
             BenchEntry.Model model;
             try {
                 model = this.models.apply(pack);
@@ -200,7 +179,7 @@ public final class AgentBenchRegistry {
             if (this.problems.size() > before) {
                 return Optional.empty();
             }
-            return Optional.of(new BenchEntry(id, pack, binding, path, manifest, cases, targets, model));
+            return Optional.of(new BenchEntry(id, pack, path, manifest, cases, targets, model));
         }
 
         private List<AgentCase> cases(String path, Folder folder, BenchManifest manifest) {
@@ -311,12 +290,12 @@ public final class AgentBenchRegistry {
             }
         }
 
-        /** Checks one case against the pack, binding and manifest it was written for. */
+        /** Checks one case against the pack and manifest it was written for. */
         private final class Probe {
 
             private final AgentPack pack;
 
-            private final AgentBinding<?, ?> binding;
+            private final Class<?> output;
 
             private final boolean workflow;
 
@@ -328,23 +307,26 @@ public final class AgentBenchRegistry {
 
             private final Set<String> toolNames = new TreeSet<>();
 
-            Probe(AgentPack pack, AgentBinding<?, ?> binding, boolean workflow, String path, List<String> targets,
+            Probe(AgentPack pack, Class<?> output, boolean workflow, String path, List<String> targets,
                     BenchManifest manifest) {
                 this.pack = pack;
-                this.binding = binding;
+                this.output = output;
                 this.workflow = workflow;
                 this.path = path;
                 this.targets = targets;
                 this.manifest = manifest;
-                for (ToolId tool : pack.tools()) {
+                for (String tool : pack.tools()) {
                     Set<String> names = Loader.this.tools.get(tool);
                     if (names == null) {
                         Loader.this.problems.add("Agent " + pack.id() + " lists tool '" + tool
-                                + "', which no NamedTool provides");
+                                + "', which no bean provides");
                     }
                     else {
                         this.toolNames.addAll(names);
                     }
+                }
+                if (pack.memory().filter(memory -> memory.searchTool()).isPresent()) {
+                    this.toolNames.add(BenchEntry.MEMORY_TOOL);
                 }
             }
 
@@ -356,21 +338,28 @@ public final class AgentBenchRegistry {
                                 + "or use one of " + this.targets);
                     }
                 }
-                Class<?> input = this.binding != null ? this.binding.inputType() : SyntheticPass.class;
-                try {
-                    Loader.this.strict.treeToValue(found.input(), input);
+                BenchManifest.Seed seed = this.manifest.seed();
+                if (!this.workflow) {
+                    readsAs(at, found.input(), SyntheticPass.class, "an input");
                 }
-                catch (RuntimeException ex) {
-                    problem(at, "has an input that no longer reads as " + input.getSimpleName() + ": "
-                            + firstLine(ex.getMessage()));
+                else if (seed != null && seed.draft() != null && found.input().at(seed.draft()).isObject()) {
+                    readsAs(at, found.input().at(seed.draft()), ComponentDraft.class, "a draft");
                 }
-                Class<?> output = this.binding != null ? this.binding.outputType()
-                        : Decision.class;
                 found.expect().output().keySet().forEach(pointer -> AgentCases
-                        .pointerProblem(output, pointer, !this.workflow).ifPresent(problem -> problem(at, problem)));
+                        .pointerProblem(this.output, pointer, !this.workflow).ifPresent(problem -> problem(at, problem)));
                 expectations(at, found.expect());
                 seeds(at, found);
                 script(at, found);
+            }
+
+            private void readsAs(String at, JsonNode value, Class<?> type, String what) {
+                try {
+                    Loader.this.strict.treeToValue(value, type);
+                }
+                catch (RuntimeException ex) {
+                    problem(at, "has " + what + " that no longer reads as " + type.getSimpleName() + ": "
+                            + firstLine(ex.getMessage()));
+                }
             }
 
             private void expectations(String at, AgentCase.Expect expect) {
@@ -390,14 +379,12 @@ public final class AgentBenchRegistry {
                                 + new TreeSet<>(SyntheticMcpServer.TOOLS) + " to workflow agents");
                     }
                 }
-                Class<?> output = this.binding != null ? this.binding.outputType()
-                        : Decision.class;
                 for (String name : expect.checks()) {
                     Optional<BenchCheck> check = BenchCheck.named(name);
-                    if (check.isEmpty() || !check.get().appliesTo(output)) {
-                        problem(at, "asks for check '" + name + "', which does not read a " + output.getSimpleName()
-                                + "; use one of " + Arrays.stream(BenchCheck.values())
-                                        .filter(known -> known.appliesTo(output)).map(BenchCheck::code).toList());
+                    if (check.isEmpty() || !check.get().appliesTo(this.output)) {
+                        problem(at, "asks for check '" + name + "', which does not read a "
+                                + this.output.getSimpleName() + "; use one of " + Arrays.stream(BenchCheck.values())
+                                        .filter(known -> known.appliesTo(this.output)).map(BenchCheck::code).toList());
                     }
                 }
             }
@@ -407,7 +394,7 @@ public final class AgentBenchRegistry {
                         || !found.mcp().isEmpty())) {
                     problem(at, "seeds a board, long-term memory or MCP answers, which an improvement agent never reads");
                 }
-                if (!found.longTerm().isEmpty() && this.pack.longTerm() == null) {
+                if (!found.longTerm().isEmpty() && this.pack.memory().isEmpty()) {
                     problem(at, "seeds long-term memory, which " + this.pack.id() + "'s pack does not read");
                 }
                 for (String tool : found.mcp().keySet()) {
@@ -425,14 +412,16 @@ public final class AgentBenchRegistry {
                             problem(at, "seeds an attempt of " + seed.attempt() + " without the type of its output");
                         }
                     }
-                    else if (seed.slice() == null) {
-                        problem(at, "seeds a board entry without a slice or an attempt");
+                    else if (seed.slice() == null || !PassRunner.SLICES.contains(seed.slice())) {
+                        problem(at, "seeds slice '" + seed.slice() + "'; use an attempt, or one of "
+                                + new TreeSet<>(PassRunner.SLICES));
                     }
-                    if (seed.type() != null && !CatalogRunner.SEED_TYPES.containsKey(seed.type())) {
-                        problem(at, "seeds type '" + seed.type() + "'; use one of " + CatalogRunner.SEED_TYPES.keySet());
+                    if (seed.type() != null && !PassRunner.SEED_TYPES.containsKey(seed.type())) {
+                        problem(at, "seeds type '" + seed.type() + "'; use one of "
+                                + new TreeSet<>(PassRunner.SEED_TYPES.keySet()));
                     }
-                    if (seed.producer() != null && !CatalogRunner.producer(seed.producer()).isPresent()) {
-                        problem(at, "seeds producer '" + seed.producer() + "'; use human, agent:<id> or source:<name>");
+                    if (seed.producer() != null && !PassRunner.producer(seed.producer())) {
+                        problem(at, "seeds producer '" + seed.producer() + "'; use human or context:<id>");
                     }
                 }
                 BenchManifest.Seed seed = this.manifest.seed();

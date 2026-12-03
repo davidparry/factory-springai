@@ -1,24 +1,23 @@
 package com.davidparry.factory.adapter.redis;
 
-import java.time.Clock;
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import tools.jackson.databind.json.JsonMapper;
+
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.agent.spi.persistence.AgentProcessSnapshotStore;
+import com.embabel.dice.proposition.PropositionRepository;
 
 import com.davidparry.factory.adapter.llm.SpendStore;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextLocks;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.NewEntry;
-import com.davidparry.factory.domain.memory.Producer;
-import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.adapter.longterm.LongTermEmbeddings;
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
+import com.davidparry.factory.adapter.memory.SnapshotIndex;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,29 +37,24 @@ class RedisMemoryAutoConfigurationIT {
     @Test
     void everyPartOnRedisGetsItsAdapterUnderTheConfiguredPrefix() {
         this.contexts.withPropertyValues("factory.memory.backend=redis", "factory.spend.backend=redis",
-                "factory.redis.key-prefix=configured", "factory.redis.lock-lease=10s")
+                "factory.redis.key-prefix=configured")
                 .run(context -> {
-                    assertThat(context.getBean(MemoryStore.class)).isInstanceOf(RedisMemoryStore.class);
-                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(RedisContextRepository.class);
-                    assertThat(context.getBean(PropositionRepository.class))
-                            .isInstanceOf(RedisPropositionRepository.class);
-                    assertThat(context.getBean(ContextLocks.class)).isInstanceOf(RedisContextLocks.class);
+                    assertThat(context.getBean(AgentProcessSnapshotStore.class)).isInstanceOf(CheckedSnapshots.class);
+                    assertThat(context.getBean(SnapshotIndex.class)).isSameAs(context.getBean(CheckedSnapshots.class));
+                    assertThat(context.getBean(ContextRepository.class)).isInstanceOf(CheckedContexts.class);
+                    assertThat(context.getBean(PropositionRepository.class)).isInstanceOf(RedisPropositions.class);
                     assertThat(context.getBean(SpendStore.class)).isInstanceOf(RedisSpendStore.class);
                     assertThat(context).hasSingleBean(RedisPersistenceCheck.class);
-                    assertThat(context.getBean(RedisBackendProperties.class).getLockLease()).hasSeconds(10);
-
-                    context.getBean(MemoryStore.class).append(new WorkId("redis-config"), 0, Producer.human(),
-                            List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR")));
-                    assertThat(RedisServer.template().hasKey("configured:board:{redis-config}:head")).isTrue();
+                    context.getBean(ContextRepository.class).createWithId("redis-config");
+                    assertThat(RedisServer.template().hasKey("configured:context:{redis-config}:document")).isTrue();
                 });
     }
 
     @Test
     void onePartOnRedisLeavesTheOthersToTheirBackends() {
-        this.contexts.withPropertyValues("factory.memory.locks.backend=redis").run(context -> assertThat(context)
-                .hasSingleBean(RedisContextLocks.class)
-                .doesNotHaveBean(MemoryStore.class)
-                .doesNotHaveBean(ContextRepository.class)
+        this.contexts.withPropertyValues("factory.memory.context.backend=redis").run(context -> assertThat(context)
+                .hasSingleBean(ContextRepository.class)
+                .doesNotHaveBean(AgentProcessSnapshotStore.class)
                 .doesNotHaveBean(PropositionRepository.class)
                 .doesNotHaveBean(SpendStore.class));
     }
@@ -70,8 +64,8 @@ class RedisMemoryAutoConfigurationIT {
         this.contexts.run(context -> assertThat(context).hasNotFailed()
                 .doesNotHaveBean(RedisBackendProperties.class)
                 .doesNotHaveBean(RedisPersistenceCheck.class)
-                .doesNotHaveBean(MemoryStore.class)
-                .doesNotHaveBean(ContextLocks.class));
+                .doesNotHaveBean(AgentProcessSnapshotStore.class)
+                .doesNotHaveBean(ContextRepository.class));
     }
 
     @Test
@@ -93,8 +87,13 @@ class RedisMemoryAutoConfigurationIT {
     static class CoreBeans {
 
         @Bean
-        Clock clock() {
-            return Clock.systemUTC();
+        ContextCodec contextCodec() {
+            return new ContextCodec(JsonMapper.builder().build());
+        }
+
+        @Bean
+        LongTermEmbeddings longTermEmbeddings() {
+            return LongTermEmbeddings.none();
         }
     }
 }

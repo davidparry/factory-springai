@@ -1,20 +1,22 @@
 package com.davidparry.factory.adapter.redis;
 
-import java.time.Clock;
-
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.context.annotation.Primary;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import com.embabel.agent.spi.ContextRepository;
+import com.embabel.dice.proposition.PropositionRepository;
+
 import com.davidparry.factory.adapter.llm.SpendStore;
+import com.davidparry.factory.adapter.longterm.LongTermEmbeddings;
+import com.davidparry.factory.adapter.memory.CheckedContexts;
+import com.davidparry.factory.adapter.memory.CheckedSnapshots;
+import com.davidparry.factory.adapter.memory.ContextCodec;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
-import com.davidparry.factory.domain.longterm.PropositionRepository;
-import com.davidparry.factory.domain.memory.ContextRepository;
-import com.davidparry.factory.domain.memory.MemoryStore;
 
 /**
  * The Redis adapters for each part whose backend is {@code redis}, on the
@@ -32,28 +34,27 @@ public class RedisMemoryAutoConfiguration {
         return new RedisPersistenceCheck(redis);
     }
 
+    /** Runs' snapshots, which Embabel restores a run from, and the index of those waiting. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.BOARD, value = "redis")
-    MemoryStore redisMemoryStore(StringRedisTemplate redis, RedisBackendProperties properties, Clock clock) {
-        return new RedisMemoryStore(redis, properties.getKeyPrefix(), clock);
+    CheckedSnapshots redisSnapshots(StringRedisTemplate redis, RedisBackendProperties properties) {
+        return CheckedSnapshots.of(new RedisSnapshots(redis, properties.getKeyPrefix()));
     }
 
     @Bean
+    @Primary
     @ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "redis")
-    ContextRepository redisContextRepository(StringRedisTemplate redis, RedisBackendProperties properties) {
-        return new RedisContextRepository(redis, properties.getKeyPrefix());
+    ContextRepository redisContexts(StringRedisTemplate redis, RedisBackendProperties properties,
+            ContextCodec codec) {
+        return new CheckedContexts(new RedisContexts(redis, properties.getKeyPrefix(), codec));
     }
 
+    /** Long-term memory's DICE propositions, embedded with Embabel's default embedding model. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "redis")
-    PropositionRepository redisPropositionRepository(StringRedisTemplate redis, RedisBackendProperties properties) {
-        return new RedisPropositionRepository(redis, properties.getKeyPrefix());
-    }
-
-    @Bean(destroyMethod = "close")
-    @ConditionalOnBackend(component = BackendComponent.LOCKS, value = "redis")
-    RedisContextLocks redisContextLocks(RedisConnectionFactory connections, RedisBackendProperties properties) {
-        return new RedisContextLocks(connections, properties.getKeyPrefix(), properties.getLockLease());
+    PropositionRepository redisPropositions(StringRedisTemplate redis, RedisBackendProperties properties,
+            LongTermEmbeddings embeddings) {
+        return new RedisPropositions(redis, properties.getKeyPrefix(), embeddings.service());
     }
 
     @Bean

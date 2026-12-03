@@ -20,4 +20,4 @@ Public surface:
 
 1. The first entry of a link's index work: which work and request the link answers.
 2. `LinkTarget(String work, String request)`
-3. [HumanDesk](HumanDesk.md) and [HumanLinks](HumanLinks.md).
+3. [HumanDesk](../../adapter/pass/HumanDesk.md) and [HumanLinks](../../adapter/human/HumanLinks.md).

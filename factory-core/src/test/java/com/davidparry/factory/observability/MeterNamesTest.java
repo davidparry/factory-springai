@@ -55,35 +55,23 @@ class MeterNamesTest {
     void applicationMeterNamesAreUnchanged() {
         assertThat(AppMeters.GUARDRAIL_VIOLATION).isEqualTo("app.ai.guardrail.violation");
         assertThat(AppMeters.SCHEMA_RETRY).isEqualTo("app.ai.schema.retry");
-        assertThat(AppMeters.VERDICT).isEqualTo("app.ai.verdict");
-        assertThat(AppMeters.CLARIFICATION_ROUND).isEqualTo("app.ai.clarification.round");
-        assertThat(AppMeters.REQUIREMENTS_PENDING_EVALUATION).isEqualTo("app.ai.requirements.pending.evaluation");
         assertThat(AppMeters.MEMORY_WRITE).isEqualTo("app.ai.memory.write");
-        assertThat(AppMeters.CONTEXT_TOKENS).isEqualTo("app.ai.context.tokens");
+        assertThat(AppMeters.MEMORY_EVENT).isEqualTo("app.ai.memory.event");
         assertThat(AppMeters.STEP_ATTEMPT).isEqualTo("app.ai.step.attempt");
         assertThat(AppMeters.RUN_STATUS).isEqualTo("app.ai.run.status");
-        assertThat(AppMeters.MODEL_ROUTE).isEqualTo("app.ai.model.route");
-        assertThat(AppMeters.MODEL_COST).isEqualTo("app.ai.model.cost");
-        assertThat(AppMeters.MODEL_TOKENS).isEqualTo("app.ai.model.tokens");
         assertThat(AppMeters.MCP_CALL).isEqualTo("app.ai.mcp.call");
         assertThat(AppMeters.SCREEN).isEqualTo("app.ai.screen");
+        assertThat(AppMeters.HUMAN_REQUEST).isEqualTo("app.ai.human.request");
+        assertThat(AppMeters.HUMAN_DECISION).isEqualTo("app.ai.human.decision");
+        assertThat(AppMeters.HUMAN_NOTICE).isEqualTo("app.ai.human.notice");
+        assertThat(AppMeters.HUMAN_WAIT).isEqualTo("app.ai.human.wait");
     }
 
     @Test
     void everyApplicationMeterSharesThePrefixTheCardinalityFilterLooksFor() {
-        assertThat(AppMeters.GUARDRAIL_VIOLATION).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.SCHEMA_RETRY).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.VERDICT).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.CLARIFICATION_ROUND).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.REQUIREMENTS_PENDING_EVALUATION).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.MEMORY_WRITE).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.CONTEXT_TOKENS).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.STEP_ATTEMPT).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.RUN_STATUS).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.MODEL_ROUTE).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.MODEL_COST).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.MODEL_TOKENS).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.MCP_CALL).startsWith(AppMeters.PREFIX);
-        assertThat(AppMeters.SCREEN).startsWith(AppMeters.PREFIX);
+        assertThat(java.util.List.of(AppMeters.GUARDRAIL_VIOLATION, AppMeters.SCHEMA_RETRY, AppMeters.MEMORY_WRITE,
+                AppMeters.MEMORY_EVENT, AppMeters.STEP_ATTEMPT, AppMeters.RUN_STATUS, AppMeters.MCP_CALL,
+                AppMeters.SCREEN, AppMeters.HUMAN_REQUEST, AppMeters.HUMAN_DECISION, AppMeters.HUMAN_NOTICE,
+                AppMeters.HUMAN_WAIT)).allMatch(name -> name.startsWith(AppMeters.PREFIX));
     }
 }

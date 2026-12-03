@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.aws`. Source: [backends/factory-aws/src/
 
 ## The type
 
-The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as `aws`, and spend and every memory part on DynamoDB as `dynamodb`.
+The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as `aws`, and spend, run snapshots, contexts and long-term memory on DynamoDB as `dynamodb`.
 
 Public surface:
 
@@ -21,6 +21,6 @@ Registered as a `FactoryModule` service in [META-INF/services/com.davidparry.fac
 
 ### Answers
 
-1. The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as `aws`, and spend and every memory part on DynamoDB as `dynamodb`.
+1. The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as `aws`, and spend, run snapshots, contexts and long-term memory on DynamoDB as `dynamodb`.
 2. `name`, `backends`.
 3. `theModuleIsFoundOnTheClasspath` in [backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/AwsModuleTest.java](../../../../backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/AwsModuleTest.java) is the first test of `AwsModule`. It exercises the behavior named by that method: the module is found on the classpath. Other tests in that file: `dynamodbServesEveryMemoryPartAndSpend`.

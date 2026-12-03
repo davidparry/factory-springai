@@ -4,8 +4,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One entry of the {@code run-status} slice; the newest wins. Times are epoch millis because board
- * payloads stay free of java.time.
+ * Where a run stands, read from its process each time it is asked for. Times are epoch millis.
  *
  * @param reason a short code for why the run is in this state, or {@code null} while it runs
  * @param step the step the state concerns, or {@code null}

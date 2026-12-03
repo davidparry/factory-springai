@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.redis`. Source: [backends/factory-redis/
 
 ## The type
 
-The redis module: every memory part, context locks and token spend, through Boot's Redis client.
+The redis module: run snapshots, contexts, long-term memory and model spend, through Boot's Redis client.
 
 Public surface:
 
@@ -22,6 +22,6 @@ Registered as a `FactoryModule` service in [META-INF/services/com.davidparry.fac
 
 ### Answers
 
-1. The redis module: every memory part, context locks and token spend, through Boot's Redis client.
+1. The redis module: run snapshots, contexts, long-term memory and model spend, through Boot's Redis client.
 2. `name`, `backends`, `autoConfigurations`.
 3. `theModuleIsFoundOnTheClasspath` in [backends/factory-redis/src/test/java/com/davidparry/factory/adapter/redis/RedisModuleTest.java](../../../../backends/factory-redis/src/test/java/com/davidparry/factory/adapter/redis/RedisModuleTest.java) is the first test of `RedisModule`. It exercises the behavior named by that method: the module is found on the classpath. Other tests in that file: `itServesEveryMemoryPartAndSpendButNoMessaging`, `bootsRedisClientIsLeftOutUntilAComponentUsesRedis`.

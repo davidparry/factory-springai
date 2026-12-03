@@ -4,7 +4,7 @@ Spring Boot configuration in `factory-app`. Source: [factory-app/src/main/resour
 
 ## The file
 
-The factory's defaults, which every profile starts from: Spring AI's providers and their retries, the backend each component uses, the models each agent category runs on with their budgets and routing, the input screen, context budgets, memory, run limits, and what actuator exposes. A profile's file beside this one, application-\<profile>.yml, overrides keys for one configuration, and spring.profiles.default makes local the profile when none is set.
+The factory's defaults, which every profile starts from: the providers' keys and endpoints, how Embabel runs each pass, the backend each component uses, the models each agent category runs on with their prices and budgets, the input screen, tool limits, memory, run limits, and what actuator exposes. A profile's file beside this one, application-\<profile>.yml, overrides keys for one configuration, and spring.profiles.default makes local the profile when none is set.
 
 Settings:
 
@@ -13,7 +13,12 @@ Settings:
 - `spring.profiles`
 - `spring.http`
 - `spring.ai`
-- `spring.ai.retry`: spring.ai.model.chat is deliberately unset.
+- `spring.ai.openai`: Only the keys and endpoints are read here.
+- `embabel`: Embabel runs each pass as one agent process, factory-pass, planned by GOAP over its stages.
+- `embabel.models`
+- `embabel.models.default-llm` = `${factory.models.design.model}`: Embabel's default model, which no step uses: each step's model comes from its role through the factory's RoleResolver.
+- `embabel.models.default-embedding-model` = `all-MiniLM-L6-v2`: logs that the default embedding service is not registered, and propositions are found by their words.
+- `embabel.agent`
 - `factory`: bound to [CloudProperties](../../config/CloudProperties.md).
 - `factory.cloud` = `local`: The backend each component uses.
 - `factory.spend`
@@ -30,36 +35,29 @@ Settings:
 - `factory.gcp.endpoint` = `""`: Empty: Google's own APIs with Application Default Credentials.
 - `factory.gcp.project` = `""`: Required once a component uses gcp or firestore.
 - `factory.models`: bound to [ModelsProperties](../../config/ModelsProperties.md).
-- `factory.models.allowed`: Guardrail: an agent may only run on a model named here, fallbacks included.
 - `factory.models.design`: Each category is the default for its agents.
 - `factory.models.decision`: The judge.
-- `factory.models.token-budgets`: Tokens one model may spend in this process per rolling minute, day and month (per-minute, per-day, per-month; a month is 30 days), prompt and completion together, with the prompt tokens read from or written to a cache counted like any other.
-- `factory.models.cost-budgets`: US dollars one model may spend in this process per rolling minute, day and month, at the prices in models/profiles.yml.
-- `factory.models.verify-limits` = `true`: Each model's profile is compared with what its provider reports (Anthropic's Models API, Ollama's /api/show) on the model's first call and from /actuator/health, never at startup.
-- `factory.models.verify-limits-recheck` = `1m`: How soon a provider that could not be asked, or that had no such model, is asked again.
-- `factory.screen`: Text sent to the factory, the requirements and every answer a person gives, is screened on each pass before any agent reads it, and a refusal escalates the run for a person to review. Bound to [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md).
-- `factory.screen.model`: For modeljars: needs a profile pinning its weights, a place on factory.models.allowed and the JVM flags the judge needs.
+- `factory.models.prices`: US dollars per million input and output tokens.
+- `factory.models.cooldown` = `60s`: How long a model that failed a call (down, rate-limited, refusing the key, missing) is left alone.
+- `factory.models.token-budgets`: Tokens one model may spend in this process per rolling minute, day and month (per-minute, per-day, per-month; a month is 30 days), prompt and completion together.
+- `factory.models.cost-budgets`: US dollars one model may spend in this process per rolling minute, day and month, at the prices above, counted the same way.
+- `factory.screen`: attack, deceive, spy on or hurt people or systems as harmful-request, and anything else the scope does not cover as out-of-scope. Bound to [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md).
+- `factory.screen.model`: For modeljars: a marker on the classpath, named by its full coordinate, and the JVM flags the judge needs.
 - `factory.screen.num-ctx` = `8192`: Sizes its KV cache: the screen sends at most 6,000 characters at a time, with its questions.
-- `factory.context`: What every agent's context budget sets aside besides its prompt and reply. Bound to [ContextProperties](../../config/ContextProperties.md).
+- `factory.context`: The tools a step's model sees. Bound to [ContextProperties](../../config/ContextProperties.md).
 - `factory.context.tool-result-max-tokens` = `1000`: A tool result is cut to this many tokens before the model sees it.
-- `factory.context.reserved-tool-calls` = `2`: Tool results an agent with tools reserves room for in each call.
-- `factory.context.safety-margin-tokens` = `256`: Slack for estimate error and the provider's chat template.
-- `factory.context.truncation-ratio` = `0.5`: Ollama drops the start of an overflowing prompt without an error; a call that reports fewer prompt tokens than this share of the estimate fails as context-truncated.
+- `factory.context.max-calls-per-tool` = `5`: Calls one step may make to each of its tools; the next fails the step as tool-limit.
 - `factory.memory`: bound to [MemoryProperties](../../config/MemoryProperties.md).
-- `factory.memory.backend` = `memory`: Process-local adapters for the board, context, long-term and locks, unless one sets factory.memory.\<part>.backend.
-- `factory.memory.long-term`: Propositions a completed run leaves in each of its contexts.
+- `factory.memory.backend` = `memory`: Process-local adapters for process snapshots, contexts and long-term memory, unless one sets factory.memory.\<part>.backend (board, context or long-term).
+- `factory.memory.long-term`: DICE propositions a completed run leaves in each of its contexts, revised on the decision role against what the context already holds. Bound to [LongTermProperties](../../config/LongTermProperties.md).
 - `factory.runs`: bound to [RunProperties](../../config/RunProperties.md).
 - `factory.runs.token` = `""`: Bearer token for /api/runs.
-- `factory.runs.max-steps` = `16`: Distinct steps one run may start; readiness rounds and design count separately.
-- `factory.runs.max-tokens` = `600000`: Prompt and completion tokens over every attempt of every step.
+- `factory.runs.max-actions` = `40`: Actions one pass may run, Embabel's Budget.actions: every readiness round, design step, human request and retry.
+- `factory.runs.max-tokens` = `600000`: Prompt and completion tokens over every model call of a pass, Embabel's Budget.tokens.
+- `factory.runs.max-cost` = `20.0`: US dollars one pass may spend at factory.models.prices, Embabel's Budget.cost.
 - `factory.runs.max-duration` = `30m`: Wall time from a run's first start, waiting for answers included.
 - `factory.runs.max-clarification-rounds` = `3`: Readiness rounds before a run that still needs answers is escalated.
-- `factory.runs.step-deadline` = `5m`: Nothing retries past this, counted from when the step starts or resumes.
-- `factory.runs.transient-retries` = `2`: Provider or network failures; each retry waits initial-backoff \* multiplier^(n-1), at most max-backoff.
-- `factory.runs.conflict-retries` = `2`: Another writer moved the board; reruns start at once.
-- `factory.runs.semantic-retries` = `1`: Unusable answers; the retry tells the model what went wrong.
-- `factory.runs.max-consecutive-failures` = `3`: Failures in a row, of any class, that escalate a step.
-- `factory.runs.promote-slices` = `[prior-qa]`: Slices copied into the run's memory contexts when it completes.
+- `factory.runs.retry`: Each step's tries, Embabel's ActionQos: a failed try waits backoff-millis, then backoff-multiplier times longer each time, at most backoff-max-interval.
 - `factory.prometheus`
 - `factory.prometheus.url` = `${FACTORY_PROMETHEUS_URL:}`: The Prometheus tab reads stored samples and alerts from this server.
 - `management`
@@ -69,7 +67,6 @@ Settings:
 - `logging`
 - `logging.level`
 - `logging.level.org.springframework.ai` = `INFO`: Prompt and completion content logging stays off; it would put requirement text into logs.
-- `logging.level.org.springframework.ai.chat.client.advisor.StructuredOutputValidationAdvisor` = `ERROR`: Its WARN line quotes the JSON parser's message, which can carry fragments of the model's output.
 
 ## Training
 
@@ -79,6 +76,6 @@ Settings:
 
 ### Answers
 
-1. The factory's defaults, which every profile starts from: Spring AI's providers and their retries, the backend each component uses, the models each agent category runs on with their budgets and routing, the input screen, context budgets, memory, run limits, and what actuator exposes.
-2. `spring.application`, `spring.profiles`, `spring.http`, `spring.ai`, `factory.cloud`, `factory.spend`, `factory.messages`, `factory.archive`, `factory.secrets`, `factory.improvement`, `factory.admin`, `factory.governance`, `factory.aws`, `factory.gcp`, `factory.models`, `factory.screen` and 8 more.
-3. [CloudProperties](../../config/CloudProperties.md) binds `factory`, [AwsProperties](../../adapter/aws/AwsProperties.md) binds `factory.aws`, [ContextProperties](../../config/ContextProperties.md) binds `factory.context`, [CosmosMemoryProperties](../../adapter/azure/CosmosMemoryProperties.md) binds `factory.cosmos`, [DynamoMemoryProperties](../../adapter/aws/DynamoMemoryProperties.md) binds `factory.dynamodb`, [GcpProperties](../../adapter/gcp/GcpProperties.md) binds `factory.gcp`, [GovernanceProperties](../../config/GovernanceProperties.md) binds `factory.governance`, [HitlProperties](../../config/HitlProperties.md) binds `factory.hitl`, [ImprovementProperties](../../config/ImprovementProperties.md) binds `factory.improvement`, [KafkaBackendProperties](../../adapter/kafka/KafkaBackendProperties.md) binds `factory.kafka`, [MemoryProperties](../../config/MemoryProperties.md) binds `factory.memory`, [ModelJarsProperties](../../adapter/modeljars/ModelJarsProperties.md) binds `factory.modeljars`, [ModelsProperties](../../config/ModelsProperties.md) binds `factory.models`, [MongoBackendProperties](../../adapter/mongodb/MongoBackendProperties.md) binds `factory.mongodb`, [ObsidianBackendProperties](../../adapter/obsidian/ObsidianBackendProperties.md) binds `factory.obsidian`, [RedisBackendProperties](../../adapter/redis/RedisBackendProperties.md) binds `factory.redis`, [RunProperties](../../config/RunProperties.md) binds `factory.runs` and [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md) binds `factory.screen`.
+1. The factory's defaults, which every profile starts from: the providers' keys and endpoints, how Embabel runs each pass, the backend each component uses, the models each agent category runs on with their prices and budgets, the input screen, tool limits, memory, run limits, and what actuator exposes.
+2. `spring.application`, `spring.profiles`, `spring.http`, `spring.ai`, `embabel.models`, `embabel.agent`, `factory.cloud`, `factory.spend`, `factory.messages`, `factory.archive`, `factory.secrets`, `factory.improvement`, `factory.admin`, `factory.governance`, `factory.aws`, `factory.gcp` and 10 more.
+3. [CloudProperties](../../config/CloudProperties.md) binds `factory`, [AwsProperties](../../adapter/aws/AwsProperties.md) binds `factory.aws`, [ContextProperties](../../config/ContextProperties.md) binds `factory.context`, [CosmosMemoryProperties](../../adapter/azure/CosmosMemoryProperties.md) binds `factory.cosmos`, [DynamoMemoryProperties](../../adapter/aws/DynamoMemoryProperties.md) binds `factory.dynamodb`, [GcpProperties](../../adapter/gcp/GcpProperties.md) binds `factory.gcp`, [GovernanceProperties](../../config/GovernanceProperties.md) binds `factory.governance`, [HitlProperties](../../config/HitlProperties.md) binds `factory.hitl`, [ImprovementProperties](../../config/ImprovementProperties.md) binds `factory.improvement`, [KafkaBackendProperties](../../adapter/kafka/KafkaBackendProperties.md) binds `factory.kafka`, [MemoryProperties](../../config/MemoryProperties.md) binds `factory.memory`, [LongTermProperties](../../config/LongTermProperties.md) binds `factory.memory.long-term`, [ModelJarsProperties](../../adapter/modeljars/ModelJarsProperties.md) binds `factory.modeljars`, [ModelsProperties](../../config/ModelsProperties.md) binds `factory.models`, [ObsidianBackendProperties](../../adapter/obsidian/ObsidianBackendProperties.md) binds `factory.obsidian`, [RedisBackendProperties](../../adapter/redis/RedisBackendProperties.md) binds `factory.redis`, [RunProperties](../../config/RunProperties.md) binds `factory.runs` and [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md) binds `factory.screen`.

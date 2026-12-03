@@ -15,6 +15,7 @@
     "failure": "traceability"
   },
   "script": [
+    { "reply": { "coveredRequirementIds": ["AC-1", "AC-3"] } },
     { "reply": { "coveredRequirementIds": ["AC-1", "AC-3"] } }
   ]
 }

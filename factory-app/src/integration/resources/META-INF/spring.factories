@@ -1,0 +1,4 @@
+# The tests' Spring factories: each application a test starts first clears OpenTelemetry's
+# JVM-wide instance, so it can register Embabel's even though an earlier one did.
+org.springframework.context.ApplicationListener=\
+com.davidparry.factory.testsupport.GlobalOpenTelemetryReset

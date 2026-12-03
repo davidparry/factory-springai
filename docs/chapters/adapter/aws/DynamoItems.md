@@ -18,16 +18,16 @@ Package-private and protected members:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **AWS SDK `DynamoDbClient`.** DynamoDB tables: factory-spend holds the shared token ledger, one item per recorded spend, when factory.spend.backend is dynamodb, and the memory tables hold the board, contexts, propositions and context leases when a memory part uses dynamodb. The board, context and proposition stores write each change as one TransactWriteItems call, so its checks and writes land together or not at all; a lease changes with one conditional write. DynamoItems uses `AttributeValue` in this file.
+- **AWS SDK `DynamoDbClient`.** DynamoDB tables: factory-spend holds the shared spend, one item per recorded call, when factory.spend.backend is dynamodb, and the memory tables hold run snapshots, contexts and propositions when a memory part uses dynamodb. A snapshot or a context is one versioned document whose body may span several items, and a save writes them in one TransactWriteItems call on the condition that the version is still the one it read. A proposition and the index item naming its context go in one transaction too. DynamoItems uses `AttributeValue` in this file.
 
 ## Training
 
 1. What is `DynamoItems` responsible for?
 2. Which package-private or protected methods does `DynamoItems` declare?
-3. What does the test `aBoardEntryComesBackAsItWent` cover?
+3. What does the test `aSnapshotHeadComesBackAsItWent` cover?
 
 ### Answers
 
 1. Memory documents as DynamoDB items and back.
 2. `item`, `fields`, `value`, `plain`, `size`.
-3. `aBoardEntryComesBackAsItWent` in [backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoItemsTest.java](../../../../backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoItemsTest.java) is the first test of `DynamoItems`. It exercises the behavior named by that method: a board entry comes back as it went. Other tests in that file: `aContextEntryComesBackAsItWent`, `aPropositionKeepsEveryDigitOfItsNumbersAndItsSources`, `nullFieldsAreLeftOutAndAStoredNullReadsAsNull`, `anItemsSizeCountsNamesAndUtf8ValuesAtLeastAsDynamodbDoes`, `aValueWithNoDynamodbTypeIsRefused`, `aStoredTypeMemoryNeverWritesIsRefused`.
+3. `aSnapshotHeadComesBackAsItWent` in [backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoItemsTest.java](../../../../backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoItemsTest.java) is the first test of `DynamoItems`. It exercises the behavior named by that method: a snapshot head comes back as it went. Other tests in that file: `numbersKeepEveryDigit`, `nullFieldsAreLeftOutAndAStoredNullReadsAsNull`, `aStoredItemReadsBackAsPlainValues`, `aSetMemoryNeverWritesHasNoSize`, `anItemsSizeCountsNamesAndUtf8ValuesAtLeastAsDynamodbDoes`, `aValueWithNoDynamodbTypeIsRefused`, `aBodyChunkCountsItsBytesButIsNoField`.

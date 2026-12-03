@@ -4,17 +4,15 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-import com.davidparry.factory.domain.agent.OutputGuard;
-
 /**
  * Rules the judge cannot override from the prompt: READY without a cited acceptance criterion is
  * downgraded to NEEDS_CLARIFICATION.
  */
-public final class ReadinessGuard implements OutputGuard<ReadinessVerdict> {
+public final class ReadinessGuard {
 
     static final String CITATION_MISSING = "cited acceptance criterion";
 
-    @Override
+    /** {@code output}, or the NEEDS_CLARIFICATION verdict a READY one without a citation becomes. */
     public ReadinessVerdict verify(ReadinessVerdict output) {
         Objects.requireNonNull(output, "verdict");
         if (output.status() != ReadinessStatus.READY) {

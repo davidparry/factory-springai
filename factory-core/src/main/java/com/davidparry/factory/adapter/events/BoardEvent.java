@@ -5,28 +5,27 @@ import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
 
-import com.davidparry.factory.domain.memory.MemoryEntry;
-
 /**
- * One board change as every publisher sends it: which work and entry changed, and who wrote it.
- * The payload is there only when {@code factory.memory.events.include-payload} is on, because board
- * payloads hold requirement text.
+ * One object added to a run's Embabel blackboard, as every publisher sends it: which work it was
+ * added to, what it is, and which action added it. The payload is there only when
+ * {@code factory.memory.events.include-payload} is on, because blackboard objects hold requirement
+ * text.
  *
- * @param kind whether the entry was appended or hidden
- * @param work the work whose board changed; publishers key events by it
- * @param sequence the entry's place on that board
- * @param slice the entry's slice, such as {@code prior-qa}
- * @param type the entry's payload type
- * @param producer who wrote it, such as {@code agent:readiness}
- * @param recordedAt when the store recorded it
- * @param payload the entry's payload, or {@code null} when left out
+ * @param kind always {@link Kind#APPENDED}: a blackboard is only added to
+ * @param work the work whose run it was added to; publishers key events by it
+ * @param sequence its place on that blackboard
+ * @param slice the name it was bound to, or {@code it} for an object added without one
+ * @param type the object's type
+ * @param producer the action that added it, such as {@code action:design}, or {@code run} outside one
+ * @param recordedAt when Embabel added it
+ * @param payload the object as JSON, or {@code null} when left out
  */
 public record BoardEvent(Kind kind, String work, long sequence, String slice, String type, String producer,
         Instant recordedAt, @Nullable String payload) {
 
-    /** Whether the entry was appended or hidden. */
+    /** What happened to the object. */
     public enum Kind {
-        APPENDED, HIDDEN
+        APPENDED
     }
 
     public BoardEvent {
@@ -38,21 +37,6 @@ public record BoardEvent(Kind kind, String work, long sequence, String slice, St
         Objects.requireNonNull(recordedAt, "recordedAt");
     }
 
-    public static BoardEvent appended(MemoryEntry entry, boolean includePayload) {
-        return of(Kind.APPENDED, entry, includePayload ? entry.payload() : null);
-    }
-
-    /** A hide changes no payload, so none is sent. */
-    public static BoardEvent hidden(MemoryEntry entry) {
-        return of(Kind.HIDDEN, entry, null);
-    }
-
-    private static BoardEvent of(Kind kind, MemoryEntry entry, @Nullable String payload) {
-        return new BoardEvent(kind, entry.work().value(), entry.sequence(), entry.slice().value(), entry.type(),
-                entry.producer().toString(), entry.recordedAt(), payload);
-    }
-
-    /** Leaves the payload out: it can be requirement text, which must not reach a log line. */
     @Override
     public String toString() {
         return "BoardEvent[kind=%s, work=%s, sequence=%d, slice=%s, type=%s, producer=%s, recordedAt=%s]"
