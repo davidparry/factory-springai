@@ -139,7 +139,7 @@ public final class Replay {
     }
 
     /** An improvement-workflow agent, whose calls must not be recorded, so it cannot enqueue itself. */
-    static boolean improvementAgent(String agent) {
+    public static boolean improvementAgent(String agent) {
         return agent != null && agent.startsWith("improvement.");
     }
 

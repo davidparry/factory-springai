@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 471. Agent packs: 9. Project files, suites and build tools: 76.
+Modules: 14. Project types: 473. Agent packs: 9. Project files, suites and build tools: 76.
 
 ## Modules
 
@@ -291,6 +291,9 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.adapter.graph` in `factory-core`
 
 - [BoardCheckpointStore](adapter/graph/BoardCheckpointStore.md)
+- [EmptyReplyAdvisor](adapter/graph/EmptyReplyAdvisor.md)
+- [GraphImprovementWorkflow](adapter/graph/GraphImprovementWorkflow.md)
+- [ImprovementPrompts](adapter/graph/ImprovementPrompts.md)
 
 ## Adapter: improvement
 
@@ -305,7 +308,6 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [LocalChangeBackfill](adapter/improvement/LocalChangeBackfill.md)
 - [LocalChangeBranch](adapter/improvement/LocalChangeBranch.md)
 - [LocalChanges](adapter/improvement/LocalChanges.md)
-- [ModelImprovementWorkflow](adapter/improvement/ModelImprovementWorkflow.md)
 - [Replay](adapter/improvement/Replay.md)
 - [ReplayTexts](adapter/improvement/ReplayTexts.md)
 

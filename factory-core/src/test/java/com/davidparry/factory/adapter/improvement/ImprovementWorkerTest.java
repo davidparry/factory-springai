@@ -22,6 +22,7 @@ import org.springframework.core.io.DefaultResourceLoader;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow;
 import com.davidparry.factory.domain.improvement.ChangeKind;
 import com.davidparry.factory.domain.improvement.FileEdit;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
@@ -35,6 +36,7 @@ import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.testsupport.ImprovementModels;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -395,10 +397,10 @@ class ImprovementWorkerTest {
 
     private ImprovementWorkflow scripted(List<String> replies) {
         List<String> pending = new ArrayList<>(replies);
-        return new ModelImprovementWorkflow(this.packs, this.store, this.json, (agent, system, user) -> {
+        return new GraphImprovementWorkflow(this.packs, this.store, new ImprovementModels((agent, system, user) -> {
             assertThat(pending).as("reply for " + agent).isNotEmpty();
             return pending.removeFirst();
-        });
+        }));
     }
 
     private UUID failedDesignPass() {

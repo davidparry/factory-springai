@@ -19,7 +19,7 @@ Beans:
 - `ImprovementSignal improvementSignal()`
 - `RunObserver improvementRunObserver(ImprovementStore store, ImprovementSignal signal, ObjectProvider<MeterRegistry> meters)`: Outermost run observer, so the pass is open around screening and every agent call.
 - `ScreenListener improvementScreen()`
-- `ImprovementWorkflow improvementWorkflow(GuardedChatClientFactory chatClients, ClasspathAgentPackLoader packs, ImprovementStore store, JsonMapper json)`
+- `ImprovementWorkflow improvementWorkflow(GuardedChatClientFactory chatClients, ClasspathAgentPackLoader packs, ImprovementStore store)`
 - `ImprovementWorker.ChangePublisher changePublisher(ImprovementProperties properties, SecretSource secrets, JsonMapper json)`
 - `LocalChanges localChanges(ImprovementProperties properties)`: The repository the process was started in.
 - `ApplicationRunner localChangeBackfill(ImprovementStore store, LocalChanges local, ImprovementProperties properties)`: Fills a local branch and a diff onto judgments stored before this step existed.

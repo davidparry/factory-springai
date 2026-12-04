@@ -1,6 +1,67 @@
 # Test report
 
-The latest validation is [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store), the second change of the move onto Spring AI Agent 0.8.0. Before it, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph), the third change of the move onto Spring AI Agent 0.8.0. Before it, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 3 Dec 2026, the improvement graph
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The change path is the improvement workflow. `GraphImprovementWorkflow`, in `adapter.graph`, replaces `ModelImprovementWorkflow` and judges a pass on a Spring AI Agent graph. Triage, draft and review are `ChatClientAgent` subagents on the decision model, or on `factory.models.agents.improvement.*` when that override is set. Their replies are read as structured output instead of parsed by hand, and they run isolated, so the board stays the only history. A draft that review or the allowlist rejects goes to a second draft and review node, and a node interceptor decides the pass when a node fails. `ImprovementPrompts` writes the three requests and holds the allowlist, and `EmptyReplyAdvisor` fails a call whose reply has no text. Their tests are `GraphImprovementWorkflowTest` and `EmptyReplyAdvisorTest`, on the scripted chat clients of the new `ImprovementModels`. `ModelImprovementWorkflow` and its test are deleted. Files changed outside that path were tested on their own and are listed under [Outside the improvement-graph path](#outside-the-improvement-graph-path).
+
+### The reactor verify
+
+`mvn -B -fae verify -Pall-modules -Dchapters.mode=check` passed in 4 min 38 s, finished at 18:19:32. Surefire, then Failsafe. None failed. Cucumber is inside `factory-app`'s unit tests: `RunCucumberTest` ran 50 tests, 40 scenarios passed and the 10 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests.
+
+Against [the checkpoint store](#3-dec-2026-the-checkpoint-store), `factory-core` has 13 more unit tests: `GraphImprovementWorkflowTest`'s 23 and `EmptyReplyAdvisorTest`'s 3, less `ModelImprovementWorkflowTest`'s 13. Every other module ran the same tests.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 207 | 31 | 0 | 10 |
+| `factory-aws` | 43 | 102 | 0 | 0 |
+| `factory-azure` | 55 | 74 | 0 | 0 |
+| `factory-core` | 996 | 0 | 0 | 0 |
+| `factory-gcp` | 38 | 29 | 0 | 0 |
+| `factory-jdbc` | 12 | 63 | 0 | 0 |
+| `factory-kafka` | 24 | 18 | 0 | 0 |
+| `factory-modeljars` | 86 | 0 | 0 | 0 |
+| `factory-mongodb` | 13 | 58 | 0 | 0 |
+| `factory-obsidian` | 132 | 13 | 0 | 2 |
+| `factory-redis` | 25 | 61 | 0 | 0 |
+| `factory-test-contracts` | 114 | 0 | 0 | 0 |
+| **Total** | **1,745** | **449** | **0** | **12** |
+
+The coverage gate passed. It printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.1%  branch 88.7%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 35.8 s, finished at 18:22:39. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 24.72 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4. No other E2E stack ran: a stack chooses only where improvements are stored, and none asks the workflow for a judgment. Playwright did not run, because neither UI is in the change.
+
+On 4 Dec, before the commit, `java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1: write printed 0 written, 0 removed and 575 unchanged, and check found all 575 generated pages match the code. The chapters of `GraphImprovementWorkflow`, `ImprovementPrompts` and `EmptyReplyAdvisor` are new, and the chapter of `ModelImprovementWorkflow` is gone.
+
+### Outside the improvement-graph path
+
+Each run below ran again on 4 Dec, before the commit, with the counts it had on 3 Dec.
+
+| Change | Test run | Result |
+| --- | --- | --- |
+| `GitHubChangePublisher.allowed` and `Replay.improvementAgent` are public, so `ImprovementPrompts` checks a draft against the publisher's allowlist and leaves the improvement agents' own turns out of the replay. `ImprovementWorkerTest` scripts its replies into `GraphImprovementWorkflow` through `ImprovementModels` | `mvn -B -pl factory-core test '-Dtest=GitHubChangePublisherTest,LocalChangeBackfillTest,ReplayCaptureTest,ImprovementRunObserverTest,ImprovementWorkerTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 30 tests: `GitHubChangePublisherTest` 5, `LocalChangeBackfillTest` 1, `ReplayCaptureTest` 2, `ImprovementRunObserverTest` 4 and `ImprovementWorkerTest` 18, none failed or skipped. |
+| `ImprovementConfig` builds `GraphImprovementWorkflow`, which every application context loads, and the agent bench's `ImprovementRunner` runs an improvement case on it | `mvn -B -Pall-modules -pl factory-app -am test '-Dtest=FactoryApplicationTest,AgentWiringTest,AgentBenchTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 94 tests: `FactoryApplicationTest` 9, `AgentWiringTest` 7 and `AgentBenchTest` 78, none failed or skipped. |
+| `docs/asdlc-improvement.md` describes the graph, and `docs/component-catalog.md` lists Spring AI Agent's graph types and the three new classes | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 575 generated pages match the code. |
 
 ## 3 Dec 2026, the checkpoint store
 

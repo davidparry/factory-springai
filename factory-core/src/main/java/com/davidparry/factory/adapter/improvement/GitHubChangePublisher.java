@@ -155,7 +155,7 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
      * A code or configuration path the factory itself may change. Workflow files, secrets and a
      * pack's {@code agent.md}, which holds the rules that ask a person, are refused.
      */
-    static boolean allowed(List<FileEdit> edits) {
+    public static boolean allowed(List<FileEdit> edits) {
         for (FileEdit edit : edits) {
             String path = edit.path();
             if (path.contains("..") || path.startsWith("/") || path.contains("\\") || path.contains("//")) {

@@ -20,4 +20,4 @@ Public surface:
 
 1. A pending pass a worker has leased.
 2. `LeasedPass(UUID id, WorkId work, RunStatus status, String metrics)`
-3. [ImprovementStore](ImprovementStore.md), [ImprovementWorker](../../adapter/improvement/ImprovementWorker.md), [ImprovementWorkflow](ImprovementWorkflow.md), [InMemoryImprovementStore](../../adapter/improvement/InMemoryImprovementStore.md), [JdbcImprovementStore](../../adapter/jdbc/JdbcImprovementStore.md) and [ModelImprovementWorkflow](../../adapter/improvement/ModelImprovementWorkflow.md).
+3. [GraphImprovementWorkflow](../../adapter/graph/GraphImprovementWorkflow.md), [ImprovementStore](ImprovementStore.md), [ImprovementWorker](../../adapter/improvement/ImprovementWorker.md), [ImprovementWorkflow](ImprovementWorkflow.md), [InMemoryImprovementStore](../../adapter/improvement/InMemoryImprovementStore.md) and [JdbcImprovementStore](../../adapter/jdbc/JdbcImprovementStore.md).

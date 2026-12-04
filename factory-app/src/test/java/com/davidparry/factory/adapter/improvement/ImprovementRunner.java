@@ -22,6 +22,7 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
 import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow;
 import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
 import com.davidparry.factory.adapter.llm.ResolvedModel;
 import com.davidparry.factory.bench.AgentCase;
@@ -37,13 +38,14 @@ import com.davidparry.factory.domain.improvement.ImprovementWorkflow.Decision;
 import com.davidparry.factory.domain.improvement.LeasedPass;
 import com.davidparry.factory.domain.improvement.ReplayTurn;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.testsupport.ImprovementModels;
 
 /**
  * Runs an improvement agent's case: the case's synthetic pass goes into
- * {@link ModelImprovementWorkflow} through its model port, where only the agent under test is asked
- * a model, and only in a live suite. Every other improvement agent the pass reaches answers from the
- * case's script, or with a reply that lets the workflow go on: triage names the pass's first agent
- * for a pack change, draft edits the path it is allowed, review accepts.
+ * {@link GraphImprovementWorkflow} on {@link ImprovementModels}, where only the agent under test is
+ * asked a model, and only in a live suite. Every other improvement agent the pass reaches answers
+ * from the case's script, or with a reply that lets the workflow go on: triage names the pass's
+ * first agent for a pack change, draft edits the path it is allowed, review accepts.
  */
 public final class ImprovementRunner {
 
@@ -82,8 +84,8 @@ public final class ImprovementRunner {
             }
             LeasedPass leased = new LeasedPass(UUID.randomUUID(), new WorkId("bench-" + run.id().replace('~', '-')),
                     pass.status(), pass.metrics());
-            Decision decision = new ModelImprovementWorkflow(this.packs, this.store, this.json, port).decide(leased,
-                    turns);
+            Decision decision = new GraphImprovementWorkflow(this.packs, this.store, new ImprovementModels(port))
+                    .decide(leased, turns);
             output = output(decision, port.replies(entry.id()));
             error = port.failure;
         }
@@ -166,7 +168,7 @@ public final class ImprovementRunner {
      * The workflow's model: the agent under test on its model when live, every other agent, and the
      * agent under test offline, on the case's script and then on default replies, recording each call.
      */
-    private final class Port implements ModelImprovementWorkflow.Model {
+    private final class Port implements ImprovementModels.Answer {
 
         private final AgentId underTest;
 

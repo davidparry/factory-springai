@@ -20,6 +20,7 @@ Public surface:
 - `static void context(String model, List<String> included, List<String> omitted)`: The context entries a call kept and the ones it left out.
 - `static void pack(String text)`: The pack text that was in force for the current agent.
 - `static void metrics(String text)`: The pass's metric snapshot.
+- `static boolean improvementAgent(String agent)`: An improvement-workflow agent, whose calls must not be recorded, so it cannot enqueue itself.
 
 ## Training
 
@@ -30,5 +31,5 @@ Public surface:
 ### Answers
 
 1. The pass the current thread is recording, and the store those rows go to.
-2. `use`, `open`, `close`, `nest`, `unnest`, `attempt`, `model`, `tool`, `screen`, `context`, `pack`, `metrics`.
-3. [CallGuardAdvisor](../agent/CallGuardAdvisor.md), [CappedToolCallback](../agent/CappedToolCallback.md), [ChatClientAgent](../agent/ChatClientAgent.md), [ImprovementConfig](../../config/ImprovementConfig.md), [ImprovementRunObserver](ImprovementRunObserver.md), [ModelFailover](../agent/ModelFailover.md) and [ModelImprovementWorkflow](ModelImprovementWorkflow.md).
+2. `use`, `open`, `close`, `nest`, `unnest`, `attempt`, `model`, `tool`, `screen`, `context`, `pack`, `metrics`, `improvementAgent`.
+3. [CallGuardAdvisor](../agent/CallGuardAdvisor.md), [CappedToolCallback](../agent/CappedToolCallback.md), [ChatClientAgent](../agent/ChatClientAgent.md), [ImprovementConfig](../../config/ImprovementConfig.md), [ImprovementPrompts](../graph/ImprovementPrompts.md), [ImprovementRunObserver](ImprovementRunObserver.md) and [ModelFailover](../agent/ModelFailover.md).

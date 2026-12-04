@@ -25,4 +25,4 @@ Public surface:
 
 1. How one agent did on one pass, and what should change.
 2. `instruction`, `withPublish`, `withLocal`.
-3. [AdminController](../../admin/AdminController.md), [GitHubChangePublisher](../../adapter/improvement/GitHubChangePublisher.md), [ImprovementStore](ImprovementStore.md), [ImprovementStoreContract](../../contract/ImprovementStoreContract.md), [ImprovementWorker](../../adapter/improvement/ImprovementWorker.md), [ImprovementWorkflow](ImprovementWorkflow.md), [InMemoryImprovementStore](../../adapter/improvement/InMemoryImprovementStore.md), [JdbcImprovementStore](../../adapter/jdbc/JdbcImprovementStore.md) and 2 more.
+3. [AdminController](../../admin/AdminController.md), [GitHubChangePublisher](../../adapter/improvement/GitHubChangePublisher.md), [GraphImprovementWorkflow](../../adapter/graph/GraphImprovementWorkflow.md), [ImprovementPrompts](../../adapter/graph/ImprovementPrompts.md), [ImprovementStore](ImprovementStore.md), [ImprovementStoreContract](../../contract/ImprovementStoreContract.md), [ImprovementWorker](../../adapter/improvement/ImprovementWorker.md), [ImprovementWorkflow](ImprovementWorkflow.md) and 3 more.

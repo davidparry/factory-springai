@@ -253,6 +253,9 @@
     - [TracedMcpToolCallback](/docs/chapters/adapter/agent/TracedMcpToolCallback.md)
   - Adapter: Spring AI Agent graphs
     - [BoardCheckpointStore](/docs/chapters/adapter/graph/BoardCheckpointStore.md)
+    - [EmptyReplyAdvisor](/docs/chapters/adapter/graph/EmptyReplyAdvisor.md)
+    - [GraphImprovementWorkflow](/docs/chapters/adapter/graph/GraphImprovementWorkflow.md)
+    - [ImprovementPrompts](/docs/chapters/adapter/graph/ImprovementPrompts.md)
   - Adapter: improvement
     - [GitHubChangePublisher](/docs/chapters/adapter/improvement/GitHubChangePublisher.md)
     - [HttpGitHubClient](/docs/chapters/adapter/improvement/HttpGitHubClient.md)
@@ -263,7 +266,6 @@
     - [LocalChangeBackfill](/docs/chapters/adapter/improvement/LocalChangeBackfill.md)
     - [LocalChangeBranch](/docs/chapters/adapter/improvement/LocalChangeBranch.md)
     - [LocalChanges](/docs/chapters/adapter/improvement/LocalChanges.md)
-    - [ModelImprovementWorkflow](/docs/chapters/adapter/improvement/ModelImprovementWorkflow.md)
     - [Replay](/docs/chapters/adapter/improvement/Replay.md)
     - [ReplayTexts](/docs/chapters/adapter/improvement/ReplayTexts.md)
   - Adapter: asking a person

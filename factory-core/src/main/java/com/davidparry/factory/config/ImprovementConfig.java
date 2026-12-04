@@ -14,6 +14,7 @@ import org.springframework.core.annotation.Order;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow;
 import com.davidparry.factory.adapter.improvement.GitHubChangePublisher;
 import com.davidparry.factory.adapter.improvement.HttpGitHubClient;
 import com.davidparry.factory.adapter.improvement.ImprovementRunObserver;
@@ -23,7 +24,6 @@ import com.davidparry.factory.adapter.improvement.InMemoryImprovementStore;
 import com.davidparry.factory.adapter.improvement.LocalChangeBackfill;
 import com.davidparry.factory.adapter.improvement.LocalChangeBranch;
 import com.davidparry.factory.adapter.improvement.LocalChanges;
-import com.davidparry.factory.adapter.improvement.ModelImprovementWorkflow;
 import com.davidparry.factory.adapter.improvement.Replay;
 import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
 import com.davidparry.factory.backend.BackendComponent;
@@ -76,8 +76,8 @@ public class ImprovementConfig {
 
     @Bean
     ImprovementWorkflow improvementWorkflow(GuardedChatClientFactory chatClients, ClasspathAgentPackLoader packs,
-            ImprovementStore store, JsonMapper json) {
-        return new ModelImprovementWorkflow(chatClients, packs, store, json);
+            ImprovementStore store) {
+        return new GraphImprovementWorkflow(chatClients, packs, store);
     }
 
     @Bean

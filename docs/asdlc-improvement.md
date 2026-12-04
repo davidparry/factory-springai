@@ -10,11 +10,11 @@
 
 ## Triage, one draft, one review
 
-[ModelImprovementWorkflow](chapters/adapter/improvement/ModelImprovementWorkflow.md) calls the decision model, or `factory.models.agents.improvement.*` when that override is set.
+[GraphImprovementWorkflow](chapters/adapter/graph/GraphImprovementWorkflow.md) runs the judgment as a Spring AI Agent graph. Triage, draft, and review are subagents on the decision model, or on `factory.models.agents.improvement.*` when that override is set. Each one is asked for the JSON its reply schema names, and it sees only its own request, so the board stays the only history. [ImprovementPrompts](chapters/adapter/graph/ImprovementPrompts.md) writes the requests and holds the allowlist.
 
-1. Triage names the factory agent that failed, a verdict of `met`, `partial`, or `missed`, and a [change kind](chapters/domain/improvement/ChangeKind.md). It may not name `improvement.triage`, `improvement.draft`, or `improvement.review`. A reply that names no agent is stored as `missed` and `instruction`.
+1. Triage names the factory agent that failed, a verdict of `met`, `partial`, or `missed`, and a [change kind](chapters/domain/improvement/ChangeKind.md). It may not name `improvement.triage`, `improvement.draft`, or `improvement.review`. A reply that names no agent, or is not that JSON, is stored as `missed` and `instruction`. That includes a reply with prose around its JSON.
 2. `instruction` and `none` are stored for a person. Draft and review do not run, and the publisher is not called.
-3. `pack`, `code`, and `configuration` are publishable. Draft writes the files. Review accepts or rejects them. A rejection, or a path that fails the allowlist, is drafted once more and reviewed once more.
+3. `pack`, `code`, and `configuration` are publishable. Draft writes the files. Review accepts or rejects them. A rejection, or a path that fails the allowlist, is drafted once more and reviewed once more, by a second draft and review node. A draft or review reply that is not its JSON reads as `The draft reply was not JSON.` or `The review reply was not JSON.`, which review rejects.
 4. Still rejected after that redraft: the stored kind becomes `instruction`, the note is `review rejected the draft`, and the publisher is not called.
 
 The allowlist is the same list draft is shown and review is checked against:

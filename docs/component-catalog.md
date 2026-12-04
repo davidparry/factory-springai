@@ -37,10 +37,10 @@ Versions are the ones [pom.xml](../pom.xml) builds with: Spring Boot 4.2.0, Spri
 
 The chat stack. Project code calls these types; it does not reimplement them.
 
-- **ChatClient**. Sends one prompt and returns a reply, including the tool loop. Called by AgentRequests, ChatClientAgentFactory, ChatModelConfig, GuardedChatClientFactory, ModelCandidate.
+- **ChatClient**. Sends one prompt and returns a reply, including the tool loop. Called by AgentRequests, ChatClientAgentFactory, ChatModelConfig, GraphImprovementWorkflow, GuardedChatClientFactory, ModelCandidate.
 - **ChatModel**. One provider's model. Called by AnthropicSupport, ChatModelConfig, ChatModelRegistry, GuardedChatClientFactory, ModelJarsChatModel, ModelJarsSupport, OllamaSupport, OpenAiSupport, ProviderSupport.
 - **ChatOptions**. Per-call options such as temperature and the model name. Called by AnthropicSupport, GuardedChatClientFactory, ModelJarsChatModel, ModelJarsChatOptions, ModelJarsSupport, OllamaSupport, OpenAiSupport, ProviderSupport.
-- **ChatResponse and Generation**. The raw reply and its metadata. Called by AgentRequests, CallTrace, ModelJarsChatModel, ReplyParser, ToolContractAdvisor.
+- **ChatResponse and Generation**. The raw reply and its metadata. Called by AgentRequests, CallTrace, EmptyReplyAdvisor, ModelJarsChatModel, ReplyParser, ToolContractAdvisor.
 - **ResponseEntity**. A reply parsed into a Java type. Called by AgentRequests, ReplyParser.
 - **Usage**. Prompt and completion tokens the provider reported. Called by AnthropicSupport, CallTrace, OpenAiSupport, ProviderSupport.
 - **DefaultUsage**. Spring AI's own Usage, the tokens a run has spent, which a checkpoint carries. Called by CheckpointStoreContract.
@@ -49,10 +49,10 @@ The chat stack. Project code calls these types; it does not reimplement them.
 - **BeanOutputConverter**. Turns a record into the JSON schema the model must fill, and parses the reply. Called by ChatClientAgent, ChatClientAgentFactory, ReplyParser.
 - **StructuredOutputConverter**. The parse seam AgentRequests uses. Called by AgentRequests, ReplyParser.
 - **Response text cleaners**. Strip markdown fences, thinking tags, and extra whitespace before JSON is parsed. CompositeResponseTextCleaner, MarkdownCodeBlockCleaner, ThinkingTagCleaner, WhitespaceCleaner, ResponseTextCleaner. Called by OutputValidator.
-- **CallAdvisor and CallAdvisorChain**. A hook around one model call. Called by CallGuardAdvisor, ToolContractAdvisor.
+- **CallAdvisor and CallAdvisorChain**. A hook around one model call. Called by CallGuardAdvisor, EmptyReplyAdvisor, ToolContractAdvisor.
 - **Advisor**. The list of hooks attached to a ChatClient. Called by ChatClientAgentFactory.
 - **ToolCallingAdvisor**. Runs the model's tool loop. Called by GuardedChatClientFactory.
-- **ChatClientRequest and ChatClientResponse**. The objects an advisor sees. Called by CallGuardAdvisor, ToolContractAdvisor.
+- **ChatClientRequest and ChatClientResponse**. The objects an advisor sees. Called by CallGuardAdvisor, EmptyReplyAdvisor, ToolContractAdvisor.
 - **ChatClientAttributes**. Request attributes an advisor can read. Called by CallGuardAdvisor.
 - **ChatClientObservationConvention and AdvisorObservationConvention**. Micrometer names for chat-client and advisor spans. Called by GuardedChatClientFactory.
 - **ChatClientBuilderConfigurer**. Applies Spring AI's auto-configuration to a ChatClient.Builder. Called by GuardedChatClientFactory.
@@ -78,6 +78,9 @@ The chat stack. Project code calls these types; it does not reimplement them.
 An experimental project built on Spring AI 2.1.0. It puts a run around agents, with hooks at the run's start and end, interceptors around each step, and listeners on its events. It also walks graphs of typed nodes, and resumes an interrupted or failed run from its checkpoints. Only the graph adapter and the configuration import it: ArchitectureTest holds core's other packages to that, and ModuleArchitecture holds every backend module to it. The board stays the run's record, and the checkpoints are one more slice on it. SpringAiAgentBehaviourTest pins what the factory counts on from this release.
 
 - **CheckpointStore, ResumeState and RunIdentification**. Where a run's snapshots are kept, the snapshot itself, and the session and run it belongs to. Called by BoardCheckpointStore.
+- **GraphAgent, Graph, Node and AgentNodes**. An agent that walks a graph of typed nodes, the graph and its conditional edges, and the builder of a node from a function. Called by GraphImprovementWorkflow, whose graph ends at the first node that decides the pass.
+- **ChatClientAgent and ExecutionContextPropagation**. An agent on a ChatClient whose reply is read as structured output, and how a subagent's conversation relates to its parent's. Called by GraphImprovementWorkflow, whose triage, draft and review run `ISOLATED`, each seeing only its own request.
+- **NodeInterceptor**. Code around each node of a graph. Called by GraphImprovementWorkflow, whose fallbacks decide the pass when a node fails.
 
 ### Spring Boot
 
@@ -99,7 +102,7 @@ An experimental project built on Spring AI 2.1.0. It puts a run around agents, w
 - **`BeanFactoryPostProcessor`**. BackendCheck stops startup before any bean is built when a setting names a backend no packaged module provides.
 - **`BeanPostProcessor`**. ObservedMemoryStorePostProcessor wraps every MemoryStore bean, whichever module declared it, so listeners hear every write.
 - **`ThreadPoolTaskScheduler`**. RedisContextLocks renews its Redis leases on it.
-- **`Ordered`**. CallGuardAdvisor and ToolContractAdvisor set advisor order.
+- **`Ordered`**. CallGuardAdvisor, EmptyReplyAdvisor and ToolContractAdvisor set advisor order.
 - **`SmartLifecycle`**. IntakePoller starts and stops the intake thread with the context.
 - **`ApplicationContext` and `Resource`**. ClasspathAgentPackLoader and YamlBinding.
 - **`ApplicationListener` and startup checks**. ModelStartupCheck, McpMetaStartupCheck, RedisPersistenceCheck, ObsidianVaultCheck.
@@ -467,6 +470,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.graph` in `factory-core`
 
 - **BoardCheckpointStore**. Keeps each run's checkpoint on its work's board, in the `MemoryId.CHECKPOINTS` slice, so the board stays the run's record and a run resumes on whichever process reads it next. Library: Spring AI Agent, Jackson.
+- **EmptyReplyAdvisor**. Fails a call whose final reply has no text, so an improvement agent that answers nothing fails its call rather than reading as a reply that is not JSON. Library: Spring AI, Spring Framework.
+- **GraphImprovementWorkflow**. Judges a pass on a Spring AI Agent graph. Library: SLF4J, Spring AI Agent, Spring AI, Jackson.
+- **ImprovementPrompts**. What the improvement agents are asked, and the paths a draft may change. Library: none.
 
 ### Adapter: improvement
 
@@ -481,7 +487,6 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **LocalChangeBackfill**. Gives judgments that were stored before local branches existed a branch and a diff. Library: SLF4J.
 - **LocalChangeBranch**. Commits an allowlisted edit with git plumbing. Library: SLF4J.
 - **LocalChanges**. Puts an accepted file edit on a local git branch and always returns a diff. Library: none.
-- **ModelImprovementWorkflow**. Runs triage, draft, and review on the decision model, or on `factory.models.agents.improvement.*` when that override is set. Library: SLF4J, Spring AI, Jackson.
 - **Replay**. The pass the current thread is recording, and the store those rows go to. Library: none.
 - **ReplayTexts**. Renders a prompt and a reply as text for the replay. Library: Spring AI.
 
@@ -842,4 +847,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 452.
+Project types cataloged: 454.

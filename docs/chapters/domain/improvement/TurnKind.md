@@ -26,4 +26,4 @@ Public surface:
 
 1. What one row of a pass's replay is: a model turn, a tool body, a screen decision, the context that was cut, the pack that was in force, the pass's metrics, or a judgment.
 2. `MODEL`, `TOOL`, `SCREEN`, `CONTEXT`, `PACK`, `METRICS`, `JUDGMENT`.
-3. [ImprovementStoreContract](../../contract/ImprovementStoreContract.md), [InMemoryImprovementStore](../../adapter/improvement/InMemoryImprovementStore.md), [JdbcImprovementStore](../../adapter/jdbc/JdbcImprovementStore.md), [ModelImprovementWorkflow](../../adapter/improvement/ModelImprovementWorkflow.md), [Replay](../../adapter/improvement/Replay.md), [ReplayTurn](ReplayTurn.md) and [TurnDraft](TurnDraft.md).
+3. [ImprovementPrompts](../../adapter/graph/ImprovementPrompts.md), [ImprovementStoreContract](../../contract/ImprovementStoreContract.md), [InMemoryImprovementStore](../../adapter/improvement/InMemoryImprovementStore.md), [JdbcImprovementStore](../../adapter/jdbc/JdbcImprovementStore.md), [Replay](../../adapter/improvement/Replay.md), [ReplayTurn](ReplayTurn.md) and [TurnDraft](TurnDraft.md).
