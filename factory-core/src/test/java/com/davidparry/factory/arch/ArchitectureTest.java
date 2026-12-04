@@ -141,6 +141,16 @@ class ArchitectureTest {
                     + "edits no shared class");
 
     @ArchTest
+    static final ArchRule agentRuntimeStaysInTheGraphAdapter = noClasses()
+            .that()
+            .resideOutsideOfPackages("..adapter.graph..", "..config..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAnyPackage("org.springframework.ai.agent..", "org.springframework.ai.graph..")
+            .because("the run's engine is one adapter over the domain's steps and gates, so it can change without "
+                    + "touching the domain or another adapter");
+
+    @ArchTest
     static final ArchRule nothingUsesJavaUtilLogging = noClasses()
             .should()
             .accessClassesThat()

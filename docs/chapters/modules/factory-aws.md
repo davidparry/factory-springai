@@ -25,7 +25,7 @@ Registers:
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-aws/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [AwsModule](../adapter/aws/AwsModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-aws/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [AwsAutoConfiguration](../adapter/aws/AwsAutoConfiguration.md) and [DynamoMemoryAutoConfiguration](../adapter/aws/DynamoMemoryAutoConfiguration.md), each an auto-configuration.
 
-Test sources: 8 files under `src/test/java` and 15 under `src/integration/java`.
+Test sources: 8 files under `src/test/java` and 16 under `src/integration/java`.
 
 ## Training
 

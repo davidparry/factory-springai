@@ -20,4 +20,4 @@ Public surface:
 
 1. An entry to append: the slice it belongs to, the type its payload decodes to, and the payload.
 2. `NewEntry(MemoryId slice, String type, String payload)`
-3. [BoardCompactor](BoardCompactor.md), [BoardWriter](../../adapter/agent/BoardWriter.md), [ContextRunMemory](../run/ContextRunMemory.md), [CosmosMemoryStore](../../adapter/azure/CosmosMemoryStore.md), [DynamoMemoryStore](../../adapter/aws/DynamoMemoryStore.md), [HumanLinks](../run/HumanLinks.md), [InMemoryMemoryStore](../../adapter/memory/InMemoryMemoryStore.md), [IntakePump](../run/IntakePump.md) and 9 more.
+3. [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardWriter](../../adapter/agent/BoardWriter.md), [CheckpointStoreContract](../../contract/CheckpointStoreContract.md), [ContextRunMemory](../run/ContextRunMemory.md), [CosmosMemoryStore](../../adapter/azure/CosmosMemoryStore.md), [DynamoMemoryStore](../../adapter/aws/DynamoMemoryStore.md), [HumanLinks](../run/HumanLinks.md) and 11 more.

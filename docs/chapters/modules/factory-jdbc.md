@@ -25,7 +25,7 @@ Files:
 
 - [`src/main/resources/db/migration/V1__memory.sql`](../files/migrations/V1__memory-sql.md): The tables the jdbc backend keeps memory in, which Flyway creates on the first startup a component uses jdbc: memory\_board and memory\_entry for the board JdbcMemoryStore keeps, memory\_context, context\_entry and context\_binding for the contexts of JdbcContextRepository, and proposition for the long-term memory of JdbcPropositionRepository, and improvement\_pass, improvement\_turn and improvement\_judgment for the replay a finished pass leaves for the improvement workflow.
 
-Test sources: 3 files under `src/test/java` and 8 under `src/integration/java`.
+Test sources: 3 files under `src/test/java` and 9 under `src/integration/java`.
 
 ## Training
 

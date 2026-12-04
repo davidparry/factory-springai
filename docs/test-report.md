@@ -1,6 +1,67 @@
 # Test report
 
-The latest validation is [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category), the first change of the move onto Spring AI Agent 0.8.0. Before it, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store), the second change of the move onto Spring AI Agent 0.8.0. Before it, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 3 Dec 2026, the checkpoint store
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The change path is what the run engine will stand on. Spring AI Agent 0.8.0 and its checkpoint module come into the root and `factory-core` POMs. The new `adapter.graph` package has `BoardCheckpointStore`, which keeps a run's checkpoints on its work's board, in a `checkpoints` slice, so the board stays the record and a run resumes on any process. `CheckpointStoreContract` states what a checkpoint store does, and `SpringAiAgentBehaviourTest` pins the 14 behaviours of the experimental 0.8.0 that the engine counts on: resuming on a rebuilt agent, re-interrupting a waiting run, a resume value left for the next interruption, the iteration budget a node interceptor's retries spend, isolated and delegated subagents, hook and interceptor order, and how a failure reaches the caller. Their tests are `BoardCheckpointStoreTest`, `SpringAiAgentBehaviourTest`, `InMemoryCheckpointStoreTest`, and the `CheckpointStoreIT` of JDBC, Redis, MongoDB, Cosmos DB and DynamoDB. Files changed outside that path were tested on their own and are listed under [Outside the checkpoint path](#outside-the-checkpoint-path).
+
+### The reactor verify
+
+`mvn -B -fae verify -Pall-modules -Dchapters.mode=check` passed in 4 min 57 s, finished at 17:57:33. Surefire, then Failsafe. None failed. Cucumber is inside `factory-app`'s unit tests: `RunCucumberTest` ran 50 tests, 40 scenarios passed and the 10 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests.
+
+Against [finish reasons by category](#3-dec-2026-finish-reasons-by-category), `factory-core` has 25 more unit tests: `BoardCheckpointStoreTest`'s 8, `SpringAiAgentBehaviourTest`'s 14, and one more each in `ArchitectureTest`, `CompactSettingsTest` and `BoardEventPublisherTest`. `factory-test-contracts` has `InMemoryCheckpointStoreTest`'s 9. Each backend has one more unit test, the rule that leaves Spring AI Agent to core. `factory-app` has two: `AppArchitectureTest`, and the admin board leaving out checkpoints. The new integration tests run the checkpoint contract on each memory backend: 9 on JDBC, Redis and MongoDB, and 10 on Cosmos DB and DynamoDB. The tenth test on Cosmos DB checks that the largest snapshot fits in a document and in a batch. On DynamoDB it checks that the snapshot fits in an item.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 207 | 31 | 0 | 10 |
+| `factory-aws` | 43 | 102 | 0 | 0 |
+| `factory-azure` | 55 | 74 | 0 | 0 |
+| `factory-core` | 983 | 0 | 0 | 0 |
+| `factory-gcp` | 38 | 29 | 0 | 0 |
+| `factory-jdbc` | 12 | 63 | 0 | 0 |
+| `factory-kafka` | 24 | 18 | 0 | 0 |
+| `factory-modeljars` | 86 | 0 | 0 | 0 |
+| `factory-mongodb` | 13 | 58 | 0 | 0 |
+| `factory-obsidian` | 132 | 13 | 0 | 2 |
+| `factory-redis` | 25 | 61 | 0 | 0 |
+| `factory-test-contracts` | 114 | 0 | 0 | 0 |
+| **Total** | **1,732** | **449** | **0** | **12** |
+
+The coverage gate passed. It printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.0%  branch 88.5%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 42.8 s, finished at 18:01:26. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 29.47 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4. No other E2E stack ran, since no run goes through the new package yet. Playwright did not run: neither UI changed, and the admin UI's tests answer the API themselves, so they do not reach `AdminController`.
+
+`java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1: write printed 22 written, 0 removed and 551 unchanged, and check found all 573 generated pages match the code. The chapters of `BoardCheckpointStore` and `CheckpointStoreContract` are new.
+
+### Outside the checkpoint path
+
+| Change | Test run | Result |
+| --- | --- | --- |
+| `MemoryId` names the `checkpoints` slice, and `CompactSettings` refuses to compact it | `mvn -B -pl factory-core test '-Dtest=com.davidparry.factory.domain.memory.*Test' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 23 tests in 9 classes, `CompactSettingsTest`'s 3 and `BoardCompactorTest`'s 4 among them, none failed or skipped. |
+| `BoardEventPublisher` sends no entry of the `checkpoints` slice | `mvn -B -pl factory-core,factory-test-contracts -am test '-Dtest=BoardEventPublisherTest,InMemoryBoardEventsTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`, then Kafka's subclass on its own: `mvn -B -Pall-modules -pl backends/factory-kafka -am verify -DskipTests -DskipITs=false '-Dit.test=KafkaBoardEventsIT,KafkaMessagingAutoConfigurationIT' -Dfailsafe.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 5 and 5 tests, then 5 and 3, none failed or skipped. |
+| `AdminController`'s board leaves out the `checkpoints` slice | `mvn -B -Pall-modules -pl factory-app -am test '-Dtest=AdminControllerTest,ContextAdminControllerTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 3 and 2 tests, none failed or skipped. |
+| `ModuleArchitecture` gains `leavesTheAgentRuntimeToCore`. `ArchitectureTest` keeps Spring AI Agent in the graph adapter and the configuration, and the new `AppArchitectureTest` keeps it in `factory-app`'s A2A server and configuration | `mvn -B -Pall-modules -pl factory-test-contracts,backends/factory-jdbc,backends/factory-aws,backends/factory-gcp,backends/factory-kafka,backends/factory-redis,backends/factory-mongodb,backends/factory-azure,backends/factory-obsidian,backends/factory-modeljars,factory-app -am test '-Dtest=*ArchitectureTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `ArchitectureTest` 14, `ModuleArchitectureTest` 12, `TestCodeArchitectureTest` 5, each backend's architecture test between 8 and 11 with its test-code test 2, `AppArchitectureTest` 1 and `AppTestCodeArchitectureTest` 2. None failed or skipped. |
+| `Chapters.java` titles `adapter.graph` and names Spring AI Agent, its checkpoints, Spring AI graphs, Stream Source, the A2A Java SDK and Spring AI's `DefaultUsage`, and `docs/component-catalog.md` describes them | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 573 generated pages match the code. |
 
 ## 3 Dec 2026, finish reasons by category
 

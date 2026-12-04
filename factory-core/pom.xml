@@ -53,6 +53,18 @@
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-starter-mcp-client</artifactId>
         </dependency>
+        <!--
+            Agents, graphs and checkpoints. Only adapter.graph and config import them; the board stays
+            the system of record, and the checkpoints are one more slice on it.
+        -->
+        <dependency>
+            <groupId>org.springframework.experimental.ai</groupId>
+            <artifactId>spring-ai-agent</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.experimental.ai</groupId>
+            <artifactId>spring-ai-agent-checkpoint</artifactId>
+        </dependency>
         <!-- Annotations only: each domain package's package-info names its module and what it may depend on. -->
         <dependency>
             <groupId>org.springframework.modulith</groupId>

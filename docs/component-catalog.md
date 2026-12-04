@@ -31,7 +31,7 @@ flowchart LR
 
 ## Library components
 
-Versions are the ones [pom.xml](../pom.xml) builds with: Spring Boot 4.2.0, Spring AI 2.1.0, AWS SDK 2.31.50, Google Cloud Firestore 3.43.0, Azure Cosmos DB SDK 4.83.0, Spring Modulith 2.2.0, and ModelJars 0.1.81 with Integrallis models 0.5.23. Spring Boot manages the rest: Spring for Apache Kafka 4.2.0 on kafka-clients 4.4.0, Spring Data Redis 4.2.0 on Lettuce 7.8.0, Spring Integration Redis 7.2.0, the MongoDB Java driver 5.13.0, and Flyway 12.11.0. Jackson is 3.1.8, the version Boot manages, its YAML module included, which runs on SnakeYAML Engine 3.0.1.
+Versions are the ones [pom.xml](../pom.xml) builds with: Spring Boot 4.2.0, Spring AI 2.1.0, Spring AI Agent 0.8.0, AWS SDK 2.31.50, Google Cloud Firestore 3.43.0, Azure Cosmos DB SDK 4.83.0, Spring Modulith 2.2.0, and ModelJars 0.1.81 with Integrallis models 0.5.23. Spring Boot manages the rest: Spring for Apache Kafka 4.2.0 on kafka-clients 4.4.0, Spring Data Redis 4.2.0 on Lettuce 7.8.0, Spring Integration Redis 7.2.0, the MongoDB Java driver 5.13.0, and Flyway 12.11.0. Jackson is 3.1.8, the version Boot manages, its YAML module included, which runs on SnakeYAML Engine 3.0.1.
 
 ### Spring AI
 
@@ -43,6 +43,7 @@ The chat stack. Project code calls these types; it does not reimplement them.
 - **ChatResponse and Generation**. The raw reply and its metadata. Called by AgentRequests, CallTrace, ModelJarsChatModel, ReplyParser, ToolContractAdvisor.
 - **ResponseEntity**. A reply parsed into a Java type. Called by AgentRequests, ReplyParser.
 - **Usage**. Prompt and completion tokens the provider reported. Called by AnthropicSupport, CallTrace, OpenAiSupport, ProviderSupport.
+- **DefaultUsage**. Spring AI's own Usage, the tokens a run has spent, which a checkpoint carries. Called by CheckpointStoreContract.
 - **RateLimit**. Provider headroom after a call. Called by AnthropicSupport, CallTrace, ModelRouter.
 - **ChatGenerationMetadata and FinishReasonCategory**. A generation's raw finish reason and the category Spring AI files it under, the same for every provider. Called by FinishReasons.
 - **BeanOutputConverter**. Turns a record into the JSON schema the model must fill, and parses the reply. Called by ChatClientAgent, ChatClientAgentFactory, ReplyParser.
@@ -71,6 +72,12 @@ The chat stack. Project code calls these types; it does not reimplement them.
 - **JTokkitTokenCountEstimator**. A local token count on the o200k_base encoding. Called by JTokkitTokenEstimator.
 - **NonTransientAiException and TransientAiException**. Spring AI's retry classification. Called by ProviderFailureClassifier.
 - **ChatMemoryAutoConfiguration**. Spring AI's in-chat memory. FactoryApplication excludes it so history stays on the board. Called by FactoryApplication.
+
+### Spring AI Agent 0.8.0
+
+An experimental project built on Spring AI 2.1.0. It puts a run around agents, with hooks at the run's start and end, interceptors around each step, and listeners on its events. It also walks graphs of typed nodes, and resumes an interrupted or failed run from its checkpoints. Only the graph adapter and the configuration import it: ArchitectureTest holds core's other packages to that, and ModuleArchitecture holds every backend module to it. The board stays the run's record, and the checkpoints are one more slice on it. SpringAiAgentBehaviourTest pins what the factory counts on from this release.
+
+- **CheckpointStore, ResumeState and RunIdentification**. Where a run's snapshots are kept, the snapshot itself, and the session and run it belongs to. Called by BoardCheckpointStore.
 
 ### Spring Boot
 
@@ -455,6 +462,12 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ToolContractAdvisor**. After the tool loop, refuses a final reply whose pack tools ran fewer times than the contract requires. Library: Spring AI, Spring Framework.
 - **TracedMcpToolCallback**. Refuses an MCP tool call whose agent is missing or is not the one running the step, before the callback reaches `callTool`. Library: SLF4J, Spring AI.
 
+### Adapter: Spring AI Agent graphs
+
+`com.davidparry.factory.adapter.graph` in `factory-core`
+
+- **BoardCheckpointStore**. Keeps each run's checkpoint on its work's board, in the `MemoryId.CHECKPOINTS` slice, so the board stays the run's record and a run resumes on whichever process reads it next. Library: Spring AI Agent, Jackson.
+
 ### Adapter: improvement
 
 `com.davidparry.factory.adapter.improvement` in `factory-core`
@@ -829,4 +842,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 451.
+Project types cataloged: 452.

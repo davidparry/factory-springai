@@ -178,6 +178,7 @@ public class Chapters {
             "domain.longterm", "Domain: long-term memory",
             "domain.improvement", "Domain: improvement",
             "adapter.agent", "Adapter: agents and Spring AI",
+            "adapter.graph", "Adapter: Spring AI Agent graphs",
             "adapter.improvement", "Adapter: improvement",
             "adapter.human", "Adapter: asking a person",
             "adapter.llm", "Adapter: models and budgets",
@@ -497,6 +498,10 @@ public class Chapters {
                     "Prompt and completion tokens the provider reported for a call. The factory records these on the"
                             + " attempt and in the token ledger.",
                     "org.springframework.ai.chat.metadata.Usage"),
+            library("Spring AI `DefaultUsage`", "Spring AI",
+                    "Spring AI's own Usage, holding the prompt and completion tokens a run has spent. A checkpoint"
+                            + " carries one, so a resumed run counts what it spent before.",
+                    "org.springframework.ai.chat.metadata.DefaultUsage"),
             library("Spring AI `ChatGenerationMetadata` and `FinishReasonCategory`", "Spring AI",
                     "One generation's metadata: the provider's raw finish reason and the FinishReasonCategory Spring"
                             + " AI files it under, the same for every provider: COMPLETED, TRUNCATED, TOOL_CALL,"
@@ -604,7 +609,29 @@ public class Chapters {
             library("Spring AI `@Tool` and `@ToolParam`", "Spring AI",
                     "Marks a Java method as a model tool and names its parameters. Board and memory-search tools are"
                             + " written this way.",
-                    "org.springframework.ai.tool.annotation."));
+                    "org.springframework.ai.tool.annotation."),
+            library("Spring AI Agent", "Spring AI Agent",
+                    "Agents with a run around them: hooks at a run's start and end, interceptors around each step,"
+                            + " listeners on its events, and a run identification that resumes an interrupted or"
+                            + " failed run where it stopped. It is experimental, at 0.8.0. Only the graph adapter"
+                            + " and the configuration import it, and the board stays the run's record.",
+                    "org.springframework.ai.agent."),
+            library("Spring AI Agent checkpoints", "Spring AI Agent",
+                    "CheckpointFeature saves where a run stopped after each node it completes, and a CheckpointStore"
+                            + " keeps the latest snapshot of each run. BoardCheckpointStore keeps it on the work's"
+                            + " board.",
+                    "org.springframework.ai.agent.checkpoint."),
+            library("Spring AI graphs", "Spring AI Agent",
+                    "Typed graphs of nodes and edges. Each node has an input and an output type, and the edges"
+                            + " out of a node are tested in the order they were added. Spring AI Agent walks them.",
+                    "org.springframework.ai.graph."),
+            library("Stream Source", "Stream Source",
+                    "A pull-based stream. Spring AI Agent reads a model's streamed reply with it.",
+                    "io.spring.streamsource."),
+            library("A2A Java SDK", "A2A Java SDK",
+                    "The server side of the Agent2Agent protocol: the agent card, JSON-RPC requests, and tasks with"
+                            + " their statuses and artifacts.",
+                    "org.a2aproject.sdk."));
 
     /** A project type that holds a library for its callers, which then use the library without importing it. */
     private record Indirect(String library, String sentence, String catalogSuffix) {

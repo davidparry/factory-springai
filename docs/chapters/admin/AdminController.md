@@ -105,4 +105,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. The admin API for the factory: passes, their replay, and the judgments and pull requests that came out of them.
 2. `overview`, `runs`, `run`, `events`, `improvements`, `deleteImprovement`, `work`, `context`.
-3. `runsAndJudgmentsAreReturned` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java) is the first test of `AdminController`. It exercises the behavior named by that method: runs and judgments are returned. Other tests in that file: `aTokenIsRequiredWhenOneIsSet`.
+3. `runsAndJudgmentsAreReturned` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java) is the first test of `AdminController`. It exercises the behavior named by that method: runs and judgments are returned. Other tests in that file: `theBoardLeavesOutTheRunEnginesCheckpoints`, `aTokenIsRequiredWhenOneIsSet`.

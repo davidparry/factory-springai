@@ -52,6 +52,19 @@ class BoardEventPublisherTest {
     }
 
     @Test
+    void theRunEnginesCheckpointsAreNotSent() {
+        MemoryEntry checkpoint = new MemoryEntry(new WorkId("REQ-1"), 2, MemoryId.CHECKPOINTS, "ResumeState", "{}",
+                Producer.source("checkpoints"), Instant.parse("2026-11-23T12:00:00Z"), false);
+
+        BoardEventPublisher publisher = publisher(true);
+        publisher.onAppended(List.of(entry("REQ-1", 1), checkpoint));
+        publisher.onHidden(checkpoint.asHidden());
+
+        assertThat(this.sent).extracting(sent -> CODEC.decode(sent.getValue()).sequence()).containsExactly(1L);
+        assertThat(count("sent")).isEqualTo(1);
+    }
+
+    @Test
     void aFailedSendIsCountedAndTheRestStillGo() {
         BoardEventPublisher flaky = new BoardEventPublisher("kafka", CODEC, false, this.registry) {
 

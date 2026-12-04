@@ -8,6 +8,8 @@ import java.util.Objects;
  * keep the newest that still fit in {@code keepTokens}, and append a summary of what was hidden.
  *
  * <p>{@code factory.memory.compact} sets these; what it leaves out comes from {@link #defaults()}.
+ * {@link MemoryId#CHECKPOINTS} is refused: a summary in place of a checkpoint would leave the run
+ * nowhere to resume from.
  *
  * @param slices slices that may be compacted; empty disables compaction
  */
@@ -17,6 +19,9 @@ public record CompactSettings(List<MemoryId> slices, int afterTokens, int keepTo
         slices = slices == null ? List.of() : List.copyOf(slices);
         for (MemoryId slice : slices) {
             Objects.requireNonNull(slice, "slice");
+            if (slice.equals(MemoryId.CHECKPOINTS)) {
+                throw new IllegalArgumentException("The " + slice + " slice cannot be compacted");
+            }
         }
         if (afterTokens < 1 || keepTokens < 1 || keepTokens > afterTokens) {
             throw new IllegalArgumentException(

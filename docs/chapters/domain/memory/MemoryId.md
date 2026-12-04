@@ -17,6 +17,7 @@ Public surface:
 - `MemoryId GOVERNANCE = new MemoryId("governance")`: Who owns the run and its risk tier.
 - `MemoryId HUMAN_REQUESTS = new MemoryId("human-requests")`: What the run asked a person, and the link each request is answered through.
 - `MemoryId HUMAN_DECISIONS = new MemoryId("human-decisions")`: What a person decided on each request, written by the person's answer.
+- `MemoryId CHECKPOINTS = new MemoryId("checkpoints")`: Where the run's engine stopped, so it resumes there; the newest entry wins.
 - `String toString()`
 
 ## Training
@@ -29,4 +30,4 @@ Public surface:
 
 1. Named slice of memory an agent pack may draw from or write to.
 2. `toString`.
-3. [AdminController](../../admin/AdminController.md), [AgentPack](../agent/AgentPack.md), [AgentSpec](../agent/AgentSpec.md), [AnswerProposer](../longterm/AnswerProposer.md), [BoardCompactor](BoardCompactor.md), [BoardEventsContract](../../contract/BoardEventsContract.md), [BoardTools](../../adapter/agent/BoardTools.md), [BoardView](BoardView.md) and 31 more.
+3. [AdminController](../../admin/AdminController.md), [AgentPack](../agent/AgentPack.md), [AgentSpec](../agent/AgentSpec.md), [AnswerProposer](../longterm/AnswerProposer.md), [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardEventPublisher](../../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../../contract/BoardEventsContract.md) and 34 more.

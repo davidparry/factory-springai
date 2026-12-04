@@ -42,9 +42,9 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noMethods;
 
 /**
  * The rules every technology module runs over its own classes. A module declares no domain classes,
- * depends on no factory class but its own and core's, takes the time from the injected
- * {@code Clock}, uses only what each domain module exposes, and declares beans only in
- * auto-configurations that wait for a component to choose one of its backends, each bean that is
+ * depends on no factory class but its own and core's, leaves Spring AI Agent to core, takes the time
+ * from the injected {@code Clock}, uses only what each domain module exposes, and declares beans only
+ * in auto-configurations that wait for a component to choose one of its backends, each bean that is
  * one of core's types naming the components it serves; a model provider's support neither waits nor
  * names a component, because it is built whenever its module is packaged. A module's architecture
  * test imports only its own compiled classes, with {@link ThisModuleOnly}, and runs every rule here.
@@ -87,6 +87,12 @@ public final class ModuleArchitecture {
         .orShould().callMethod(Clock.class, "systemUTC")
         .orShould().callMethod(Clock.class, "systemDefaultZone")
         .because("time comes from the Clock core injects, so tests decide what time it is");
+
+    @ArchTest
+    public static final ArchRule leavesTheAgentRuntimeToCore = noClasses().should()
+        .dependOnClassesThat().resideInAnyPackage("org.springframework.ai.agent..", "org.springframework.ai.graph..")
+        .because("a run's engine is core's graph adapter, so a backend stores and sends what it is given and never "
+                + "drives a run");
 
     @ArchTest
     public static final ArchRule usesOnlyWhatEachDomainModuleExposes = usesOnlyWhatEachModuleExposes(

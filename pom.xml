@@ -34,6 +34,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <spring-ai.version>2.1.0</spring-ai.version>
+        <!-- Spring AI Agent's modules are released together, each built on the Spring AI above; move the two together. -->
+        <spring-ai-agent.version>0.8.0</spring-ai-agent.version>
         <commonmark.version>0.33.0</commonmark.version>
         <greenmail.version>2.1.15</greenmail.version>
         <testcontainers-floci.version>2.17.0</testcontainers-floci.version>
@@ -206,6 +208,16 @@
                 <version>${spring-ai.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.experimental.ai</groupId>
+                <artifactId>spring-ai-agent</artifactId>
+                <version>${spring-ai-agent.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.springframework.experimental.ai</groupId>
+                <artifactId>spring-ai-agent-checkpoint</artifactId>
+                <version>${spring-ai-agent.version}</version>
             </dependency>
             <dependency>
                 <groupId>io.floci</groupId>

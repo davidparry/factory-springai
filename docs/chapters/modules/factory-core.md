@@ -8,13 +8,14 @@ Domain, ports, in-memory adapters, agents and model routing.
 
 Parent: [factory-springai](factory-springai.md).
 
-Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframework.boot:spring-boot-starter-actuator`, `io.micrometer:micrometer-registry-prometheus`, `org.springframework.ai:spring-ai-starter-model-openai`, `org.springframework.ai:spring-ai-starter-model-anthropic`, `org.springframework.ai:spring-ai-starter-model-ollama`, `org.springframework.ai:spring-ai-starter-mcp-client`, `org.springframework.modulith:spring-modulith-api`, `org.commonmark:commonmark`, `org.springframework.boot:spring-boot-starter-mail`, `io.projectreactor:reactor-test` (test), `com.tngtech.archunit:archunit-junit5` (test), `org.springframework.modulith:spring-modulith-core` (test) and `com.icegreen:greenmail-junit5` (test).
+Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframework.boot:spring-boot-starter-actuator`, `io.micrometer:micrometer-registry-prometheus`, `org.springframework.ai:spring-ai-starter-model-openai`, `org.springframework.ai:spring-ai-starter-model-anthropic`, `org.springframework.ai:spring-ai-starter-model-ollama`, `org.springframework.ai:spring-ai-starter-mcp-client`, `org.springframework.experimental.ai:spring-ai-agent`, `org.springframework.experimental.ai:spring-ai-agent-checkpoint`, `org.springframework.modulith:spring-modulith-api`, `org.commonmark:commonmark`, `org.springframework.boot:spring-boot-starter-mail`, `io.projectreactor:reactor-test` (test), `com.tngtech.archunit:archunit-junit5` (test), `org.springframework.modulith:spring-modulith-core` (test) and `com.icegreen:greenmail-junit5` (test).
 
 Packages:
 
 - [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 33 types
 - [`com.davidparry.factory.adapter.archive`](../adapter/archive/ObjectRunArchive.md), in Adapter: run archive: 2 types
 - [`com.davidparry.factory.adapter.events`](../adapter/events/BoardEvent.md), in Adapter: board events: 3 types
+- [`com.davidparry.factory.adapter.graph`](../adapter/graph/BoardCheckpointStore.md), in Adapter: Spring AI Agent graphs: 1 type
 - [`com.davidparry.factory.adapter.human`](../adapter/human/AnswerForm.md), in Adapter: asking a person: 21 types
 - [`com.davidparry.factory.adapter.improvement`](../adapter/improvement/GitHubChangePublisher.md), in Adapter: improvement: 12 types
 - [`com.davidparry.factory.adapter.llm`](../adapter/llm/AgentCostBudget.md), in Adapter: models and budgets: 42 types
@@ -52,7 +53,7 @@ Files:
 - [`src/test/resources/golden/readiness/ready-cited.json`](../../../factory-core/src/test/resources/golden/readiness/ready-cited.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
 - Agent packs: [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md) and [traceability](../agents/traceability.md).
 
-Test sources: 217 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 219 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

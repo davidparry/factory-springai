@@ -256,7 +256,8 @@ public class AdminController {
 
     /**
      * The tokens the session has spent across its calls, read from the newest run status, and the
-     * board, contexts and long-term propositions that session is tied to.
+     * board, contexts and long-term propositions that session is tied to. The board leaves out the run
+     * engine's checkpoints.
      */
     private MemoryAreas memory(WorkId work) {
         List<MemoryEntry> history = this.boards.history(work);
@@ -282,6 +283,7 @@ public class AdminController {
             }
         }
         List<BoardEntryView> board = history.stream()
+                .filter(entry -> !entry.slice().equals(MemoryId.CHECKPOINTS))
                 .map(entry -> new BoardEntryView(entry.sequence(), entry.slice().value(), entry.type(),
                         entry.payload(), entry.producer().toString(), entry.hidden()))
                 .toList();

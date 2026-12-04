@@ -251,6 +251,8 @@
     - [ToolCallLedger](/docs/chapters/adapter/agent/ToolCallLedger.md)
     - [ToolContractAdvisor](/docs/chapters/adapter/agent/ToolContractAdvisor.md)
     - [TracedMcpToolCallback](/docs/chapters/adapter/agent/TracedMcpToolCallback.md)
+  - Adapter: Spring AI Agent graphs
+    - [BoardCheckpointStore](/docs/chapters/adapter/graph/BoardCheckpointStore.md)
   - Adapter: improvement
     - [GitHubChangePublisher](/docs/chapters/adapter/improvement/GitHubChangePublisher.md)
     - [HttpGitHubClient](/docs/chapters/adapter/improvement/HttpGitHubClient.md)
@@ -521,6 +523,7 @@
     - [ObservedWorkflowObserver](/docs/chapters/observability/ObservedWorkflowObserver.md)
   - Test contracts
     - [BoardEventsContract](/docs/chapters/contract/BoardEventsContract.md)
+    - [CheckpointStoreContract](/docs/chapters/contract/CheckpointStoreContract.md)
     - [ContextLocksContract](/docs/chapters/contract/ContextLocksContract.md)
     - [ContextRepositoryContract](/docs/chapters/contract/ContextRepositoryContract.md)
     - [ContractNames](/docs/chapters/contract/ContractNames.md)

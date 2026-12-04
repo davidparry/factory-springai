@@ -8,13 +8,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.davidparry.factory.domain.memory.MemoryEntry;
+import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryListener;
 import com.davidparry.factory.observability.AppMeters;
 
 /**
  * Publishes every board change to one backend, keyed by work so a backend that orders by key keeps
  * each work's events in order. A send that fails or times out is logged and counted, never thrown:
- * the store has already accepted the write, and a publisher must not make it look refused.
+ * the store has already accepted the write, and a publisher must not make it look refused. The run
+ * engine's {@link MemoryId#CHECKPOINTS checkpoints} are its own bookkeeping and are not published.
  */
 public abstract class BoardEventPublisher implements MemoryListener {
 
@@ -38,12 +40,19 @@ public abstract class BoardEventPublisher implements MemoryListener {
 
     @Override
     public void onAppended(List<MemoryEntry> entries) {
-        entries.forEach(entry -> publish(BoardEvent.appended(entry, this.includePayload)));
+        entries.stream().filter(BoardEventPublisher::published)
+                .forEach(entry -> publish(BoardEvent.appended(entry, this.includePayload)));
     }
 
     @Override
     public void onHidden(MemoryEntry entry) {
-        publish(BoardEvent.hidden(entry));
+        if (published(entry)) {
+            publish(BoardEvent.hidden(entry));
+        }
+    }
+
+    private static boolean published(MemoryEntry entry) {
+        return !entry.slice().equals(MemoryId.CHECKPOINTS);
     }
 
     /**

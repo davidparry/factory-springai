@@ -37,6 +37,7 @@ import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryContext;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunState;
@@ -139,6 +140,20 @@ class AdminControllerTest {
         assertThat(afterBoth.get("run").get("memory").get("longTerm")).extracting(node -> node.get("level").asInt())
                 .containsExactly(0, 1);
         mvc.perform(get("/api/admin/runs/" + java.util.UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void theBoardLeavesOutTheRunEnginesCheckpoints() throws Exception {
+        WorkId work = new WorkId("billing");
+        this.boards.append(work, 0, Producer.human(), List.of(this.codec.entry(MemoryId.REQUIREMENTS, "Must do X.")));
+        this.boards.append(work, this.boards.head(work), Producer.source("checkpoints"),
+                List.of(new NewEntry(MemoryId.CHECKPOINTS, "ResumeState", "{\"type\":\"graph\"}")));
+        MockMvc mvc = mvc(this.store, "", new SimpleMeterRegistry());
+
+        JsonNode board = body(mvc.perform(get("/api/admin/works/billing")).andExpect(status().isOk())).get("memory")
+                .get("board");
+
+        assertThat(board).extracting(node -> node.get("slice").asString()).containsExactly("requirements");
     }
 
     @Test

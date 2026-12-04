@@ -28,6 +28,12 @@ public record MemoryId(String value) {
     /** What a person decided on each request, written by the person's answer. */
     public static final MemoryId HUMAN_DECISIONS = new MemoryId("human-decisions");
 
+    /**
+     * Where the run's engine stopped, so it resumes there; the newest entry wins. Written by the
+     * engine rather than by a pack, and kept out of board events, the admin views and compaction.
+     */
+    public static final MemoryId CHECKPOINTS = new MemoryId("checkpoints");
+
     public MemoryId {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("A memory slice needs an id");

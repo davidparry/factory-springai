@@ -19,4 +19,11 @@ class CompactSettingsTest {
     void disabledHasNoSlices() {
         assertThat(CompactSettings.disabled().slices()).isEmpty();
     }
+
+    @Test
+    void theRunsCheckpointsAreNeverCompacted() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(MemoryId.PRIOR_QA, MemoryId.CHECKPOINTS), 20, 10))
+                .withMessage("The checkpoints slice cannot be compacted");
+    }
 }
