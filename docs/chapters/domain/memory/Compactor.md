@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.memory`. Source: [factory-core/src/main/j
 
 ## The type
 
-Keeps a work's board small enough for the prompts drawn from it. The run coordinator calls it when a run first starts and after every step that succeeds.
+Keeps a work's board small enough for the prompts drawn from it. A run's driver calls it when a run first starts and after every step that succeeds.
 
 Annotations: `@FunctionalInterface`.
 

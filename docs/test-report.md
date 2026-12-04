@@ -1,6 +1,137 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent), the fifth change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the cutover](#4-dec-2026-the-cutover), the sixth change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the cutover
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The change path is the run engine's cutover. The graph engine first drove every stack as the default, and then the coordinator went: `RunCoordinator`, `ReadinessThenDesign`, `RunPolicy` and `NextStep` are deleted, and so is `factory.runs.engine`. `RunProperties` has no engine, `application.yml` sets none, and `RunConfig` has one `RunDriver` bean, the `GraphRunDriver`, and no `RunPolicy` bean. `factory-app`'s `cucumber-graph` execution is gone, because the default execution now runs Cucumber on the graph. `RunConfigTest`, which tested only the choice of engine, is deleted, and so is `ReadinessThenDesignTest`, whose five cases `FactoryRouteTest` runs against the route. Files changed outside that path were tested on their own and are listed under [Outside the cutover](#outside-the-cutover).
+
+### The graph as the default
+
+Before anything was deleted, the graph became the default in a separate worktree at `00aea28`, the parent commit: `RunProperties.toEngine()` returned `graph` when no engine was set, and `application.yml` set `engine: graph`. The fifteen stacks ran on it one after another, `cloudfoundry` on Redis 7.0, `obsidian` on Valkey and the other thirteen on Redis, with the command this section's stacks use.
+
+The first run failed 3 of the 15 stacks: `redis`, `obsidian` and `mongodb`, finished at 15:44:56, 15:45:57 and 15:46:58. On each, `FactoryStackE2EIT` failed 1 of its 13 tests, `aQueuedRunWithAContextIsJudgedAnsweredAndRemembered`, and the other twelve stacks passed. Those three stacks publish board events to Kafka, and the test expected an event for every entry on the run's board. The graph's checkpoints are board entries that `BoardEventPublisher` keeps off the topic, as [the checkpoint store](#3-dec-2026-the-checkpoint-store) made it, so the events the test waited for never came. The test was wrong, not the publisher. It now leaves the checkpoints out of the entries it expects on the topic, checks that the completed run kept checkpoints and hid them all, and checks that no event it received names the checkpoints slice.
+
+The second run, with that test, passed all 15 stacks, finished between 15:51:22 and 15:57:42, with 0 failures and 0 errors. On every stack the coverage report showed that `RunCoordinator` ran none of its 157 lines, while `GraphRunDriver` ran 36 of its 42 and `RunPass` 90 of its 113: the graph drove every run.
+
+### The reactor verify
+
+`mvn -B -fae verify -Pall-modules -Dchapters.mode=check` failed first, in `factory-core`, at 16:01:17: `DomainModulesTest` failed 2 of its 4 tests. With `ReadinessThenDesign` gone, `domain.run` no longer uses `design` or `readiness`, but its `package-info` still listed them, and `docs/domain-modules.md` still drew `run` depending on them. `run`'s `allowedDependencies` are now `agent`, `longterm` and `memory`, and `mvn test` in `factory-core` rewrote the page.
+
+The second verify passed in 3 min 24 s, finished at 16:06:14. Surefire, then Failsafe. None failed. `RunCucumberTest` ran 50 tests on the graph, now the only engine: 40 scenarios passed and the 10 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests.
+
+Against [the pack agent](#4-dec-2026-the-pack-agent), `factory-core` has 60 fewer unit tests. `RunDriverTest`'s 22 and `HumanGateTest`'s 31 run once, on the graph, where they ran once on each engine. `RunConfigTest`'s 1 and `ReadinessThenDesignTest`'s 5 are gone. `GraphRunDriverTest` has 5 where it had 6: the two tests that carried a waiting run from one engine to the other became one that resumes a run an earlier version left waiting, whose board has no checkpoint. `factory-app` has 50 fewer, those of `cucumber-graph`. Every other module ran the same tests.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 207 | 31 | 0 | 10 |
+| `factory-aws` | 43 | 102 | 0 | 0 |
+| `factory-azure` | 55 | 74 | 0 | 0 |
+| `factory-core` | 1,002 | 0 | 0 | 0 |
+| `factory-gcp` | 38 | 29 | 0 | 0 |
+| `factory-jdbc` | 12 | 63 | 0 | 0 |
+| `factory-kafka` | 24 | 18 | 0 | 0 |
+| `factory-modeljars` | 86 | 0 | 0 | 0 |
+| `factory-mongodb` | 13 | 58 | 0 | 0 |
+| `factory-obsidian` | 132 | 13 | 0 | 2 |
+| `factory-redis` | 25 | 61 | 0 | 0 |
+| `factory-test-contracts` | 114 | 0 | 0 | 0 |
+| **Total** | **1,751** | **449** | **0** | **12** |
+
+The coverage gate passed. It printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.1%  branch 88.8%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The stacks
+
+The `cloudfoundry` stack on Redis 7.0:
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 35.3 s, finished at 16:07:58. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 25.50 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4. In the run's coverage report, `factory-app/target/site/jacoco-e2e`, `GraphRunDriver` ran 36 of its 42 lines, `RunPass` 90 of its 113, `FactoryGraph` all 21 and `BoardCheckpointStore` 26 of its 32.
+
+`FactoryStackE2EIT` changed, and every stack now drives its runs on the graph, so the other fourteen stacks ran too, one after another, `obsidian` on Valkey and the other thirteen on Redis:
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=<server> -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+Each passed, with 0 failures and 0 errors, and each coverage report counted the same lines of the graph's classes as `cloudfoundry`'s. `FactoryStackE2EIT` ran its 13 tests on each and skipped `awsRefusesARequestSignedWithAnotherKey` where the stack uses no AWS service. `ModelProvidersE2EIT` ran its 4 tests on `aws` and skipped them on the others.
+
+| Stack | `-Dredis.server` | Passed in | Finished at | `FactoryStackE2EIT` | `ModelProvidersE2EIT` |
+| --- | --- | ---: | --- | --- | --- |
+| `aws` | `redis` | 34.3 s | 16:08:33 | 13 in 23.00 s | 4 in 6.48 s |
+| `gcp` | `redis` | 28.4 s | 16:09:02 | 13 in 23.62 s, 1 skipped | 4 skipped |
+| `azure` | `redis` | 29.5 s | 16:09:32 | 13 in 24.58 s | 4 skipped |
+| `redis` | `redis` | 31.7 s | 16:10:05 | 13 in 26.79 s | 4 skipped |
+| `obsidian` | `valkey` | 31.3 s | 16:10:37 | 13 in 26.53 s | 4 skipped |
+| `mongodb` | `redis` | 31.6 s | 16:11:09 | 13 in 26.76 s | 4 skipped |
+| `local` | `redis` | 23.5 s | 16:11:33 | 13 in 18.74 s, 1 skipped | 4 skipped |
+| `local-jdbc` | `redis` | 25.0 s | 16:11:59 | 13 in 20.25 s, 1 skipped | 4 skipped |
+| `local-jdbc-redis` | `redis` | 25.5 s | 16:12:25 | 13 in 20.71 s, 1 skipped | 4 skipped |
+| `local-jdbc-obsidian` | `redis` | 25.0 s | 16:12:51 | 13 in 20.23 s, 1 skipped | 4 skipped |
+| `local-redis-obsidian` | `redis` | 24.7 s | 16:13:17 | 13 in 19.85 s, 1 skipped | 4 skipped |
+| `local-redis` | `redis` | 24.4 s | 16:13:42 | 13 in 19.65 s, 1 skipped | 4 skipped |
+| `local-obsidian` | `redis` | 23.4 s | 16:14:06 | 13 in 18.68 s, 1 skipped | 4 skipped |
+| `mix` | `redis` | 30.0 s | 16:14:37 | 13 in 25.30 s, 1 skipped | 4 skipped |
+
+Playwright did not run, because neither UI is in the change.
+
+### The live suite
+
+`RoutingScenarioOllamaIT` gave the coordinator its own `RunPolicy`, `ReadinessThenComponents`, which ended each run after `design.components` so that each design model spends one reply. It now sets `factory.runs.max-steps` to 2, so each run stops at its step limit before `design.risks`, and it expects each run `terminated` for `step-limit`. It ran on Ollama 0.40.20, with its three models pulled:
+
+```bash
+mvn -B verify -Pollama -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -Djacoco.check.skip=true '-Dit.test=RoutingScenarioOllamaIT' -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+It failed 2 of its 3 tests, ordered and best-fit, in 2 min 48 s, finished at 16:17:40. Each failure is the long story's readiness verdict, the failure [the graph engine](#4-dec-2026-the-graph-engine) recorded on the coordinator and on its parent commit: nvfp4's reply stopped at its 2,048-token output limit, so the run failed for `output-truncated` after 11,193 tokens, before design ran, and the route meters then missed that story's design call. Cheapest's long-story verdict was READY after 5,343 tokens. The other seven runs, the six short-story runs and cheapest's long story, stopped at the step limit, `terminated` for `step-limit`, after one `design.components` call on the model their strategy picks, and the ledger held the tokens Ollama reported for them.
+
+`ScreenModelJarsIT` did not run. It did not change, and its intake test ran on the graph engine in [the graph engine](#4-dec-2026-the-graph-engine).
+
+On 4 Dec, before the commit, `java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1. The first write after the code changed printed 33 written, 4 removed and 547 unchanged: the chapters of the four deleted classes are gone. The last, after this section was written, printed 0 written, 0 removed and 580 unchanged, and check found all 580 generated pages match the code.
+
+### Outside the cutover
+
+| File and change | Test run | Result |
+| --- | --- | --- |
+| `RunCoordinatorTest` is `RunDriverTest`, and runs once, on the `GraphRunDriver` | `mvn -B -pl factory-core test '-Dtest=RunDriverTest,HumanGateTest,GraphRunDriverTest,IntakePumpTest,FactoryRouteTest,DefaultAgentCatalogTest,InboxNotifierTest,HitlConfigTest,RunObserverTest,RunStateTest,BoardCompactorTest,DomainModulesTest' -Djacoco.check.skip=true -Dchapters.mode=check` | Passed. `RunDriverTest` 22, with 0 failures, 0 errors and 0 skipped. |
+| `HumanGateTest` runs once, on the `GraphRunDriver` | The same `factory-core` command | Passed. 31 tests, with 0 failures, 0 errors and 0 skipped. |
+| `GraphRunDriverTest` resumes a run an earlier version left waiting, whose board has no checkpoint, in place of the two tests that carried a run from one engine to the other | The same `factory-core` command | Passed. 5 tests, with 0 failures, 0 errors and 0 skipped. |
+| `IntakePumpTest` hands its works to a `RunDriver` that completes every pass at once | The same `factory-core` command | Passed. 5 tests, with 0 failures, 0 errors and 0 skipped. |
+| `GraphRunDriver`'s Javadoc: a pass routes from the start when its board has no checkpoint | The same `factory-core` command | Passed. `GraphRunDriverTest` 5, `RunDriverTest` 22 and `HumanGateTest` 31, which drive it, with 0 failures, 0 errors and 0 skipped. |
+| `RunPass`'s Javadoc no longer names `RunCoordinator` | The same `factory-core` command | Passed. The same 58 tests drive it. |
+| `RunDriver`'s Javadoc says the factory's driver walks the pass on a graph | The same `factory-core` command | Passed. `IntakePumpTest` 5 and `RunDriverTest` 22, with 0 failures, 0 errors and 0 skipped. |
+| `RunBoard`'s Javadoc: the slices a run's next step is chosen from | The same `factory-core` command | Passed. `FactoryRouteTest` 6, `GraphRunDriverTest` 5, `RunDriverTest` 22 and `HumanGateTest` 31, with 0 failures, 0 errors and 0 skipped. |
+| `RunStatus.COMPLETED`'s Javadoc | The same `factory-core` command | Passed. `RunStateTest` 2 and `RunObserverTest` 3, with 0 failures, 0 errors and 0 skipped. |
+| `RunObserver.observeRun`'s Javadoc names the driver | The same `factory-core` command | Passed. `RunObserverTest` 3, with 0 failures, 0 errors and 0 skipped. |
+| `Agent`'s Javadoc names a run's driver | The same `factory-core` command | Passed. `DefaultAgentCatalogTest` 3 and `RunDriverTest` 22, with 0 failures, 0 errors and 0 skipped. |
+| `Compactor`'s Javadoc names a run's driver | The same `factory-core` command | Passed. `BoardCompactorTest` 4, and `RunDriverTest` 22, whose driver records each compaction, with 0 failures, 0 errors and 0 skipped. |
+| `DefaultAgentCatalog`'s Javadoc names a run's driver | The same `factory-core` command | Passed. `DefaultAgentCatalogTest` 3, with 0 failures, 0 errors and 0 skipped. |
+| `HitlConfig`'s Javadoc names a run's driver | The same `factory-core` command | Passed. `HitlConfigTest` 3, with 0 failures, 0 errors and 0 skipped. |
+| `StatusTopicInbox`'s Javadoc names the run's driver | The same `factory-core` command | Passed. `InboxNotifierTest` 13, with 0 failures, 0 errors and 0 skipped. |
+| `domain.run`'s `package-info` says what a pass does without `RunCoordinator` and `RunPolicy`, and its `allowedDependencies` drop `design` and `readiness` | The same `factory-core` command, and `java factory-app/src/docs/Chapters.java check .` | Passed. `DomainModulesTest` 4, with 0 failures, 0 errors and 0 skipped, after the first verify failed 2 of them, as this section's reactor verify describes. Its chapter matches the code. |
+| `docs/domain-modules.md`, which `DomainModulesTest` draws, no longer has `run` depending on `design` and `readiness` | `mvn -B -pl factory-core test -Dtest=DomainModulesTest -Djacoco.check.skip=true`, which rewrote it, then the same `factory-core` command, which checked it | Passed. 4 tests each time, with 0 failures, 0 errors and 0 skipped. |
+| `RunControllerTest` drives its runs on a `GraphRunDriver`, with agents that answer at once | `mvn -B -Pall-modules -pl factory-app -am test '-Dtest=HitlControllerTest,RunControllerTest,FactoryApplicationTest,AgentWiringTest,RunCucumberTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `RunControllerTest` 5, with 0 failures, 0 errors and 0 skipped. |
+| `HitlControllerTest` hands a decided run to a `RunDriver` that completes every pass at once | The same `factory-app` command | Passed. `HitlControllerTest` 9, with 0 failures, 0 errors and 0 skipped. |
+| `ReadinessSteps` and `WorkflowSteps`, Cucumber step definitions, call their `RunDriver` `driver` | The same `factory-app` command | Passed. `RunCucumberTest` 50, with 0 failures and 0 errors, and the 10 `@wip` scenarios skipped. `FactoryApplicationTest` 9 and `AgentWiringTest` 7 start the application on the new `RunConfig`. |
+| `FactoryStackE2EIT` leaves the run's checkpoints out of the events it expects, and checks that the completed run hid them | The `cloudfoundry` command, then the same command on the other fourteen stacks, as this section's stacks table lists | Passed on all 15. Before the fix it failed `aQueuedRunWithAContextIsJudgedAnsweredAndRemembered` on `redis`, `obsidian` and `mongodb`, as [The graph as the default](#the-graph-as-the-default) describes. |
+| `RoutingScenarioOllamaIT` ends each run with `factory.runs.max-steps` set to 2, where it gave the coordinator its own `RunPolicy`, and expects each run `terminated` for `step-limit` | `mvn -B verify -Pollama -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -Djacoco.check.skip=true '-Dit.test=RoutingScenarioOllamaIT' -Dfailsafe.failIfNoSpecifiedTests=false` | Failed. 3 tests with 2 failures, 0 errors and 0 skipped. Each failure is the long story's readiness verdict cut at nvfp4's output limit, as on the parent commit of [the graph engine](#4-dec-2026-the-graph-engine). The seven runs whose verdict was READY stopped at the step limit after one design call, as [The live suite](#the-live-suite) describes. |
+| `docs/asdlc-factory-run.md`, `asdlc-readiness.md`, `asdlc-design.md` and `asdlc-improvement.md` name the driver and the route, `docs/asdlc-operate.md` drops `factory.runs.engine`, and `docs/factory-gaps.md` moves the run's orchestration to Spring AI Agent | None | Not tested. No suite reads a guide. |
+| The generated pages. The chapters of `RunCoordinator`, `ReadinessThenDesign`, `RunPolicy` and `NextStep` are gone. 30 other chapters and `docs/chapters/README.md` changed: those of the changed files, and those of the types the deleted classes used, which no longer name them. `docs/_sidebar.md` and `docs/component-catalog.md` drop the deleted types | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 580 generated pages match the code. |
 
 ## 4 Dec 2026, the pack agent
 

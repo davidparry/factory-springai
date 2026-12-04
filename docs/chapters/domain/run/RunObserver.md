@@ -9,7 +9,7 @@ Hears how a run's steps and status move, what its prompt screen decides and when
 Public surface:
 
 - `String ALLOWED = "allowed"`: The outcome of a screen that let every text through.
-- `default RunResult observeRun(WorkId work, Supplier<RunResult> pass)`: One pass of the run on `work`, from when the coordinator takes it up until it returns.
+- `default RunResult observeRun(WorkId work, Supplier<RunResult> pass)`: One pass of the run on `work`, from when the driver takes it up until it returns.
 - `default <O> StepOutcome<O> observeStep(AgentId agent, Supplier<StepOutcome<O>> attempts)`: Every attempt at one step of a run.
 - `default void stepAttempted(AgentId agent, String outcome)`: One attempt at a step ended.
 - `default void runStatusChanged(RunStatus status)`: The run's status was recorded on the board: RUNNING when a pass takes the run up, then the status the pass stops in.

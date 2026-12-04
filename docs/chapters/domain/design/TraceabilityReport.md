@@ -20,4 +20,4 @@ Public surface:
 
 1. Structured output of the traceability agent: the requirement ids the draft covers.
 2. `TraceabilityReport(List<String> coveredRequirementIds)`
-3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ReadinessThenDesign](../run/ReadinessThenDesign.md) and [TraceabilityGuard](TraceabilityGuard.md).
+3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md) and [TraceabilityGuard](TraceabilityGuard.md).

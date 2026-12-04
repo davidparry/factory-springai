@@ -20,4 +20,4 @@ Public surface:
 
 1. Who is accountable for a run, and the `RiskTier` it was started at.
 2. `RunGovernance(String owner, RiskTier tier)`
-3. [RunBoard](RunBoard.md), [RunController](../../admin/RunController.md), [RunCoordinator](RunCoordinator.md), [RunPass](../../adapter/graph/RunPass.md) and [ScreenOverrideController](../../admin/ScreenOverrideController.md).
+3. [RunBoard](RunBoard.md), [RunController](../../admin/RunController.md), [RunPass](../../adapter/graph/RunPass.md) and [ScreenOverrideController](../../admin/ScreenOverrideController.md).

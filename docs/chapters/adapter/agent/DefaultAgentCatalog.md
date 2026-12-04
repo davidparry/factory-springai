@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-In-process `AgentCatalog` of composed agents: the run coordinator takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with. Duplicate ids fail at construction so a mis-registered spec cannot silently replace another task.
+In-process `AgentCatalog` of composed agents: a run's driver takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with. Duplicate ids fail at construction so a mis-registered spec cannot silently replace another task.
 
 Public surface:
 
@@ -20,6 +20,6 @@ Public surface:
 
 ### Answers
 
-1. In-process `AgentCatalog` of composed agents: the run coordinator takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with.
+1. In-process `AgentCatalog` of composed agents: a run's driver takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with.
 2. `require`, `registered`.
 3. `returnsTheTypedAgentRegisteredUnderAnId` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/DefaultAgentCatalogTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/DefaultAgentCatalogTest.java) is the first test of `DefaultAgentCatalog`. It exercises the behavior named by that method: returns the typed agent registered under an id. Other tests in that file: `refusesATypeMismatchAndAnUnknownId`, `refusesTwoAgentsWithTheSameId`.

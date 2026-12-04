@@ -3,23 +3,16 @@ package com.davidparry.factory.domain.run;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
-import com.davidparry.factory.domain.agent.AgentCatalog;
-import com.davidparry.factory.domain.agent.AgentId;
-import com.davidparry.factory.domain.agent.RetryPolicy;
-import com.davidparry.factory.domain.agent.StepFailure;
-import com.davidparry.factory.domain.agent.StepFailureException;
-import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
-import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,7 +27,7 @@ class IntakePumpTest {
 
     private final List<WorkId> ran = new ArrayList<>();
 
-    private final IntakePump pump = new IntakePump(this.intake, this.memory, coordinator(), "Ada Lovelace");
+    private final IntakePump pump = new IntakePump(this.intake, this.memory, driver(), "Ada Lovelace");
 
     @Test
     void aStartAppendsRequirementsAndRuns() {
@@ -73,7 +66,7 @@ class IntakePumpTest {
 
     @Test
     void aStartWithNoOwnerAndNoDeploymentOwnerIsRefused() {
-        IntakePump unowned = new IntakePump(this.intake, this.memory, coordinator(), "");
+        IntakePump unowned = new IntakePump(this.intake, this.memory, driver(), "");
 
         assertThatThrownBy(() -> unowned.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.",
                 List.of()))).isInstanceOf(UnownedStart.class);
@@ -90,29 +83,12 @@ class IntakePumpTest {
         assertThat(this.ran).extracting(WorkId::value).containsExactly("REQ-1", "REQ-2");
     }
 
-    private RunCoordinator coordinator() {
-        StepRunner runner = new StepRunner(
-                error -> error instanceof StepFailureException step ? step.failure()
-                        : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()),
-                RetryPolicy.defaults(), Clock.systemUTC(), pause -> {
-                });
-        AgentCatalog catalog = new AgentCatalog() {
-            @Override
-            public <I, O> com.davidparry.factory.domain.agent.Agent<I, O> require(AgentId id, Class<I> inputType,
-                    Class<O> outputType) {
-                throw new IllegalStateException("the pump test completes without an agent");
-            }
-
-            @Override
-            public Set<AgentId> registered() {
-                return Set.of();
-            }
+    /** Completes every pass at once: the pump hands a work to its driver and does not choose a step. */
+    private RunDriver driver() {
+        return request -> {
+            this.ran.add(request.work());
+            return new RunResult(new RunState(RunStatus.COMPLETED, null, null,
+                    request.contexts().stream().map(ContextId::value).toList(), 0, 0, 0, 0), 0);
         };
-        return new RunCoordinator(catalog, this.memory, JsonFixtures.codec(), runner,
-                (board, limits) -> {
-                    this.ran.add(board.work());
-                    return new NextStep.Complete();
-                }, RunLimits.defaults(), Clock.systemUTC(), RunObserver.none(), RunMemory.none(), work -> {
-                }, new PromptScreen(), RunNotice.none(), RunArchive.none(), new KillSwitch(false));
     }
 }

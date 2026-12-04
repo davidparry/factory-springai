@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-Drives a run's pass on a Spring AI Agent graph and writes to the board what `RunCoordinator` writes. `FactoryRoute` reads the next node from the board, so the graph keeps nothing of its own but the checkpoints `BoardCheckpointStore` keeps on the board. A pass resumes after the last node that completed, or routes from the start when the board has no checkpoint, so a run the coordinator left waiting goes on here, and the other way round.
+Drives a run's pass on a Spring AI Agent graph. `FactoryRoute` reads the next node from the board, so the graph keeps nothing of its own but the checkpoints `BoardCheckpointStore` keeps on the board. A pass resumes after the last node that completed, or routes from the start when the board has no checkpoint, as a run an earlier version left waiting has none.
 
 Public surface:
 
@@ -26,6 +26,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Drives a run's pass on a Spring AI Agent graph and writes to the board what `RunCoordinator` writes.
+1. Drives a run's pass on a Spring AI Agent graph.
 2. `run`.
-3. `aWaitingRunKeepsTheCheckpointOfItsLastNodeAndACompletedRunKeepsNone` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java) is the first test of `GraphRunDriver`. It exercises the behavior named by that method: a waiting run keeps the checkpoint of its last node and a completed run keeps none. Other tests in that file: `aRunThatFailsKeepsNoCheckpoint`, `aPassAfterACrashResumesFromTheCheckpointOfTheLastNodeThatCompleted`, `aRunTheCoordinatorLeftWaitingGoesOnWithoutACheckpoint`, `aRunTheGraphLeftWaitingGoesOnUnderTheCoordinator`, `aFailureThatIsNotAStopReachesTheCallerAsItWasThrown`.
+3. `aWaitingRunKeepsTheCheckpointOfItsLastNodeAndACompletedRunKeepsNone` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java) is the first test of `GraphRunDriver`. It exercises the behavior named by that method: a waiting run keeps the checkpoint of its last node and a completed run keeps none. Other tests in that file: `aRunThatFailsKeepsNoCheckpoint`, `aPassAfterACrashResumesFromTheCheckpointOfTheLastNodeThatCompleted`, `aRunAnEarlierVersionLeftWaitingGoesOnFromItsBoard`, `aFailureThatIsNotAStopReachesTheCallerAsItWasThrown`.

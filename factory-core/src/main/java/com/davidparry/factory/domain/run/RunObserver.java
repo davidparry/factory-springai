@@ -20,7 +20,7 @@ public interface RunObserver {
     /** The outcome of a screen that let every text through. */
     String ALLOWED = "allowed";
 
-    /** One pass of the run on {@code work}, from when the coordinator takes it up until it returns. */
+    /** One pass of the run on {@code work}, from when the driver takes it up until it returns. */
     default RunResult observeRun(WorkId work, Supplier<RunResult> pass) {
         return pass.get();
     }

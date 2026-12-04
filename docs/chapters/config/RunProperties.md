@@ -4,18 +4,13 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-`factory.runs`: how a run retries its steps, when it stops, which board slices it promotes to its memory contexts when it completes, and which engine drives it. Anything left out keeps the default of `RetryPolicy.defaults()` or `RunLimits.defaults()`, and the coordinator.
+`factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes. Anything left out keeps the default of `RetryPolicy.defaults()` or `RunLimits.defaults()`.
 
 Annotations: `@ConfigurationProperties("factory.runs")`.
 
 Public surface:
 
-- `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices, Engine engine)`
-
-Nested enum `RunProperties.Engine`: What drives a run's passes.
-
-- `COORDINATOR`: `RunCoordinator`'s loop.
-- `GRAPH`: The same pass on a Spring AI Agent graph, which keeps its checkpoints on the run's board.
+- `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices)`
 
 ## Libraries in this chapter
 
@@ -31,6 +26,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. `factory.runs`: how a run retries its steps, when it stops, which board slices it promotes to its memory contexts when it completes, and which engine drives it.
-2. `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices, Engine engine)`
+1. `factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes.
+2. `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices)`
 3. `aRunCanFinishBothSpecFixRounds` in [factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java](../../../factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java): `factory.runs` in `application.yml`, bound to `RunProperties`, gives a run 16 steps and 600000 tokens, the same limits as `RunLimits.defaults()`.

@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 482. Agent packs: 9. Project files, suites and build tools: 76.
+Modules: 14. Project types: 478. Agent packs: 9. Project files, suites and build tools: 76.
 
 ## Modules
 
@@ -113,15 +113,12 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [KillSwitch](domain/run/KillSwitch.md)
 - [LinkTarget](domain/run/LinkTarget.md)
 - [LongTermRunMemory](domain/run/LongTermRunMemory.md)
-- [NextStep](domain/run/NextStep.md)
 - [PromptScreen](domain/run/PromptScreen.md)
-- [ReadinessThenDesign](domain/run/ReadinessThenDesign.md)
 - [RecordedAttempt](domain/run/RecordedAttempt.md)
 - [RequestTokens](domain/run/RequestTokens.md)
 - [RiskTier](domain/run/RiskTier.md)
 - [RunArchive](domain/run/RunArchive.md)
 - [RunBoard](domain/run/RunBoard.md)
-- [RunCoordinator](domain/run/RunCoordinator.md)
 - [RunDriver](domain/run/RunDriver.md)
 - [RunGovernance](domain/run/RunGovernance.md)
 - [RunIntake](domain/run/RunIntake.md)
@@ -129,7 +126,6 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunMemory](domain/run/RunMemory.md)
 - [RunNotice](domain/run/RunNotice.md)
 - [RunObserver](domain/run/RunObserver.md)
-- [RunPolicy](domain/run/RunPolicy.md)
 - [RunRequest](domain/run/RunRequest.md)
 - [RunResult](domain/run/RunResult.md)
 - [RunState](domain/run/RunState.md)

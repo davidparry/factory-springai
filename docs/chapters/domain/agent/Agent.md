@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.agent`. Source: [factory-core/src/main/ja
 
 ## The type
 
-Connector for one highly specific task: typed input in, typed output out. The run coordinator looks up each step's agent in the `AgentCatalog`.
+Connector for one highly specific task: typed input in, typed output out. A run's driver looks up each step's agent in the `AgentCatalog`.
 
 Public surface:
 

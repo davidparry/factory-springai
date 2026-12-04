@@ -10,7 +10,7 @@ import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 
 /**
- * In-process {@link AgentCatalog} of composed agents: the run coordinator takes each step's agent
+ * In-process {@link AgentCatalog} of composed agents: a run's driver takes each step's agent
  * from it, and {@code require} hands an agent out only for the input and output types it was built
  * with. Duplicate ids fail at construction so a mis-registered spec cannot silently replace another
  * task.

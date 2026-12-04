@@ -39,8 +39,7 @@ import com.davidparry.factory.domain.run.StatusNotice;
 /**
  * One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's
  * board, the contexts and start time the run keeps, the route the board calls for, and where the pass
- * stopped. It writes what {@code RunCoordinator} writes, in the same order, so the board, the notices
- * and the observer read the same whichever engine drove the run.
+ * stopped.
  */
 final class RunPass {
 

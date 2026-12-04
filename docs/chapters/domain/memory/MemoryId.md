@@ -30,4 +30,4 @@ Public surface:
 
 1. Named slice of memory an agent pack may draw from or write to.
 2. `toString`.
-3. [AdminController](../../admin/AdminController.md), [AgentPack](../agent/AgentPack.md), [AgentSpec](../agent/AgentSpec.md), [AnswerProposer](../longterm/AnswerProposer.md), [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardEventPublisher](../../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../../contract/BoardEventsContract.md) and 36 more.
+3. [AdminController](../../admin/AdminController.md), [AgentPack](../agent/AgentPack.md), [AgentSpec](../agent/AgentSpec.md), [AnswerProposer](../longterm/AnswerProposer.md), [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardEventPublisher](../../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../../contract/BoardEventsContract.md) and 34 more.

@@ -3,7 +3,9 @@ package com.davidparry.factory.admin;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -16,24 +18,33 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.adapter.graph.GraphRunDriver;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
+import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.RetryPolicy;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.RiskList;
+import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.readiness.ReadinessStatus;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.KillSwitch;
-import com.davidparry.factory.domain.run.NextStep;
 import com.davidparry.factory.domain.run.PromptScreen;
 import com.davidparry.factory.domain.run.RunArchive;
-import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.domain.run.RunNotice;
@@ -58,9 +69,9 @@ class RunControllerTest {
 
     private final List<String> ran = new ArrayList<>();
 
-    private final RunCoordinator coordinator = coordinator();
+    private final RunDriver driver = driver();
 
-    private final IntakePump intake = new IntakePump(new InMemoryRunIntake(), this.memory, this.coordinator);
+    private final IntakePump intake = new IntakePump(new InMemoryRunIntake(), this.memory, this.driver);
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -154,7 +165,7 @@ class RunControllerTest {
                 .standaloneSetup(new RunController(this.intake, this.memory, this.codec),
                         new GovernanceController(this.killSwitch),
                         new ScreenOverrideController(new ScreenOverride(this.memory, this.codec, this.screen,
-                                this.coordinator), this.memory, this.codec))
+                                this.driver), this.memory, this.codec))
                 .setControllerAdvice(new AdminConfig.MissingPass())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder().build()))
                 .addFilters(new RunTokenFilter(environment), new AdminTokenFilter(environment))
@@ -166,31 +177,62 @@ class RunControllerTest {
         return this.json.readTree(result.getResponse().getContentAsString());
     }
 
-    private RunCoordinator coordinator() {
+    /**
+     * The graph engine on agents that answer at once: readiness asks a question until the work has an
+     * answer, then design and traceability complete the run.
+     */
+    private RunDriver driver() {
         StepRunner runner = new StepRunner(
                 error -> error instanceof StepFailureException step ? step.failure()
                         : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()),
                 RetryPolicy.defaults(), Clock.systemUTC(), pause -> {
                 });
+        Map<AgentId, Function<AgentSession, Object>> answers = Map.of(
+                AgentId.READINESS, session -> this.memory.visible(session.workId(), MemoryId.PRIOR_QA).isEmpty()
+                        ? new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4, List.of("currency"),
+                                List.of(), "unclear")
+                        : new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "cited"),
+                AgentId.DESIGN_COMPONENTS, session -> ComponentDraft.named("one", "Billing"),
+                AgentId.DESIGN_RISKS, session -> new RiskList(List.of("scope")),
+                AgentId.DESIGN_TASK_PLAN, session -> new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "charge"))),
+                AgentId.TRACEABILITY, session -> {
+                    this.ran.add(session.workId().value());
+                    return new TraceabilityReport(List.of("AC-1"));
+                });
         AgentCatalog catalog = new AgentCatalog() {
             @Override
-            public <I, O> com.davidparry.factory.domain.agent.Agent<I, O> require(AgentId id, Class<I> inputType,
-                    Class<O> outputType) {
-                throw new IllegalStateException("this test completes without an agent");
+            public <I, O> Agent<I, O> require(AgentId id, Class<I> inputType, Class<O> outputType) {
+                return new Agent<>() {
+                    @Override
+                    public AgentId id() {
+                        return id;
+                    }
+
+                    @Override
+                    public Class<I> inputType() {
+                        return inputType;
+                    }
+
+                    @Override
+                    public Class<O> outputType() {
+                        return outputType;
+                    }
+
+                    @Override
+                    public O run(I input, AgentSession session) {
+                        return outputType.cast(answers.get(id).apply(session));
+                    }
+                };
             }
 
             @Override
             public Set<AgentId> registered() {
-                return Set.of();
+                return answers.keySet();
             }
         };
-        return new RunCoordinator(catalog, this.memory, this.codec, runner, (board, limits) -> {
-            if (board.written(MemoryId.PRIOR_QA).isEmpty()) {
-                return new NextStep.Wait("awaiting-answers");
-            }
-            this.ran.add(board.work().value());
-            return new NextStep.Complete();
-        }, RunLimits.defaults(), Clock.systemUTC(), RunObserver.none(), RunMemory.none(), work -> {
-        }, this.screen, RunNotice.none(), RunArchive.none(), this.killSwitch);
+        return new GraphRunDriver(catalog, this.memory, this.codec, runner, RunLimits.defaults(), Clock.systemUTC(),
+                RunObserver.none(), RunMemory.none(), work -> {
+                }, this.screen, RunNotice.none(), RunArchive.none(), this.killSwitch,
+                HumanGate.none(Clock.systemUTC()));
     }
 }

@@ -35,11 +35,7 @@ import org.junit.jupiter.api.Timeout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Primary;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -49,6 +45,7 @@ import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
 import com.davidparry.factory.adapter.llm.ModelProfiles;
 import com.davidparry.factory.adapter.llm.TokenLedger;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.memory.MemoryCodec;
@@ -59,13 +56,8 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.ModelProfile;
 import com.davidparry.factory.domain.model.PromptUsage;
-import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
-import com.davidparry.factory.domain.run.NextStep;
 import com.davidparry.factory.domain.run.RecordedAttempt;
-import com.davidparry.factory.domain.run.RunLimits;
-import com.davidparry.factory.domain.run.RunPolicy;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunRequest;
@@ -80,8 +72,8 @@ import static org.assertj.core.api.Assertions.within;
 
 /**
  * One scenario, three ways to pick a model, end to end on the local Ollama runtime. The same three
- * requests, a short story, a long story and then the short story again, each run through the
- * coordinator, readiness and then design, once per routing strategy: ordered tries the best model
+ * requests, a short story, a long story and then the short story again, each run through readiness
+ * and then {@code design.components}, once per routing strategy: ordered tries the best model
  * first, cheapest the lowest reserved cost, best-fit the smallest window that holds the request. The
  * models that answered are compared in {@code target/routing-scenario.md}.
  *
@@ -231,29 +223,18 @@ class RoutingScenarioOllamaIT {
         }
     }
 
-    /** The three requests on one strategy, in one application with its own budget ledger. */
     /**
-     * This scenario spends one reserved reply per design model, so it stops after
-     * {@code design.components}. The later design steps are covered by the scripted and
-     * end-to-end suites; running them here would spend the reply the next request is measuring.
+     * The three requests on one strategy, in one application with its own budget ledger. Each run
+     * stops at its step limit after {@code design.components}: the scenario spends one reserved reply
+     * per design model, and the later design steps, which the scripted and end-to-end suites cover,
+     * would spend the reply the next request is measuring.
      */
-    @TestConfiguration
-    static class ComponentsOnly {
-
-        @Bean
-        @Primary
-        RunPolicy componentsOnly() {
-            return new ReadinessThenComponents();
-        }
-    }
-
     @SpringBootTest
     @ActiveProfiles("local")
-    @Import(ComponentsOnly.class)
     abstract static class Scenario {
 
         @Autowired
-        private RunDriver coordinator;
+        private RunDriver driver;
 
         @Autowired
         private MemoryStore memory;
@@ -303,6 +284,8 @@ class RoutingScenarioOllamaIT {
             // Effort is Claude's.
             registry.add("factory.models.design.effort", () -> "");
             registry.add("factory.models.design.max-tokens", CODER::maxTokens);
+            // Readiness and design.components.
+            registry.add("factory.runs.max-steps", () -> 2);
             List<Model> fallbacks = CHAIN.subList(1, CHAIN.size());
             for (int i = 0; i < fallbacks.size(); i++) {
                 Model fallback = fallbacks.get(i);
@@ -365,7 +348,7 @@ class RoutingScenarioOllamaIT {
             this.memory.append(work, this.memory.head(work), FETCHER,
                     List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", request.story())));
             Map<String, Double> plannedBefore = plannedDesignTokens();
-            RunResult result = this.coordinator.run(RunRequest.of(work));
+            RunResult result = this.driver.run(RunRequest.of(work));
             Map<String, Double> plannedAfter = plannedDesignTokens();
 
             RunBoard board = new RunBoard(this.memory, this.codec, work);
@@ -387,7 +370,9 @@ class RoutingScenarioOllamaIT {
         private static void ranAsExpected(SoftAssertions softly, Expected expected, Outcome outcome) {
             String request = expected.request().label();
             softly.assertThat(outcome.status()).as("%s: the run, which stopped for %s", request, outcome.reason())
-                    .isEqualTo(RunStatus.COMPLETED);
+                    .isEqualTo(RunStatus.TERMINATED);
+            softly.assertThat(outcome.reason()).as("%s: why the run stopped", request)
+                    .isEqualTo(ReasonCode.STEP_LIMIT.code());
             softly.assertThat(outcome.verdict()).as("%s: the judge's verdict", request).isEqualTo("READY");
             softly.assertThat(outcome.design()).as("%s: design ran once, without a retry", request).hasSize(1);
             StepAttempt answered = outcome.answered();
@@ -531,6 +516,11 @@ class RoutingScenarioOllamaIT {
             return this.design.isEmpty() ? null : this.design.getLast();
         }
 
+        /** Where a run that judged and designed stops: at its step limit, before {@code design.risks}. */
+        boolean stoppedAfterDesign() {
+            return this.status == RunStatus.TERMINATED && ReasonCode.STEP_LIMIT.code().equals(this.reason);
+        }
+
         long judgeTokens() {
             return this.readiness.stream().mapToLong(StepAttempt::tokens).sum();
         }
@@ -540,7 +530,7 @@ class RoutingScenarioOllamaIT {
 
         boolean asExpected() {
             StepAttempt answered = this.outcome.answered();
-            return this.outcome.status() == RunStatus.COMPLETED && answered != null
+            return this.outcome.stoppedAfterDesign() && answered != null
                     && this.expected.answeredBy().name().equals(answered.model())
                     && this.expected.routing().equals(answered.routing());
         }
@@ -558,8 +548,9 @@ class RoutingScenarioOllamaIT {
                         .thenComparing(row -> row.expected().request()))
                 .toList();
         StringBuilder out = new StringBuilder("# Routing scenario on Ollama\n\n");
-        out.append("Each request ran end to end on a new work id: readiness on nvfp4, then design.components on ")
-                .append("the model its strategy picked. Prices are simulated, output only.\n\n");
+        out.append("Each request ran on a new work id: readiness on nvfp4, then design.components on the model ")
+                .append("its strategy picked, after which the run's step limit stopped it. Prices are simulated, ")
+                .append("output only.\n\n");
         out.append("## Design's models, in the configured order\n\n");
         for (Model model : CHAIN) {
             out.append(String.format(Locale.ROOT,
@@ -592,7 +583,7 @@ class RoutingScenarioOllamaIT {
                 StepAttempt answered = row.outcome().answered();
                 out.append(String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %s | %s, %,d tokens | %s |%n",
                         row.expected().request().label(),
-                        row.outcome().status() == RunStatus.COMPLETED ? row.answeredBy()
+                        row.outcome().stoppedAfterDesign() ? row.answeredBy()
                                 : row.answeredBy() + ", run " + row.outcome().status().code() + ": "
                                         + row.outcome().reason(),
                         answered == null ? "" : answered.routing().stream().map(RoutingScenarioOllamaIT::labelled)
@@ -637,55 +628,6 @@ class RoutingScenarioOllamaIT {
     private static double simulatedCost(StepAttempt attempt) {
         return model(attempt.model()).map(model -> attempt.completionTokens() * model.outputUsdPerMtok() / 1_000_000.0)
                 .orElse(0.0);
-    }
-
-    /**
-     * The routing scenario's policy: judge, then one design step. The production policy continues
-     * through risks, the task plan and traceability.
-     */
-    private static final class ReadinessThenComponents implements RunPolicy {
-
-        @Override
-        public NextStep next(RunBoard board, RunLimits limits) {
-            Optional<String> requirements = board.requirements();
-            if (requirements.isEmpty()) {
-                return new NextStep.Escalate("no-requirements");
-            }
-            int round = 0;
-            RecordedAttempt verdictAttempt = null;
-            for (int next = 1;; next++) {
-                Optional<RecordedAttempt> done = board.succeeded(StepKey.of(AgentId.READINESS, next));
-                if (done.isEmpty()) {
-                    break;
-                }
-                round = next;
-                verdictAttempt = done.get();
-            }
-            if (verdictAttempt == null) {
-                return readiness(1, requirements.get());
-            }
-            ReadinessVerdict verdict = board.output(verdictAttempt, ReadinessVerdict.class);
-            return switch (verdict.status()) {
-                case READY -> board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 1)).isEmpty()
-                        ? new NextStep.Run<>(StepKey.of(AgentId.DESIGN_COMPONENTS, 1), AgentId.DESIGN_COMPONENTS,
-                                new RequirementsDocument(requirements.get()), RequirementsDocument.class,
-                                ComponentDraft.class)
-                        : new NextStep.Complete();
-                case NEEDS_CLARIFICATION -> {
-                    if (round >= limits.maxClarificationRounds()) {
-                        yield new NextStep.Escalate("clarification-rounds");
-                    }
-                    boolean answered = board.newestSequence(MemoryId.PRIOR_QA) > verdictAttempt.entry().sequence();
-                    yield answered ? readiness(round + 1, requirements.get()) : new NextStep.Wait("awaiting-answers");
-                }
-                case null -> new NextStep.Escalate("unknown-verdict");
-            };
-        }
-
-        private static NextStep readiness(int round, String requirements) {
-            return new NextStep.Run<>(StepKey.of(AgentId.READINESS, round), AgentId.READINESS,
-                    new RequirementsDocument(requirements), RequirementsDocument.class, ReadinessVerdict.class);
-        }
     }
 
     private static String resource(String path) {

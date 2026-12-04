@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.human`. Source: [factory-core/src/main/j
 
 ## The type
 
-The status topic the factory already publishes to: naming this inbox adds the link to the run's waiting notice on Kafka, SNS or Pub/Sub. The coordinator publishes that notice itself, so sending here has nothing left to do.
+The status topic the factory already publishes to: naming this inbox adds the link to the run's waiting notice on Kafka, SNS or Pub/Sub. The run's driver publishes that notice itself, so sending here has nothing left to do.
 
 Public surface:
 

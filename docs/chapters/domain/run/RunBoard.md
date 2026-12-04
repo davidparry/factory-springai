@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-A run's view of its work's board: the attempts made at each step, the run's status, and the slices the run policy decides on. Writes that do not depend on what the board held, such as a failed attempt's record, are retried at the new head when another writer got there first.
+A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from. Writes that do not depend on what the board held, such as a failed attempt's record, are retried at the new head when another writer got there first.
 
 Public surface:
 
@@ -52,6 +52,6 @@ Public surface:
 
 ### Answers
 
-1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices the run policy decides on.
+1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
 2. `work`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordFailure`, `recordSuccess`, `appendAtHead`.
-3. [ContextRunMemory](ContextRunMemory.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [HumanDesk](HumanDesk.md), [HumanGate](HumanGate.md), [HumanLinks](HumanLinks.md), [LongTermRunMemory](LongTermRunMemory.md), [ReadinessThenDesign](ReadinessThenDesign.md) and 7 more.
+3. [ContextRunMemory](ContextRunMemory.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [HumanDesk](HumanDesk.md), [HumanGate](HumanGate.md), [HumanLinks](HumanLinks.md), [LongTermRunMemory](LongTermRunMemory.md), [RunController](../../admin/RunController.md) and 4 more.

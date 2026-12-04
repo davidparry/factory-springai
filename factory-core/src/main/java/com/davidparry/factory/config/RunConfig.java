@@ -25,20 +25,16 @@ import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.PromptScreen;
-import com.davidparry.factory.domain.run.ReadinessThenDesign;
 import com.davidparry.factory.domain.run.RunArchive;
-import com.davidparry.factory.domain.run.RunCoordinator;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunObserver;
-import com.davidparry.factory.domain.run.RunPolicy;
 import com.davidparry.factory.domain.run.ScreenOverride;
 
 /**
  * Runs: how a step's failures are classified and retried, what a run may spend, the
- * {@link RunDriver} that drives the run, the {@link RunPolicy} the coordinator picks each next step
- * with, and the memory contexts a run reads and adds to.
+ * {@link RunDriver} that drives the run, and the memory contexts a run reads and adds to.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ RunProperties.class, GovernanceProperties.class })
@@ -78,15 +74,6 @@ public class RunConfig {
                 properties.toLimits().promoteSlices().stream().map(MemoryId::new).toList());
     }
 
-    /**
-     * Readiness first, with clarification rounds until the requirements are ready, then design and
-     * traceability.
-     */
-    @Bean
-    RunPolicy runPolicy() {
-        return new ReadinessThenDesign();
-    }
-
     /** This process's kill switch, engaged at startup when {@code factory.governance.kill-switch} is set. */
     @Bean
     KillSwitch killSwitch(GovernanceProperties governance) {
@@ -94,22 +81,19 @@ public class RunConfig {
     }
 
     /**
-     * The {@link RunCoordinator}, or with {@code factory.runs.engine: graph} the {@link GraphRunDriver},
-     * which walks the same pass on a Spring AI Agent graph and keeps its checkpoints on the board.
+     * The {@link GraphRunDriver}: readiness first, with clarification rounds until the requirements
+     * are ready, then design and traceability, on a Spring AI Agent graph that keeps its checkpoints
+     * on the board.
      */
     @Bean
     RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
-            RunPolicy policy, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
+            RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
             RunArchive archive, KillSwitch killSwitch, HumanGate gate) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
-        return switch (properties.toEngine()) {
-            case COORDINATOR -> new RunCoordinator(catalog, memory, codec, runner, policy, properties.toLimits(), clock,
-                    observer, runMemory, compactor, screen, notice, archive, killSwitch, gate);
-            case GRAPH -> new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer,
-                    runMemory, compactor, screen, notice, archive, killSwitch, gate);
-        };
+        return new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer, runMemory,
+                compactor, screen, notice, archive, killSwitch, gate);
     }
 
     /** A reviewer's allowance of texts the screen refused, then one more pass of the run. */

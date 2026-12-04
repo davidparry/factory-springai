@@ -4,22 +4,22 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Drives one pass of a work's run and returns where it stopped. Calling it again resumes the run. A run already in a final state is returned as it is, except a screen escalation whose texts are now allowed. `factory.runs.engine` picks the driver: `RunCoordinator`, or the graph engine built on Spring AI Agent.
+Drives one pass of a work's run and returns where it stopped. Calling it again resumes the run. A run already in a final state is returned as it is, except a screen escalation whose texts are now allowed. The factory's driver walks the pass on a Spring AI Agent graph.
 
 Public surface:
 
 - `RunResult run(RunRequest request)`
 
-Implemented by [GraphRunDriver](../../adapter/graph/GraphRunDriver.md) and [RunCoordinator](RunCoordinator.md).
+Implemented by [GraphRunDriver](../../adapter/graph/GraphRunDriver.md).
 
 ## Training
 
 1. What is `RunDriver` responsible for?
 2. Which methods does `RunDriver` expose?
-3. Which classes implement `RunDriver`?
+3. What does the test `anAnswerAMemoryContextBringsInIsScreenedAsAPersonsAnswerIs` cover?
 
 ### Answers
 
 1. Drives one pass of a work's run and returns where it stopped.
 2. `run`.
-3. `GraphRunDriver`, `RunCoordinator`.
+3. `anAnswerAMemoryContextBringsInIsScreenedAsAPersonsAnswerIs` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunDriverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunDriverTest.java): An answer a person gave an earlier run, kept in a memory context, is screened when a new run copies it in, so an instruction it hides escalates the run before any agent reads it. Other tests in that file: `aReadyVerdictLeadsToDesignAndTheRunCompletes`, `aPromptOverrideEscalatesBeforeAnyModelCall`, `aRunWaitsForAnswersAndNewAnswersStartTheNextRound`, `anAnswerTheScreenRefusesEscalatesTheWaitingRunBeforeAnotherRound`, `anAnswerTheScreenLetsThroughStartsTheNextRound`, `requirementsAStricterScreenRefusesAfterARestartEscalateTheWaitingRunUnreadAnswersAndAll`, `onlyAnswersFromPeopleAreScreened`, `theLastAllowedRoundEscalatesInsteadOfWaitingForever`, `aRunWithoutRequirementsIsEscalated`, `transientFailuresAreRetriedAndEachIsRecorded`, `failuresInARowEscalateAndAFatalOneFailsTheRun`, `theRunStopsWhenItsTokensStepsOrTimeRunOut`, `aFinishedRunIsNotDrivenAgain`, `aRunResumedAfterACrashSkipsCompletedStepsAndKeepsItsCounts`, `anEngagedKillSwitchTerminatesBeforeAStep`, `aKillSwitchEngagedDuringAStepStopsTheNextOne`, `aScreenEscalationContinuesAfterTheTextIsAllowed`, `aCompletedRunStaysCompletedAfterAnAllowance`, `aNamedReviewerAllowsEveryRefusedPersonTextAndTheRunContinues`, `anUnnamedReviewerOrAMissingRunIsRefused`, `ownerAndTierAreStoredOnTheFirstStart`.

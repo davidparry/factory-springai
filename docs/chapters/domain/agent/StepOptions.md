@@ -21,4 +21,4 @@ Public surface:
 
 1. What a run adds to one step beyond the retry policy: the step's own try limits, and a person's note for its first attempt after they sent it back.
 2. `none`.
-3. [HumanGate](../run/HumanGate.md), [RunCoordinator](../run/RunCoordinator.md), [RunPass](../../adapter/graph/RunPass.md) and [StepRunner](StepRunner.md).
+3. [HumanGate](../run/HumanGate.md), [RunPass](../../adapter/graph/RunPass.md) and [StepRunner](StepRunner.md).

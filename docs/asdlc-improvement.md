@@ -38,7 +38,7 @@ The Improvements page shows the agent, the verdict, the kind, the suggestion, th
 
 ## Exercise
 
-Two judgments have been reviewed as accepted `code` changes. The first edits `factory-core/src/main/java/com/davidparry/factory/domain/run/ReadinessThenDesign.java`. `factory.improvement.git.enabled` is false. The second edits `.github/workflows/ci.yml`.
+Two judgments have been reviewed as accepted `code` changes. The first edits `factory-core/src/main/java/com/davidparry/factory/adapter/graph/FactoryRoute.java`. `factory.improvement.git.enabled` is false. The second edits `.github/workflows/ci.yml`.
 
 Decide what is stored for each, and what must not happen to the repository.
 

@@ -74,7 +74,7 @@ public class ReadinessSteps {
     private StepRunner steps;
 
     @Autowired
-    private RunDriver coordinator;
+    private RunDriver driver;
 
     @Autowired
     private IntakePump intake;
@@ -171,7 +171,7 @@ public class ReadinessSteps {
                 .respondsWith(WorkflowSteps.RISKS)
                 .respondsWith(WorkflowSteps.TASKS);
         this.judge.respondsWith(WorkflowSteps.TRACE);
-        RunResult completed = this.coordinator.run(RunRequest.of(this.work));
+        RunResult completed = this.driver.run(RunRequest.of(this.work));
         assertThat(completed.status()).as("reason: %s", completed.reason()).isEqualTo(RunStatus.COMPLETED);
     }
 
@@ -288,7 +288,7 @@ public class ReadinessSteps {
     private void startARunThatNeedsAnswers(String requirement) {
         post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, RETENTION);
         theDecisionModelWillAnswerNeedsClarification("retention period");
-        assertThat(this.coordinator.run(RunRequest.of(this.work)).status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.driver.run(RunRequest.of(this.work)).status()).isEqualTo(RunStatus.WAITING);
     }
 
     private WorkId newWork(String requirement) {

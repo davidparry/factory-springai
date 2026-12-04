@@ -4,7 +4,7 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-A person in the loop: the rules each pack's `human` block holds, the gate the coordinator stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at. Startup fails when a rule names an inbox `factory.hitl.inboxes` does not have, or reaches nobody, or when an inbox's settings are refused.
+A person in the loop: the rules each pack's `human` block holds, the gate a run's driver stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at. Startup fails when a rule names an inbox `factory.hitl.inboxes` does not have, or reaches nobody, or when an inbox's settings are refused.
 
 Annotations: `@Configuration(proxyBeanMethods = false)`, `@EnableConfigurationProperties(HitlProperties.class)`.
 
@@ -33,6 +33,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. A person in the loop: the rules each pack's `human` block holds, the gate the coordinator stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at.
+1. A person in the loop: the rules each pack's `human` block holds, the gate a run's driver stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at.
 2. `humanRulebook`, `requestTokens`, `memoryInboxDeliveries`, `humanNotifier`, `humanGate`, `humanDesk`, `answerReader`.
 3. `theLinkBaseDefaultsToTheLocalPageAndListsAreNeverNull` in [factory-core/src/test/java/com/davidparry/factory/config/HitlConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/HitlConfigTest.java) is the first test of `HitlConfig`. It exercises the behavior named by that method: the link base defaults to the local page and lists are never null. Other tests in that file: `everyRuleReachesAnInboxThatExists`, `aRuleThatReachesNobodyOrAnUnknownInboxStopsStartup`.

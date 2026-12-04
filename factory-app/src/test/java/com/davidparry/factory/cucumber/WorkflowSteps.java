@@ -51,7 +51,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
-/** Runs driven through the coordinator, and single readiness steps, on scripted models. */
+/** Runs driven through the run driver, and single readiness steps, on scripted models. */
 public class WorkflowSteps {
 
     private static final String READY = "{\"status\":\"READY\",\"confidence\":0.92,\"missing\":[],"
@@ -63,7 +63,7 @@ public class WorkflowSteps {
     private static final Producer FETCHER = Producer.source("requirements-fetcher");
 
     @Autowired
-    private RunDriver coordinator;
+    private RunDriver driver;
 
     @Autowired
     private AgentCatalog catalog;
@@ -177,7 +177,7 @@ public class WorkflowSteps {
             this.design.respondsWith(componentDraft("Billing"));
             queueDesignFollowUps();
         }
-        this.result = this.coordinator.run(RunRequest.of(this.work));
+        this.result = this.driver.run(RunRequest.of(this.work));
     }
 
     @Then("components are produced")
@@ -214,7 +214,7 @@ public class WorkflowSteps {
     @Given("the run for work {string} was stopped by a restart while the design model was answering")
     public void theRunWasStoppedByARestart(String work) {
         this.design.crashes();
-        assertThatThrownBy(() -> this.coordinator.run(RunRequest.of(new WorkId(work))))
+        assertThatThrownBy(() -> this.driver.run(RunRequest.of(new WorkId(work))))
                 .isInstanceOf(ScriptedChatModel.ProcessCrash.class);
         assertThat(board(new WorkId(work)).state()).hasValueSatisfying(
                 state -> assertThat(state.status()).as("the board still says the run is under way")
@@ -227,12 +227,12 @@ public class WorkflowSteps {
         RunRequest request = RunRequest.of(id, productContext(product));
         post(id, FETCHER, MemoryId.REQUIREMENTS, "Invoices are charged monthly. AC-1: an invoice is charged each month.");
         this.judge.respondsWith(NEEDS_CLARIFICATION);
-        assertThat(this.coordinator.run(request).status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.driver.run(request).status()).isEqualTo(RunStatus.WAITING);
 
         post(id, Producer.human(), MemoryId.PRIOR_QA, answer);
         this.judge.respondsWith(READY);
         theDesignModelNamesTheComponents("Billing");
-        assertThat(this.coordinator.run(request).status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.driver.run(request).status()).isEqualTo(RunStatus.COMPLETED);
     }
 
     @When("the readiness step runs for work {string}")
@@ -368,7 +368,7 @@ public class WorkflowSteps {
         this.work = request.work();
         this.attemptsBefore = byStepAndOutcome(AppMeters.STEP_ATTEMPT);
         this.statusesBefore = runStatuses();
-        this.result = this.coordinator.run(request);
+        this.result = this.driver.run(request);
     }
 
     private Map<String, Double> runStatuses() {

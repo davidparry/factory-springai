@@ -20,4 +20,4 @@ Public surface:
 
 1. A `StepAttempt` with the board entry that holds it.
 2. `RecordedAttempt(MemoryEntry entry, StepAttempt attempt)`
-3. [FactoryRoute](../../adapter/graph/FactoryRoute.md), [HumanGate](HumanGate.md), [ReadinessThenDesign](ReadinessThenDesign.md) and [RunBoard](RunBoard.md).
+3. [FactoryRoute](../../adapter/graph/FactoryRoute.md), [HumanGate](HumanGate.md) and [RunBoard](RunBoard.md).

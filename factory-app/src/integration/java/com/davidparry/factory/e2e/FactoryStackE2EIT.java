@@ -485,7 +485,8 @@ class FactoryStackE2EIT {
      * A run sent through the stack's intake, carrying a memory context: the readiness agent asks a
      * question, the answer resumes the run through design and traceability, and completion leaves
      * the answer in the context and in long-term memory. Every model call reports usage, so each
-     * writes spend rows, and on a stack that publishes board events every board write goes out.
+     * writes spend rows, and on a stack that publishes board events every board write goes out but
+     * the run's checkpoints, which the completed run has hidden.
      */
     @Test
     void aQueuedRunWithAContextIsJudgedAnsweredAndRemembered() {
@@ -530,6 +531,9 @@ class FactoryStackE2EIT {
                 .as("the memory backend holds every attempt the board reports")
                 .isEqualTo(attempts.values().stream().mapToLong(Long::longValue).sum());
         assertThat(store().boardEntries(work, "requirements")).isEqualTo(1);
+        assertThat(this.memory.history(work)).filteredOn(entry -> entry.slice().equals(MemoryId.CHECKPOINTS))
+                .as("the graph kept its checkpoints on the board, and the completed run hid them all")
+                .isNotEmpty().allMatch(MemoryEntry::hidden);
 
         assertThat(store().contextPayloads(payments, "prior-qa")).as("the answer is promoted into the context")
                 .containsExactly(answer);
@@ -557,6 +561,7 @@ class FactoryStackE2EIT {
 
         if (STACK.backends().events().contains("kafka")) {
             Set<Long> sequences = this.memory.history(work).stream()
+                    .filter(entry -> !entry.slice().equals(MemoryId.CHECKPOINTS))
                     .map(MemoryEntry::sequence)
                     .collect(Collectors.toSet());
             try (KafkaBoardEvents events = new KafkaBoardEvents(StackContainers.KAFKA, this.boardEventsTopic)) {
@@ -564,6 +569,8 @@ class FactoryStackE2EIT {
                 assertThat(published).filteredOn(event -> event.kind() == BoardEvent.Kind.APPENDED)
                         .extracting(BoardEvent::slice)
                         .contains("requirements", "prior-qa", "decisions", "attempts", "run-status");
+                assertThat(published).as("the run's checkpoints are the engine's own and stay off the topic")
+                        .extracting(BoardEvent::slice).doesNotContain(MemoryId.CHECKPOINTS.value());
                 assertThat(published).as("payloads stay out unless include-payload is on")
                         .allSatisfy(event -> assertThat(event.payload()).isNull());
             }

@@ -12,7 +12,7 @@ public enum RunStatus {
     /** Paused until answers to its questions arrive. */
     WAITING,
 
-    /** The policy has nothing left to run. */
+    /** The run has no step left to run. */
     COMPLETED,
 
     /** A step hit a failure retrying cannot fix, or ran out of retries for one kind of failure. */

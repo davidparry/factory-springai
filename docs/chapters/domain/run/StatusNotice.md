@@ -26,4 +26,4 @@ Nested record `StatusNotice.Request`: The request a waiting run stops at: its id
 
 1. The status change a `RunNotice` publishes when a run waits for answers, completes or escalates.
 2. `StatusNotice(WorkId work, RunStatus status, String reason, Request request)`
-3. [HumanGate](HumanGate.md), [InMemoryRunNotice](../../adapter/messages/InMemoryRunNotice.md), [NoticeCodec](../../adapter/messages/NoticeCodec.md), [RunCoordinator](RunCoordinator.md), [RunNotice](RunNotice.md), [RunPass](../../adapter/graph/RunPass.md) and [TopicRunNotice](../../adapter/messages/TopicRunNotice.md).
+3. [HumanGate](HumanGate.md), [InMemoryRunNotice](../../adapter/messages/InMemoryRunNotice.md), [NoticeCodec](../../adapter/messages/NoticeCodec.md), [RunNotice](RunNotice.md), [RunPass](../../adapter/graph/RunPass.md) and [TopicRunNotice](../../adapter/messages/TopicRunNotice.md).

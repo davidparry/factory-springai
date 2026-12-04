@@ -37,7 +37,7 @@ import com.davidparry.factory.domain.run.RunObserver;
 import com.davidparry.factory.domain.run.SecretSource;
 
 /**
- * A person in the loop: the rules each pack's {@code human} block holds, the gate the coordinator
+ * A person in the loop: the rules each pack's {@code human} block holds, the gate a run's driver
  * stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at.
  * Startup fails when a rule names an inbox {@code factory.hitl.inboxes} does not have, or reaches
  * nobody, or when an inbox's settings are refused.

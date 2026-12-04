@@ -1,8 +1,8 @@
 package com.davidparry.factory.domain.agent;
 
 /**
- * Connector for one highly specific task: typed input in, typed output out. The run coordinator
- * looks up each step's agent in the {@link AgentCatalog}.
+ * Connector for one highly specific task: typed input in, typed output out. A run's driver looks up
+ * each step's agent in the {@link AgentCatalog}.
  *
  * <p>The pack on disk, a directory under {@code agents/}, is policy: model role, prompt, skills,
  * tools, memories. An agent is the runtime: it prepares input, draws those memories, calls the

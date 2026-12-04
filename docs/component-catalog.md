@@ -292,15 +292,12 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **KillSwitch**. Stops passes in this process. Library: none.
 - **LinkTarget**. The first entry of a link's index work: which work and request the link answers. Library: none.
 - **LongTermRunMemory**. When a run completes, proposes what it learned to each of its contexts, passes the proposals through the `AdmissionGates`, runs the `ConsolidationPass`, then sweeps the contexts: an active, unpinned proposition whose effective confidence fell below the `stale-below` setting is marked STALE. Library: none.
-- **NextStep**. What the run policy says to do next: run a step, wait, complete the run or escalate it. Library: none.
 - **PromptScreen**. Screens text sent to the factory before any agent reads it. Library: none.
-- **ReadinessThenDesign**. The factory's `RunPolicy`: has the readiness agent judge the requirements, waits for answers while they need clarification, then runs the design steps and traceability. Library: none.
 - **RecordedAttempt**. A `StepAttempt` with the board entry that holds it. Library: none.
 - **RequestTokens**. Issues the ids and link tokens of a person's requests, and hashes a token the way the board stores it. Library: none.
 - **RiskTier**. How much care a run's work calls for. Library: none.
 - **RunArchive**. Stores the completed board slices for one work as one object. Library: none.
-- **RunBoard**. A run's view of its work's board: the attempts made at each step, the run's status, and the slices the run policy decides on. Library: none.
-- **RunCoordinator**. Drives a work's run: asks the `RunPolicy` for the next step after every step, runs each through the `StepRunner` within the run's `RunLimits`, and keeps the run's status on the board. Library: none.
+- **RunBoard**. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from. Library: none.
 - **RunDriver**. Drives one pass of a work's run and returns where it stopped. Library: none.
 - **RunGovernance**. Who is accountable for a run, and the `RiskTier` it was started at. Library: none.
 - **RunIntake**. Accepts a start or a clarification answer for a work. Library: none.
@@ -308,7 +305,6 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunMemory**. What a run does with memory that outlives it: draw on it when the run first starts, add to it when the run completes. Library: none.
 - **RunNotice**. Publishes a run's status when it waits for answers, completes or escalates. Library: none.
 - **RunObserver**. Hears how a run's steps and status move, what its prompt screen decides and when a guardrail stops it, for metrics and traces. Library: none.
-- **RunPolicy**. Decides a run's next step from what its board holds and the run's limits, and nothing else, so it can be asked again after every step and after a restart and give the same answer. Library: none.
 - **RunRequest**. Starts or resumes the run for a work. Library: none.
 - **RunResult**. Where a run stopped this time: finished, or waiting for answers. Library: none.
 - **RunState**. One entry of the `run-status` slice; the newest wins. Library: none.
@@ -444,7 +440,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
 - **CountedToolCallback**. Counts each execution of one pack tool. Library: Spring AI.
-- **DefaultAgentCatalog**. In-process `AgentCatalog` of composed agents: the run coordinator takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with. Library: none.
+- **DefaultAgentCatalog**. In-process `AgentCatalog` of composed agents: a run's driver takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with. Library: none.
 - **FactoryMcpMetaConverter**. The only converter MCP callbacks use: `params._meta` gets the running agent and the call's id, and nothing else, so a work id, a requirement or a board slice stays on the tool context. Library: Spring AI.
 - **FrontMatter**. Splits an optional YAML front matter block from a markdown body. Library: SnakeYAML.
 - **HumanBlock**. Reads `agent.md`'s `human` block: when the run stops for a person, the page they read, what they may decide, the answer form, and the inboxes the link goes to. Library: Spring Boot, Jackson.
@@ -475,7 +471,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **FactoryGraph**. The graph a run's pass walks. Library: Spring AI Agent.
 - **FactoryRoute**. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. Library: none.
 - **GraphImprovementWorkflow**. Judges a pass on a Spring AI Agent graph. Library: SLF4J, Spring AI Agent, Spring AI, Jackson.
-- **GraphRunDriver**. Drives a run's pass on a Spring AI Agent graph and writes to the board what `RunCoordinator` writes. Library: Spring AI Agent.
+- **GraphRunDriver**. Drives a run's pass on a Spring AI Agent graph. Library: Spring AI Agent.
 - **ImprovementPrompts**. What the improvement agents are asked, and the paths a draft may change. Library: none.
 - **PassInterceptors**. What runs around each node of a pass, from the outermost in: the kill switch, the human gate, a step's limits, and compaction after a step. Library: Spring AI Agent.
 - **RunLifecycleHook**. Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting at the stop the pass holds when a node interrupts it. Library: Spring AI Agent.
@@ -790,7 +786,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CloudProperties**. The queue, topic and bucket names the run's messages and archive use on any backend other than `local`: every messages module reads `factory.messages.queue` and `factory.messages.topic`, and `CloudConfig` archives into `factory.archive.bucket`. Library: Spring Boot.
 - **ContextProperties**. `factory.context`: the room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: Spring Boot.
 - **GovernanceProperties**. `factory.governance`: the person accountable for this deployment, and whether the `KillSwitch` starts engaged. Library: Spring Boot.
-- **HitlConfig**. A person in the loop: the rules each pack's `human` block holds, the gate the coordinator stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at. Library: Spring Framework, Spring Boot.
+- **HitlConfig**. A person in the loop: the rules each pack's `human` block holds, the gate a run's driver stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at. Library: Spring Framework, Spring Boot.
 - **HitlProperties**. `factory.hitl`: where the page a person answers a request on is hosted, and how each inbox a pack's `human` block names is reached in this environment. Library: Spring Boot.
 - **ImprovementConfig**. The replay of finished passes and the worker that judges them off the factory's thread. Library: Spring Framework, Spring Boot, Jackson, Micrometer.
 - **ImprovementProperties**. How long a finished pass's replay is kept, and whether a code or configuration judgment opens a remote pull request. Library: Spring Boot.
@@ -801,8 +797,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelStartupCheck**. Checks the model settings against the model profiles once the context is up, so a limit no model can honour or a budget nothing could count against fails startup instead of the first request, and a routing setting that would do nothing says so. Library: SLF4J, Spring Framework.
 - **ModelsProperties**. Which model each `ModelRole` category runs on by default, the models it falls back to, the allow-list of models any agent may use, this environment's overrides of single agents and model profiles, token and dollar budgets, routing, and the check of each model's profile against its provider. Library: Spring Boot, Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
-- **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, the `RunPolicy` the coordinator picks each next step with, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
-- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, which board slices it promotes to its memory contexts when it completes, and which engine drives it. Library: Spring Boot.
+- **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
+- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes. Library: Spring Boot.
 
 ### Admin
 
@@ -856,4 +852,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 463.
+Project types cataloged: 459.

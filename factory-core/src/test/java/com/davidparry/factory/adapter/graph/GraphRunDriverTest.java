@@ -19,6 +19,7 @@ import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.RetryPolicy;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
@@ -37,10 +38,8 @@ import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.PromptScreen;
-import com.davidparry.factory.domain.run.ReadinessThenDesign;
 import com.davidparry.factory.domain.run.RunArchive;
 import com.davidparry.factory.domain.run.RunBoard;
-import com.davidparry.factory.domain.run.RunCoordinator;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunMemory;
@@ -48,6 +47,7 @@ import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunObserver;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
+import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
@@ -56,9 +56,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * What the graph engine does beyond the passes {@code RunCoordinatorTest} and {@code HumanGateTest}
- * run on both engines: the checkpoints it keeps on the board, a run it takes over from the
- * coordinator or hands back, and the failures that reach its caller.
+ * What the graph engine does beyond the passes {@code RunDriverTest} and {@code HumanGateTest} run:
+ * the checkpoints it keeps on the board, a run an earlier version left waiting without one, and the
+ * failures that reach its caller.
  */
 class GraphRunDriverTest {
 
@@ -146,11 +146,12 @@ class GraphRunDriverTest {
     }
 
     @Test
-    void aRunTheCoordinatorLeftWaitingGoesOnWithoutACheckpoint() {
+    void aRunAnEarlierVersionLeftWaitingGoesOnFromItsBoard() {
         postRequirements();
-        this.readiness.add(session -> UNCLEAR);
-        assertThat(coordinator().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
-        assertThat(this.checkpoints.getLatestSnapshot(RUN)).isNull();
+        board().recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS, UNCLEAR);
+        board().record(new RunState(RunStatus.WAITING, "awaiting-answers", null, List.of(), this.clock.millis(),
+                this.clock.millis(), 0, 1));
+        assertThat(this.memory.history(WORK)).noneMatch(entry -> entry.slice().equals(MemoryId.CHECKPOINTS));
 
         answer();
         this.readiness.add(session -> READY);
@@ -158,22 +159,8 @@ class GraphRunDriverTest {
         RunResult result = graph().run(RunRequest.of(WORK));
 
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(this.calls).containsEntry(AgentId.READINESS, 2);
+        assertThat(this.calls).as("only the second round ran here").containsEntry(AgentId.READINESS, 1);
         assertThat(board().succeeded(StepKey.of(AgentId.READINESS, 2))).isPresent();
-    }
-
-    @Test
-    void aRunTheGraphLeftWaitingGoesOnUnderTheCoordinator() {
-        postRequirements();
-        this.readiness.add(session -> UNCLEAR);
-        assertThat(graph().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
-
-        answer();
-        this.readiness.add(session -> READY);
-        this.design.add(session -> ComponentDraft.named("one", "ledger"));
-
-        assertThat(coordinator().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(this.calls).containsEntry(AgentId.READINESS, 2);
     }
 
     @Test
@@ -202,12 +189,6 @@ class GraphRunDriverTest {
                 RunObserver.none(), RunMemory.none(), work -> {
                 }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false),
                 HumanGate.none(this.clock));
-    }
-
-    private RunDriver coordinator() {
-        return new RunCoordinator(catalog(), this.memory, this.codec, runner(), new ReadinessThenDesign(),
-                RunLimits.defaults(), this.clock, RunObserver.none(), RunMemory.none(), work -> {
-                }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false));
     }
 
     private StepRunner runner() {

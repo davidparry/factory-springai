@@ -34,11 +34,10 @@ import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 
 /**
- * Drives a run's pass on a Spring AI Agent graph and writes to the board what {@code RunCoordinator}
- * writes. {@link FactoryRoute} reads the next node from the board, so the graph keeps nothing of its
- * own but the checkpoints {@link BoardCheckpointStore} keeps on the board. A pass resumes after the
- * last node that completed, or routes from the start when the board has no checkpoint, so a run the
- * coordinator left waiting goes on here, and the other way round.
+ * Drives a run's pass on a Spring AI Agent graph. {@link FactoryRoute} reads the next node from the
+ * board, so the graph keeps nothing of its own but the checkpoints {@link BoardCheckpointStore} keeps
+ * on the board. A pass resumes after the last node that completed, or routes from the start when the
+ * board has no checkpoint, as a run an earlier version left waiting has none.
  *
  * <p>When a pass starts, hooks record the run running and screen its texts. Around every node, from
  * the outermost in, the kill switch stops the run, the {@link HumanGate} holds or ends it, a step's

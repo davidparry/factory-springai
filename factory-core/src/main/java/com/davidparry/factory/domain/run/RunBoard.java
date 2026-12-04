@@ -26,8 +26,8 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * A run's view of its work's board: the attempts made at each step, the run's status, and the
- * slices the run policy decides on. Writes that do not depend on what the board held, such as a
- * failed attempt's record, are retried at the new head when another writer got there first.
+ * slices a run's next step is chosen from. Writes that do not depend on what the board held, such
+ * as a failed attempt's record, are retried at the new head when another writer got there first.
  *
  * <p>A person's decision that sends a step back, {@code proceed} or {@code needs-info}, marks the
  * step: {@link #succeeded} and {@link #history} leave out the attempts made before it, so the step

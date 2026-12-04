@@ -2,13 +2,13 @@
 
 The screen has let `REQ-1` through. The requirements name acceptance criteria `AC-1` and `AC-2`. The decision model replies `READY`, and the criteria list on that reply is empty. Your job is to decide whether design starts.
 
-## The verdict the policy is allowed to trust
+## The verdict the route is allowed to trust
 
-[ReadinessThenDesign](chapters/domain/run/ReadinessThenDesign.md) asks `readiness` for a [ReadinessVerdict](chapters/domain/readiness/ReadinessVerdict.md): a status, a confidence, what is missing, the acceptance criteria it cites, and why. The model proposes that verdict. [ReadinessGuard](chapters/domain/readiness/ReadinessGuard.md) decides whether `READY` may stand. `READY` with an empty criteria list is rewritten to `NEEDS_CLARIFICATION`, and `cited acceptance criterion` is added to what is missing. The policy then sees the rewritten verdict. [Readiness verdict](chapters/files/features/readiness-feature.md) is the specification, including the case this lesson uses.
+[FactoryRoute](chapters/adapter/graph/FactoryRoute.md) sends the run to `readiness` for a [ReadinessVerdict](chapters/domain/readiness/ReadinessVerdict.md): a status, a confidence, what is missing, the acceptance criteria it cites, and why. The model proposes that verdict. [ReadinessGuard](chapters/domain/readiness/ReadinessGuard.md) decides whether `READY` may stand. `READY` with an empty criteria list is rewritten to `NEEDS_CLARIFICATION`, and `cited acceptance criterion` is added to what is missing. The route then reads the rewritten verdict. [Readiness verdict](chapters/files/features/readiness-feature.md) is the specification, including the case this lesson uses.
 
 There is no `clarification` agent. That id is reserved and has no pack. A clarification round is a wait for a `prior-qa` entry newer than the verdict.
 
-The policy walks the board in this order:
+The route reads the board in this order, after every node and on every pass:
 
 1. No requirements text: escalate with `no-requirements`.
 2. No successful readiness step yet: run `readiness#1` on the requirements.

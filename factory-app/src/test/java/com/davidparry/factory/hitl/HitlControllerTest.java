@@ -5,7 +5,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Executor;
 
 import org.junit.jupiter.api.Test;
@@ -28,7 +27,6 @@ import com.davidparry.factory.adapter.human.MarkdownPage;
 import com.davidparry.factory.adapter.human.SecureRequestTokens;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
-import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AskCondition;
 import com.davidparry.factory.domain.agent.AskKind;
@@ -36,11 +34,7 @@ import com.davidparry.factory.domain.agent.AskRule;
 import com.davidparry.factory.domain.agent.HumanPage;
 import com.davidparry.factory.domain.agent.HumanRulebook;
 import com.davidparry.factory.domain.agent.HumanRules;
-import com.davidparry.factory.domain.agent.RetryPolicy;
-import com.davidparry.factory.domain.agent.StepFailure;
-import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
-import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
@@ -48,16 +42,10 @@ import com.davidparry.factory.domain.run.HumanDesk;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotifier;
-import com.davidparry.factory.domain.run.KillSwitch;
-import com.davidparry.factory.domain.run.NextStep;
-import com.davidparry.factory.domain.run.PromptScreen;
-import com.davidparry.factory.domain.run.RunArchive;
 import com.davidparry.factory.domain.run.RunBoard;
-import com.davidparry.factory.domain.run.RunCoordinator;
-import com.davidparry.factory.domain.run.RunLimits;
-import com.davidparry.factory.domain.run.RunMemory;
-import com.davidparry.factory.domain.run.RunNotice;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.testsupport.MutableClock;
@@ -274,7 +262,7 @@ class HitlControllerTest {
 
     private MockMvc mvc() {
         return MockMvcBuilders
-                .standaloneSetup(new HitlController(this.desk, new AnswerReader(), coordinator(),
+                .standaloneSetup(new HitlController(this.desk, new AnswerReader(), driver(),
                         command -> this.executor.execute(command), this.json))
                 .setControllerAdvice(new HitlApiConfig.Problems())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()))
@@ -282,29 +270,13 @@ class HitlControllerTest {
                 .build();
     }
 
-    private RunCoordinator coordinator() {
-        StepRunner runner = new StepRunner(
-                error -> error instanceof StepFailureException step ? step.failure()
-                        : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()),
-                RetryPolicy.defaults(), this.clock, pause -> {
-                });
-        AgentCatalog catalog = new AgentCatalog() {
-            @Override
-            public <I, O> com.davidparry.factory.domain.agent.Agent<I, O> require(AgentId id, Class<I> inputType,
-                    Class<O> outputType) {
-                throw new IllegalStateException("this test goes on without an agent");
-            }
-
-            @Override
-            public Set<AgentId> registered() {
-                return Set.of();
-            }
+    /** Completes every pass at once: the controller only hands a decided run back to its driver. */
+    private RunDriver driver() {
+        return request -> {
+            this.ran.add(request.work().value());
+            return new RunResult(new RunState(RunStatus.COMPLETED, null, null, List.of(), this.clock.millis(),
+                    this.clock.millis(), 0, 0), 0);
         };
-        return new RunCoordinator(catalog, this.memory, this.codec, runner, (board, limits) -> {
-            this.ran.add(board.work().value());
-            return new NextStep.Complete();
-        }, RunLimits.defaults(), this.clock, RunObserver.none(), RunMemory.none(), work -> {
-        }, new PromptScreen(), RunNotice.none(), RunArchive.none(), new KillSwitch(false));
     }
 
     private JsonNode body(ResultActions actions) throws Exception {
