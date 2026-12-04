@@ -21,7 +21,7 @@ Beans:
 - `RunArchive objectArchive(ObjectStore objects, CloudProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.ARCHIVE, value = "!local")`: One object per work in `factory.archive.bucket`, keyed by the work id.
 - `SecretSource localSecrets()` when `@ConditionalOnBackend(component = BackendComponent.SECRETS, value = "local")`: Reads each secret from the process environment.
 - `SecretSource storedSecrets(SecretReader reader)` when `@ConditionalOnBackend(component = BackendComponent.SECRETS, value = "!local")`: Resolves each named secret through the module's `SecretReader`.
-- `IntakePump intakePump(RunIntake intake, MemoryStore memory, RunCoordinator runs, GovernanceProperties governance)`
+- `IntakePump intakePump(RunIntake intake, MemoryStore memory, RunDriver runs, GovernanceProperties governance)`
 - `IntakePoller intakePoller(IntakePump pump, Sleeper sleeper)` when `@ConditionalOnBackend(component = BackendComponent.MESSAGES, value = "!local")`: Drains the intake queue on one daemon thread; a `local` intake has no poller.
 
 ## Libraries in this chapter

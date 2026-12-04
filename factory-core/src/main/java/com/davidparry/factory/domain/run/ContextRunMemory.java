@@ -20,8 +20,8 @@ import com.davidparry.factory.domain.memory.Producer;
  * the board under the producer {@code source:context:<id>}; at completion the promoted slices'
  * entries are added to every context, except entries that were copies to begin with, in one
  * {@link ContextRepository#addEntries} per context so runs completing at once keep each other's
- * entries. Nothing moves between a board and a context any other way. {@link RunCoordinator} screens
- * the copied answers on every pass, as it does the answers a person gives the run.
+ * entries. Nothing moves between a board and a context any other way. The run's {@link RunDriver}
+ * screens the copied answers on every pass, as it does the answers a person gives the run.
  */
 public final class ContextRunMemory implements RunMemory {
 
@@ -43,7 +43,7 @@ public final class ContextRunMemory implements RunMemory {
         return Producer.source(PRODUCER_PREFIX + id.value());
     }
 
-    static boolean isCopy(Producer producer) {
+    public static boolean isCopy(Producer producer) {
         return producer.kind() == Producer.Kind.SOURCE && producer.name().startsWith(PRODUCER_PREFIX);
     }
 

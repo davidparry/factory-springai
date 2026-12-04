@@ -15,10 +15,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedClass;
+import org.junit.jupiter.params.provider.EnumSource;
 
+import com.davidparry.factory.adapter.graph.GraphRunDriver;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
+import com.davidparry.factory.config.RunProperties;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
@@ -56,6 +60,9 @@ import com.davidparry.factory.testsupport.MutableClock;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/** Every pass runs on each engine {@code factory.runs.engine} can pick. */
+@ParameterizedClass(name = "{0}")
+@EnumSource(RunProperties.Engine.class)
 class HumanGateTest {
 
     private static final WorkId WORK = new WorkId("REQ-7");
@@ -105,6 +112,12 @@ class HumanGateTest {
     };
 
     private int submissions;
+
+    private final RunProperties.Engine engine;
+
+    HumanGateTest(RunProperties.Engine engine) {
+        this.engine = engine;
+    }
 
     @Test
     void anAlwaysRuleHoldsTheRunAtAReviewOfTheStepsOutput() {
@@ -705,20 +718,25 @@ class HumanGateTest {
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", "Must do X. AC-1: X happens.")));
     }
 
-    private RunCoordinator coordinator() {
+    private RunDriver coordinator() {
         return coordinator(RunLimits.defaults());
     }
 
-    private RunCoordinator coordinator(RunLimits limits) {
+    private RunDriver coordinator(RunLimits limits) {
         StepRunner runner = new StepRunner(error -> error instanceof StepFailureException step ? step.failure()
                 : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
                 this.clock, pause -> {
                 });
         HumanGate gate = new HumanGate(HumanRulebook.of(this.rules), this.tokens,
                 new HumanLinks(this.memory, this.codec), this.notifier, this.clock, LINK_BASE);
-        return new RunCoordinator(catalog(), this.memory, this.codec, runner, new ReadinessThenDesign(), limits,
-                this.clock, this.observer, RunMemory.none(), work -> {
-                }, new PromptScreen(), this.notices::add, RunArchive.none(), new KillSwitch(false), gate);
+        return switch (this.engine) {
+            case COORDINATOR -> new RunCoordinator(catalog(), this.memory, this.codec, runner,
+                    new ReadinessThenDesign(), limits, this.clock, this.observer, RunMemory.none(), work -> {
+                    }, new PromptScreen(), this.notices::add, RunArchive.none(), new KillSwitch(false), gate);
+            case GRAPH -> new GraphRunDriver(catalog(), this.memory, this.codec, runner, limits, this.clock,
+                    this.observer, RunMemory.none(), work -> {
+                    }, new PromptScreen(), this.notices::add, RunArchive.none(), new KillSwitch(false), gate);
+        };
     }
 
     private AgentCatalog catalog() {

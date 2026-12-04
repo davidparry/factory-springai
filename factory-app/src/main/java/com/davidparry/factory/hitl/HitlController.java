@@ -31,7 +31,7 @@ import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.HumanDesk;
 import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.HumanRequestStatus;
-import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import tools.jackson.databind.JsonNode;
@@ -65,13 +65,13 @@ public class HitlController {
 
     private final AnswerReader reader;
 
-    private final RunCoordinator runs;
+    private final RunDriver runs;
 
     private final Executor executor;
 
     private final JsonMapper json;
 
-    public HitlController(HumanDesk desk, AnswerReader reader, RunCoordinator runs,
+    public HitlController(HumanDesk desk, AnswerReader reader, RunDriver runs,
             @Qualifier("applicationTaskExecutor") Executor executor, JsonMapper json) {
         this.desk = desk;
         this.reader = reader;

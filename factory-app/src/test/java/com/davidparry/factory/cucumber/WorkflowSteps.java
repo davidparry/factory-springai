@@ -40,7 +40,7 @@ import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
-import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunStatus;
@@ -63,7 +63,7 @@ public class WorkflowSteps {
     private static final Producer FETCHER = Producer.source("requirements-fetcher");
 
     @Autowired
-    private RunCoordinator coordinator;
+    private RunDriver coordinator;
 
     @Autowired
     private AgentCatalog catalog;

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Asks a person when a rule in an agent's pack says so, and holds the run at the request until they decide. The `RunCoordinator` checks it before every step and wherever a step would otherwise end the run; the rules themselves come from each pack's `human` block, in pack order.
+Asks a person when a rule in an agent's pack says so, and holds the run at the request until they decide. The run's `RunDriver` checks it before every step and wherever a step would otherwise end the run; the rules themselves come from each pack's `human` block, in pack order.
 
 Public surface:
 

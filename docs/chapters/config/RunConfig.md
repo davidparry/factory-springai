@@ -4,7 +4,7 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-Runs: how a step's failures are classified and retried, what a run may spend, the `RunPolicy` that picks each next step, the `RunCoordinator` that drives the run, and the memory contexts a run reads and adds to.
+Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, the `RunPolicy` the coordinator picks each next step with, and the memory contexts a run reads and adds to.
 
 Annotations: `@Configuration(proxyBeanMethods = false)`, `@EnableConfigurationProperties({ RunProperties.class, GovernanceProperties.class })`.
 
@@ -16,8 +16,8 @@ Beans:
 - `RunMemory contextRunMemory(ContextRepository contexts, Clock clock, RunProperties properties)`: Copies each memory context onto a run's board at its first start, and adds the entries of the `factory.runs.promote-slices` slices to every context when the run completes.
 - `RunPolicy runPolicy()`: Readiness first, with clarification rounds until the requirements are ready, then design and traceability.
 - `KillSwitch killSwitch(GovernanceProperties governance)`: This process's kill switch, engaged at startup when `factory.governance.kill-switch` is set.
-- `RunCoordinator runCoordinator(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunPolicy policy, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers, ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate)`
-- `ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunCoordinator runs)`: A reviewer's allowance of texts the screen refused, then one more pass of the run.
+- `RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunPolicy policy, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers, ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate)`: The `RunCoordinator`, or with `factory.runs.engine: graph` the `GraphRunDriver`, which walks the same pass on a Spring AI Agent graph and keeps its checkpoints on the board.
+- `ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs)`: A reviewer's allowance of texts the screen refused, then one more pass of the run.
 
 ## Libraries in this chapter
 
@@ -30,10 +30,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `RunConfig` responsible for?
 2. Which beans does `RunConfig` define?
-3. Which project types use `RunConfig`?
+3. What does the test `theCoordinatorDrivesARunUnlessTheGraphEngineIsPicked` cover?
 
 ### Answers
 
-1. Runs: how a step's failures are classified and retried, what a run may spend, the `RunPolicy` that picks each next step, the `RunCoordinator` that drives the run, and the memory contexts a run reads and adds to.
-2. `failureClassifier`, `sleeper`, `stepRunner`, `contextRunMemory`, `runPolicy`, `killSwitch`, `runCoordinator`, `screenOverride`.
-3. [MemoryConfig](MemoryConfig.md).
+1. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, the `RunPolicy` the coordinator picks each next step with, and the memory contexts a run reads and adds to.
+2. `failureClassifier`, `sleeper`, `stepRunner`, `contextRunMemory`, `runPolicy`, `killSwitch`, `runDriver`, `screenOverride`.
+3. `theCoordinatorDrivesARunUnlessTheGraphEngineIsPicked` in [factory-core/src/test/java/com/davidparry/factory/config/RunConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/RunConfigTest.java) is the first test of `RunConfig`. It exercises the behavior named by that method: the coordinator drives a run unless the graph engine is picked.

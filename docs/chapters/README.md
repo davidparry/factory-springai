@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 473. Agent packs: 9. Project files, suites and build tools: 76.
+Modules: 14. Project types: 482. Agent packs: 9. Project files, suites and build tools: 76.
 
 ## Modules
 
@@ -122,6 +122,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunArchive](domain/run/RunArchive.md)
 - [RunBoard](domain/run/RunBoard.md)
 - [RunCoordinator](domain/run/RunCoordinator.md)
+- [RunDriver](domain/run/RunDriver.md)
 - [RunGovernance](domain/run/RunGovernance.md)
 - [RunIntake](domain/run/RunIntake.md)
 - [RunLimits](domain/run/RunLimits.md)
@@ -292,8 +293,16 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 - [BoardCheckpointStore](adapter/graph/BoardCheckpointStore.md)
 - [EmptyReplyAdvisor](adapter/graph/EmptyReplyAdvisor.md)
+- [FactoryGraph](adapter/graph/FactoryGraph.md)
+- [FactoryRoute](adapter/graph/FactoryRoute.md)
 - [GraphImprovementWorkflow](adapter/graph/GraphImprovementWorkflow.md)
+- [GraphRunDriver](adapter/graph/GraphRunDriver.md)
 - [ImprovementPrompts](adapter/graph/ImprovementPrompts.md)
+- [PassInterceptors](adapter/graph/PassInterceptors.md)
+- [RunLifecycleHook](adapter/graph/RunLifecycleHook.md)
+- [RunPass](adapter/graph/RunPass.md)
+- [RunStop](adapter/graph/RunStop.md)
+- [ScreenHook](adapter/graph/ScreenHook.md)
 
 ## Adapter: improvement
 

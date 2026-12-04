@@ -215,6 +215,25 @@
                         <JDK_JAVA_OPTIONS>--add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED</JDK_JAVA_OPTIONS>
                     </environmentVariables>
                 </configuration>
+                <executions>
+                    <!--
+                        The workflow acceptance layer again, with the graph engine driving every run. The test
+                        is named here, so a -Dtest run of other classes still runs it.
+                    -->
+                    <execution>
+                        <id>cucumber-graph</id>
+                        <goals>
+                            <goal>test</goal>
+                        </goals>
+                        <configuration>
+                            <test>RunCucumberTest</test>
+                            <reportNameSuffix>graph</reportNameSuffix>
+                            <systemPropertyVariables>
+                                <factory.runs.engine>graph</factory.runs.engine>
+                            </systemPropertyVariables>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
 
             <plugin>

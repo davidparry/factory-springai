@@ -1,0 +1,160 @@
+package com.davidparry.factory.adapter.graph;
+
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+
+import org.springframework.ai.agent.InteractionRequiredException;
+import org.springframework.ai.agent.RunException;
+import org.springframework.ai.agent.RunIdentification;
+import org.springframework.ai.agent.checkpoint.CheckpointFeature;
+import org.springframework.ai.agent.checkpoint.CheckpointStore;
+import org.springframework.ai.agent.graph.GraphAgent;
+import org.springframework.ai.agent.graph.GraphWalker;
+
+import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.memory.Compactor;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.run.HumanGate;
+import com.davidparry.factory.domain.run.KillSwitch;
+import com.davidparry.factory.domain.run.PromptScreen;
+import com.davidparry.factory.domain.run.RunArchive;
+import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.run.RunDriver;
+import com.davidparry.factory.domain.run.RunLimits;
+import com.davidparry.factory.domain.run.RunMemory;
+import com.davidparry.factory.domain.run.RunNotice;
+import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.run.RunRequest;
+import com.davidparry.factory.domain.run.RunResult;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
+
+/**
+ * Drives a run's pass on a Spring AI Agent graph and writes to the board what {@code RunCoordinator}
+ * writes. {@link FactoryRoute} reads the next node from the board, so the graph keeps nothing of its
+ * own but the checkpoints {@link BoardCheckpointStore} keeps on the board. A pass resumes after the
+ * last node that completed, or routes from the start when the board has no checkpoint, so a run the
+ * coordinator left waiting goes on here, and the other way round.
+ *
+ * <p>When a pass starts, hooks record the run running and screen its texts. Around every node, from
+ * the outermost in, the kill switch stops the run, the {@link HumanGate} holds or ends it, a step's
+ * limits terminate it, and a step that succeeds compacts the board. A step's retries and backoff stay
+ * in its node, in the {@link StepRunner}. A wait interrupts the run and keeps its checkpoint. Any
+ * other stop fails the run with a {@link RunStop}, which is recorded here, and a run in a final status
+ * keeps no checkpoint. A failure that is not a stop reaches the caller as it was thrown.
+ */
+public final class GraphRunDriver implements RunDriver {
+
+    /** The walker's count is checkpointed, so it adds up over every pass of a run. */
+    private static final int MAX_NODES = 10_000;
+
+    private final MemoryStore memory;
+
+    private final MemoryCodec codec;
+
+    private final Wiring wiring;
+
+    private final CheckpointStore checkpoints;
+
+    public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
+            PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate) {
+        this.memory = Objects.requireNonNull(memory, "memory");
+        this.codec = Objects.requireNonNull(codec, "codec");
+        this.wiring = new Wiring(catalog, runner, limits, clock, observer, runMemory, compactor, screen, notice,
+                archive, killSwitch, gate);
+        this.checkpoints = new BoardCheckpointStore(memory);
+    }
+
+    /**
+     * Drives one pass of the work's run and returns where it stopped. A run already in a final state
+     * is returned as it is, except a screen escalation whose texts are now allowed.
+     */
+    @Override
+    public RunResult run(RunRequest request) {
+        return this.wiring.observer().observeRun(request.work(), () -> pass(request));
+    }
+
+    private RunResult pass(RunRequest request) {
+        RunBoard board = new RunBoard(this.memory, this.codec, request.work());
+        Optional<RunState> previous = board.state();
+        if (previous.isPresent() && previous.get().status().isFinal() && !screenEscalation(previous.get())) {
+            return new RunResult(previous.get(), 0);
+        }
+        RunPass pass = new RunPass(this.wiring, board, request, previous);
+        pass.recordGovernance(request);
+        RunIdentification run = new RunIdentification(request.work().value(), request.work().value());
+        if (this.wiring.killSwitch().engaged()) {
+            pass.finish(RunPass.stopped(RunStatus.TERMINATED, ReasonCode.KILL_SWITCH.code(), null));
+        }
+        else {
+            walk(pass, run, request.work().value());
+        }
+        RunResult result = pass.result();
+        if (result.status().isFinal()) {
+            this.checkpoints.delete(run);
+        }
+        return result;
+    }
+
+    private void walk(RunPass pass, RunIdentification run, String work) {
+        try {
+            agent(pass).result(work, run);
+        }
+        catch (InteractionRequiredException waiting) {
+            // RunLifecycleHook has recorded the run waiting at the stop the pass holds.
+        }
+        catch (RunException failed) {
+            if (!(failed.getCause() instanceof RunStop stop)) {
+                throw failed.getCause() instanceof RuntimeException cause ? cause : failed;
+            }
+            pass.finish(stop.stop());
+        }
+    }
+
+    private GraphAgent<String, String> agent(RunPass pass) {
+        return GraphAgent.builder(FactoryGraph.of(pass))
+                .enable(new CheckpointFeature(this.checkpoints))
+                .hook(new RunLifecycleHook(pass))
+                .hook(new ScreenHook(pass))
+                .interceptor(new PassInterceptors.Compaction(pass))
+                .interceptor(new PassInterceptors.StepLimits(pass))
+                .interceptor(new PassInterceptors.Gate(pass))
+                .interceptor(new PassInterceptors.KillSwitch(pass))
+                .attribute(GraphWalker.MAX_ITERATIONS, context -> MAX_NODES)
+                .build();
+    }
+
+    /** A screen refusal can be driven again. Every other final status stays as it was recorded. */
+    private static boolean screenEscalation(RunState state) {
+        return state.status() == RunStatus.ESCALATED && ReasonCode.of(state.reason()).filter(reason ->
+                reason == ReasonCode.PROMPT_INJECTION || reason == ReasonCode.HARMFUL_REQUEST
+                        || reason == ReasonCode.OUT_OF_SCOPE || reason == ReasonCode.SCREEN_UNAVAILABLE)
+                .isPresent();
+    }
+
+    /** What a pass on the graph works with. */
+    record Wiring(AgentCatalog catalog, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer,
+            RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive,
+            KillSwitch killSwitch, HumanGate gate) {
+
+        Wiring {
+            Objects.requireNonNull(catalog, "catalog");
+            Objects.requireNonNull(runner, "runner");
+            Objects.requireNonNull(limits, "limits");
+            Objects.requireNonNull(clock, "clock");
+            Objects.requireNonNull(observer, "observer");
+            Objects.requireNonNull(runMemory, "runMemory");
+            Objects.requireNonNull(compactor, "compactor");
+            Objects.requireNonNull(screen, "screen");
+            Objects.requireNonNull(notice, "notice");
+            Objects.requireNonNull(archive, "archive");
+            Objects.requireNonNull(killSwitch, "killSwitch");
+            Objects.requireNonNull(gate, "gate");
+        }
+    }
+}

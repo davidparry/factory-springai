@@ -10,7 +10,7 @@ import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 
 /**
- * Turns an intake message into a board write and one pass of the {@link RunCoordinator}. A start
+ * Turns an intake message into a board write and one pass of the {@link RunDriver}. A start
  * appends requirements and an answer appends prior-qa from a human; blank text appends nothing but
  * the pass still runs. A start with no owner, and no deployment owner, is refused before that
  * write. A start that omits its risk tier uses {@code low}. It does not choose the next step. A
@@ -25,12 +25,12 @@ public final class IntakePump {
 
     private final MemoryStore memory;
 
-    private final RunCoordinator runs;
+    private final RunDriver runs;
 
     private final String deploymentOwner;
 
     /** Uses no deployment owner, so a start must name its own. */
-    public IntakePump(RunIntake intake, MemoryStore memory, RunCoordinator runs) {
+    public IntakePump(RunIntake intake, MemoryStore memory, RunDriver runs) {
         this(intake, memory, runs, "");
     }
 
@@ -38,7 +38,7 @@ public final class IntakePump {
      * {@code deploymentOwner} is the person accountable for this deployment. A start that names no
      * owner uses it. When both are blank the start is refused and nothing is written.
      */
-    public IntakePump(RunIntake intake, MemoryStore memory, RunCoordinator runs, String deploymentOwner) {
+    public IntakePump(RunIntake intake, MemoryStore memory, RunDriver runs, String deploymentOwner) {
         this.intake = Objects.requireNonNull(intake, "intake");
         this.memory = Objects.requireNonNull(memory, "memory");
         this.runs = Objects.requireNonNull(runs, "runs");

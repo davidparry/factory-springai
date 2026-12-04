@@ -32,7 +32,7 @@ import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.PromptScreen;
 import com.davidparry.factory.domain.run.RunArchive;
-import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunIntake;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.ScreenListener;
@@ -156,7 +156,7 @@ public class CloudConfig {
     }
 
     @Bean
-    IntakePump intakePump(RunIntake intake, MemoryStore memory, RunCoordinator runs, GovernanceProperties governance) {
+    IntakePump intakePump(RunIntake intake, MemoryStore memory, RunDriver runs, GovernanceProperties governance) {
         return new IntakePump(intake, memory, runs, governance.owner());
     }
 

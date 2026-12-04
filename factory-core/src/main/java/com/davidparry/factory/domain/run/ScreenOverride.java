@@ -25,9 +25,9 @@ public final class ScreenOverride {
 
     private final PromptScreen screen;
 
-    private final RunCoordinator runs;
+    private final RunDriver runs;
 
-    public ScreenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunCoordinator runs) {
+    public ScreenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs) {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.screen = Objects.requireNonNull(screen, "screen");

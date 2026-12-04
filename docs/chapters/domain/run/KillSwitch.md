@@ -23,4 +23,4 @@ Public surface:
 
 1. Stops passes in this process.
 2. `engaged`, `engage`, `release`.
-3. [GovernanceController](../../admin/GovernanceController.md), [RunConfig](../../config/RunConfig.md) and [RunCoordinator](RunCoordinator.md).
+3. [GovernanceController](../../admin/GovernanceController.md), [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [RunConfig](../../config/RunConfig.md) and [RunCoordinator](RunCoordinator.md).

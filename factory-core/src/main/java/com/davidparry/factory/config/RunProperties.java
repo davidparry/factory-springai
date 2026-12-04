@@ -9,15 +9,25 @@ import com.davidparry.factory.domain.agent.RetryPolicy;
 import com.davidparry.factory.domain.run.RunLimits;
 
 /**
- * {@code factory.runs}: how a run retries its steps, when it stops, and which board slices it
- * promotes to its memory contexts when it completes. Anything left out keeps the default of
- * {@link RetryPolicy#defaults()} or {@link RunLimits#defaults()}.
+ * {@code factory.runs}: how a run retries its steps, when it stops, which board slices it promotes
+ * to its memory contexts when it completes, and which engine drives it. Anything left out keeps the
+ * default of {@link RetryPolicy#defaults()} or {@link RunLimits#defaults()}, and the coordinator.
  */
 @ConfigurationProperties("factory.runs")
 public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds,
         Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries,
         Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff,
-        List<String> promoteSlices) {
+        List<String> promoteSlices, Engine engine) {
+
+    /** What drives a run's passes. */
+    public enum Engine {
+
+        /** {@code RunCoordinator}'s loop. */
+        COORDINATOR,
+
+        /** The same pass on a Spring AI Agent graph, which keeps its checkpoints on the run's board. */
+        GRAPH
+    }
 
     RetryPolicy toRetryPolicy() {
         RetryPolicy defaults = RetryPolicy.defaults();
@@ -35,6 +45,10 @@ public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDurati
                 or(this.maxDuration, defaults.maxDuration()),
                 or(this.maxClarificationRounds, defaults.maxClarificationRounds()),
                 this.promoteSlices == null ? defaults.promoteSlices() : this.promoteSlices);
+    }
+
+    Engine toEngine() {
+        return or(this.engine, Engine.COORDINATOR);
     }
 
     private static <T> T or(T value, T fallback) {

@@ -382,6 +382,9 @@ factory:
     # Slices copied into the run's memory contexts when it completes. Decisions are left out: a
     # verdict on one requirement would read as the latest decision on the next.
     promote-slices: [prior-qa]
+    # What drives a run: coordinator, or graph, the same pass on a Spring AI Agent graph that keeps
+    # its checkpoints on the run's board.
+    engine: coordinator
   prometheus:
     # The Prometheus tab reads stored samples and alerts from this server. Empty means none is
     # configured. Both laptop run scripts point it at the Prometheus in the Cloud Foundry compose

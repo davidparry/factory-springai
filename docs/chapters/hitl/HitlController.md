@@ -10,7 +10,7 @@ Annotations: `@RestController`, `@RequestMapping("/api/hitl/request")`.
 
 Public surface:
 
-- `HitlController(HumanDesk desk, AnswerReader reader, RunCoordinator runs, Executor executor, JsonMapper json)`
+- `HitlController(HumanDesk desk, AnswerReader reader, RunDriver runs, Executor executor, JsonMapper json)`
 - `ResponseEntity<?> request(String authorization)`: The request the bearer token opens, as the board has it now.
 - `ResponseEntity<?> answer(String authorization, String key, HttpServletRequest http)`: Records a person's answer to the request the bearer token opens, once.
 

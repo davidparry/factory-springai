@@ -8,7 +8,7 @@ Lets a named reviewer overrule the texts on one work that the `PromptScreen` sti
 
 Public surface:
 
-- `ScreenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunCoordinator runs)`
+- `ScreenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs)`
 - `RunResult allow(WorkId work, String reviewer)`: Allows every requirements text, person-written answer and decision note on `work` that the screen still refuses, then runs one pass.
 
 ## Training

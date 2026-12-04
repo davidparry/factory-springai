@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
 
 import com.davidparry.factory.adapter.agent.ThreadSleeper;
+import com.davidparry.factory.adapter.graph.GraphRunDriver;
 import com.davidparry.factory.adapter.llm.ProviderFailureClassifier;
 import com.davidparry.factory.adapter.llm.Providers;
 import com.davidparry.factory.domain.agent.AgentCatalog;
@@ -27,6 +28,7 @@ import com.davidparry.factory.domain.run.PromptScreen;
 import com.davidparry.factory.domain.run.ReadinessThenDesign;
 import com.davidparry.factory.domain.run.RunArchive;
 import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunObserver;
@@ -35,8 +37,8 @@ import com.davidparry.factory.domain.run.ScreenOverride;
 
 /**
  * Runs: how a step's failures are classified and retried, what a run may spend, the
- * {@link RunPolicy} that picks each next step, the {@link RunCoordinator} that drives the run, and
- * the memory contexts a run reads and adds to.
+ * {@link RunDriver} that drives the run, the {@link RunPolicy} the coordinator picks each next step
+ * with, and the memory contexts a run reads and adds to.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties({ RunProperties.class, GovernanceProperties.class })
@@ -91,19 +93,28 @@ public class RunConfig {
         return new KillSwitch(governance.killSwitchEngaged());
     }
 
+    /**
+     * The {@link RunCoordinator}, or with {@code factory.runs.engine: graph} the {@link GraphRunDriver},
+     * which walks the same pass on a Spring AI Agent graph and keeps its checkpoints on the board.
+     */
     @Bean
-    RunCoordinator runCoordinator(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+    RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
             RunPolicy policy, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
             RunArchive archive, KillSwitch killSwitch, HumanGate gate) {
-        return new RunCoordinator(catalog, memory, codec, runner, policy, properties.toLimits(), clock,
-                RunObserver.all(observers.orderedStream().toList()), RunMemory.all(memories.orderedStream().toList()),
-                compactor, screen, notice, archive, killSwitch, gate);
+        RunObserver observer = RunObserver.all(observers.orderedStream().toList());
+        RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
+        return switch (properties.toEngine()) {
+            case COORDINATOR -> new RunCoordinator(catalog, memory, codec, runner, policy, properties.toLimits(), clock,
+                    observer, runMemory, compactor, screen, notice, archive, killSwitch, gate);
+            case GRAPH -> new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer,
+                    runMemory, compactor, screen, notice, archive, killSwitch, gate);
+        };
     }
 
     /** A reviewer's allowance of texts the screen refused, then one more pass of the run. */
     @Bean
-    ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunCoordinator runs) {
+    ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs) {
         return new ScreenOverride(memory, codec, screen, runs);
     }
 }

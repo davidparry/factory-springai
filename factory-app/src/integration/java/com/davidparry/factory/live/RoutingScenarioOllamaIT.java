@@ -67,7 +67,7 @@ import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunPolicy;
 import com.davidparry.factory.domain.run.RunBoard;
-import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunStatus;
@@ -253,7 +253,7 @@ class RoutingScenarioOllamaIT {
     abstract static class Scenario {
 
         @Autowired
-        private RunCoordinator coordinator;
+        private RunDriver coordinator;
 
         @Autowired
         private MemoryStore memory;

@@ -60,6 +60,7 @@ Settings:
 - `factory.runs.semantic-retries` = `1`: Unusable answers; the retry tells the model what went wrong.
 - `factory.runs.max-consecutive-failures` = `3`: Failures in a row, of any class, that escalate a step.
 - `factory.runs.promote-slices` = `[prior-qa]`: Slices copied into the run's memory contexts when it completes.
+- `factory.runs.engine` = `coordinator`: What drives a run: coordinator, or graph, the same pass on a Spring AI Agent graph that keeps its checkpoints on the run's board.
 - `factory.prometheus`
 - `factory.prometheus.url` = `${FACTORY_PROMETHEUS_URL:}`: The Prometheus tab reads stored samples and alerts from this server.
 - `management`

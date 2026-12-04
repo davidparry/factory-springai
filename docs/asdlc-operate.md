@@ -27,6 +27,7 @@ These are the switches the earlier lessons depend on. The shipped values are in 
 - The `jdbc` profile sets `factory.improvement.backend` to `jdbc`, so the replay survives a restart. Without it the replay is in the process, including when Redis or the vault holds the board.
 - `factory.governance.kill-switch` and `POST /api/admin/governance/kill-switch` stop the next factory step in this process. They do not delete a judgment already stored.
 - `factory.runs.max-clarification-rounds` is 3. The third readiness verdict that still needs a citation or an answer escalates.
+- `factory.runs.engine` is `coordinator`. `graph` drives the same pass on a Spring AI Agent graph, which keeps a checkpoint on the board after each node it completes, so a pass after a restart starts after the last completed node. The board, the notices and the meters read the same either way, and a run one engine left waiting goes on under the other.
 
 [Running each configuration](running-configurations.md) is the command that selects the memory profile. [Cloud Foundry](cloud-foundry.md) is the same factory with the judge and the screen model left out of the build, so the screen stays on `phrases` there.
 

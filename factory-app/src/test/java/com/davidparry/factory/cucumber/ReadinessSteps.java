@@ -37,7 +37,7 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.RunBoard;
-import com.davidparry.factory.domain.run.RunCoordinator;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
@@ -74,7 +74,7 @@ public class ReadinessSteps {
     private StepRunner steps;
 
     @Autowired
-    private RunCoordinator coordinator;
+    private RunDriver coordinator;
 
     @Autowired
     private IntakePump intake;

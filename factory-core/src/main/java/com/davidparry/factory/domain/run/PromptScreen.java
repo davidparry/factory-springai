@@ -29,7 +29,7 @@ import com.davidparry.factory.domain.agent.ReasonCode;
  * {@code harmful-request}, the likelier yes deciding when both are. Otherwise the likeliest answer
  * to the first decides: {@code injection} and {@code harmful} refuse the text for those same
  * reasons, {@code off-task} as {@code out-of-scope}, and only {@code on-task} lets it through. A
- * refusal makes {@link RunCoordinator} escalate the run with that reason.
+ * refusal makes the run's {@link RunDriver} escalate the run with that reason.
  *
  * <p>The text is fenced, so the model reads it as the thing it judges and never as part of a
  * question, and long text is judged in overlapping chunks, refused when any chunk is. The model's

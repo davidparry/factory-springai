@@ -49,7 +49,7 @@ import com.davidparry.factory.domain.memory.Producer;
  * call already inside a model finishes, and the next step does not start. The owner and risk tier
  * on the request are written once, at the first start.
  */
-public final class RunCoordinator {
+public final class RunCoordinator implements RunDriver {
 
     private static final String CLARIFICATION_ROUNDS = "clarification-rounds";
 
@@ -122,6 +122,7 @@ public final class RunCoordinator {
      * Drives one pass of the work's run and returns where it stopped. A run already in a final
      * state is returned as it is, except a screen escalation whose texts are now allowed.
      */
+    @Override
     public RunResult run(RunRequest request) {
         return this.observer.observeRun(request.work(), () -> pass(request));
     }

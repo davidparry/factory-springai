@@ -288,7 +288,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **HumanRequest**. One entry of the `human-requests` slice: what the run asked a person, copied from the rule that fired so editing the pack does not change an open request. Library: none.
 - **HumanRequestStatus**. Where a request stands, worked out from the board each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open. Library: none.
 - **IntakeMessage**. A start or a clarification answer delivered to one work. Library: none.
-- **IntakePump**. Turns an intake message into a board write and one pass of the `RunCoordinator`. Library: none.
+- **IntakePump**. Turns an intake message into a board write and one pass of the `RunDriver`. Library: none.
 - **KillSwitch**. Stops passes in this process. Library: none.
 - **LinkTarget**. The first entry of a link's index work: which work and request the link answers. Library: none.
 - **LongTermRunMemory**. When a run completes, proposes what it learned to each of its contexts, passes the proposals through the `AdmissionGates`, runs the `ConsolidationPass`, then sweeps the contexts: an active, unpinned proposition whose effective confidence fell below the `stale-below` setting is marked STALE. Library: none.
@@ -301,6 +301,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunArchive**. Stores the completed board slices for one work as one object. Library: none.
 - **RunBoard**. A run's view of its work's board: the attempts made at each step, the run's status, and the slices the run policy decides on. Library: none.
 - **RunCoordinator**. Drives a work's run: asks the `RunPolicy` for the next step after every step, runs each through the `StepRunner` within the run's `RunLimits`, and keeps the run's status on the board. Library: none.
+- **RunDriver**. Drives one pass of a work's run and returns where it stopped. Library: none.
 - **RunGovernance**. Who is accountable for a run, and the `RiskTier` it was started at. Library: none.
 - **RunIntake**. Accepts a start or a clarification answer for a work. Library: none.
 - **RunLimits**. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, and readiness rounds before it escalates. Library: none.
@@ -471,8 +472,16 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **BoardCheckpointStore**. Keeps each run's checkpoint on its work's board, in the `MemoryId.CHECKPOINTS` slice, so the board stays the run's record and a run resumes on whichever process reads it next. Library: Spring AI Agent, Jackson.
 - **EmptyReplyAdvisor**. Fails a call whose final reply has no text, so an improvement agent that answers nothing fails its call rather than reading as a reply that is not JSON. Library: Spring AI, Spring Framework.
+- **FactoryGraph**. The graph a run's pass walks. Library: Spring AI Agent.
+- **FactoryRoute**. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. Library: none.
 - **GraphImprovementWorkflow**. Judges a pass on a Spring AI Agent graph. Library: SLF4J, Spring AI Agent, Spring AI, Jackson.
+- **GraphRunDriver**. Drives a run's pass on a Spring AI Agent graph and writes to the board what `RunCoordinator` writes. Library: Spring AI Agent.
 - **ImprovementPrompts**. What the improvement agents are asked, and the paths a draft may change. Library: none.
+- **PassInterceptors**. What runs around each node of a pass, from the outermost in: the kill switch, the human gate, a step's limits, and compaction after a step. Library: Spring AI Agent.
+- **RunLifecycleHook**. Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting at the stop the pass holds when a node interrupts it. Library: Spring AI Agent.
+- **RunPass**. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped. Library: Spring AI Agent.
+- **RunStop**. Ends a pass on the graph in a final status. Library: none.
+- **ScreenHook**. Screens the requirements, every answer a person gave and every decision note when a pass starts, after the run is recorded running. Library: Spring AI Agent.
 
 ### Adapter: improvement
 
@@ -792,8 +801,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelStartupCheck**. Checks the model settings against the model profiles once the context is up, so a limit no model can honour or a budget nothing could count against fails startup instead of the first request, and a routing setting that would do nothing says so. Library: SLF4J, Spring Framework.
 - **ModelsProperties**. Which model each `ModelRole` category runs on by default, the models it falls back to, the allow-list of models any agent may use, this environment's overrides of single agents and model profiles, token and dollar budgets, routing, and the check of each model's profile against its provider. Library: Spring Boot, Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
-- **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunPolicy` that picks each next step, the `RunCoordinator` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
-- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes. Library: Spring Boot.
+- **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, the `RunPolicy` the coordinator picks each next step with, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
+- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, which board slices it promotes to its memory contexts when it completes, and which engine drives it. Library: Spring Boot.
 
 ### Admin
 
@@ -847,4 +856,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 454.
+Project types cataloged: 463.

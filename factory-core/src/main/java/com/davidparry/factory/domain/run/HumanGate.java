@@ -20,7 +20,7 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * Asks a person when a rule in an agent's pack says so, and holds the run at the request until they
- * decide. The {@link RunCoordinator} checks it before every step and wherever a step would otherwise
+ * decide. The run's {@link RunDriver} checks it before every step and wherever a step would otherwise
  * end the run; the rules themselves come from each pack's {@code human} block, in pack order.
  *
  * <ul>
