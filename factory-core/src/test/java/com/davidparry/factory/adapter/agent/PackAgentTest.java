@@ -38,7 +38,7 @@ import com.davidparry.factory.testsupport.TestAgents;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class ChatClientAgentTest {
+class PackAgentTest {
 
     private static final WorkId WORK = new WorkId("work-1");
 
@@ -128,7 +128,7 @@ class ChatClientAgentTest {
             @Override
             public ChatResponse call(Prompt prompt) {
                 board.append(WORK, board.head(WORK), Producer.human(),
-                        List.of(ChatClientAgentTest.this.codec.entry(MemoryId.PRIOR_QA, "A: billing only")));
+                        List.of(PackAgentTest.this.codec.entry(MemoryId.PRIOR_QA, "A: billing only")));
                 return super.call(prompt);
             }
         }.respondsWith("{\"status\":\"READY\"}");
@@ -167,7 +167,7 @@ class ChatClientAgentTest {
     }
 
     private <O> Agent<String, O> agent(AgentSpec<String, O> spec, ScriptedChatModel model) {
-        return new ChatClientAgent<>(spec,
+        return new PackAgent<>(spec,
                 TestAgents.unprofiled(ChatClient.builder(model).defaultSystem(spec.composedSystemPrompt()).build()),
                 this.memory, this.codec, JsonFixtures.MAPPER, TestAgents.runtime(AgentObserver.none()));
     }

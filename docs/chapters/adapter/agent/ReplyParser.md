@@ -32,4 +32,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Reads a reply as the agent's output type.
 2. `converter`, `parse`.
-3. `whenRepairsRunOutTheFailureNamesTheProblemButNeverQuotesTheReply` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentBudgetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentBudgetTest.java): Once the three schema repairs are spent, `ReplyParser` fails the attempt as `schema-invalid`, naming the failing field without quoting the reply.
+3. `whenRepairsRunOutTheFailureNamesTheProblemButNeverQuotesTheReply` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentBudgetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentBudgetTest.java): Once the three schema repairs are spent, `ReplyParser` fails the attempt as `schema-invalid`, naming the failing field without quoting the reply.

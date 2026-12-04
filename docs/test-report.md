@@ -1,6 +1,101 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine), the fourth change of the move onto Spring AI Agent 0.8.0. Before it, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent), the fifth change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the pack agent
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The change path is the factory's agent class. `ChatClientAgent`, in `adapter.agent`, is renamed `PackAgent`, and `ChatClientAgentFactory` is renamed `PackAgentFactory`, so the agent an agent pack describes no longer shares its simple name with Spring AI Agent's `org.springframework.ai.agent.chatclient.ChatClientAgent`, on which `GraphImprovementWorkflow` runs its triage, draft and review. Their six tests are renamed with them: `PackAgentTest`, `PackAgentAttemptTest`, `PackAgentFallbackTest`, `PackAgentLongTermTest`, `PackAgentBudgetTest` and `PackAgentFactoryTest`. No behaviour changes. The run observers' meters and the improvement replay's `ThreadLocal` stay as they are: Spring AI Agent 0.8.0 publishes agent events but records no meters, and the coordinator, which runs no graph, is still the default engine. Files changed outside that path were tested on their own and are listed under [Outside the pack agent](#outside-the-pack-agent).
+
+### The reactor verify
+
+`mvn -B -fae verify -Pall-modules -Dchapters.mode=check` passed in 3 min 33 s, finished at 15:28:54. Surefire, then Failsafe. None failed. `RunCucumberTest` ran 50 tests on the coordinator and 50 on the graph engine, and each time 40 scenarios passed and the 10 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests.
+
+Each module ran the same tests as in [the graph engine](#4-dec-2026-the-graph-engine), the six renamed classes under their new names: `PackAgentBudgetTest` 17, `PackAgentFallbackTest` 14, `PackAgentFactoryTest` 7, `PackAgentTest` 6, `PackAgentAttemptTest` 5 and `PackAgentLongTermTest` 3.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 257 | 31 | 0 | 20 |
+| `factory-aws` | 43 | 102 | 0 | 0 |
+| `factory-azure` | 55 | 74 | 0 | 0 |
+| `factory-core` | 1,062 | 0 | 0 | 0 |
+| `factory-gcp` | 38 | 29 | 0 | 0 |
+| `factory-jdbc` | 12 | 63 | 0 | 0 |
+| `factory-kafka` | 24 | 18 | 0 | 0 |
+| `factory-modeljars` | 86 | 0 | 0 | 0 |
+| `factory-mongodb` | 13 | 58 | 0 | 0 |
+| `factory-obsidian` | 132 | 13 | 0 | 2 |
+| `factory-redis` | 25 | 61 | 0 | 0 |
+| `factory-test-contracts` | 114 | 0 | 0 | 0 |
+| **Total** | **1,861** | **449** | **0** | **22** |
+
+The coverage gate passed. It printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.1%  branch 88.8%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The stacks
+
+The `cloudfoundry` stack on Redis 7.0:
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 34.6 s, finished at 15:31:42. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 25.30 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4.
+
+`FactoryStackE2EIT` builds an agent through `PackAgentFactory` in `aSkippedToolIsRetriedThenAccepted`, so the other fourteen stacks ran too, one after another, `obsidian` on Valkey and the other thirteen on Redis:
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=<server> -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+Each passed, with 0 failures and 0 errors. `FactoryStackE2EIT` ran its 13 tests on each and skipped `awsRefusesARequestSignedWithAnotherKey` where the stack uses no AWS service. `ModelProvidersE2EIT` ran its 4 tests on `aws` and skipped them on the others.
+
+| Stack | `-Dredis.server` | Passed in | Finished at | `FactoryStackE2EIT` | `ModelProvidersE2EIT` |
+| --- | --- | ---: | --- | --- | --- |
+| `aws` | `redis` | 33.5 s | 15:32:40 | 13 in 22.29 s | 4 in 6.53 s |
+| `gcp` | `redis` | 28.2 s | 15:33:09 | 13 in 23.48 s, 1 skipped | 4 skipped |
+| `azure` | `redis` | 28.6 s | 15:33:39 | 13 in 23.94 s | 4 skipped |
+| `redis` | `redis` | 30.8 s | 15:34:10 | 13 in 26.13 s | 4 skipped |
+| `obsidian` | `valkey` | 31.1 s | 15:34:42 | 13 in 26.45 s | 4 skipped |
+| `mongodb` | `redis` | 31.7 s | 15:35:14 | 13 in 26.99 s | 4 skipped |
+| `local` | `redis` | 23.3 s | 15:35:38 | 13 in 18.65 s, 1 skipped | 4 skipped |
+| `local-jdbc` | `redis` | 24.8 s | 15:36:04 | 13 in 20.12 s, 1 skipped | 4 skipped |
+| `local-jdbc-redis` | `redis` | 25.3 s | 15:36:30 | 13 in 20.68 s, 1 skipped | 4 skipped |
+| `local-jdbc-obsidian` | `redis` | 24.9 s | 15:36:56 | 13 in 20.25 s, 1 skipped | 4 skipped |
+| `local-redis-obsidian` | `redis` | 24.3 s | 15:37:21 | 13 in 19.61 s, 1 skipped | 4 skipped |
+| `local-redis` | `redis` | 24.2 s | 15:37:45 | 13 in 19.54 s, 1 skipped | 4 skipped |
+| `local-obsidian` | `redis` | 23.4 s | 15:38:10 | 13 in 18.80 s, 1 skipped | 4 skipped |
+| `mix` | `redis` | 29.8 s | 15:38:40 | 13 in 25.16 s, 1 skipped | 4 skipped |
+
+The live suites did not run: none of them changed, and the rename changes no behaviour. Playwright did not run, because neither UI is in the change.
+
+`java factory-app/src/docs/Chapters.java write .` wrote 17 pages and removed 2, and `check .` found all 584 generated pages match the code.
+
+### Outside the pack agent
+
+| File and change | Test run | Result |
+| --- | --- | --- |
+| `AgentComposer` holds a `PackAgentFactory`, in its field, its constructor and its Javadoc | `mvn -B -pl factory-core test '-Dtest=AgentComposerTest,TracedMcpToolCallbackTest,GoldenSetTest,AgentRequestsLedgerTest,GuardedChatClientFactoryTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `AgentComposerTest` 1, with 0 failures, 0 errors and 0 skipped. The verify's 50 Cucumber scenarios on each engine run the packs it composes. |
+| `AgentComposerTest` mocks a `PackAgentFactory` | `mvn -B -pl factory-core test '-Dtest=AgentComposerTest,TracedMcpToolCallbackTest,GoldenSetTest,AgentRequestsLedgerTest,GuardedChatClientFactoryTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 1 test, with 0 failures, 0 errors and 0 skipped. |
+| `TracedMcpToolCallbackTest` builds a `PackAgent` | `mvn -B -pl factory-core test '-Dtest=AgentComposerTest,TracedMcpToolCallbackTest,GoldenSetTest,AgentRequestsLedgerTest,GuardedChatClientFactoryTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 6 tests, with 0 failures, 0 errors and 0 skipped. |
+| `GoldenSetTest` builds a `PackAgent` | `mvn -B -pl factory-core test '-Dtest=AgentComposerTest,TracedMcpToolCallbackTest,GoldenSetTest,AgentRequestsLedgerTest,GuardedChatClientFactoryTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. 3 tests, with 0 failures, 0 errors and 0 skipped. |
+| `TestAgents`' Javadoc names `PackAgentFactory` | `mvn -B -pl factory-core test '-Dtest=AgentComposerTest,TracedMcpToolCallbackTest,GoldenSetTest,AgentRequestsLedgerTest,GuardedChatClientFactoryTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `AgentRequestsLedgerTest` 1, `GoldenSetTest` 3 and `TracedMcpToolCallbackTest` 6, which use it, with 0 failures, 0 errors and 0 skipped. The six `PackAgent` tests use it too. |
+| `GuardedChatClientFactory`'s Javadoc names `PackAgentFactory` | `mvn -B -pl factory-core test '-Dtest=AgentComposerTest,TracedMcpToolCallbackTest,GoldenSetTest,AgentRequestsLedgerTest,GuardedChatClientFactoryTest' -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `GuardedChatClientFactoryTest` 29, with 0 failures, 0 errors and 0 skipped. |
+| `ChatModelConfig`'s Javadoc names `PackAgentFactory` | `mvn -B -Pall-modules -pl factory-app -am test '-Dtest=AgentWiringTest,FactoryApplicationTest,RunCucumberTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `AgentWiringTest` 7 and `FactoryApplicationTest` 9, with 0 failures, 0 errors and 0 skipped. Both start the application, which builds this configuration's beans: `factory-core`'s own tests run none of its 21 lines, and in the verify's aggregate report `factory-app`'s tests run 20. |
+| `GuardrailSteps`, a Cucumber step definition, holds a `PackAgentFactory` | `mvn -B -Pall-modules -pl factory-app -am test '-Dtest=AgentWiringTest,FactoryApplicationTest,RunCucumberTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true` | Passed. `RunCucumberTest` 50 in the default execution and 50 in `cucumber-graph`, with 0 failures and 0 errors. Each skipped the 10 `@wip` scenarios. |
+| `FactoryStackE2EIT` holds a `PackAgentFactory` | The `cloudfoundry` command, then the same command on the other fourteen stacks, as this section's stacks table lists | Passed on all 15. `aSkippedToolIsRetriedThenAccepted`, which builds its agent through it, passed on each. |
+| The generated pages. `PackAgent` and `PackAgentFactory` have new chapters, and those of `ChatClientAgent` and `ChatClientAgentFactory` are gone. 12 other chapters and `docs/chapters/README.md` changed, those of the types that name the renamed classes. `docs/_sidebar.md` and `docs/component-catalog.md` list the new names | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 584 generated pages match the code. |
 
 ## 4 Dec 2026, the graph engine
 

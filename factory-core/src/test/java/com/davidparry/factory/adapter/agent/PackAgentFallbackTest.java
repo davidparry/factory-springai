@@ -56,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** An agent with more than one model: which one answers, and what the attempt records. */
-class ChatClientAgentFallbackTest {
+class PackAgentFallbackTest {
 
     private static final String VALID = "{\"status\":\"READY\",\"confidence\":0.9}";
 
@@ -174,7 +174,7 @@ class ChatClientAgentFallbackTest {
     void aBestFitCategoryKeepsASmallTaskOnTheSmallWindowAndMovesABigOneUp() {
         this.ollama.respondsWith(VALID);
         this.anthropic.respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(router(ModelGate.open(), ModelRouter.Budgets.none(), false,
+        PackAgent<String, Verdict> agent = agent(router(ModelGate.open(), ModelRouter.Budgets.none(), false,
                 Map.of(ModelRole.DESIGN, RoutingStrategy.BEST_FIT)));
 
         agent.run("are we ready?", this.session);
@@ -243,7 +243,7 @@ class ChatClientAgentFallbackTest {
     void whileTheFirstModelCoolsDownTheNextRunGoesStraightToTheFallback() {
         this.anthropic.fails(new UnauthorizedException.Builder().headers(Headers.builder().build()).body(BODY).build());
         this.ollama.respondsWith(VALID).respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(router(ModelGate.open(), Map.of()));
+        PackAgent<String, Verdict> agent = agent(router(ModelGate.open(), Map.of()));
 
         agent.run("are we ready?", this.session);
         AttemptContext second = AttemptContext.first(new StepKey("probe#2"));
@@ -277,7 +277,7 @@ class ChatClientAgentFallbackTest {
         TransientAiException unavailable = new TransientAiException("503 - Service Unavailable");
         this.ollama.fails(unavailable).respondsWith(VALID);
         ModelRouter router = router(ModelGate.open(), Map.of());
-        ChatClientAgent<String, Verdict> judge = new ChatClientAgent<>(spec(),
+        PackAgent<String, Verdict> judge = new PackAgent<>(spec(),
                 List.of(candidate(model(ModelProvider.OLLAMA, CODER), budget(32768), this.ollama)), this.memory,
                 this.codec, JsonFixtures.MAPPER, runtime(router));
 
@@ -330,7 +330,7 @@ class ChatClientAgentFallbackTest {
         ModelCandidate tiny = candidate(model(ModelProvider.OLLAMA, CODER), new ContextBudget(1300, 100, 1100),
                 this.ollama);
         ModelRouter router = router(ModelGate.open(), Map.of());
-        ChatClientAgent<String, Verdict> agent = new ChatClientAgent<>(spec(),
+        PackAgent<String, Verdict> agent = new PackAgent<>(spec(),
                 List.of(candidate(model(ModelProvider.ANTHROPIC, CLAUDE), budget(200_000), this.anthropic), tiny),
                 this.memory, this.codec, JsonFixtures.MAPPER, runtime(router));
 
@@ -343,13 +343,13 @@ class ChatClientAgentFallbackTest {
         assertThat(this.observer.violations()).containsExactly("probe/context-budget");
     }
 
-    private ChatClientAgent<String, Verdict> agent(ModelRouter router) {
+    private PackAgent<String, Verdict> agent(ModelRouter router) {
         return agent(router, model(ModelProvider.ANTHROPIC, CLAUDE), model(ModelProvider.OLLAMA, CODER));
     }
 
     /** {@code primary} on Anthropic with a large window, then {@code fallback} on Ollama with a small one. */
-    private ChatClientAgent<String, Verdict> agent(ModelRouter router, ResolvedModel primary, ResolvedModel fallback) {
-        return new ChatClientAgent<>(spec(), List.of(candidate(primary, budget(200_000), this.anthropic),
+    private PackAgent<String, Verdict> agent(ModelRouter router, ResolvedModel primary, ResolvedModel fallback) {
+        return new PackAgent<>(spec(), List.of(candidate(primary, budget(200_000), this.anthropic),
                 candidate(fallback, budget(2000), this.ollama)), this.memory, this.codec, JsonFixtures.MAPPER,
                 runtime(router));
     }

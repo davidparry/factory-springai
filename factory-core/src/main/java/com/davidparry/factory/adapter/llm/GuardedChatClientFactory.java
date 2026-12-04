@@ -42,7 +42,7 @@ import com.davidparry.factory.domain.model.Thinking;
  * its {@link ProviderSupport}'s to say.
  *
  * <p>Prompt, skills and tools are not applied here. Those belong to an agent.
- * {@code ChatClientAgentFactory} specialises the builder this returns.
+ * {@code PackAgentFactory} specialises the builder this returns.
  */
 @Component
 public class GuardedChatClientFactory {

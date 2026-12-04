@@ -25,4 +25,4 @@ Public surface:
 
 1. One model an agent can run on, with everything a call needs: the provider, the profile that bounds it, and the generation options that profile and provider accept.
 2. `numCtx`, `caches`, `worstCostMicros`, `key`.
-3. [AnthropicSupport](AnthropicSupport.md), [CallEstimate](CallEstimate.md), [ChatClientAgentFactory](../agent/ChatClientAgentFactory.md), [CostGuard](CostGuard.md), [GuardedChatClientFactory](GuardedChatClientFactory.md), [ModelCandidate](../agent/ModelCandidate.md), [ModelFailover](../agent/ModelFailover.md), [ModelGate](ModelGate.md) and 8 more.
+3. [AnthropicSupport](AnthropicSupport.md), [CallEstimate](CallEstimate.md), [CostGuard](CostGuard.md), [GuardedChatClientFactory](GuardedChatClientFactory.md), [ModelCandidate](../agent/ModelCandidate.md), [ModelFailover](../agent/ModelFailover.md), [ModelGate](ModelGate.md), [ModelHealth](ModelHealth.md) and 8 more.

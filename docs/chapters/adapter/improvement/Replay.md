@@ -32,4 +32,4 @@ Public surface:
 
 1. The pass the current thread is recording, and the store those rows go to.
 2. `use`, `open`, `close`, `nest`, `unnest`, `attempt`, `model`, `tool`, `screen`, `context`, `pack`, `metrics`, `improvementAgent`.
-3. [CallGuardAdvisor](../agent/CallGuardAdvisor.md), [CappedToolCallback](../agent/CappedToolCallback.md), [ChatClientAgent](../agent/ChatClientAgent.md), [ImprovementConfig](../../config/ImprovementConfig.md), [ImprovementPrompts](../graph/ImprovementPrompts.md), [ImprovementRunObserver](ImprovementRunObserver.md) and [ModelFailover](../agent/ModelFailover.md).
+3. [CallGuardAdvisor](../agent/CallGuardAdvisor.md), [CappedToolCallback](../agent/CappedToolCallback.md), [ImprovementConfig](../../config/ImprovementConfig.md), [ImprovementPrompts](../graph/ImprovementPrompts.md), [ImprovementRunObserver](ImprovementRunObserver.md), [ModelFailover](../agent/ModelFailover.md) and [PackAgent](../agent/PackAgent.md).

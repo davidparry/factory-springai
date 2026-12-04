@@ -33,4 +33,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Guards every request the model receives, not just the first: it sits inside the tool-call loop and inside schema repairs, so tool results and repair notes that pile up are budgeted too.
 2. `adviseCall`, `getName`, `getOrder`.
-3. `theRunBudgetIsCheckedBeforeEveryCallIncludingSchemaRepairs` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentBudgetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentBudgetTest.java): `CallGuardAdvisor` checks the run budget before a schema repair too, so a repair the run cannot afford is refused instead of sent.
+3. `theRunBudgetIsCheckedBeforeEveryCallIncludingSchemaRepairs` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentBudgetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentBudgetTest.java): `CallGuardAdvisor` checks the run budget before a schema repair too, so a repair the run cannot afford is refused instead of sent.

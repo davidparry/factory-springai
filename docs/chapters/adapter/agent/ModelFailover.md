@@ -22,4 +22,4 @@ Package-private and protected members:
 
 1. Moves one call between an agent's models.
 2. `order`, `answer`.
-3. `anOverloadedModelHandsTheCallToTheNextWithAPromptPlannedForItsWindow` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentFallbackTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentFallbackTest.java): When the primary model is overloaded, `ModelFailover` hands the call to the next model with a prompt planned for its smaller window, and the attempt records how each model fared.
+3. `anOverloadedModelHandsTheCallToTheNextWithAPromptPlannedForItsWindow` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentFallbackTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentFallbackTest.java): When the primary model is overloaded, `ModelFailover` hands the call to the next model with a prompt planned for its smaller window, and the attempt records how each model fared.

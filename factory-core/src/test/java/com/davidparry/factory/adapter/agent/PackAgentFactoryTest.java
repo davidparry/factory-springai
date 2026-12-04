@@ -45,13 +45,13 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-class ChatClientAgentFactoryTest {
+class PackAgentFactoryTest {
 
     private final CalibratedTokenEstimator estimator = new CalibratedTokenEstimator(new JTokkitTokenEstimator(), 1.0);
 
     @Test
     void refusesToComposeAnAgentThatNamesAToolNobodyBound() {
-        ChatClientAgentFactory factory = factory(mock(GuardedChatClientFactory.class));
+        PackAgentFactory factory = factory(mock(GuardedChatClientFactory.class));
         AgentSpec<String, String> spec = AgentSpec.of(new AgentId("probe"), String.class, String.class)
                 .modelRole(ModelRole.DECISION)
                 .systemPrompt("You are a probe.")
@@ -71,11 +71,11 @@ class ChatClientAgentFactoryTest {
         ResolvedModel model = model(32768, 1024);
         ContextSettings settings = ContextSettings.defaults();
 
-        ContextBudget typedBudget = ChatClientAgentFactory.budget(typed, model, this.estimator, List.of(), settings);
-        ContextBudget textBudget = ChatClientAgentFactory.budget(text, model, this.estimator, List.of(), settings);
+        ContextBudget typedBudget = PackAgentFactory.budget(typed, model, this.estimator, List.of(), settings);
+        ContextBudget textBudget = PackAgentFactory.budget(text, model, this.estimator, List.of(), settings);
 
         assertThat(typedBudget.fixed() - textBudget.fixed()).as("the JSON format instructions are part of every call")
-                .isEqualTo(this.estimator.estimate(ChatClientAgentFactory.formatOf(typed, model)))
+                .isEqualTo(this.estimator.estimate(PackAgentFactory.formatOf(typed, model)))
                 .isPositive();
         assertThat(typedBudget.reserved()).isEqualTo(1024 + settings.safetyMarginTokens());
         assertThat(typedBudget.usable()).isEqualTo(16384);
@@ -88,8 +88,8 @@ class ChatClientAgentFactoryTest {
         ContextSettings settings = ContextSettings.defaults();
         List<ToolCallback> tools = Arrays.asList(ToolCallbacks.from(new LookupTool()));
 
-        ContextBudget without = ChatClientAgentFactory.budget(spec, model, this.estimator, List.of(), settings);
-        ContextBudget with = ChatClientAgentFactory.budget(spec, model, this.estimator, tools, settings);
+        ContextBudget without = PackAgentFactory.budget(spec, model, this.estimator, List.of(), settings);
+        ContextBudget with = PackAgentFactory.budget(spec, model, this.estimator, tools, settings);
 
         assertThat(with.fixed()).isGreaterThan(without.fixed());
         assertThat(with.reserved() - without.reserved())
@@ -102,7 +102,7 @@ class ChatClientAgentFactoryTest {
         ResolvedModel tiny = model(2048, 900);
 
         assertThatIllegalStateException()
-                .isThrownBy(() -> ChatClientAgentFactory.budget(spec, tiny, this.estimator, List.of(),
+                .isThrownBy(() -> PackAgentFactory.budget(spec, tiny, this.estimator, List.of(),
                         ContextSettings.defaults()))
                 .withMessageContaining("probe")
                 .withMessageContaining("tiny-model");
@@ -112,13 +112,13 @@ class ChatClientAgentFactoryTest {
     void aFallbackTheAgentCannotFitIsLeftOutWhileItsOwnModelMustFit() {
         GuardedChatClientFactory chatClients = mock(GuardedChatClientFactory.class);
         when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(ScriptedChatModel.scripted()));
-        ChatClientAgentFactory factory = factory(chatClients);
+        PackAgentFactory factory = factory(chatClients);
         AgentSpec<String, Verdict> spec = spec(Verdict.class);
 
         when(chatClients.candidates(any(), any(), any())).thenReturn(List.of(model(32768, 1024), model(2048, 900)));
         Agent<String, Verdict> agent = factory.create(spec, MemorySelector.none());
 
-        assertThat(((ChatClientAgent<String, Verdict>) agent).order("ready?")).as("the tiny fallback was left out")
+        assertThat(((PackAgent<String, Verdict>) agent).order("ready?")).as("the tiny fallback was left out")
                 .hasSize(1);
 
         when(chatClients.candidates(any(), any(), any())).thenReturn(List.of(model(2048, 900), model(32768, 1024)));
@@ -162,15 +162,15 @@ class ChatClientAgentFactoryTest {
         ResolvedModel model = new ResolvedModel(ModelRole.DESIGN, ModelProvider.ANTHROPIC, "native-model", profile,
                 1024, null, null);
 
-        assertThat(ChatClientAgentFactory.formatOf(spec(Verdict.class), model)).isEmpty();
+        assertThat(PackAgentFactory.formatOf(spec(Verdict.class), model)).isEmpty();
     }
 
-    private static ChatClientAgentFactory factory(GuardedChatClientFactory chatClients) {
+    private static PackAgentFactory factory(GuardedChatClientFactory chatClients) {
         return factory(chatClients, TestAgents.router(ModelGate.open(), Clock.systemUTC()));
     }
 
-    private static ChatClientAgentFactory factory(GuardedChatClientFactory chatClients, ModelRouter router) {
-        return new ChatClientAgentFactory(chatClients, OfflineProviders.all(), new MappingToolBinder(List.of()),
+    private static PackAgentFactory factory(GuardedChatClientFactory chatClients, ModelRouter router) {
+        return new PackAgentFactory(chatClients, OfflineProviders.all(), new MappingToolBinder(List.of()),
                 new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
                 new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(),
                 TestAgents.longTerm(), router, new FactoryMcpMetaConverter(), null);

@@ -25,7 +25,7 @@ import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
 import com.davidparry.factory.domain.model.ContextBudget;
 
-/** What {@code ChatClientAgentFactory} hands an agent, for agents built by hand around scripted models. */
+/** What {@code PackAgentFactory} hands an agent, for agents built by hand around scripted models. */
 public final class TestAgents {
 
     private TestAgents() {

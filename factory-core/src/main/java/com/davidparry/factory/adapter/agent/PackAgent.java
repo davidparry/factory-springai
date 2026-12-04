@@ -21,8 +21,8 @@ import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
- * The {@link Agent} connector on Spring AI's {@code ChatClient}: it reads the board's head, has the
- * agent's models answer, verifies the answer and writes the gated memories. {@link AgentRequests}
+ * The {@link Agent} an agent pack describes, on Spring AI's {@code ChatClient}: it reads the board's
+ * head, has the agent's models answer, verifies the answer and writes the gated memories. {@link AgentRequests}
  * builds each call, {@link ModelFailover} moves it between the agent's models, {@link ReplyParser}
  * reads the reply and {@link BoardWriter} records it.
  *
@@ -30,7 +30,7 @@ import com.davidparry.factory.domain.memory.WorkId;
  * if anyone writes to the work while the model is thinking, the whole write is refused with a
  * {@code MemoryConflictException} instead of landing on a board the model never saw.
  */
-public final class ChatClientAgent<I, O> implements Agent<I, O> {
+public final class PackAgent<I, O> implements Agent<I, O> {
 
     private final AgentSpec<I, O> spec;
 
@@ -43,7 +43,7 @@ public final class ChatClientAgent<I, O> implements Agent<I, O> {
     private final BoardWriter board;
 
     /** {@code candidates} are the agent's models in its configured order, the primary first. */
-    public ChatClientAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
+    public PackAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
             JsonMapper json, AgentRuntime runtime) {
         this.spec = Objects.requireNonNull(spec, "spec");
         this.memory = Objects.requireNonNull(memory, "memory");

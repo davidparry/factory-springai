@@ -20,4 +20,4 @@ Public surface:
 
 1. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one.
 2. `AgentRuntime(ContextSettings settings, AgentObserver observer, LongTermMemory longTerm, ModelRouter router)`
-3. [ChatClientAgent](ChatClientAgent.md), [ChatClientAgentFactory](ChatClientAgentFactory.md) and [ModelFailover](ModelFailover.md).
+3. [ModelFailover](ModelFailover.md), [PackAgent](PackAgent.md) and [PackAgentFactory](PackAgentFactory.md).

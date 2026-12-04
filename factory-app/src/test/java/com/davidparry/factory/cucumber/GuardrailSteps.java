@@ -14,7 +14,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
-import com.davidparry.factory.adapter.agent.ChatClientAgentFactory;
+import com.davidparry.factory.adapter.agent.PackAgentFactory;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
@@ -56,7 +56,7 @@ public class GuardrailSteps {
     private AgentCatalog catalog;
 
     @Autowired
-    private ChatClientAgentFactory agents;
+    private PackAgentFactory agents;
 
     @Autowired
     private StepRunner steps;

@@ -35,7 +35,7 @@ class AgentComposerTest {
 
     private final ClasspathAgentPackLoader packs = new ClasspathAgentPackLoader(new DefaultResourceLoader());
 
-    private final ChatClientAgentFactory factory = mock(ChatClientAgentFactory.class);
+    private final PackAgentFactory factory = mock(PackAgentFactory.class);
 
     @Test
     void theMemorySelectorIsComposedFirstWithoutASelectorAndThenChoosesForEveryOtherAgent() {

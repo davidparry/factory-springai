@@ -29,4 +29,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Long-term memory search for an agent whose pack sets `long-term.search-tool`, the second of DICE's two read tiers.
 2. `memorySearch`.
-3. `theSearchToolIsScopedToTheRunsContextsAndThePacksTypes` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentLongTermTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentLongTermTest.java): `MemorySearchTools` searches only the agent's long-term knowledge types, so a search for retention returns the procedural answer and not the episodic verdict.
+3. `theSearchToolIsScopedToTheRunsContextsAndThePacksTypes` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentLongTermTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentLongTermTest.java): `MemorySearchTools` searches only the agent's long-term knowledge types, so a search for retention returns the procedural answer and not the episodic verdict.

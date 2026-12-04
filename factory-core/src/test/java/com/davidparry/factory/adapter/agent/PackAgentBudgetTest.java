@@ -52,7 +52,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * The call guard and output checks, run through a real {@link ChatClient} against a scripted
  * model so the advisor chain, the tool loop and Spring AI's schema repairs are the real ones.
  */
-class ChatClientAgentBudgetTest {
+class PackAgentBudgetTest {
 
     private static final String VALID = "{\"status\":\"READY\",\"confidence\":0.9}";
 
@@ -65,7 +65,7 @@ class ChatClientAgentBudgetTest {
     @Test
     void aRequestLargerThanThePromptCeilingIsRefusedBeforeTheModelIsCalled() {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, new ContextBudget(300, 0, 100));
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, new ContextBudget(300, 0, 100));
 
         assertThatThrownBy(() -> agent.run("requirement ".repeat(500), this.session))
                 .isInstanceOfSatisfying(StepFailureException.class, ex -> {
@@ -80,7 +80,7 @@ class ChatClientAgentBudgetTest {
     @Test
     void aRunThatCannotAffordTheCallIsRefused() {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         assertThatThrownBy(() -> agent.run("word ".repeat(200), this.session.withBudget(RunBudget.of(1000).spend(950))))
                 .isInstanceOfSatisfying(StepFailureException.class,
@@ -98,7 +98,7 @@ class ChatClientAgentBudgetTest {
         ScriptedChatModel model = ScriptedChatModel.scripted()
                 .respondsWithUsage("not json", 900, 50)
                 .respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         assertThatThrownBy(() -> agent.run("are we ready?", this.session.withBudget(RunBudget.of(1000))))
                 .isInstanceOfSatisfying(StepFailureException.class,
@@ -111,7 +111,7 @@ class ChatClientAgentBudgetTest {
         ScriptedChatModel model = ScriptedChatModel.scripted()
                 .respondsWithUsage("not json", 50, 50, 850, 0)
                 .respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         assertThatThrownBy(() -> agent.run("are we ready?", this.session.withBudget(RunBudget.of(1000))))
                 .isInstanceOfSatisfying(StepFailureException.class,
@@ -122,7 +122,7 @@ class ChatClientAgentBudgetTest {
     @Test
     void aReplyCutAtTheOutputLimitFailsTheAttemptWithoutRepairs() {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWithFinish("{\"status\":\"REA", "max_tokens");
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         assertThatThrownBy(() -> agent.run("are we ready?", this.session))
                 .isInstanceOfSatisfying(StepFailureException.class, ex -> {
@@ -136,7 +136,7 @@ class ChatClientAgentBudgetTest {
     @Test
     void anOllamaReplyThatReadFarLessThanWasSentFailsAsTruncated() {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWithUsage(VALID, 40, 10);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.OLLAMA, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.OLLAMA, ContextBudget.unbounded());
 
         assertThatThrownBy(() -> agent.run("requirement ".repeat(400), this.session))
                 .isInstanceOfSatisfying(StepFailureException.class, ex -> {
@@ -149,7 +149,7 @@ class ChatClientAgentBudgetTest {
     @Test
     void otherProvidersReportTheirOwnCountsAndAreNotJudgedOnThem() {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWithUsage(VALID, 40, 10);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         assertThat(agent.run("requirement ".repeat(400), this.session).status()).isEqualTo("READY");
     }
@@ -157,7 +157,7 @@ class ChatClientAgentBudgetTest {
     @Test
     void anInvalidReplyIsRepairedAndTheRepairIsCounted() {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("Sure! READY.").respondsWith(VALID);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         Verdict verdict = agent.run("are we ready?", this.session);
 
@@ -177,7 +177,7 @@ class ChatClientAgentBudgetTest {
         String invalid = "{\"status\":\"SECRET-REQUIREMENT\",\"confidence\":\"high\"}";
         ScriptedChatModel model = ScriptedChatModel.scripted()
                 .respondsWith(invalid).respondsWith(invalid).respondsWith(invalid).respondsWith(invalid);
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded());
 
         assertThatThrownBy(() -> agent.run("are we ready?", this.session))
                 .isInstanceOfSatisfying(StepFailureException.class, ex -> {
@@ -249,7 +249,7 @@ class ChatClientAgentBudgetTest {
         ModelGate disabled = resolved -> {
             throw new ModelLimitsException(resolved.role(), resolved.model(), "serves fewer tokens than its profile says");
         };
-        ChatClientAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded(),
+        PackAgent<String, Verdict> agent = agent(model, ModelProvider.ANTHROPIC, ContextBudget.unbounded(),
                 disabled);
 
         assertThatThrownBy(() -> agent.run("are we ready?", this.session)).isInstanceOf(ModelLimitsException.class);
@@ -330,7 +330,7 @@ class ChatClientAgentBudgetTest {
                 .defaultAdvisors(new CallGuardAdvisor(OfflineProviders.of(ModelProvider.ANTHROPIC)))
                 .defaultTools(new BoardTools(this.memory))
                 .build();
-        ChatClientAgent<String, Verdict> agent = agent(spec, resolved(ModelProvider.ANTHROPIC, profile(false)), client,
+        PackAgent<String, Verdict> agent = agent(spec, resolved(ModelProvider.ANTHROPIC, profile(false)), client,
                 ContextBudget.unbounded(), ModelGate.open());
 
         assertThatThrownBy(() -> agent.run("are we ready?", this.session))
@@ -344,12 +344,12 @@ class ChatClientAgentBudgetTest {
                 Producer.source("requirements-fetcher"), List.of(new NewEntry(slice, "String", text)));
     }
 
-    private ChatClientAgent<String, Verdict> agent(ScriptedChatModel model, ModelProvider provider,
+    private PackAgent<String, Verdict> agent(ScriptedChatModel model, ModelProvider provider,
             ContextBudget budget) {
         return agent(model, provider, budget, ModelGate.open());
     }
 
-    private ChatClientAgent<String, Verdict> agent(ScriptedChatModel model, ModelProvider provider,
+    private PackAgent<String, Verdict> agent(ScriptedChatModel model, ModelProvider provider,
             ContextBudget budget, ModelGate gate) {
         return agent(spec().build(), model, provider, budget, gate, List.of());
     }
@@ -361,7 +361,7 @@ class ChatClientAgentBudgetTest {
                 .userMessage(input -> input);
     }
 
-    private ChatClientAgent<String, Verdict> agent(AgentSpec<String, Verdict> spec, ScriptedChatModel model,
+    private PackAgent<String, Verdict> agent(AgentSpec<String, Verdict> spec, ScriptedChatModel model,
             ModelProvider provider, ContextBudget budget, ModelGate gate, List<ToolCallback> tools) {
         ChatClient.Builder builder = ChatClient.builder(model)
                 .defaultSystem(spec.composedSystemPrompt())
@@ -373,7 +373,7 @@ class ChatClientAgentBudgetTest {
     }
 
     /** An Anthropic model with room for any request, whose profile says whether it takes an output schema. */
-    private <O> ChatClientAgent<String, O> anthropic(AgentSpec<String, O> spec, ScriptedChatModel model,
+    private <O> PackAgent<String, O> anthropic(AgentSpec<String, O> spec, ScriptedChatModel model,
             boolean nativeOutput) {
         ChatClient client = ChatClient.builder(model)
                 .defaultSystem(spec.composedSystemPrompt())
@@ -383,9 +383,9 @@ class ChatClientAgentBudgetTest {
                 ModelGate.open());
     }
 
-    private <O> ChatClientAgent<String, O> agent(AgentSpec<String, O> spec, ResolvedModel resolved, ChatClient client,
+    private <O> PackAgent<String, O> agent(AgentSpec<String, O> spec, ResolvedModel resolved, ChatClient client,
             ContextBudget budget, ModelGate gate) {
-        return new ChatClientAgent<>(spec, List.of(TestAgents.candidate(resolved, client, budget)), this.memory,
+        return new PackAgent<>(spec, List.of(TestAgents.candidate(resolved, client, budget)), this.memory,
                 JsonFixtures.codec(), JsonFixtures.MAPPER, TestAgents.runtime(this.observer, TestAgents.longTerm(),
                         TestAgents.router(gate, Clock.systemUTC())));
     }

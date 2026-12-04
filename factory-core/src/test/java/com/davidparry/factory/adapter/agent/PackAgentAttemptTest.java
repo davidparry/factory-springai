@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** What an agent call driven by a step runner leaves behind. */
-class ChatClientAgentAttemptTest {
+class PackAgentAttemptTest {
 
     private static final String VALID = "{\"status\":\"READY\",\"confidence\":0.9}";
 
@@ -118,7 +118,7 @@ class ChatClientAgentAttemptTest {
         assertThat(this.memory.history(this.session.workId())).isEmpty();
     }
 
-    private ChatClientAgent<String, Verdict> agent(ScriptedChatModel model) {
+    private PackAgent<String, Verdict> agent(ScriptedChatModel model) {
         AgentSpec<String, Verdict> spec = AgentSpec.of(new AgentId("probe"), String.class, Verdict.class)
                 .modelRole(ModelRole.DECISION)
                 .systemPrompt("You are a probe.")
@@ -132,7 +132,7 @@ class ChatClientAgentAttemptTest {
                 .defaultSystem(spec.composedSystemPrompt())
                 .defaultAdvisors(new CallGuardAdvisor(OfflineProviders.of(ModelProvider.ANTHROPIC)))
                 .build();
-        return new ChatClientAgent<>(spec, List.of(TestAgents.candidate(resolved, client, ContextBudget.unbounded())),
+        return new PackAgent<>(spec, List.of(TestAgents.candidate(resolved, client, ContextBudget.unbounded())),
                 this.memory, this.codec, JsonFixtures.MAPPER, TestAgents.runtime(new RecordingAgentObserver()));
     }
 

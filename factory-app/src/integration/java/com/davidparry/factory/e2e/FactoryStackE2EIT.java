@@ -48,7 +48,7 @@ import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.services.sqs.SqsClient;
 
 import com.davidparry.factory.adapter.agent.BoardTools;
-import com.davidparry.factory.adapter.agent.ChatClientAgentFactory;
+import com.davidparry.factory.adapter.agent.PackAgentFactory;
 import com.davidparry.factory.adapter.aws.AwsEndpoint;
 import com.davidparry.factory.adapter.events.BoardEvent;
 import com.davidparry.factory.adapter.human.MemoryInbox;
@@ -185,7 +185,7 @@ class FactoryStackE2EIT {
     private AgentCatalog catalog;
 
     @Autowired
-    private ChatClientAgentFactory agents;
+    private PackAgentFactory agents;
 
     @Autowired
     private StepRunner steps;

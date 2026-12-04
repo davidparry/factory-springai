@@ -144,7 +144,7 @@ class TracedMcpToolCallbackTest {
         ModelProfile profile = ModelProfile.builder("probe-model").contextWindow(262144).maxOutputTokens(32768).build();
         ResolvedModel resolved = new ResolvedModel(ModelRole.DECISION, ModelProvider.ANTHROPIC, "probe-model", profile,
                 1024, 0.0, null);
-        ChatClientAgent<String, Verdict> agent = new ChatClientAgent<>(spec,
+        PackAgent<String, Verdict> agent = new PackAgent<>(spec,
                 List.of(TestAgents.candidate(resolved, client, ContextBudget.unbounded())),
                 new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
                 TestAgents.runtime(heard));

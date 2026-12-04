@@ -36,7 +36,7 @@ import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.model.ContextBudget;
 
 /**
- * Turns an {@link AgentSpec} into a {@link ChatClientAgent}: a model client for each model the
+ * Turns an {@link AgentSpec} into a {@link PackAgent}: a model client for each model the
  * agent may run on, plus the board and its codec.
  *
  * <p>Composition is also where the agent's fixed cost is measured on each model: system prompt with
@@ -45,9 +45,9 @@ import com.davidparry.factory.domain.model.ContextBudget;
  * request. A fallback it does not fit is left out for that agent, with a warning.
  */
 @Component
-public class ChatClientAgentFactory {
+public class PackAgentFactory {
 
-    private static final Logger log = LoggerFactory.getLogger(ChatClientAgentFactory.class);
+    private static final Logger log = LoggerFactory.getLogger(PackAgentFactory.class);
 
     private final GuardedChatClientFactory chatClients;
 
@@ -71,7 +71,7 @@ public class ChatClientAgentFactory {
 
     private final SyncMcpToolCallbackProvider mcpTools;
 
-    ChatClientAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
+    PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools) {
@@ -139,7 +139,7 @@ public class ChatClientAgentFactory {
                     new ContextPlanner(estimator, selector)));
         }
         this.runtime.router().requireRunsOn(spec.id(), candidates.stream().map(ModelCandidate::model).toList());
-        return new ChatClientAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime);
+        return new PackAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime);
     }
 
     /**

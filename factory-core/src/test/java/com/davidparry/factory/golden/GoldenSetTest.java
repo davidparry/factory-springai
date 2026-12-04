@@ -6,7 +6,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
 
-import com.davidparry.factory.adapter.agent.ChatClientAgent;
+import com.davidparry.factory.adapter.agent.PackAgent;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
@@ -63,7 +63,7 @@ class GoldenSetTest {
                 .userMessage(RequirementsDocument::text)
                 .guard(new ReadinessGuard())
                 .build();
-        ChatClientAgent<RequirementsDocument, ReadinessVerdict> agent = new ChatClientAgent<>(spec,
+        PackAgent<RequirementsDocument, ReadinessVerdict> agent = new PackAgent<>(spec,
                 TestAgents.unprofiled(ChatClient.builder(model).build()), memory, JsonFixtures.codec(),
                 JsonFixtures.MAPPER, TestAgents.runtime(com.davidparry.factory.domain.agent.AgentObserver.none()));
         return agent.run(new RequirementsDocument(golden.requirements()),

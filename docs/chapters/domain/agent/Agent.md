@@ -13,7 +13,7 @@ Public surface:
 - `Class<O> outputType()`: The type `run` returns; the catalog checks it on lookup.
 - `O run(I input, AgentSession session)`: Runs the task on `input` for the session's work, writes the gated memories and returns the verified output.
 
-Implemented by [ChatClientAgent](../../adapter/agent/ChatClientAgent.md).
+Implemented by [PackAgent](../../adapter/agent/PackAgent.md).
 
 ## Training
 
@@ -25,4 +25,4 @@ Implemented by [ChatClientAgent](../../adapter/agent/ChatClientAgent.md).
 
 1. Connector for one highly specific task: typed input in, typed output out.
 2. `id`, `inputType`, `outputType`, `run`.
-3. `ChatClientAgent`.
+3. `PackAgent`.

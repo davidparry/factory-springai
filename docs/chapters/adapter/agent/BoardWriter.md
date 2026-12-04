@@ -20,4 +20,4 @@ Package-private and protected members:
 
 1. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice, in one append at the head read before the model was called.
 2. `write`.
-3. `aSucceededAttemptIsRecordedInTheSameAppendAsTheOutput` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ChatClientAgentAttemptTest.java): `BoardWriter` records a succeeded attempt on the attempts slice right after the output, with its step, tokens, model calls and the output's own payload.
+3. `aSucceededAttemptIsRecordedInTheSameAppendAsTheOutput` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentAttemptTest.java): `BoardWriter` records a succeeded attempt on the attempts slice right after the output, with its step, tokens, model calls and the output's own payload.

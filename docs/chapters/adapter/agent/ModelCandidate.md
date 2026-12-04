@@ -26,4 +26,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. One model an agent can run on, with what a call on it needs: a client built for it, the budget measured against its window, its estimator, and a planner that fits memory into that budget.
 2. `ModelCandidate(ResolvedModel model, ChatClient client, ContextBudget budget, CalibratedTokenEstimator estimator, ContextPlanner planner)`
-3. [AgentRequests](AgentRequests.md), [ChatClientAgent](ChatClientAgent.md), [ChatClientAgentFactory](ChatClientAgentFactory.md) and [ModelFailover](ModelFailover.md).
+3. [AgentRequests](AgentRequests.md), [ModelFailover](ModelFailover.md), [PackAgent](PackAgent.md) and [PackAgentFactory](PackAgentFactory.md).

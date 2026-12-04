@@ -61,7 +61,7 @@ public class ChatModelConfig {
      * guardrails are built on.
      *
      * <p>Prototype scope because a builder is mutable. This bean exists only to trigger the backoff;
-     * agents go through {@code ChatClientAgentFactory}, not this builder.
+     * agents go through {@code PackAgentFactory}, not this builder.
      */
     @Bean
     @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)

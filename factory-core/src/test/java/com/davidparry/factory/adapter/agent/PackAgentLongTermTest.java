@@ -40,7 +40,7 @@ import com.davidparry.factory.testsupport.TestAgents;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Long-term memory as an agent call sees it: eager propositions in the prompt, the rest by search. */
-class ChatClientAgentLongTermTest {
+class PackAgentLongTermTest {
 
     private static final String VALID = "{\"status\":\"READY\",\"confidence\":0.9}";
 
@@ -123,11 +123,11 @@ class ChatClientAgentLongTermTest {
                 "human:human", this.clock.instant()));
     }
 
-    private ChatClientAgent<String, Verdict> agent(ScriptedChatModel model, List<ToolCallback> tools) {
+    private PackAgent<String, Verdict> agent(ScriptedChatModel model, List<ToolCallback> tools) {
         return agent(model, tools, ANSWERS);
     }
 
-    private ChatClientAgent<String, Verdict> agent(ScriptedChatModel model, List<ToolCallback> tools,
+    private PackAgent<String, Verdict> agent(ScriptedChatModel model, List<ToolCallback> tools,
             LongTermReference reference) {
         AgentSpec.Builder<String, Verdict> spec = AgentSpec.of(new AgentId("probe"), String.class, Verdict.class)
                 .modelRole(ModelRole.DECISION)
@@ -144,7 +144,7 @@ class ChatClientAgentLongTermTest {
         if (!tools.isEmpty()) {
             client.defaultToolCallbacks(tools);
         }
-        return new ChatClientAgent<>(built, TestAgents.unprofiled(client.build()), this.memory, JsonFixtures.codec(),
+        return new PackAgent<>(built, TestAgents.unprofiled(client.build()), this.memory, JsonFixtures.codec(),
                 JsonFixtures.MAPPER, TestAgents.runtime(new RecordingAgentObserver(), this.longTerm,
                         TestAgents.router(ModelGate.open(), this.clock)));
     }

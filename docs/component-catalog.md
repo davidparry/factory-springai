@@ -432,7 +432,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.agent` in `factory-core`
 
-- **AgentComposer**. Joins each classpath pack to its Java binding and has `ChatClientAgentFactory` build the agent. Library: Spring Framework.
+- **AgentComposer**. Joins each classpath pack to its Java binding and has `PackAgentFactory` build the agent. Library: Spring Framework.
 - **AgentMemorySelector**. Asks the `memory-selector` agent, on the decision model, which of the entries that overflow another agent's budget go into that agent's prompt. Library: SLF4J.
 - **AgentRequests**. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
 - **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one. Library: none.
@@ -441,8 +441,6 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CallGuardAdvisor**. Guards every request the model receives, not just the first: it sits inside the tool-call loop and inside schema repairs, so tool results and repair notes that pile up are budgeted too. Library: Spring AI, Spring Framework.
 - **CallTrace**. One attempt's record of its model calls, which also refuses a call over the prompt ceiling, the run's remaining tokens or a dollar limit, and fails a reply that read a cut prompt or did not stop normally. Library: Spring AI.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
-- **ChatClientAgent**. The `Agent` connector on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer and writes the gated memories. Library: Spring AI, Jackson.
-- **ChatClientAgentFactory**. Turns an `AgentSpec` into a `ChatClientAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring AI, Spring Framework, Jackson.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
 - **CountedToolCallback**. Counts each execution of one pack tool. Library: Spring AI.
@@ -458,6 +456,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelFailover**. Moves one call between an agent's models. Library: none.
 - **NamedTool**. One tool the application can attach to an agent: a domain id and an object whose `@Tool` methods the model may call. Library: none.
 - **OutputValidator**. Checks the final reply against the output's JSON schema once schema repairs are over. Library: JSON Schema Validator, Spring AI, Jackson.
+- **PackAgent**. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer and writes the gated memories. Library: Spring AI, Jackson.
+- **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring AI, Spring Framework, Jackson.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
 - **ThreadSleeper**. The `Sleeper` behind the step runner's retry pauses and the intake poller's waits: it pauses the calling thread. Library: none.

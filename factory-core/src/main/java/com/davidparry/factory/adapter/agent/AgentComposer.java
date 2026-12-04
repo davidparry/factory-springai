@@ -17,7 +17,7 @@ import com.davidparry.factory.domain.agent.MemorySelectionRequest;
 import com.davidparry.factory.domain.agent.MemorySelector;
 
 /**
- * Joins each classpath pack to its Java binding and has {@link ChatClientAgentFactory} build the
+ * Joins each classpath pack to its Java binding and has {@link PackAgentFactory} build the
  * agent. A pack without a binding, or a binding without a pack, fails startup so an agent is never
  * half-defined. An improvement pack is known, so a model override can name it, and it is not
  * composed: it runs in the improvement workflow.
@@ -31,9 +31,9 @@ public class AgentComposer {
 
     private final ClasspathAgentPackLoader packs;
 
-    private final ChatClientAgentFactory factory;
+    private final PackAgentFactory factory;
 
-    AgentComposer(ClasspathAgentPackLoader packs, ChatClientAgentFactory factory) {
+    AgentComposer(ClasspathAgentPackLoader packs, PackAgentFactory factory) {
         this.packs = packs;
         this.factory = factory;
     }
