@@ -83,15 +83,6 @@ class ModelJarsSupportTest {
     }
 
     @Test
-    void aReplyEndsNormallyWhenTheModelStopsAndIsTruncatedAtTheLimit() {
-        assertThat(this.support.finishReasons().check("STOP")).isEmpty();
-        assertThat(this.support.finishReasons().check("LENGTH")).get()
-            .satisfies(failure -> assertThat(failure.is(ReasonCode.OUTPUT_TRUNCATED)).isTrue());
-        assertThat(this.support.finishReasons().check("REPETITION_LOOP")).get()
-            .satisfies(failure -> assertThat(failure.is(ReasonCode.UNEXPECTED_FINISH)).isTrue());
-    }
-
-    @Test
     void aPackagedMarkerWithItsDigestAndAWindowIsServable() {
         assertThatNoException().isThrownBy(() -> this.support.requireServable(merged(SMALLEST, false),
                 profile(SMALLEST, SMALLEST_DIGEST, 4096)));

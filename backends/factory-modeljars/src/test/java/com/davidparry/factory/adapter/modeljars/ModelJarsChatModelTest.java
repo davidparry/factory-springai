@@ -28,6 +28,9 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 
+import com.davidparry.factory.adapter.llm.FinishReasons;
+import com.davidparry.factory.domain.agent.ReasonCode;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
@@ -126,6 +129,20 @@ class ModelJarsChatModelTest {
 
         assertThat(response.getResult().getOutput().getText()).isEqualTo("<think>\nStill weighing AC-2");
         assertThat(response.getResult().getMetadata().getFinishReason()).isEqualTo("LENGTH");
+    }
+
+    @Test
+    void aReplyEndsNormallyWhenTheModelStopsAndIsTruncatedAtTheLimit() {
+        ModelJarsChatModel model = model(ChatTemplate.CHATML_NO_THINK, 1);
+
+        this.weights.replying(VERDICT, StopReason.EOS);
+        assertThat(FinishReasons.check(model.call(prompt(options())).getResult().getMetadata())).isEmpty();
+        this.weights.replying("{\"ready\":tr", StopReason.MAX_TOKENS);
+        assertThat(FinishReasons.check(model.call(prompt(options())).getResult().getMetadata())).get()
+            .satisfies(failure -> assertThat(failure.is(ReasonCode.OUTPUT_TRUNCATED)).isTrue());
+        this.weights.replying("REQ-1 REQ-1 REQ-1", StopReason.REPETITION_LOOP);
+        assertThat(FinishReasons.check(model.call(prompt(options())).getResult().getMetadata())).get()
+            .satisfies(failure -> assertThat(failure.is(ReasonCode.UNEXPECTED_FINISH)).isTrue());
     }
 
     @Test

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-Everything that differs from one model provider to the next: its chat model, the options and settings it takes, what its errors and headers say, where it publishes model limits, and how it names finish reasons. There is one bean per provider, so a provider is added with a `ModelProvider` constant and one of these, and no other class branches on the provider.
+Everything that differs from one model provider to the next: its chat model, the options and settings it takes, what its errors and headers say, and where it publishes model limits. Finish reasons are not among them, since Spring AI files each provider's under the same category. There is one bean per provider, so a provider is added with a `ModelProvider` constant and one of these, and no other class branches on the provider.
 
 Public surface:
 
@@ -22,7 +22,6 @@ Public surface:
 - `default boolean cutsLongPrompts()`: Whether the provider may drop the start of a prompt that overflows the window and answer as if nothing happened, so a reply that read far fewer tokens than were sent has to be refused.
 - `default boolean cachesByItself()`: Whether the provider caches the prompts it is sent without being asked, so no setting turns its cache on or off and any call may read the calls before it.
 - `default PromptUsage promptUsage(Usage usage)`: One reply's prompt tokens by how the provider bills them.
-- `FinishReasons finishReasons()`: How the provider names the reasons a reply ends; any but a normal end fails the attempt.
 - `static long count(Number reported)`: A token count a provider may leave out, as 0 when it does.
 
 Implemented by [AnthropicSupport](AnthropicSupport.md), [ModelJarsSupport](../modeljars/ModelJarsSupport.md), [OllamaSupport](OllamaSupport.md) and [OpenAiSupport](OpenAiSupport.md).
@@ -43,6 +42,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Everything that differs from one model provider to the next: its chat model, the options and settings it takes, what its errors and headers say, where it publishes model limits, and how it names finish reasons.
-2. `provider`, `chatModel`, `options`, `keys`, `requireServable`, `classify`, `contextFull`, `retryAfter`, `limitsSource`, `missingCapabilities`, `cutsLongPrompts`, `cachesByItself`, `promptUsage`, `finishReasons`, `count`.
+1. Everything that differs from one model provider to the next: its chat model, the options and settings it takes, what its errors and headers say, and where it publishes model limits.
+2. `provider`, `chatModel`, `options`, `keys`, `requireServable`, `classify`, `contextFull`, `retryAfter`, `limitsSource`, `missingCapabilities`, `cutsLongPrompts`, `cachesByItself`, `promptUsage`, `count`.
 3. `AnthropicSupport`, `ModelJarsSupport`, `OllamaSupport`, `OpenAiSupport`.

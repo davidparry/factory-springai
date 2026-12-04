@@ -12,7 +12,7 @@ Package-private and protected members:
 - `CalibratedTokenEstimator estimator()`
 - `String model()`: The model the calls go to; `unprofiled` when it has no profile.
 - `void beforeCall(int estimate)`: Refuses a request that does not fit the window or the run's remaining tokens, or that could take the call or the spend on its model over a dollar limit.
-- `void afterCall(int rawEstimate, ChatResponse response, ProviderSupport provider)`: Records usage, then refuses a reply that read a cut prompt or ended abnormally, as `provider` reports them.
+- `void afterCall(int rawEstimate, ChatResponse response, ProviderSupport provider)`: Records usage as `provider` bills it, then refuses a reply that read a cut prompt or ended abnormally.
 - `StepFailureException fail(StepFailure failure)`: What fails the attempt for `failure`, once the guardrails behind it are counted.
 - `int modelCalls()`
 - `int repairs()`: Schema repairs: every final reply after the first was the model being asked again.

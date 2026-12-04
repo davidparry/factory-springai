@@ -44,6 +44,7 @@ The chat stack. Project code calls these types; it does not reimplement them.
 - **ResponseEntity**. A reply parsed into a Java type. Called by AgentRequests, ReplyParser.
 - **Usage**. Prompt and completion tokens the provider reported. Called by AnthropicSupport, CallTrace, OpenAiSupport, ProviderSupport.
 - **RateLimit**. Provider headroom after a call. Called by AnthropicSupport, CallTrace, ModelRouter.
+- **ChatGenerationMetadata and FinishReasonCategory**. A generation's raw finish reason and the category Spring AI files it under, the same for every provider. Called by FinishReasons.
 - **BeanOutputConverter**. Turns a record into the JSON schema the model must fill, and parses the reply. Called by ChatClientAgent, ChatClientAgentFactory, ReplyParser.
 - **StructuredOutputConverter**. The parse seam AgentRequests uses. Called by AgentRequests, ReplyParser.
 - **Response text cleaners**. Strip markdown fences, thinking tags, and extra whitespace before JSON is parsed. CompositeResponseTextCleaner, MarkdownCodeBlockCleaner, ThinkingTagCleaner, WhitespaceCleaner, ResponseTextCleaner. Called by OutputValidator.
@@ -503,14 +504,14 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **AgentCostBudget**. US dollars one agent may spend on one model, counted at the prices in the model's profile: on one call, which is the model's answer for one step attempt with every request of its tool loop and schema repairs, and over a rolling minute, day and month. Library: none.
 - **AnthropicLimitsSource**. Reads `max_input_tokens`, `max_tokens`, capabilities and the resolved `id` from Anthropic's Models API, which answers an alias with the snapshot it points at. Library: Anthropic Java SDK.
-- **AnthropicSupport**. Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit headers, limits from its Models API, and its stop reasons. Library: Anthropic Java SDK, Spring AI.
+- **AnthropicSupport**. Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit headers, and limits from its Models API. Library: Anthropic Java SDK, Spring AI.
 - **CalibratedTokenEstimator**. The local estimate times a per-model multiplier that learns from what the provider reports. Library: none.
 - **CallEstimate**. What the next call on one of an agent's models is expected to take, before its prompt is planned: the fixed prompt and the task, the reply reserved for it, the tokens a call on the model may occupy, and whether the request fits them. Library: none.
 - **ChatModelRegistry**. Looks up the `ChatModel` bean for a provider, among those the providers' starters configured. Library: Spring AI.
 - **CostBudget**. US dollars one model may spend over a rolling minute, day and month, by every agent together, counted at the prices in its profile. Library: none.
 - **CostGuard**. The dollar limits one call of an agent on a model must stay inside, checked before every request the call sends, each round of its tool loop and each schema repair included: the agent's per-call limit against what the call has spent, and the rolling windows of the model and of the agent on it against what the ledger holds plus what the call has spent. Library: none.
 - **DiscoveredLimits**. What a provider reports about one model, which the limits check compares with the model's profile. Library: none.
-- **FinishReasons**. What one provider's finish reasons say about a reply. Library: Spring AI.
+- **FinishReasons**. What a reply's finish reason says about it, read from the `FinishReasonCategory` Spring AI puts on every generation, so no provider keeps a table of its own: Anthropic's `max_tokens` and OpenAI's and Ollama's `length` are all `TRUNCATED`. Library: Spring AI.
 - **GuardedChatClientFactory**. Resolves the models an agent may run on and builds a `ChatClient.Builder` for each: the right model, options and the auto-registered `ToolCallingAdvisor`. Library: Micrometer, SLF4J, Spring AI, Spring Framework.
 - **InMemoryTokenLedger**. The `TokenLedger` kept in this process, used when `factory.spend.backend` is `memory`, the default. Library: none.
 - **JTokkitTokenEstimator**. Spring AI's JTokkit estimator on `o200k_base`: exact for OpenAI's current models, and a close stand-in for Qwen and Claude once the profile's token-multiplier is applied. Library: JTokkit, Spring AI.
@@ -529,10 +530,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelSettings**. The provider, model, sampling keys and model keys one layer of model configuration sets. Library: none.
 - **OllamaLimitsSource**. Reads `<architecture>.context_length` and the capability list from Ollama's `/api/show`, and the pulled build's digest from `/api/tags`. Library: Spring AI.
 - **OllamaNoTruncation**. Adds `"truncate": false` to Ollama chat requests. Library: Spring Framework, Jackson.
-- **OllamaSupport**. Models served by Ollama: `num_ctx`, `seed` and `think` on each request, tags pinned to a build, the error Ollama answers for a prompt that does not fit, limits from `/api/show`, and its done reasons. Library: Spring AI.
-- **OpenAiSupport**. OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, OpenAI's error codes and retry headers, and its finish reasons. Library: OpenAI Java SDK, Spring AI.
+- **OllamaSupport**. Models served by Ollama: `num_ctx`, `seed` and `think` on each request, tags pinned to a build, the error Ollama answers for a prompt that does not fit, and limits from `/api/show`. Library: Spring AI.
+- **OpenAiSupport**. OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, and OpenAI's error codes and retry headers. Library: OpenAI Java SDK, Spring AI.
 - **ProviderFailureClassifier**. Sorts what a step threw into the classes the step runner retries by, looking through wrapping exceptions for the first one it knows. Library: JDK HTTP client, Spring AI, Spring Framework.
-- **ProviderSupport**. Everything that differs from one model provider to the next: its chat model, the options and settings it takes, what its errors and headers say, where it publishes model limits, and how it names finish reasons. Library: Spring AI.
+- **ProviderSupport**. Everything that differs from one model provider to the next: its chat model, the options and settings it takes, what its errors and headers say, and where it publishes model limits. Library: Spring AI.
 - **Providers**. The `ProviderSupport` of each provider. Library: none.
 - **ResolvedModel**. One model an agent can run on, with everything a call needs: the provider, the profile that bounds it, and the generation options that profile and provider accept. Library: none.
 - **RoutingSettings**. How long the router stays off a model that failed, and whether a model near its budget yields. Library: none.

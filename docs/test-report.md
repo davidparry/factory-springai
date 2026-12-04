@@ -1,6 +1,66 @@
 # Test report
 
-The latest validation is [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013). Before it, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category), the first change of the move onto Spring AI Agent 0.8.0. Before it, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 3 Dec 2026, finish reasons by category
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.9.3. The change path is the finish-reason mapping: `FinishReasons` now reads the `FinishReasonCategory` Spring AI 2.1 files every generation's finish reason under, and `ProviderSupport`, `AnthropicSupport`, `OpenAiSupport`, `OllamaSupport` and `ModelJarsSupport` no longer keep a table of their provider's reasons. `FinishReasonsTest` is its test. Files changed outside that path were tested on their own and are listed under [Outside the finish-reason path](#outside-the-finish-reason-path).
+
+### The reactor verify
+
+`mvn -B -fae verify -Pall-modules -Dchapters.mode=check` ran three times. The first run passed every test and failed the coverage gate: `OpenAiSupport` covered 89.2% of its lines, under the 90% class floor. The two lines that went with its finish-reason table had been covered, and four lines it keeps had not: the classification of an `OpenAIIoException` and an `OpenAIRetryableException`, and the catch for an error body that cannot be read. `ProviderFailureClassifierTest` now covers all four. The second run passed every test and failed the chapters check. The chapter of `ProviderFailureClassifier` lists that test's cases and was stale. Two module pages were stale too, because a POM edit for the next change was in the tree. That edit was set aside, and the chapters were written again.
+
+The third run passed in 3 min 20 s. Surefire, then Failsafe. None failed. Cucumber is inside `factory-app`'s unit tests: `RunCucumberTest` ran 50 tests, 40 scenarios passed and the 10 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests. `factory-core` has one test fewer than on [1 Dec, version 0.0.13](#1-dec-2026-version-0013). `FinishReasonsTest` runs 18 cases where it ran 21, because no provider has a table of its own to test. `ProviderFailureClassifierTest` has 2 more.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 205 | 31 | 0 | 10 |
+| `factory-aws` | 42 | 92 | 0 | 0 |
+| `factory-azure` | 54 | 64 | 0 | 0 |
+| `factory-core` | 958 | 0 | 0 | 0 |
+| `factory-gcp` | 37 | 29 | 0 | 0 |
+| `factory-jdbc` | 11 | 54 | 0 | 0 |
+| `factory-kafka` | 23 | 18 | 0 | 0 |
+| `factory-modeljars` | 85 | 0 | 0 | 0 |
+| `factory-mongodb` | 12 | 49 | 0 | 0 |
+| `factory-obsidian` | 131 | 13 | 0 | 2 |
+| `factory-redis` | 24 | 52 | 0 | 0 |
+| `factory-test-contracts` | 105 | 0 | 0 | 0 |
+| **Total** | **1,687** | **402** | **0** | **12** |
+
+The coverage gate passed. It printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.0%  branch 88.4%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 33 s. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 23.98 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4. No other E2E stack ran. Playwright did not run, because neither UI is in the change.
+
+`java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1: all 571 generated pages match the code.
+
+### Outside the finish-reason path
+
+| Change | Test run | Result |
+| --- | --- | --- |
+| `CallTrace` fails a reply by `FinishReasons.check` on the generation's metadata, with no provider to ask | `mvn -B test -pl factory-core -Dtest=CallTraceTest,ChatClientAgentFallbackTest,ChatClientAgentBudgetTest,ToolContractAdvisorTest -Djacoco.check.skip=true` | Passed. 3, 14, 17 and 5 tests, none failed or skipped. |
+| `ProvidersTest`'s misspelt provider drops its `finishReasons()`, and `ProviderFailureClassifierTest` covers the OpenAI failures the gate found uncovered | `mvn -B test -pl factory-core -Dtest=ProvidersTest,ProviderFailureClassifierTest -Djacoco.check.skip=true` | Passed. 6 and 23 tests, none failed or skipped. |
+| ModelJars' check that a reply stopped by EOS ends normally, stopped at `MAX_TOKENS` is truncated, and stopped by a repetition loop is unexpected, moves from `ModelJarsSupportTest` to `ModelJarsChatModelTest`, since the category now comes with the generation | `mvn -B test -pl backends/factory-modeljars -am -Dtest=ModelJarsChatModelTest,ModelJarsSupportTest -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true` | Passed. 20 and 16 tests, none failed or skipped. |
+| `Chapters.java` names Spring AI's `ChatGenerationMetadata` and `FinishReasonCategory`, `docs/component-catalog.md` lists them, and `docs/factory-gaps.md` moves finish reasons from the gaps to what is already Spring AI | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 571 generated pages match the code. Ten changed: the chapters of `FinishReasons`, `ProviderSupport`, `AnthropicSupport`, `OpenAiSupport`, `OllamaSupport`, `ModelJarsSupport`, `CallTrace`, `ModelJarsChatModel` and `ProviderFailureClassifier`, and the project code part of `docs/component-catalog.md`. |
 
 ## 1 Dec 2026, version 0.0.13
 

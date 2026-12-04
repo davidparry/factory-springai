@@ -497,6 +497,13 @@ public class Chapters {
                     "Prompt and completion tokens the provider reported for a call. The factory records these on the"
                             + " attempt and in the token ledger.",
                     "org.springframework.ai.chat.metadata.Usage"),
+            library("Spring AI `ChatGenerationMetadata` and `FinishReasonCategory`", "Spring AI",
+                    "One generation's metadata: the provider's raw finish reason and the FinishReasonCategory Spring"
+                            + " AI files it under, the same for every provider: COMPLETED, TRUNCATED, TOOL_CALL,"
+                            + " FILTERED, OTHER or UNSPECIFIED. FinishReasons fails a reply by its category, so no"
+                            + " provider keeps a table of reasons.",
+                    "org.springframework.ai.chat.metadata.ChatGenerationMetadata",
+                    "org.springframework.ai.chat.metadata.FinishReasonCategory"),
             library("Spring AI `ChatModel`", "Spring AI",
                     "One provider's model. The factory looks up the bean for a provider and never calls the provider"
                             + " SDK from the domain.",

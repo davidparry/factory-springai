@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, OpenAI's error codes and retry headers, and its finish reasons. It takes no top-k and publishes no model limits, so its profiles are trusted as written.
+OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, and OpenAI's error codes and retry headers. It takes no top-k and publishes no model limits, so its profiles are trusted as written.
 
 Public surface:
 
@@ -15,7 +15,6 @@ Public surface:
 - `Set<String> keys()`
 - `Optional<StepFailure> classify(Throwable error)`
 - `Optional<Duration> retryAfter(Throwable error)`: `retry-after-ms`, or else `retry-after`.
-- `FinishReasons finishReasons()`
 - `boolean cachesByItself()`: OpenAI caches every prompt over its minimum length, with no breakpoints to place.
 - `PromptUsage promptUsage(Usage usage)`: OpenAI counts cache reads and writes inside the prompt.
 
@@ -37,6 +36,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, OpenAI's error codes and retry headers, and its finish reasons.
-2. `provider`, `chatModel`, `options`, `keys`, `classify`, `retryAfter`, `finishReasons`, `cachesByItself`, `promptUsage`.
+1. OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, and OpenAI's error codes and retry headers.
+2. `provider`, `chatModel`, `options`, `keys`, `classify`, `retryAfter`, `cachesByItself`, `promptUsage`.
 3. [ProviderConfig](../../config/ProviderConfig.md).

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit headers, limits from its Models API, and its stop reasons. It takes no seed.
+Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit headers, and limits from its Models API. It takes no seed.
 
 Public surface:
 
@@ -18,7 +18,6 @@ Public surface:
 - `Optional<Duration> retryAfter(Throwable error)`: The `retry-after` header, or else the later of the rate-limit reset times.
 - `Optional<ModelLimitsSource> limitsSource()`
 - `List<String> missingCapabilities(ResolvedModel model, Set<String> capabilities)`
-- `FinishReasons finishReasons()`
 - `PromptUsage promptUsage(Usage usage)`: Anthropic's input tokens leave out what was read from or written to the cache, so the three add up to the prompt.
 
 ## Libraries in this chapter
@@ -41,6 +40,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit headers, limits from its Models API, and its stop reasons.
-2. `provider`, `chatModel`, `options`, `keys`, `requireServable`, `classify`, `retryAfter`, `limitsSource`, `missingCapabilities`, `finishReasons`, `promptUsage`.
+1. Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit headers, and limits from its Models API.
+2. `provider`, `chatModel`, `options`, `keys`, `requireServable`, `classify`, `retryAfter`, `limitsSource`, `missingCapabilities`, `promptUsage`.
 3. `anthropicsOwnUsageSaysWhichWritesLastAnHour` in [factory-core/src/test/java/com/davidparry/factory/adapter/llm/ProviderPromptUsageTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/llm/ProviderPromptUsageTest.java): `AnthropicSupport` takes from the SDK's own usage how many cache writes last an hour rather than five minutes.

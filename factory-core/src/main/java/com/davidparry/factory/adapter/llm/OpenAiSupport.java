@@ -20,9 +20,8 @@ import com.davidparry.factory.domain.model.Thinking;
 
 /**
  * OpenAI, and any OpenAI-compatible endpoint reached through {@code spring.ai.openai.base-url}:
- * {@code max_completion_tokens} for reasoning models, OpenAI's error codes and retry headers, and its
- * finish reasons. It takes no top-k and publishes no model limits, so its profiles are trusted as
- * written.
+ * {@code max_completion_tokens} for reasoning models, and OpenAI's error codes and retry headers. It
+ * takes no top-k and publishes no model limits, so its profiles are trusted as written.
  */
 public final class OpenAiSupport implements ProviderSupport {
 
@@ -37,10 +36,6 @@ public final class OpenAiSupport implements ProviderSupport {
     private static final Set<String> SPEND_LIMIT_CODES = Set.of(INSUFFICIENT_QUOTA,
             "organization_spend_limit_exceeded", "project_spend_limit_exceeded", "organization_usage_limit_exceeded",
             "credit_balance_exhausted");
-
-    private static final FinishReasons FINISH_REASONS = FinishReasons.normal("stop", "tool_calls", "function_call")
-            .truncated("length")
-            .refused("content_filter");
 
     private final OpenAiChatModel model;
 
@@ -100,11 +95,6 @@ public final class OpenAiSupport implements ProviderSupport {
         }
         return ProviderFailureClassifier.firstWait(service.headers().values("retry-after-ms"), true)
                 .or(() -> ProviderFailureClassifier.firstWait(service.headers().values("retry-after"), false));
-    }
-
-    @Override
-    public FinishReasons finishReasons() {
-        return FINISH_REASONS;
     }
 
     /** OpenAI caches every prompt over its minimum length, with no breakpoints to place. */

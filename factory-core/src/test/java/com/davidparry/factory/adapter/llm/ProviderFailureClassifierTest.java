@@ -19,6 +19,9 @@ import com.anthropic.errors.RateLimitException;
 import com.anthropic.errors.UnauthorizedException;
 import com.anthropic.errors.UnexpectedStatusCodeException;
 import com.fasterxml.jackson.core.JsonParseException;
+import com.openai.errors.OpenAIIoException;
+import com.openai.errors.OpenAIRetryableException;
+import com.openai.errors.OpenAIServiceException;
 import com.openai.models.ErrorObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -42,6 +45,8 @@ import com.davidparry.factory.testsupport.OfflineProviders;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 class ProviderFailureClassifierTest {
 
@@ -170,6 +175,23 @@ class ProviderFailureClassifierTest {
                 .as("out of credit, said only by the type").isEqualTo("spend-limit");
         assertThat(this.classifier.classify(openAiRateLimit(null, "requests", Map.of())).reason())
                 .isEqualTo("rate-limited");
+    }
+
+    @Test
+    void openAiThatCannotBeReachedIsWorthAnotherTry() {
+        StepFailure unreachable = new StepFailure.Transient("provider-unreachable", "OpenAI could not be reached");
+
+        assertThat(this.classifier.classify(new OpenAIIoException("socket closed"))).isEqualTo(unreachable);
+        assertThat(this.classifier.classify(new OpenAIRetryableException("retries spent"))).isEqualTo(unreachable);
+    }
+
+    @Test
+    void anOpenAiErrorWhoseBodyCannotBeReadIsNoSpendLimit() {
+        OpenAIServiceException unreadable = mock(OpenAIServiceException.class);
+        when(unreadable.statusCode()).thenReturn(429);
+        when(unreadable.code()).thenThrow(new IllegalStateException("'code' is invalid"));
+
+        assertThat(OpenAiSupport.spendLimited(unreadable)).isFalse();
     }
 
     @Test

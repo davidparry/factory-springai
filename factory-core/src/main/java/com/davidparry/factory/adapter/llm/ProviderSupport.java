@@ -15,9 +15,10 @@ import com.davidparry.factory.domain.model.PromptUsage;
 
 /**
  * Everything that differs from one model provider to the next: its chat model, the options and
- * settings it takes, what its errors and headers say, where it publishes model limits, and how it
- * names finish reasons. There is one bean per provider, so a provider is added with a
- * {@link ModelProvider} constant and one of these, and no other class branches on the provider.
+ * settings it takes, what its errors and headers say, and where it publishes model limits. Finish
+ * reasons are not among them, since Spring AI files each provider's under the same category. There
+ * is one bean per provider, so a provider is added with a {@link ModelProvider} constant and one of
+ * these, and no other class branches on the provider.
  */
 public interface ProviderSupport {
 
@@ -93,9 +94,6 @@ public interface ProviderSupport {
     default PromptUsage promptUsage(Usage usage) {
         return PromptUsage.uncached(count(usage.getPromptTokens()));
     }
-
-    /** How the provider names the reasons a reply ends; any but a normal end fails the attempt. */
-    FinishReasons finishReasons();
 
     /** A token count a provider may leave out, as 0 when it does. */
     static long count(Number reported) {

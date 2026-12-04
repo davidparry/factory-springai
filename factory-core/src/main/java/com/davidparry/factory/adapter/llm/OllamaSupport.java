@@ -15,16 +15,14 @@ import com.davidparry.factory.domain.model.ModelProfile;
 
 /**
  * Models served by Ollama: {@code num_ctx}, {@code seed} and {@code think} on each request, tags
- * pinned to a build, the error Ollama answers for a prompt that does not fit, limits from
- * {@code /api/show}, and its done reasons. Ollama can drop the start of an overflowing prompt
- * without an error, so the prompt counts its replies report are checked.
+ * pinned to a build, the error Ollama answers for a prompt that does not fit, and limits from
+ * {@code /api/show}. Ollama can drop the start of an overflowing prompt without an error, so the
+ * prompt counts its replies report are checked.
  */
 public final class OllamaSupport implements ProviderSupport {
 
     /** What Ollama answers when a request will not fit {@code num_ctx} and truncation is off. */
     static final String CONTEXT_FULL = "exceeds the available context size";
-
-    private static final FinishReasons FINISH_REASONS = FinishReasons.normal("stop").truncated("length");
 
     private final OllamaChatModel model;
 
@@ -113,11 +111,6 @@ public final class OllamaSupport implements ProviderSupport {
     @Override
     public boolean cachesByItself() {
         return true;
-    }
-
-    @Override
-    public FinishReasons finishReasons() {
-        return FINISH_REASONS;
     }
 
     /** The tag after the colon in the last path segment of an Ollama name; {@code null} when there is none. */

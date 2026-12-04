@@ -11,6 +11,7 @@ import org.springframework.ai.chat.model.Generation;
 
 import com.davidparry.factory.adapter.llm.CalibratedTokenEstimator;
 import com.davidparry.factory.adapter.llm.CostGuard;
+import com.davidparry.factory.adapter.llm.FinishReasons;
 import com.davidparry.factory.adapter.llm.ProviderSupport;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
@@ -102,7 +103,7 @@ final class CallTrace {
         this.costs.refusal(this.costMicros, estimate).ifPresent(detail -> refuse(ReasonCode.COST_BUDGET, detail));
     }
 
-    /** Records usage, then refuses a reply that read a cut prompt or ended abnormally, as {@code provider} reports them. */
+    /** Records usage as {@code provider} bills it, then refuses a reply that read a cut prompt or ended abnormally. */
     void afterCall(int rawEstimate, ChatResponse response, ProviderSupport provider) {
         this.modelCalls++;
         if (response == null) {
@@ -132,9 +133,7 @@ final class CallTrace {
             this.finalResponses++;
         }
         Generation result = response.getResult();
-        String finishReason = result == null || result.getMetadata() == null ? null
-                : result.getMetadata().getFinishReason();
-        provider.finishReasons().check(finishReason).ifPresent(failure -> {
+        FinishReasons.check(result == null ? null : result.getMetadata()).ifPresent(failure -> {
             throw fail(failure);
         });
     }

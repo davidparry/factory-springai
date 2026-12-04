@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-Models served by Ollama: `num_ctx`, `seed` and `think` on each request, tags pinned to a build, the error Ollama answers for a prompt that does not fit, limits from `/api/show`, and its done reasons. Ollama can drop the start of an overflowing prompt without an error, so the prompt counts its replies report are checked.
+Models served by Ollama: `num_ctx`, `seed` and `think` on each request, tags pinned to a build, the error Ollama answers for a prompt that does not fit, and limits from `/api/show`. Ollama can drop the start of an overflowing prompt without an error, so the prompt counts its replies report are checked.
 
 Public surface:
 
@@ -19,7 +19,6 @@ Public surface:
 - `List<String> missingCapabilities(ResolvedModel model, Set<String> capabilities)`
 - `boolean cutsLongPrompts()`
 - `boolean cachesByItself()`: Ollama reuses the start of the last prompt it evaluated for as long as the model stays loaded.
-- `FinishReasons finishReasons()`
 
 ## Libraries in this chapter
 
@@ -37,6 +36,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Models served by Ollama: `num_ctx`, `seed` and `think` on each request, tags pinned to a build, the error Ollama answers for a prompt that does not fit, limits from `/api/show`, and its done reasons.
-2. `provider`, `chatModel`, `options`, `keys`, `requireServable`, `contextFull`, `limitsSource`, `missingCapabilities`, `cutsLongPrompts`, `cachesByItself`, `finishReasons`.
+1. Models served by Ollama: `num_ctx`, `seed` and `think` on each request, tags pinned to a build, the error Ollama answers for a prompt that does not fit, and limits from `/api/show`.
+2. `provider`, `chatModel`, `options`, `keys`, `requireServable`, `contextFull`, `limitsSource`, `missingCapabilities`, `cutsLongPrompts`, `cachesByItself`.
 3. [ProviderConfig](../../config/ProviderConfig.md).

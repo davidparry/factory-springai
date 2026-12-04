@@ -2,7 +2,7 @@
 
 Advisory note for `factory-springai` 0.0.13. It names what a 2026 autonomous deployment still lacks, which hand-built pieces a Spring Boot library can take over, and which pieces should stay in this codebase. It does not migrate the project.
 
-Checked against the tree on 24 Nov 2026, and again on 29 Nov for 0.0.12. The factory is Spring Boot 4.2.0 and Spring AI 2.1.0 (`pom.xml`), the current GA releases. A 2.1 type named below is on this build and is not adopted yet.
+Checked against the tree on 24 Nov 2026, and again on 29 Nov for 0.0.12. The factory is Spring Boot 4.2.0 and Spring AI 2.1.0 (`pom.xml`), the current GA releases. A 2.1 type named in the gap table below is on this build and is not adopted yet.
 
 Sources for the outside comparison:
 
@@ -24,6 +24,7 @@ These behaviors already come from Spring AI. Rebuild none of them.
 - JSON schema repair is `validateSchema()` in `AgentRequests`. `StructuredOutputValidationAdvisor` retries a reply that does not match the schema and accumulates token usage across those retries.
 - Chat, advisor, and tool calls are already observed. The factory adds its own `app.ai.*` meters in `AppMeters` for run status, step attempts, model route, tokens, cost, guardrail violations, and memory writes. Prompt text is not logged.
 - Provider retries sit under the step retry policy: OpenAI and Anthropic `max-retries: 1`, Ollama Spring retry `max-attempts: 1`. One extra provider call, then `ModelRouter`, then `StepRunner`.
+- Finish reasons are Spring AI 2.1's `FinishReasonCategory`. `FinishReasons` fails a reply by the category every provider's reasons are filed under, so no provider keeps a table of its own. It reads one raw reason itself: Spring AI files a request that overflowed the context window under `TRUNCATED`, the same as a reply cut at the output limit, and only the cut reply is worth another try.
 
 ## Keep hand-built
 
@@ -97,7 +98,6 @@ Use a library only for the gap named next to it.
 
 | Gap | Library | When |
 | --- | --- | --- |
-| Provider-specific finish-reason mapping in `FinishReasons` | Spring AI 2.1 `FinishReasonCategory` (`COMPLETED`, `TRUNCATED`, `TOOL_CALL`, `FILTERED`, `OTHER`, `UNSPECIFIED`) | The type is on this build. Not wired into `FinishReasons`. |
 | Hand-parsed Anthropic and OpenAI prompt-cache token counts in `AnthropicSupport` and `OpenAiSupport` | Spring AI 2.1 chat observations | On this build, and only after a check. The 2.1 notes include cache read and write tokens for Anthropic and Bedrock. OpenAI still needs a check before that parsing is deleted. |
 | Model transcript and compaction of that transcript | `spring-ai-starter-model-session-jdbc` (Session API) | The starter is not a dependency. Map the session id to the work id. Leave `MemoryStore` as the work board. |
 | Approval of a future write tool, including an MCP tool this factory does not own | Spring AI 2.1 `@Tool(requiresConfirmation = true)` and `ToolCallConfirmationPolicy` | When a tool has a side effect. The loop pauses with the prompt and the pending calls, so a restart can continue if those are stored. |

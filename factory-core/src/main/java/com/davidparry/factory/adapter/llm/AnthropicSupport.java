@@ -34,7 +34,7 @@ import com.davidparry.factory.domain.model.PromptUsage;
 
 /**
  * Claude through the Anthropic API: effort, the prompt cache, Anthropic's error types and rate-limit
- * headers, limits from its Models API, and its stop reasons. It takes no seed.
+ * headers, and limits from its Models API. It takes no seed.
  */
 public final class AnthropicSupport implements ProviderSupport {
 
@@ -45,11 +45,6 @@ public final class AnthropicSupport implements ProviderSupport {
     private static final String NAME = "Anthropic";
 
     private static final List<String> SPEND_LIMIT_MARKERS = List.of("spend_limit", "spend limit", "usage limits");
-
-    private static final FinishReasons FINISH_REASONS = FinishReasons.normal("end_turn", "stop_sequence", "tool_use")
-            .truncated("max_tokens")
-            .refused("refusal")
-            .overflowed("model_context_window_exceeded");
 
     private final AnthropicChatModel model;
 
@@ -164,11 +159,6 @@ public final class AnthropicSupport implements ProviderSupport {
         return model.effort() != null && !capabilities.contains("effort")
                 ? List.of("lists no effort capability, but the role sets one")
                 : List.of();
-    }
-
-    @Override
-    public FinishReasons finishReasons() {
-        return FINISH_REASONS;
     }
 
     /**

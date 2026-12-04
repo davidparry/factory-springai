@@ -89,10 +89,5 @@ class ProvidersTest {
         public ChatOptions.Builder<?> options(ResolvedModel model) {
             return ChatOptions.builder();
         }
-
-        @Override
-        public FinishReasons finishReasons() {
-            return FinishReasons.normal("stop");
-        }
     }
 }

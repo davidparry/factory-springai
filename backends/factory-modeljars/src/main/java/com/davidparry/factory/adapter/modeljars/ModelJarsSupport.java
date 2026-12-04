@@ -13,7 +13,6 @@ import org.modeljars.ModelJarException;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 
-import com.davidparry.factory.adapter.llm.FinishReasons;
 import com.davidparry.factory.adapter.llm.ModelLimitsSource;
 import com.davidparry.factory.adapter.llm.ModelProvider;
 import com.davidparry.factory.adapter.llm.ModelSettings;
@@ -55,8 +54,6 @@ public final class ModelJarsSupport implements ProviderSupport, AutoCloseable {
         .compile("position out of range|exceeds?\\b.*\\bcontext|reached context length");
 
     private static final String MODELS_LIBRARIES = "com.integrallis.models.";
-
-    private static final FinishReasons FINISH_REASONS = FinishReasons.normal("STOP").truncated("LENGTH");
 
     private final ModelJarsChatModel model;
 
@@ -169,11 +166,6 @@ public final class ModelJarsSupport implements ProviderSupport, AutoCloseable {
     @Override
     public Optional<ModelLimitsSource> limitsSource() {
         return Optional.of(new ModelJarsLimitsSource(this.catalog));
-    }
-
-    @Override
-    public FinishReasons finishReasons() {
-        return FINISH_REASONS;
     }
 
     /** Closes the models that are open, at shutdown. */
