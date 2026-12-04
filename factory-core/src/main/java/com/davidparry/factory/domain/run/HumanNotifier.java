@@ -4,7 +4,8 @@ import java.util.List;
 
 /**
  * Tells people about a request through the inboxes its rule names. Sending never slows or fails the
- * run: an adapter sends off the caller's thread and records each delivery on the link's index work.
+ * run: an adapter sends off the caller's thread and records each delivery on the link's index
+ * context.
  */
 public interface HumanNotifier {
 

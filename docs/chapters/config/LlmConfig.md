@@ -12,7 +12,7 @@ Beans:
 
 - `ProviderModels anthropicModels(String key, String baseUrl, ObjectProvider<ObservationRegistry> observations, ObjectProvider<RestClient.Builder> restClients)`
 - `ProviderModels openAiModels(String key, String baseUrl, ObjectProvider<ObservationRegistry> observations)`
-- `ProviderModels ollamaModels(String baseUrl, String keepAlive, ObjectProvider<RestClient.Builder> restClients, ObjectProvider<ObservationRegistry> observations)`
+- `ProviderModels ollamaModels(String baseUrl, String keepAlive, Boolean think, ObjectProvider<RestClient.Builder> restClients, ObjectProvider<ObservationRegistry> observations)`
 - `ModelCatalog modelCatalog(ModelsProperties properties)`
 - `ModelServices modelServices(List<ProviderModels> providers, ModelsProperties properties)`
 - `ProviderInitialization factoryModels(ModelServices services, ModelCatalog catalog, ModelsProperties properties, ConfigurableBeanFactory beans, Clock clock)`: Every configured model, built through its provider's client and registered with Embabel under its name, the way Embabel's provider starters register theirs.
@@ -39,10 +39,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `LlmConfig` responsible for?
 2. Which beans does `LlmConfig` define?
-3. What does the `factoryModels` bean of `LlmConfig` take?
+3. What does the `ollamaModels` bean of `LlmConfig` take?
 
 ### Answers
 
 1. The models, as Embabel calls them: an Embabel `LlmService` per configured model, built by its provider's factory at startup and registered with Embabel, and the `FactoryRoleResolver` that answers each agent's role with the first of its models that is neither cooling down nor over budget.
 2. `anthropicModels`, `openAiModels`, `ollamaModels`, `modelCatalog`, `modelServices`, `factoryModels`, `modelCooldowns`, `spendStore`, `spendLedger`, `factoryRoleResolver`, `tokenCountEstimator`, `stepModels`, `modelEvents`.
-3. `factoryModels` takes `services` (`ModelServices`), `catalog` (`ModelCatalog`), `properties` (`ModelsProperties`), `beans` (`ConfigurableBeanFactory`) and `clock` (`Clock`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/LlmConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/LlmConfig.java).
+3. `ollamaModels` takes `baseUrl` (`String`), `keepAlive` (`String`), `think` (`Boolean`), `restClients` (`ObjectProvider<RestClient.Builder>`) and `observations` (`ObjectProvider<ObservationRegistry>`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/LlmConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/LlmConfig.java).

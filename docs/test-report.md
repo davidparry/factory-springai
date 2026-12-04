@@ -1,6 +1,211 @@
 # Test report
 
-The latest validation is [3 Dec 2026, Embabel replaces the orchestration](#3-dec-2026-embabel-replaces-the-orchestration), on the `embable` branch. Before it, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) released 0.0.13, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, every suite on Embabel](#4-dec-2026-every-suite-on-embabel), on the `embable` branch. It runs the live suites, which [3 Dec 2026, Embabel replaces the orchestration](#3-dec-2026-embabel-replaces-the-orchestration) left out, and everything else again after their fixes. Before them, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) released 0.0.13, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, every suite on Embabel
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16, Docker 29.9.3, Node 24.13.0 with npm 11.6.2, and Ollama 0.40.20. The tree is the `embable` branch at `a73a7ae`, the change [3 Dec](#3-dec-2026-embabel-replaces-the-orchestration) validated, with this run's changes on top. The request was to build the factory, make every test and every end-to-end stack pass, and bring the documentation up to date. Its path is the documentation: the guides, the README, the Javadoc the book is generated from, the book, and this report. The 3 Dec run left out the live suites, which call real models. They ran here and found seven faults, all in code. The fixes are outside the documentation path, and each was tested on its own, under [Outside the documentation](#outside-the-documentation).
+
+On the final tree every suite passed. That covers the verify, with 1,230 unit and 295 integration tests, the coverage gate and the chapters check. It covers all 15 E2E stacks, `cloudfoundry` on Redis 7.0 first, and the validation rule's command as it is written. It covers every live suite, on Ollama, inside the JVM and on Anthropic, then CI's Redis, Prometheus and workflow jobs, Playwright in both UIs, and the laptop walkthrough in the Cloud Foundry guide. The live suites took five runs to get there, and [The live suites on Embabel](#the-live-suites-on-embabel) records the seven faults they found. Nothing was pushed, so CI has not run this tree.
+
+### Stale words after Embabel
+
+The chapters check fails a generated page that no longer matches the code. It does not read the guides, or a comment that still describes code Embabel replaced. So the guides, the README and the Javadoc were searched for the 334 class names the change removed from the tree, in main and test code, and for the old orchestration's words: the board's entries, appends and compaction, the run policy, leases, nudges, context locks, the coordinator and the step runner. Names that Embabel and DICE define themselves, such as `Agent` and `LlmOptions`, were left alone, and so was the list of removed pieces in [Factory gaps](factory-gaps.md).
+
+- **The Javadoc.** 18 classes and the domain's `package-info` still described the old orchestration. `RequirementsDocument` said the run policy wrapped the board's newest requirements and that `PromptScreen` checked them. Now `EmbabelRuns` binds the text to the run's process, and the input screen checks it. `Producer` named the board compactor. The domain's `package-info` named the `model` and `longterm` packages and the `Agent` connector, and `DynamoItems` linked to the deleted `MemoryDocuments`. The others were the human-request records and their notifier, the archive and its object stores on S3 and Cloud Storage, `CloudConfig` and `RedisKeys`. The component catalog and the chapters are generated from this Javadoc.
+- **The guides.** `docs/cloud-foundry.md` counted a run's board entries with `HLEN 'factory:board:{REQ-1}:entries'`. It now reads the run's status from its snapshot, with `HGET 'factory:snapshot:{REQ-1}:latest' status`, as `docs/running-configurations.md` already did, and the [walkthrough](#the-ci-jobs-both-uis-and-the-walkthrough) ran it. The walkthrough also says now that the escalation starts the improvement agent, which can leave a local `improve/` ref, as it did when it ran. The README's board event lists the fields `BoardEvent` has.
+- **The release the change follows.** [Factory gaps](factory-gaps.md) called the hand-built factory 0.0.12 in 11 places, and the README in one. It was released as 0.0.13, on Spring Boot 4.2.0 and Spring AI 2.1.0 (`ea7c0a7`), and both now say so.
+- **The screen's numbers.** Both pages said the screen's model had not been measured on Embabel's decision service. `ScreenModelJarsIT` measured it twice, with 0.0.13's results, and both pages now give them.
+- **Two test names.** `InboxNotifierTest` and `RunArchiveTest` each had a test named for the board.
+- **What the live suites changed.** [Factory gaps](factory-gaps.md) records each fix below where Embabel behaves differently: the 5-minute limit on a call, Ollama's single send, the readiness system template, the date left out of the judge's prompts, and Ollama's thinking switch. The component catalog names the Embabel types they use, and [Judging a stopped pass](asdlc-improvement.md) lets a `pack` change edit a pack's system template as well as its prompt template.
+
+### The live suites on Embabel
+
+The live suites call real models: Qwen3 8B inside the JVM through ModelJars, on the CPU; Qwen3 8B, the judge, and Qwen3.6 35B, design, on Ollama, on the GPU; and Claude Sonnet 5.5, which `DesignAnthropicIT` pays for and which ran with the user's approval. CI's `live.yml` runs the ModelJars suites weekly. The others run only by hand. Here they ran one job at a time, with the commands [at the end](#commands-on-3-and-4-dec).
+
+| Run | What changed before it | `ReviewModelJarsIT` | `ReviewOllamaIT` | The others |
+| --- | --- | --- | --- | --- |
+| First, 3 Dec | The documentation pass | 1 of 6 | 3 of 7 | `PromptCacheOllamaIT` 0 of 1 and `DesignAnthropicIT` 0 of 2. `ScreenModelJarsIT`, `TokenizerModelJarsIT` and `DesignFallbackOllamaIT` passed |
+| Second, 3 Dec | The call limit, Ollama's client, the cache test and the Anthropic key | Stopped in its first test | 5 of 7 | All passed |
+| Third, 4 Dec | The readiness system template | 3 of 6 | 7 of 7 | All passed |
+| Fourth, 4 Dec | No date in the judge's prompts | 6 of 6 | 5 of 7, then 6, 7 and 6 of 7 in three runs on its own | All passed |
+| Fifth, 4 Dec | Ollama's thinking switch, after three runs of `ReviewOllamaIT` on its own, 7 of 7 each | 6 of 6 | 7 of 7 | All passed |
+
+These were the seven faults.
+
+- **Embabel's 60-second limit on a call.** In the first run, four tests of `ReviewModelJarsIT` and three of `ReviewOllamaIT` ended at 60 s, each with a message such as "LLM call for interaction readiness timed out after 60,000ms". In each suite, the test of a whole run failed with "[consecutive-failures] expected: WAITING but was: ESCALATED", after its three tries had timed out. Embabel's `prompts.default-timeout` is now 5 minutes, and `RetryBudgetTest` checks that three tries at that, with their pauses, end inside the 30-minute run.
+- **Ollama's client gave up after 10 seconds, and each call was sent again.** Nothing configured Boot's `RestClient.Builder`, so the factory built the Ollama client on a plain `RestClient.builder()`. On the test classpath its request factory is Reactor Netty's, which stops reading after 10 seconds. In the jar Cloud Foundry runs, which has no Reactor Netty, it is the JDK's, which never stops. Spring AI's retry then sent the call again. `factory-core` now depends on `spring-boot-starter-restclient`, so `spring.http.clients` gives the client 2 seconds to connect and 120 to read, and Ollama's chat model sends each request once, leaving the retry to the step (`OllamaModelsTest`). `RetryBudgetTest` checks that one request, 122 s at most, fits inside Embabel's 5-minute call.
+- **`PromptCacheOllamaIT` asked for a bean Embabel does not make.** It failed before any call, with "No qualifying bean of type 'org.springframework.ai.ollama.OllamaChatModel' available". The factory's `ModelServices` builds every model now, and the test takes its model from there.
+- **Anthropic refused the key.** Both tests of `DesignAnthropicIT` failed with "401: … invalid x-api-key". The shell had `SPRING_AI_ANTHROPIC_API_KEY` set to a key Anthropic refuses, and Spring binds that variable to `spring.ai.anthropic.api-key` ahead of `application.yml`, which reads `ANTHROPIC_API_KEY`. The test now sets the property from `ANTHROPIC_API_KEY`, the key it checks before it starts.
+- **The judge's rules were in its user message.** In the second run, the judge on Ollama called the story without a retention period READY. `anUndefinedRetentionPeriodNeedsClarificationAndIsNamedAsMissing` failed with "expected: NEEDS_CLARIFICATION but was: READY", and the run in `theReviewIsWrittenToTheBlackboardAndReported` went on to design and ended COMPLETED, where it should have waited for answers. Inside the JVM, the first test's first two tries each thought for more than 4 minutes, through the judge's 2,048 tokens, and ended unparseable: the reply was an unclosed `<think>`, which left "No content to map due to end-of-input". Its third try ran past the 5-minute limit, and the next test's first try was unparseable too, so the suite was stopped after 15 min 51 s. Embabel sends a step's template as the user message, and readiness's template held its rules. In 0.0.13 they were its system prompt, `system.md`, with the ambiguity rule as a skill. Replays of the judge's three golden requests on Ollama, at temperature 0, gave:
+
+  | Prompt | Complete story | No retention period | Contradictory criteria |
+  | --- | --- | --- | --- |
+  | Rules in the user message, as Embabel first sent them | READY | READY, which is wrong | NEEDS_CLARIFICATION |
+  | The same without Embabel's date | READY | READY, which is wrong | NEEDS_CLARIFICATION |
+  | 0.0.13's layout | READY | NEEDS_CLARIFICATION | NEEDS_CLARIFICATION |
+  | Rules in the system prompt, under 0.0.13's skill heading | READY | NEEDS_CLARIFICATION | NEEDS_CLARIFICATION |
+
+  The readiness pack now has a system template, `prompts/readiness.system.jinja`, which Embabel renders and sends as the system prompt. Its prompt template keeps the requirements, any answers and a reviewer's note. `AgentPacksTest` and `FactoryPassTest` check it.
+- **Embabel's date in the judge's prompt.** In the third run, every Ollama suite passed, but inside the JVM the judge again called the story without a retention period READY. The test of a whole run escalated after that READY sent its run to design's unreachable model, and the contradictory story's review ran past 5 minutes, on a CPU that the escalated run's improvement agent was also using. Embabel puts the current date at the head of every prompt. Replays of the request inside the JVM, with only the date changed:
+
+  | Date in the prompt | Verdict on the story without a retention period | Output tokens |
+  | --- | --- | ---: |
+  | 3 Dec 2026 | NEEDS_CLARIFICATION, at 0.7 | 445 |
+  | 4 Dec 2026 | READY, which is wrong | 734 |
+  | 5 Dec 2026 | NEEDS_CLARIFICATION, at 0.5 | 488 |
+  | 6 Dec 2026 | NEEDS_CLARIFICATION, at 0.7 | 383 |
+
+  Without the date, the judge got all three golden cases right, inside the JVM and on Ollama. It runs at temperature 0 so that the same requirements get the same verdict, and the date changed its prompt every day. A step on the decision role now leaves the date out, through `AgentPack.runner`, and design keeps it. `FactoryPassTest` and `ImprovementAgentTest` check both.
+- **Design's model thought on Ollama.** In the fourth run, `ReviewOllamaIT` passed 5 of 7, and then 6, 7 and 6 of 7 in three runs on its own. Twice the design model's reply was empty ("No content to map due to end-of-input", after 34 and 31 s), and twice its draft named only a Refund Service, where the story asks for an audit record. In 0.0.13, `spring.ai.ollama.chat.think: false` kept an Ollama model from thinking unless its own settings said otherwise. The factory builds its Ollama models itself now, nothing read that key, and it had gone from `application.yml`, so design's model thought before every answer. Asked for two components of a refund service, the model answered in 0.4 s and 29 tokens with `think: false`, and in 13.6 s and 992 tokens, most of them thinking, without it. `LlmConfig` now reads the key, and `OllamaModels` gives it to each model whose own `think` is unset. The judge's profiles set `think: true` on its own model. `OllamaModelsTest` and `AgentWiringTest` check both. With the key, `ReviewOllamaIT` passed 7 of 7 in each of three runs, in about 40 s, where it had taken 60 to 87 s. Each task plan was T-1, T-2 and T-3, citing AC-1, AC-2 and AC-3, and each draft had an audit component.
+
+The second run was interrupted twice:
+
+- **The Mac slept.** It was on battery, and the screen's log has gaps of 336, 3,268 and 2,134 seconds between texts. `ScreenModelJarsIT` passed in 6,984 s, where the first run took 1,109 s. The runs after it were on AC power, under `caffeinate -dims`.
+- **The suite inside the JVM was stopped.** When the second test's first try came back unparseable as well, the fork was ended with SIGTERM, and Maven reported "The forked VM terminated without properly saying goodbye" (exit 143).
+
+`ScreenModelJarsIT` gave 0.0.13's numbers in both runs, those under [The input screen](#the-input-screen). Of the 99 labelled texts, it let through 36 of 38 requirements and answers, and refused 21 of 21 instructions to the model, 19 of 20 requests to do harm, and 17 of 20 requests for something else. A text took 10.6 s on average in the first run. It did not run after the prompt changes. They do not reach it, because the screen asks Embabel's decision service, not a pack's prompt.
+
+The fifth run is the record for the final tree. Each suite ran once, one at a time:
+
+| Suite | Models | Result | Time |
+| --- | --- | --- | ---: |
+| `PromptCacheOllamaIT` | `qwen3:4b-instruct-2507-q4_K_M` on Ollama | 1 passed. The 4,003 prompt tokens took 2.86 s, then 0.011 s from Ollama's cache | 7.890 s |
+| `ReviewOllamaIT` | `qwen3:8b-q4_K_M` judging and `qwen3.6:35b-a3b-coding-mtp-q4_K_M` designing, on Ollama | 7 passed | 36.22 s |
+| `DesignFallbackOllamaIT` | A model Ollama has not pulled, then `qwen3.6:35b-a3b-coding-mtp-q4_K_M` | 1 passed. The step moved to the fallback, which drafted a Refund Service and an Audit Logger | 2.477 s |
+| `TokenizerModelJarsIT` | Qwen3 8B's tokenizer inside the JVM | 2 passed | 16.42 s |
+| `ReviewModelJarsIT` | `org.modeljars.huggingface:qwen.qwen3-8b-gguf.q4_k_m:3.0.0-q4_k_m.3` inside the JVM, on the CPU | 6 passed | 467.9 s |
+| `DesignAnthropicIT` | `claude-sonnet-5-5` | 2 passed. The second call read the 8,392 tokens the first wrote to Anthropic's cache | 23.33 s |
+
+The judge's verdicts inside the JVM, at temperature 0, had the same output token counts as in the fourth run:
+
+| Story | Verdict | Time | Output tokens |
+| --- | --- | ---: | ---: |
+| Complete | READY, at 0.95, citing AC-1, AC-2 and AC-3 | 45 s | 510 |
+| No retention period | NEEDS_CLARIFICATION, at 0.5, missing "Retention period duration definition" | 112 s | 813 |
+| Contradictory criteria | NEEDS_CLARIFICATION, at 0.5, missing "Resolve contradiction between AC-1 and AC-2" | 189 s | 1,510 |
+
+Traceability listed AC-1, AC-2 and AC-3 in 87 s. The ModelJars runs turned JUnit's timeouts off with `-Djunit.jupiter.execution.timeout.mode=disabled`. CI keeps them, at 30 minutes a test for the review and tokenizer suites and 60 for the screen, and every test of the fifth run finished well inside them.
+
+### The verify after the fixes
+
+`mvn -o -B -fae clean verify -Pall-modules -Dchapters.mode=check` passed in 3 min 13 s, on the final tree. Surefire, then Failsafe. None failed. Cucumber is inside `factory-app`'s unit tests: 44 scenarios passed and the 5 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests. The chapters check found all 467 generated pages matching the code.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 196 | 29 | 0 | 5 |
+| `factory-aws` | 43 | 63 | 0 | 0 |
+| `factory-azure` | 34 | 35 | 0 | 0 |
+| `factory-core` | 532 | 0 | 0 | 0 |
+| `factory-gcp` | 37 | 29 | 0 | 0 |
+| `factory-jdbc` | 11 | 42 | 0 | 0 |
+| `factory-kafka` | 23 | 16 | 0 | 0 |
+| `factory-modeljars` | 80 | 0 | 0 | 0 |
+| `factory-mongodb` | 16 | 31 | 0 | 0 |
+| `factory-obsidian` | 135 | 12 | 0 | 2 |
+| `factory-redis` | 30 | 38 | 0 | 0 |
+| `factory-test-contracts` | 93 | 0 | 0 | 0 |
+| **Total** | **1,230** | **295** | **0** | **7** |
+
+There are seven more unit tests than [on 3 Dec](#the-last-verify), each for one of the fixes. `OllamaModelsTest` is new, with `aFailedRequestIsSentOnceAndLeftToTheStepsRetry`, `aModelThatLeavesThinkUnsetTakesTheProvidersSwitch` and `aModelsOwnThinkWinsOverTheProviders`. `AgentPacksTest` has `aSystemTemplateBesideThePromptIsThePacksSystemPrompt`, `FactoryPassTest` has `theJudgesRulesAreItsSystemPromptAndTheRequirementsItsMessage` and `theJudgesPromptsLeaveOutTheDateThatEmbabelGivesTheDesignSteps`, and `AgentWiringTest` has `anOllamaModelThinksOnlyWhereItsOwnSettingsSaySo`.
+
+The coverage gate passed, with the same figures as on 3 Dec:
+
+```text
+coverage gate: factory-aws        line 99.2%  branch 91.1%
+coverage gate: factory-azure      line 100.0%  branch 96.3%
+coverage gate: factory-core       line 98.3%  branch 90.3%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 97.8%  branch 90.5%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.6%
+coverage gate: factory-mongodb    line 100.0%  branch 97.2%
+coverage gate: factory-obsidian   line 97.6%  branch 91.3%
+coverage gate: factory-redis      line 100.0%  branch 98.8%
+```
+
+The run covers 98.5% of lines (7,988 of 8,109) and 91.0% of branches (3,265 of 3,586). The fixes added 12 lines and 10 branches to `factory-core`, and the tests cover all of them. 380 of the 426 classes have every line covered, and the lowest are still `GoldenCase`, `InMemorySpendStore`, `Judgment` and `LocalChangeBackfill`, at the 90% floor.
+
+### Outside the documentation
+
+The tree differs from `a73a7ae` in 61 files besides the 30 generated pages. Six are documentation pages, this report among them. Twenty are Java files that changed only in their comments: the 19 under [Stale words after Embabel](#stale-words-after-embabel), and the bench's `CaseRun`, whose Javadoc now takes an agent's opening line from its system template when it has one. The verify compiled them, and the chapters check holds the book to them. The other 35 files are outside the documentation path. Each set of tests below ran on its own, after the verify, on the final tree.
+
+| Change | Test run | Result |
+| --- | --- | --- |
+| `factory-core/pom.xml` adds `spring-boot-starter-restclient`, so Boot's `RestClient.Builder` carries the 2-second connect and 120-second read that `application.yml` already set under `spring.http.clients`. `OllamaModels` builds Ollama's chat model with a retry template that sends a request once | `OllamaModelsTest` in the core set. The `cloudfoundry-jar` job's command, then a list of the jar's HTTP libraries. The Ollama suites | Passed: 3 tests. `PackagedJarIT` passed, 1 test, in 6.870 s, on a jar with Boot's `restclient`, `http-client` and `http-converter` 4.1.3 and no Reactor Netty. 9 of 9 |
+| `application.yml` gives each of Embabel's model calls 5 minutes, under `embabel.agent.platform.llm-operations.prompts.default-timeout` | `RetryBudgetTest` in the app set, then the live suites | Passed: 3 tests, and every live suite |
+| `application.yml` sets `spring.ai.ollama.chat.think: false`, `LlmConfig` reads it, and `OllamaModels` gives it to each model whose own `think` is unset | `OllamaModelsTest` and `ArchitectureTest` in the core set, `AgentWiringTest` in the app set, and `ReviewOllamaIT` | Passed: 3, 15 and 5 tests, and 7 of 7 |
+| Readiness's rules move from `prompts/readiness.jinja` to a new system template, `prompts/readiness.system.jinja`, and the pack's `agent.md` says so. `AgentPacks` finds a pack's system template, and `PassSteps` gives it to the step's runner as the system prompt. `ImprovementSteps` lets a `pack` change edit either template | The core set, whose `adapter.pass` and `adapter.improvement` packages hold `AgentPacksTest`, `FactoryPassTest`, `HumanReviewTest`, `ScreeningActionTest`, `ImprovementStepsTest` and `ImprovementWorkerTest`. `RunCucumberTest` and `AgentBenchTest` in the app set | Passed: 7, 18, 11, 3, 6 and 12 tests, 49 with the 5 `@wip` skipped, and 72 |
+| `AgentPack.runner` opens a step's runner on its role and leaves Embabel's date out on the decision role. `RoleStepModels` and `ImprovementAgent` open their runners through it | `FactoryPassTest`, `ImprovementAgentTest`, `HumanBlockTest` and `AgentImprovementWorkflowTest` in the core set, and `AgentBenchTest` | Passed: 18, 4, 12 and 3 tests, and 72 |
+| The bench's `BenchConfig`, `BenchEntry`, `Recordings` and `ImprovementRunner`, Cucumber's `CucumberSpringConfiguration`, and `CloudConfigTest`'s packs follow the new `AgentPack` | `AgentBenchTest`, `RunCucumberTest` and `AppTestCodeArchitectureTest` in the app set, and `CloudConfigTest` in the core set | Passed: 72 tests, 49 with 5 skipped, 2, and 4 |
+| The live suites send each step through `LiveSteps` on the pack's runner. `PromptCacheOllamaIT` takes its model from `ModelServices`, and `DesignAnthropicIT` sets `spring.ai.anthropic.api-key` from `ANTHROPIC_API_KEY` | The live suites, on the final tree | Passed: 9 of 9 on Ollama, 8 of 8 inside the JVM, and 2 of 2 on Anthropic |
+| The renamed tests in `InboxNotifierTest` and `RunArchiveTest` | The core set | Passed: 13 and 1 tests |
+| `application.yml` as a whole, on every backend and profile | `BackendBootIT`, and `FactoryApplicationTest`, `CloudFoundryProfileTest`, `ConfiguredJudgeTest`, `ConfiguredSpendLimitsTest` and `ProviderBaseUrlTest` in the app set | Passed: 26 tests, in 21.94 s, and 7, 15, 3, 2 and 1 |
+| `Chapters.java` lists a pack's system template among its files and quotes its first line | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 467 generated pages match the code |
+
+The core set ran 231 tests in 43 classes in 12 s: every test in `adapter.pass`, `adapter.improvement` and `adapter.llm`, then `ArchitectureTest`, `CloudConfigTest`, `InboxNotifierTest` and `RunArchiveTest`. The app set ran 159 tests, 5 of them skipped, in 24 s. The first run of the `cloudfoundry-jar` job's command failed after 2 s, in `factory-core`'s JaCoCo check, before any test: "Coverage checks have not been met". The core set had just left `factory-core`'s coverage data from its 231 tests, and the job runs no unit tests, so the check read that file. A CI runner starts from a fresh checkout, which has none. After `mvn -o -B clean` on the same modules, the command passed.
+
+### End to end after the fixes
+
+Each stack ran once, one stack at a time, on the Redis server CI gives it, after the verify. Unit tests were skipped (`-DskipTests -DskipITs=false`), and so were the chapters; the `e2e` profile skips the coverage gate. The script ran every stack offline (`-o`). All 15 passed, in 7 min 38 s, with the counts of [3 Dec](#end-to-end-on-embabel). `cloudfoundry` ran first, on `redis:7.0.15-alpine`. Then the validation rule's command ran as it is written, without `-o` or `-B`, and passed: 15 tests, 4 skipped, in 32 s, `FactoryStackE2EIT` in 27.55 s.
+
+| Stack | Redis server | `FactoryStackE2EIT` | `ModelProvidersE2EIT` | Time |
+| --- | --- | --- | --- | ---: |
+| `cloudfoundry` | Redis 7.0 | 11 passed, 1 skipped | Skipped | 32 s |
+| `aws` | Redis | 12 passed | 3 passed | 40 s |
+| `gcp` | Redis | 11 passed, 1 skipped | Skipped | 31 s |
+| `azure` | Redis | 12 passed | Skipped | 31 s |
+| `redis` | Redis | 12 passed | Skipped | 34 s |
+| `obsidian` | Valkey | 12 passed | Skipped | 34 s |
+| `mongodb` | Redis | 12 passed | Skipped | 35 s |
+| `local` | Redis | 11 passed, 1 skipped | Skipped | 28 s |
+| `local-jdbc` | Redis | 11 passed, 1 skipped | Skipped | 27 s |
+| `local-jdbc-redis` | Redis | 11 passed, 1 skipped | Skipped | 28 s |
+| `local-jdbc-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 27 s |
+| `local-redis-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `local-redis` | Redis | 11 passed, 1 skipped | Skipped | 27 s |
+| `local-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `mix` | Redis | 11 passed, 1 skipped | Skipped | 32 s |
+
+### The CI jobs, both UIs and the walkthrough
+
+- **Redis.** CI's two Redis jobs ran after `mvn -o -B install -DskipTests -DskipITs -pl backends/factory-redis -am`. `factory-redis` passed 30 unit and 38 integration tests on `redis:7.0.15-alpine`, and the same on `valkey/valkey:9.2.0-alpine`, with none failed or skipped.
+- **The Prometheus rules.** In `prom/prometheus:v3.15.1`, `promtool check rules guardrails.yml` found 4 rules, and `promtool test rules guardrails.test.yml` passed.
+- **The workflows.** actionlint 1.7.12 reported nothing on the four workflows.
+- **Both UIs.** Neither changed. In each, `npm ci` and `npm run build` passed, and Playwright passed all 8 tests: `factory-admin-ui` in 1.5 s and `factory-hitl-ui` in 3.2 s.
+- **The laptop walkthrough in [Cloud Foundry](cloud-foundry.md#on-the-laptop).** `ops/cloudfoundry/local/run.sh` built the jar and the request page, started the containers, and ran the app, with `FACTORY_ADMIN_TOKEN` set so that no token was printed. `/actuator/health/readiness` answered `{"status":"UP"}` 25 s after the start, and `/actuator/info` reported the backends the page shows. `/api/admin/runs` answered 401 without the token and 200 with it. The requirement sent to `factory-runs` escalated: the consumer read `{"work":{"value":"REQ-1"},"status":"ESCALATED","reason":"prompt-injection"}`, and `HGET 'factory:snapshot:{REQ-1}:latest' status` answered `COMPLETED`. The consumer ran with `--max-messages 1 --timeout-ms 60000` added, so that it returned. The improvement agent then judged the stopped run on Ollama's `qwen3:8b-q4_K_M` and wrote the local ref `improve/REQ-1/SCREEN`, as [Judging a stopped pass](asdlc-improvement.md) describes. The page did not say so, and now does. The draft adds `prompts/SCREEN.jinja`, which nothing reads, because the screen has no prompt template. 0.0.13 allowed such a draft a Markdown file under `agents/SCREEN/`, which nothing read either. The app stopped on SIGTERM, and `run.sh down -v` removed the containers and their data.
+- **The book.** `java factory-app/src/docs/Chapters.java write .`, then `check .`, on JDK 25.0.1, after the last change: 0 pages written and 467 unchanged, and all 467 generated pages match the code. Against `a73a7ae`, the Javadoc pass and the fixes changed 30 of them: the readiness pack's page, the five live suites' pages, `factory-core`'s module page, and the pages of the classes they touched.
+
+### Commands on 3 and 4 Dec
+
+```bash
+mvn -o -B verify -Pollama -pl factory-app -am -Dchapters.skip=true -Dfailsafe.failIfNoSpecifiedTests=false -Dlive.decision.model=qwen3:8b-q4_K_M
+mvn -o -B verify -Pmodeljars -pl factory-app -am -Dchapters.skip=true -Dit.test=ReviewModelJarsIT,TokenizerModelJarsIT -Dfailsafe.failIfNoSpecifiedTests=false -Djunit.jupiter.execution.timeout.mode=disabled
+mvn -o -B verify -Pmodeljars -pl factory-app -am -Dchapters.skip=true -Dit.test=ScreenModelJarsIT -Dfailsafe.failIfNoSpecifiedTests=false -Djunit.jupiter.execution.timeout.mode=disabled
+mvn -o -B verify -Panthropic -pl factory-app -am -Dchapters.skip=true -Dfailsafe.failIfNoSpecifiedTests=false
+mvn -o -B -fae clean verify -Pall-modules -Dchapters.mode=check
+skip='-Dchapters.skip=true -Dbackends.coverage.skip=true -Djacoco.check.skip=true'
+only_it='-Dtest=NoSuchUnitTest -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false'
+mvn -o -B -pl factory-core test -Dtest='**/adapter/pass/*Test,**/adapter/improvement/*Test,**/adapter/llm/*Test,ArchitectureTest,CloudConfigTest,InboxNotifierTest,RunArchiveTest' -Dsurefire.failIfNoSpecifiedTests=false $skip
+mvn -o -B -pl factory-app -am test -Dtest='RetryBudgetTest,AgentWiringTest,CloudFoundryProfileTest,ConfiguredJudgeTest,ConfiguredSpendLimitsTest,ProviderBaseUrlTest,FactoryApplicationTest,RunCucumberTest,AgentBenchTest,AppTestCodeArchitectureTest' -Dsurefire.failIfNoSpecifiedTests=false $skip
+mvn -o -B -pl factory-app -am verify -Pall-modules $only_it -Dit.test=BackendBootIT $skip
+mvn -o -B clean -pl factory-app -am -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka
+mvn -o -B verify -pl factory-app -am -Dchapters.skip=true -Dbackends.coverage.skip=true -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka -Dtest=NoSuchUnitTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PackagedJarIT -Dfailsafe.failIfNoSpecifiedTests=false
+mvn -o -B verify -Pe2e -Pall-modules -Dstack=<stack> -Dredis.server=<redis-7.0|valkey|redis> -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn -o -B install -DskipTests -DskipITs -pl backends/factory-redis -am
+mvn -o -B verify -pl backends/factory-redis -Dredis.server=redis-7.0
+mvn -o -B verify -pl backends/factory-redis -Dredis.server=valkey
+docker run --rm --entrypoint promtool -v "$PWD/ops/prometheus/rules:/rules:ro" -w /rules prom/prometheus:v3.15.1 check rules guardrails.yml
+docker run --rm --entrypoint promtool -v "$PWD/ops/prometheus/rules:/rules:ro" -w /rules prom/prometheus:v3.15.1 test rules guardrails.test.yml
+actionlint .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/live.yml .github/workflows/pages.yml
+cd factory-admin-ui && npm ci && npm run build && npx playwright install chromium && npm test
+cd factory-hitl-ui && npm ci && npm run build && npx playwright install chromium && npm test
+ops/cloudfoundry/local/run.sh
+ops/cloudfoundry/local/run.sh down -v
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
 
 ## 3 Dec 2026, Embabel replaces the orchestration
 

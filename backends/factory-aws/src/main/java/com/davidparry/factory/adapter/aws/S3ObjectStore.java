@@ -16,9 +16,9 @@ import com.davidparry.factory.adapter.archive.ObjectStore;
 
 /**
  * The {@link ObjectStore} on S3 for the run archive: the bucket is named on each call, the key is
- * the work id and the body is the completed run's board snapshot. A write that finds no bucket
- * creates it in the client's region and writes again, so a bucket made beforehand needs no
- * permission to create one. With an endpoint override, as for an emulator, buckets are addressed
+ * the work id and the body is a summary of the completed run and its blackboard. A write that finds
+ * no bucket creates it in the client's region and writes again, so a bucket made beforehand needs
+ * no permission to create one. With an endpoint override, as for an emulator, buckets are addressed
  * path-style, since an emulator's buckets have no DNS names.
  */
 public final class S3ObjectStore implements ObjectStore, AutoCloseable {

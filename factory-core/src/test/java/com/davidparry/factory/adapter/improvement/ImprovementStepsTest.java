@@ -124,6 +124,13 @@ class ImprovementStepsTest {
         List<FileEdit> config = List.of(new FileEdit(CONFIG, "factory: {}\n"));
         List<FileEdit> pack = List.of(new FileEdit(ImprovementSteps.PROMPTS + "design.components.jinja", "Name them."));
 
+        List<FileEdit> system = List.of(
+                new FileEdit(ImprovementSteps.PROMPTS + "design.components.system.jinja", "Name them."));
+        List<FileEdit> another = List.of(new FileEdit(ImprovementSteps.PROMPTS + "design.risks.system.jinja", "Rank."));
+
+        assertThat(ImprovementSteps.pathsMatch("design.components", ChangeKind.PACK, pack)).isTrue();
+        assertThat(ImprovementSteps.pathsMatch("design.components", ChangeKind.PACK, system)).isTrue();
+        assertThat(ImprovementSteps.pathsMatch("design.components", ChangeKind.PACK, another)).isFalse();
         assertThat(ImprovementSteps.pathsMatch("design.components", ChangeKind.CONFIGURATION, config)).isTrue();
         assertThat(ImprovementSteps.pathsMatch("design.components", ChangeKind.CONFIGURATION, pack)).isFalse();
         assertThat(ImprovementSteps.pathsMatch("design.components", ChangeKind.INSTRUCTION, pack)).isFalse();

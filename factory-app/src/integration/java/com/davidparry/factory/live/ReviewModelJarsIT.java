@@ -4,7 +4,8 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import com.embabel.agent.api.common.Ai;
+import com.embabel.agent.api.common.ExecutingOperationContext;
+import com.embabel.common.textio.template.TemplateRenderer;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -71,10 +72,13 @@ class ReviewModelJarsIT {
     private static final Logger log = LoggerFactory.getLogger(ReviewModelJarsIT.class);
 
     @Autowired
-    private ObjectProvider<Ai> ais;
+    private ObjectProvider<ExecutingOperationContext> contexts;
 
     @Autowired
     private AgentPacks packs;
+
+    @Autowired
+    private TemplateRenderer templates;
 
     @Autowired
     private Runs runs;
@@ -101,7 +105,7 @@ class ReviewModelJarsIT {
 
     @BeforeEach
     void steps() {
-        this.steps = new LiveSteps(this.ais, this.packs);
+        this.steps = new LiveSteps(this.contexts, this.packs, this.templates);
     }
 
     @Test

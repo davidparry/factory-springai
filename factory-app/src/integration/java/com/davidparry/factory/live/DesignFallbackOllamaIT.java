@@ -2,7 +2,8 @@ package com.davidparry.factory.live;
 
 import java.util.concurrent.TimeUnit;
 
-import com.embabel.agent.api.common.Ai;
+import com.embabel.agent.api.common.ExecutingOperationContext;
+import com.embabel.common.textio.template.TemplateRenderer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import org.junit.jupiter.api.BeforeAll;
@@ -60,10 +61,13 @@ class DesignFallbackOllamaIT {
             """;
 
     @Autowired
-    private ObjectProvider<Ai> ais;
+    private ObjectProvider<ExecutingOperationContext> contexts;
 
     @Autowired
     private AgentPacks packs;
+
+    @Autowired
+    private TemplateRenderer templates;
 
     @Autowired
     private ModelCooldowns cooldowns;
@@ -95,7 +99,7 @@ class DesignFallbackOllamaIT {
 
     @Test
     void theMissingModelIsPutAsideAndTheNextCallGoesToTheFallback() {
-        LiveSteps steps = new LiveSteps(this.ais, this.packs);
+        LiveSteps steps = new LiveSteps(this.contexts, this.packs, this.templates);
         long fallbackCallsBefore = modelCalls(FALLBACK_MODEL);
 
         Throwable missing = catchThrowable(() -> steps.ask(AgentId.DESIGN_COMPONENTS, ComponentDraft.class, STORY,

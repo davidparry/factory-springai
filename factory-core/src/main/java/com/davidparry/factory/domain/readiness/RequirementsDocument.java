@@ -1,14 +1,12 @@
 package com.davidparry.factory.domain.readiness;
 
 /**
- * The requirements text every step of a run works from: the run policy wraps the newest
- * requirements on the board in one for the readiness, components and risks agents, and gives the
- * same text to the task plan and traceability in a {@code RequirementsAndDraft}, beside the
- * component draft. Blank text is refused.
+ * The requirements text a run works from: {@code EmbabelRuns} binds it to the run's process as the
+ * run starts, and the screen, readiness and design steps read it from the blackboard. Blank text is
+ * refused.
  *
- * <p>Untrusted input: the run's {@code PromptScreen} checks the same text before any agent reads
- * it, for an instruction override and, with a screen model, for instructions to the AI, requests
- * to do harm and work outside the readiness agent's scope.
+ * <p>Untrusted input: the input screen checks the same text before any agent reads it, and a
+ * refusal escalates the run.
  */
 public record RequirementsDocument(String text) {
 

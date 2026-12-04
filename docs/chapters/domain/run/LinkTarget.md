@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-The first entry of a link's index work: which work and request the link answers. The index work is named after the hash of the link's token, so the token finds its request without a list of works.
+The first object in a link's index context: which work and request the link answers. The index context is named after the hash of the link's token, so the token finds its request without a list of works.
 
 Public surface:
 
@@ -18,6 +18,6 @@ Public surface:
 
 ### Answers
 
-1. The first entry of a link's index work: which work and request the link answers.
+1. The first object in a link's index context: which work and request the link answers.
 2. `LinkTarget(String work, String request)`
 3. [HumanDesk](../../adapter/pass/HumanDesk.md) and [HumanLinks](../../adapter/human/HumanLinks.md).

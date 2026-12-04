@@ -4,8 +4,8 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Issues the ids and link tokens of a person's requests, and hashes a token the way the board stores
- * it. Ids reach the domain from here because domain code may not draw random ids itself.
+ * Issues the ids and link tokens of a person's requests, and hashes a token the way the link index
+ * stores it. Ids reach the domain from here because domain code may not draw random ids itself.
  */
 public interface RequestTokens {
 
@@ -16,7 +16,7 @@ public interface RequestTokens {
     Issued reissue(String request);
 
     /**
-     * The hash the board keeps for {@code token}; empty when {@code token} is not one this port
+     * The hash the link index keeps for {@code token}; empty when {@code token} is not one this port
      * could have issued, which a caller answers exactly as it answers an unknown one.
      */
     Optional<String> hash(String token);

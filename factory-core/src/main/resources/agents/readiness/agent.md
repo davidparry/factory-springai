@@ -18,4 +18,5 @@ long-term:
 ---
 
 Readiness judges whether design can start from the requirements and the answers people gave. Its
-prompt is prompts/readiness.jinja.
+rules are prompts/readiness.system.jinja, which Embabel sends as the system prompt, and its message,
+the requirements and the answers, is prompts/readiness.jinja.

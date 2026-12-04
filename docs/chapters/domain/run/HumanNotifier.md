@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Tells people about a request through the inboxes its rule names. Sending never slows or fails the run: an adapter sends off the caller's thread and records each delivery on the link's index work.
+Tells people about a request through the inboxes its rule names. Sending never slows or fails the run: an adapter sends off the caller's thread and records each delivery on the link's index context.
 
 Public surface:
 

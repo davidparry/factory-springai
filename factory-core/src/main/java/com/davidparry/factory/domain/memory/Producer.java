@@ -4,11 +4,12 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Who put an entry on the board: an agent, a named system source such as the run intake or the
- * board compactor, or a human.
+ * Who put an object on a run's blackboard: an agent, a named source such as the memory context an
+ * answer was copied from, or a human.
  *
- * <p>A human producer never carries a personal identifier. Entries outlive the run that wrote
- * them, so an email address here would be retained as long as the work is.
+ * <p>A human producer never carries a personal identifier. A run's objects outlive it in its
+ * snapshot, its contexts and the archive, so an email address here would be retained as long as
+ * the work is.
  */
 public record Producer(Kind kind, String name) {
 

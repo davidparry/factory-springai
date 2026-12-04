@@ -66,7 +66,8 @@ class ImprovementAgentTest {
         assertThat(decision.judgment().suggestion()).isEqualTo("Names the rule the run missed.");
         assertThat(decision.judgment().edits()).singleElement().satisfies(edit -> assertThat(edit.path())
                 .isEqualTo("factory-core/src/main/resources/prompts/design.components.jinja"));
-        assertThat(decision().recordedPrompts()).as("triage, one draft and its review").hasSize(3);
+        assertThat(decision().recordedPrompts()).as("triage, one draft and its review").hasSize(3)
+                .allSatisfy(prompt -> assertThat(prompt.getContents()).doesNotContain("Current date"));
         assertThat(decision().recordedPrompts().getFirst().getContents()).contains("draft: tax-free invoices")
                 .doesNotContain("an earlier triage");
     }

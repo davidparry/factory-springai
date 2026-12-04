@@ -144,7 +144,7 @@ public final class ImprovementSteps {
         for (FileEdit edit : edits) {
             String path = edit.path();
             boolean ok = switch (kind) {
-                case PACK -> path.equals(PROMPTS + agent + ".jinja");
+                case PACK -> path.equals(PROMPTS + agent + ".jinja") || path.equals(PROMPTS + agent + ".system.jinja");
                 case CODE -> path.startsWith("factory-core/src/main/java/") && path.endsWith(".java");
                 case CONFIGURATION -> path.startsWith("factory-app/src/main/resources/application")
                         && path.endsWith(".yml");
@@ -159,7 +159,7 @@ public final class ImprovementSteps {
 
     private static String allowed(String agent, ChangeKind kind) {
         return switch (kind) {
-            case PACK -> PROMPTS + agent + ".jinja";
+            case PACK -> PROMPTS + agent + ".jinja or " + PROMPTS + agent + ".system.jinja";
             case CODE -> "a .java file under factory-core/src/main/java/";
             case CONFIGURATION -> "an application yml file under factory-app/src/main/resources/";
             case INSTRUCTION, NONE -> "none";

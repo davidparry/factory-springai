@@ -18,10 +18,10 @@ Implemented by [ObjectRunArchive](../../adapter/archive/ObjectRunArchive.md).
 
 1. What is `RunArchive` responsible for?
 2. Which methods does `RunArchive` expose?
-3. What does the test `theLocalArchiveKeepsNothingBecauseTheBoardIsTheRecord` cover?
+3. What does the test `theLocalArchiveKeepsNothingBecauseTheProcessIsTheRecord` cover?
 
 ### Answers
 
 1. Stores what a completed run's blackboard held for one work as one object.
 2. `store`, `read`, `none`.
-3. `theLocalArchiveKeepsNothingBecauseTheBoardIsTheRecord` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunArchiveTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunArchiveTest.java) is the first test of `RunArchive`. It exercises the behavior named by that method: the local archive keeps nothing because the board is the record.
+3. `theLocalArchiveKeepsNothingBecauseTheProcessIsTheRecord` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunArchiveTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunArchiveTest.java) is the first test of `RunArchive`. It exercises the behavior named by that method: the local archive keeps nothing because the process is the record.

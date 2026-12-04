@@ -16,7 +16,7 @@ import java.util.Objects;
  * @param reason why a failure request opened, such as {@code schema-invalid} or
  *        {@code clarification-rounds}; empty for a review
  * @param tries failed tries in a row when it opened; 0 for a review
- * @param attempt the board sequence of the successful attempt under review; 0 for a failure
+ * @param attempt the number of the try under review; 0 for a failure
  * @param title one line naming what is needed, for the page and the notices
  * @param contentHtml the rendered page, with every board value escaped
  * @param schema the JSON Schema an answer must match

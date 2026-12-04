@@ -586,8 +586,17 @@ public class Chapters {
     private record Usage(Library library, String sentence, String catalog) {
     }
 
+    /** An agent pack; {@code system} is its system template, or empty when it has none. */
     private record Pack(String name, String dir, String id, String role, String frontMatter, String firstLine,
-            String template) {
+            String template, String system) {
+
+        List<String> files() {
+            List<String> files = new ArrayList<>(List.of(this.dir + "/agent.md", this.template));
+            if (!this.system.isEmpty()) {
+                files.add(this.system);
+            }
+            return files;
+        }
     }
 
     /** A titled list of chapters, as the index and the sidebar show it. */
@@ -1919,11 +1928,13 @@ public class Chapters {
                         throw new IllegalStateException(rel(this.root, dir.resolve("agent.md")) + " has id " + id
                                 + ", but " + rel(this.root, template) + " does not exist");
                     }
-                    String firstLine = Files.readAllLines(template).stream()
+                    Path system = template.resolveSibling(id + ".system.jinja");
+                    boolean hasSystem = Files.isRegularFile(system);
+                    String firstLine = Files.readAllLines(hasSystem ? system : template).stream()
                             .filter(l -> !l.isBlank()).findFirst().orElse("").strip();
                     packs.add(new Pack(dir.getFileName().toString(), rel(this.root, dir), id,
                             yamlValue(front, "model-role"), String.join("\n", front), firstLine,
-                            rel(this.root, template)));
+                            rel(this.root, template), hasSystem ? rel(this.root, system) : ""));
                 }
             }
         }
@@ -1937,19 +1948,24 @@ public class Chapters {
 
     private String packChapter(Pack pack) {
         String here = CHAPTERS + "/agents";
-        List<String> files = List.of(pack.dir() + "/agent.md", pack.template());
+        boolean system = !pack.system().isEmpty();
+        String firstOf = system ? "system template" : "prompt template";
         List<String> out = new ArrayList<>();
         out.add("# " + pack.name());
         out.add("");
-        out.add("Project prompt pack. Files: " + list(files.stream().map(f -> link(here, f)).toList()) + ".");
+        out.add("Project prompt pack. Files: " + list(pack.files().stream().map(f -> link(here, f)).toList()) + ".");
         out.add("");
         out.add("## The type");
         out.add("");
         out.add("Agent id `" + pack.id() + "`. Model role `" + pack.role() + "`. `AgentPacks` reads `agent.md`, which"
                 + " must set `id` and `model-role`, and requires the prompt template `prompts/" + pack.id()
                 + ".jinja`, which Embabel renders with Jinja for each try of the step, from the requirements,"
-                + " people's answers, a reviewer's note and the components drafted before it. A `human` block in the"
-                + " front matter holds the rules"
+                + " people's answers, a reviewer's note and the components drafted before it. "
+                + (system ? "Its system template `prompts/" + pack.id() + ".system.jinja` is rendered from the same"
+                        + " values into Embabel's system prompt, which Embabel sends in one system message with the"
+                        + " step's memory and the reply's format, ahead of the message the prompt template renders. "
+                        : "")
+                + "A `human` block in the front matter holds the rules"
                 + " that stop the run at this agent's step for a person's decision, with the page, outcomes, answer"
                 + " form and inboxes of each; "
                 + (pack.frontMatter().lines().anyMatch(l -> l.startsWith("human:")) ? "this pack's are below."
@@ -1961,14 +1977,14 @@ public class Chapters {
         out.add(pack.frontMatter());
         out.add("```");
         out.add("");
-        out.add("Prompt template, first line:");
+        out.add(Character.toUpperCase(firstOf.charAt(0)) + firstOf.substring(1) + ", first line:");
         out.add("");
         out.add(pack.firstLine());
         out.add("");
         out.add("## Training");
         out.add("");
         out.add("1. What model role does the `" + pack.name() + "` pack use?");
-        out.add("2. What is the first line of the prompt template?");
+        out.add("2. What is the first line of the " + firstOf + "?");
         out.add("3. Who loads this pack?");
         out.add("");
         out.add("### Answers");
@@ -2118,7 +2134,7 @@ public class Chapters {
         for (String name : order) {
             Pack pack = byName.get(name);
             String description = descriptions.getOrDefault(name, pack.firstLine());
-            List<String> files = List.of("`" + pack.dir() + "/agent.md`", "`" + pack.template() + "`");
+            List<String> files = pack.files().stream().map(f -> "`" + f + "`").toList();
             out.add("- **" + name + "**. " + description + " Model role " + pack.role() + ". Files: " + list(files)
                     + ".");
         }
@@ -3238,8 +3254,7 @@ public class Chapters {
         Set<String> claimed = new HashSet<>(files.keySet());
         reactor.forEach(module -> claimed.add(module.pom()));
         for (Pack pack : packs) {
-            claimed.add(pack.dir() + "/agent.md");
-            claimed.add(pack.template());
+            claimed.addAll(pack.files());
         }
         this.registrations.forEach(registration -> claimed.add(registration.rel()));
         List<String> unclaimed = new ArrayList<>();

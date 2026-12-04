@@ -9,10 +9,10 @@ import com.embabel.agent.api.annotation.Provided;
 import com.embabel.agent.api.common.ActionContext;
 import com.embabel.agent.api.common.workflow.loop.AttemptHistory;
 import com.embabel.agent.api.common.workflow.loop.RepeatUntilAcceptableBuilder;
-import com.embabel.common.ai.model.LlmOptions;
 
 import com.davidparry.factory.adapter.improvement.ImprovementSteps.Checked;
 import com.davidparry.factory.adapter.improvement.ImprovementSteps.Draft;
+import com.davidparry.factory.adapter.pass.AgentPacks;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.improvement.ImprovementWorkflow.Decision;
 
@@ -31,14 +31,13 @@ public class ImprovementAgent {
 
     @AchievesGoal(description = "The stopped pass is judged")
     @Action(description = "Triage the pass, then draft and review a change for the agent that failed")
-    public Decision judge(ImprovementCase input, ActionContext context, @Provided ImprovementSteps steps) {
+    public Decision judge(ImprovementCase input, ActionContext context, @Provided ImprovementSteps steps,
+            @Provided AgentPacks packs) {
         ImprovementSteps.Model model = new ImprovementSteps.Model() {
 
             @Override
             public <T> T ask(AgentId agent, Class<T> type, String message) {
-                return context.ai()
-                        .withLlm(LlmOptions.withLlmForRole(agent.value()))
-                        .withId(agent.value())
+                return packs.pack(agent).runner(context)
                         .rendering(agent.value())
                         .createObject(type, Map.of("message", message));
             }

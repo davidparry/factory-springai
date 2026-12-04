@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Where a request stands, worked out from the board each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open.
+Where a request stands, worked out from the run's blackboard each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open.
 
 Public surface:
 
@@ -22,6 +22,6 @@ Public surface:
 
 ### Answers
 
-1. Where a request stands, worked out from the board each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open.
+1. Where a request stands, worked out from the run's blackboard each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open.
 2. `code`.
 3. [HitlController](../../hitl/HitlController.md) and [HumanDesk](../../adapter/pass/HumanDesk.md).

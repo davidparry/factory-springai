@@ -3,9 +3,9 @@ package com.davidparry.factory.domain.run;
 import java.util.Objects;
 
 /**
- * How one notice reached, or failed to reach, one inbox, appended to the link's index work rather
- * than the run's board so a slow send never moves the board under a running pass. It names the
- * inbox, never its address.
+ * How one notice reached, or failed to reach, one inbox, added to the link's index context rather
+ * than the run's blackboard so a slow send never conflicts with a running pass. It names the inbox,
+ * never its address.
  *
  * @param inbox the inbox's name in {@code factory.hitl.inboxes}
  * @param type the inbox's type, such as {@code slack}

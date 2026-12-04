@@ -7,8 +7,8 @@ import com.davidparry.factory.domain.run.HumanNotice;
 
 /**
  * The status topic the factory already publishes to: naming this inbox adds the link to the run's
- * waiting notice on Kafka, SNS or Pub/Sub. The coordinator publishes that notice itself, so sending
- * here has nothing left to do.
+ * waiting notice on Kafka, SNS or Pub/Sub. {@code PassEvents} publishes that notice when the run
+ * waits, so sending here has nothing left to do.
  */
 final class StatusTopicInbox implements Inbox {
 

@@ -19,7 +19,7 @@
 
 The allowlist is the same list draft is shown and review is checked against:
 
-- A `pack` change is that agent's prompt template, `factory-core/src/main/resources/prompts/<agent>.jinja`. Its `agent.md` is not on the list.
+- A `pack` change is that agent's prompt template, `factory-core/src/main/resources/prompts/<agent>.jinja`, or its system template, `factory-core/src/main/resources/prompts/<agent>.system.jinja`. Its `agent.md` is not on the list.
 - A `code` change is a `.java` file under `factory-core/src/main/java/`.
 - A `configuration` change is an `application` file ending in `.yml` under `factory-app/src/main/resources/`.
 - A path that contains `..`, starts with `/`, contains a backslash, or contains `//` is refused. So is a file over 20,000 characters. Workflow files and secrets match none of the three prefixes, so they are refused.

@@ -9,7 +9,7 @@ import com.davidparry.factory.domain.memory.WorkId;
  * The fixed facts a notice about a request carries: what is needed, where, the rule that fired, the
  * expiry and, when it opened, the link. Model output, requirements and answers stay behind the link.
  *
- * @param linkWork the link's index work, where deliveries are recorded
+ * @param linkWork names the link's index context, where deliveries are recorded
  * @param link the link to the request's page; empty on a decided notice
  * @param outcome what was decided; empty on an opened notice
  * @param inboxes the inbox names to tell; empty for the environment's default inboxes

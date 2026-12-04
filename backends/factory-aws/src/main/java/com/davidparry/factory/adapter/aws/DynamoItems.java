@@ -10,9 +10,9 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
 
 /**
- * Memory documents as DynamoDB items and back. Strings, numbers, booleans, lists and maps keep
- * their types and null fields are left out. Numbers come back as their digits, which
- * {@link MemoryDocuments} reads without losing any.
+ * Fields as DynamoDB items and back, such as a process snapshot's head, and the size DynamoDB
+ * counts for an item. Strings, numbers, booleans, lists and maps keep their types and null fields
+ * are left out. A number comes back as its digits, so none is lost.
  */
 final class DynamoItems {
 

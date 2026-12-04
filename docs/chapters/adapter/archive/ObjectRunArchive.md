@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.archive`. Source: [factory-core/src/main
 
 ## The type
 
-The `RunArchive` used when the archive backend is not `local`: one object per work in the `factory.archive.bucket` bucket, keyed by the work id. The body is the board snapshot the caller already built; a missing body is stored as empty text.
+The `RunArchive` used when the archive backend is not `local`: one object per work in the `factory.archive.bucket` bucket, keyed by the work id. The body is the summary of the completed run and its blackboard that the caller already built; a missing body is stored as empty text.
 
 Public surface:
 

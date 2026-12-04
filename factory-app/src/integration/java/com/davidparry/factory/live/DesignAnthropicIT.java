@@ -11,7 +11,8 @@ import java.util.stream.IntStream;
 
 import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.anthropic.models.messages.Usage;
-import com.embabel.agent.api.common.Ai;
+import com.embabel.agent.api.common.ExecutingOperationContext;
+import com.embabel.common.textio.template.TemplateRenderer;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.Observation;
@@ -121,10 +122,13 @@ class DesignAnthropicIT {
     }
 
     @Autowired
-    private ObjectProvider<Ai> ais;
+    private ObjectProvider<ExecutingOperationContext> contexts;
 
     @Autowired
     private AgentPacks packs;
+
+    @Autowired
+    private TemplateRenderer templates;
 
     @Autowired
     private SpendStore spend;
@@ -153,13 +157,15 @@ class DesignAnthropicIT {
             throw new IllegalStateException("Set ANTHROPIC_API_KEY to run -Panthropic; it calls the real API");
         }
         new AnthropicApi(AnthropicOkHttpClient.builder().apiKey(key).build()).requireUp(this.designModel);
-        this.steps = new LiveSteps(this.ais, this.packs);
+        this.steps = new LiveSteps(this.contexts, this.packs, this.templates);
     }
 
     @DynamicPropertySource
     static void failOnAnthropic(DynamicPropertyRegistry registry) {
         // A failing Anthropic call must fail the test, not be answered by the Ollama fallback.
         registry.add("factory.models.design.fallbacks", () -> "");
+        // The key the Models API was asked with, which SPRING_AI_ANTHROPIC_API_KEY would otherwise override.
+        registry.add("spring.ai.anthropic.api-key", () -> System.getenv("ANTHROPIC_API_KEY"));
     }
 
     @Test

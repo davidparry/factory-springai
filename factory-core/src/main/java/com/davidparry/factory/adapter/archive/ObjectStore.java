@@ -7,7 +7,8 @@ import java.util.Optional;
  * to a bucket creates it, a later write to a key replaces what it held, and reading a key or
  * bucket never written finds nothing rather than failing.
  *
- * <p>The run archive keys each object by its work id and stores the board snapshot as the body.
+ * <p>The run archive keys each object by its work id and stores a summary of the completed run and
+ * its blackboard as the body.
  */
 public interface ObjectStore {
 

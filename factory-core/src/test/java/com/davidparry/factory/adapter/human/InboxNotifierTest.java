@@ -53,7 +53,7 @@ class InboxNotifierTest {
     }
 
     @Test
-    void aSentNoticeIsRecordedOnTheLinksIndexWorkAndMetered() {
+    void aSentNoticeIsRecordedOnTheLinksIndexContextAndMetered() {
         Scripted slack = new Scripted("team", "slack", Duration.ZERO);
 
         notifier(Map.of("team", slack), List.of()).opened(notice(List.of("team")));

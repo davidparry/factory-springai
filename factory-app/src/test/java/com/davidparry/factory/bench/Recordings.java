@@ -28,7 +28,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * Live replies kept for the offline gate. With {@code -Dbench.record=true} a live suite writes each
  * case run that passed every check to {@code agent-bench/<agent-id>/recordings/<case>.yml}: the
- * model turns, and a hash of the prompt template, the tools and the case the agent was given.
+ * model turns, and a hash of the prompt templates, the tools and the case the agent was given.
  * Offline, a recording stands in for the case's script, and its hash must still match: a changed
  * template or case makes it stale, and the gate fails until it is recorded again or deleted.
  */
@@ -46,9 +46,13 @@ public final class Recordings {
     public record Recording(String location, String suite, String model, String hash, List<Map<String, Object>> turns) {
     }
 
-    /** The hash of what {@code entry}'s agent is given on {@code run}: its template, its tools and the case's seeds. */
+    /**
+     * The hash of what {@code entry}'s agent is given on {@code run}: its templates, its tools and the
+     * case's seeds.
+     */
     public static String hash(BenchEntry entry, AgentCase run) {
-        StringBuilder text = new StringBuilder(entry.template()).append('\n');
+        StringBuilder text = new StringBuilder(entry.systemTemplate()).append('\n');
+        text.append(entry.template()).append('\n');
         text.append(new TreeSet<>(entry.pack().tools())).append('\n');
         text.append(run.input()).append('\n').append(run.board()).append('\n').append(run.longTerm()).append('\n')
                 .append(run.mcp());

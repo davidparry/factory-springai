@@ -39,7 +39,7 @@
         </dependency>
         <!--
             The provider libraries, without their auto-configuration: a provider starter fails startup
-            without its key, and the local and E2E stacks run without some keys. ProviderConfig builds
+            without its key, and the local and E2E stacks run without some keys. LlmConfig builds
             each configured model through these factories.
         -->
         <dependency>
@@ -53,6 +53,11 @@
         <dependency>
             <groupId>org.springframework.ai</groupId>
             <artifactId>spring-ai-ollama</artifactId>
+        </dependency>
+        <!-- Boot's RestClient.Builder, with spring.http.clients' timeouts: Ollama's client is built on it. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-restclient</artifactId>
         </dependency>
         <!-- Long-term memory: propositions, their revision and projection. -->
         <dependency>

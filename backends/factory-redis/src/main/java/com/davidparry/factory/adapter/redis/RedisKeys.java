@@ -19,7 +19,7 @@ final class RedisKeys {
         this.prefix = prefix;
     }
 
-    /** One part of what a work, context or spend key keeps, such as a board's head. */
+    /** One part of what a snapshot, context, spend or propositions key keeps, such as the latest snapshot. */
     String tagged(String kind, String id, String part) {
         return this.prefix + ":" + kind + ":{" + id + "}:" + part;
     }

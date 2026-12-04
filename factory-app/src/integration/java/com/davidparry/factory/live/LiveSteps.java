@@ -5,32 +5,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import com.embabel.agent.api.common.Ai;
-import com.embabel.common.ai.model.LlmOptions;
+import com.embabel.agent.api.common.ExecutingOperationContext;
+import com.embabel.agent.api.common.PromptRunner;
+import com.embabel.common.textio.template.TemplateRenderer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 
+import com.davidparry.factory.adapter.pass.AgentPack;
 import com.davidparry.factory.adapter.pass.AgentPacks;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 
 /**
- * One step of the factory pass outside a run, on its agent's models: the step's template with the
- * values a run gives it, sent through Embabel's {@link Ai} under the agent's role and id, as
- * {@code RoleStepModels} sends a run's step. A live suite checks what a model makes of the prompt,
- * so the step's memory and tools, the checks against a run's blackboard and the run's retries stay
- * out of it.
+ * One step of the factory pass outside a run, on its agent's models: the step's templates with the
+ * values a run gives them, sent on the runner {@link AgentPack#runner} opens in an Embabel operation
+ * context of its own, as {@code RoleStepModels} and {@code PassSteps} send a run's step. A live suite
+ * checks what a model makes of the prompt, so the step's memory and tools, the checks against a
+ * run's blackboard and the run's retries stay out of it.
  */
 final class LiveSteps {
 
-    private final ObjectProvider<Ai> ais;
+    private final ObjectProvider<ExecutingOperationContext> contexts;
 
     private final AgentPacks packs;
 
-    LiveSteps(ObjectProvider<Ai> ais, AgentPacks packs) {
-        this.ais = Objects.requireNonNull(ais, "ais");
+    private final TemplateRenderer templates;
+
+    LiveSteps(ObjectProvider<ExecutingOperationContext> contexts, AgentPacks packs, TemplateRenderer templates) {
+        this.contexts = Objects.requireNonNull(contexts, "contexts");
         this.packs = Objects.requireNonNull(packs, "packs");
+        this.templates = Objects.requireNonNull(templates, "templates");
     }
 
     ReadinessVerdict review(String requirements) {
@@ -47,10 +52,8 @@ final class LiveSteps {
                 .map(component -> Map.of("id", component.id(), "name", component.name(), "cites",
                         String.join(", ", component.requirementIds())))
                 .toList());
-        return this.ais.getObject()
-                .withLlm(LlmOptions.withLlmForRole(agent.value()))
-                .withId(agent.value())
-                .rendering(this.packs.pack(agent).template())
-                .createObject(type, model);
+        AgentPack pack = this.packs.pack(agent);
+        PromptRunner runner = pack.runner(this.contexts.getObject());
+        return pack.withSystemPrompt(runner, this.templates, model).rendering(pack.template()).createObject(type, model);
     }
 }

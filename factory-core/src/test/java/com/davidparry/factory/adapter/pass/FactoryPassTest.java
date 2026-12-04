@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -82,6 +83,33 @@ class FactoryPassTest {
         assertThat(design().lastPrompt().getContents()).contains("billing");
         assertThat(decision().isScriptExhausted()).isTrue();
         assertThat(design().isScriptExhausted()).isTrue();
+    }
+
+    @Test
+    void theJudgesRulesAreItsSystemPromptAndTheRequirementsItsMessage() {
+        decision().respondsWith(READY).respondsWith(REPORT);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+
+        this.runs.start(RunRequest.of(work()), REQUIREMENTS);
+
+        Prompt review = decision().recordedPrompts().getFirst();
+        assertThat(review.getSystemMessage().getText()).contains("You are the readiness judge for a software factory.")
+                .contains("## Skill: Ambiguity default");
+        assertThat(review.getUserMessage().getText()).startsWith("Requirements:\n" + REQUIREMENTS)
+                .doesNotContain("readiness judge");
+    }
+
+    @Test
+    void theJudgesPromptsLeaveOutTheDateThatEmbabelGivesTheDesignSteps() {
+        decision().respondsWith(READY).respondsWith(REPORT);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+
+        this.runs.start(RunRequest.of(work()), REQUIREMENTS);
+
+        assertThat(decision().recordedPrompts()).as("readiness and traceability").hasSize(2)
+                .allSatisfy(prompt -> assertThat(prompt.getContents()).doesNotContain("Current date"));
+        assertThat(design().recordedPrompts()).hasSize(3)
+                .allSatisfy(prompt -> assertThat(prompt.getSystemMessage().getText()).startsWith("Current date: "));
     }
 
     @Test

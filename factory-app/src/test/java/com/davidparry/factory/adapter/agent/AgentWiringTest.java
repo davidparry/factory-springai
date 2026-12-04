@@ -10,12 +10,18 @@ import org.springframework.ai.anthropic.AnthropicChatOptions;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 
+import com.embabel.agent.spi.support.springai.SpringAiLlmService;
+import com.embabel.common.ai.model.LlmOptions;
+
 import com.davidparry.factory.adapter.llm.ModelCatalog;
+import com.davidparry.factory.adapter.llm.ModelProvider;
+import com.davidparry.factory.adapter.llm.ModelServices;
 import com.davidparry.factory.adapter.llm.ModelSettings;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ModelRole;
@@ -50,6 +56,9 @@ class AgentWiringTest {
 
     @Autowired
     private ModelCatalog catalog;
+
+    @Autowired
+    private ModelServices models;
 
     @Autowired
     private ScriptedModels.Scripts scripts;
@@ -119,6 +128,20 @@ class AgentWiringTest {
                 .isEqualTo(AnthropicCacheStrategy.CONVERSATION_HISTORY);
         assertThat(((OllamaChatOptions) this.ollama.lastPrompt().getOptions()).getKeepAlive())
                 .as("spring.ai.ollama.chat.keep-alive").isEqualTo("30m");
+    }
+
+    @Test
+    void anOllamaModelThinksOnlyWhereItsOwnSettingsSaySo() {
+        this.ollama.respondsWith(NEEDS);
+
+        this.runs.start(RunRequest.of(work()), REQUIREMENTS);
+
+        assertThat(((OllamaChatOptions) this.ollama.lastPrompt().getOptions()).getThinkOption())
+                .as("the judge's think: true").isEqualTo(ThinkOption.ThinkBoolean.ENABLED);
+        SpringAiLlmService unset = (SpringAiLlmService) this.models
+                .service(ModelSettings.of(ModelProvider.OLLAMA, "qwen3.6:35b-a3b-coding-mtp-q4_K_M"));
+        assertThat(((OllamaChatOptions) unset.getOptionsConverter().convertOptions(new LlmOptions(), unset.getName()))
+                .getThinkOption()).as("spring.ai.ollama.chat.think").isEqualTo(ThinkOption.ThinkBoolean.DISABLED);
     }
 
     @Test

@@ -21,8 +21,9 @@ import com.davidparry.factory.domain.agent.ModelRole;
 
 /**
  * Every agent pack on the classpath, each {@code agents/<pack>/agent.md} with a prompt template at
- * {@code prompts/<id>.jinja}. A pack without an {@code id} or a {@code model-role}, a pack whose
- * template is missing, two packs with one id, and a classpath without any pack all fail startup.
+ * {@code prompts/<id>.jinja}, and a system template at {@code prompts/<id>.system.jinja} when it
+ * has one. A pack without an {@code id} or a {@code model-role}, a pack whose template is missing,
+ * two packs with one id, and a classpath without any pack all fail startup.
  *
  * <p>Front matter is bound with Boot's binder, so its keys are relaxed the way
  * {@code application.yml}'s are, and a key nothing reads is refused rather than ignored. The
@@ -113,8 +114,9 @@ public final class AgentPacks {
         if (!resolver.getResource("classpath:prompts/" + id.value() + ".jinja").exists()) {
             throw new IllegalStateException(where + " has no prompt at prompts/" + id.value() + ".jinja");
         }
+        boolean system = resolver.getResource("classpath:prompts/" + id.value() + ".system.jinja").exists();
         return new AgentPack(id, bound.modelRole(), bound.scope(), bound.tools(), bound.toolMinimums(),
-                bound.longTerm(), HumanBlock.parse(id, human), directory(where));
+                bound.longTerm(), HumanBlock.parse(id, human), directory(where), system);
     }
 
     private static String describe(YamlBinding.Problem problem) {

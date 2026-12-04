@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -18,9 +19,9 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 
-import com.embabel.agent.api.common.Ai;
-import com.embabel.common.ai.model.LlmOptions;
+import com.embabel.agent.api.common.OperationContext;
 
+import com.davidparry.factory.adapter.pass.AgentPacks;
 import com.davidparry.factory.bench.AgentCase;
 import com.davidparry.factory.bench.BenchEntry;
 import com.davidparry.factory.bench.CaseRun;
@@ -45,13 +46,17 @@ public final class ImprovementRunner {
 
     private final JsonMapper json;
 
-    private final Ai ai;
+    private final AgentPacks packs;
 
-    /** {@code ai} may be null for a runner that is never live. */
-    public ImprovementRunner(ImprovementStore store, JsonMapper json, Ai ai) {
+    private final Supplier<? extends OperationContext> contexts;
+
+    /** {@code contexts} gives the Embabel operation context a live call runs in, and is asked only then. */
+    public ImprovementRunner(ImprovementStore store, JsonMapper json, AgentPacks packs,
+            Supplier<? extends OperationContext> contexts) {
         this.store = Objects.requireNonNull(store, "store");
         this.json = Objects.requireNonNull(json, "json");
-        this.ai = ai;
+        this.packs = Objects.requireNonNull(packs, "packs");
+        this.contexts = Objects.requireNonNull(contexts, "contexts");
     }
 
     /** Runs {@code run}, with the agent under test on its model when {@code live}. */
@@ -93,9 +98,7 @@ public final class ImprovementRunner {
     }
 
     private <T> T ask(AgentId agent, Class<T> type, String message) {
-        return Objects.requireNonNull(this.ai, "a live run needs Embabel's Ai")
-                .withLlm(LlmOptions.withLlmForRole(agent.value()))
-                .withId(agent.value())
+        return this.packs.pack(agent).runner(this.contexts.get())
                 .rendering(agent.value())
                 .createObject(type, Map.of("message", message));
     }
@@ -135,7 +138,7 @@ public final class ImprovementRunner {
             }
             String allowed = line.substring("Allowed paths: ".length()).strip();
             if (allowed.endsWith(".jinja")) {
-                return allowed;
+                return allowed.split(" or ")[0];
             }
             if (allowed.startsWith("a .java file under ")) {
                 return allowed.substring("a .java file under ".length()) + "com/davidparry/factory/BenchFix.java";

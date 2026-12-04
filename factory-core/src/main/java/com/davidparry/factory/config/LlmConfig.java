@@ -80,12 +80,13 @@ public class LlmConfig {
     @Bean
     ProviderModels ollamaModels(@Value("${spring.ai.ollama.base-url:http://localhost:11434}") String baseUrl,
             @Value("${spring.ai.ollama.chat.keep-alive:30m}") String keepAlive,
+            @Value("${spring.ai.ollama.chat.think:#{null}}") Boolean think,
             ObjectProvider<RestClient.Builder> restClients, ObjectProvider<ObservationRegistry> observations) {
         OllamaApi api = OllamaApi.builder()
                 .baseUrl(baseUrl)
                 .restClientBuilder(restClients.getIfAvailable(RestClient::builder))
                 .build();
-        return new OllamaModels(api, observations.getIfUnique(() -> ObservationRegistry.NOOP), keepAlive);
+        return new OllamaModels(api, observations.getIfUnique(() -> ObservationRegistry.NOOP), keepAlive, think);
     }
 
     @Bean

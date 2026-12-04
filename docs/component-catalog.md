@@ -47,7 +47,7 @@ The agent platform. Each run is one of its processes. Project code implements it
 - **AgentPlatform, Agent, AgentProcess, ProcessOptions, Budget, Identities, IoBinding, InMemoryBlackboard**. Start a run as a process with its budget and owner, find it again by id, and resume it. Called by EmbabelRuns, HumanDesk, WaitSweeper, ScreenOverride, BoardTools, AgentImprovementWorkflow, and the configuration that wires them.
 - **AgentProcessIdGenerator**. Names each process. WorkIdProcessIds makes a run's process id its work id.
 - **Blackboard**. A run's objects: the requirements, verdicts, answers, design and stage. Called by EmbabelRuns, PassSteps, PassLimits, DesignChecks, FactoryContext, ContextPromotion, SpendGuardRail.
-- **OperationContext, ActionContext, PromptRunner, Ai, LlmOptions, LlmInvocation**. One model call from an action, with its options, tools and template. Called by PassSteps, StepModels, RoleStepModels, StepTools, StepMemory, LongTermStepMemory, FactoryTools, HumanRequests, FreshAi, ImprovementAgent.
+- **OperationContext, ActionContext, PromptRunner, Ai, LlmOptions, LlmInvocation, TemplateRenderer, PromptContributor, PromptContribution**. One model call from an action, with its options, tools, template and system prompt. AgentPack opens each step's runner on its role, and gives a step on the decision role an empty contribution in Embabel's current-date role, which leaves the date out of the judge's prompt. It renders a pack's system template with Embabel's TemplateRenderer and gives it to the runner as its system prompt. Called by PassSteps, AgentPack, StepModels, RoleStepModels, StepTools, StepMemory, LongTermStepMemory, FactoryTools, HumanRequests, FreshAi, ImprovementAgent.
 - **RepeatUntilAcceptableBuilder and Feedback**. A loop that drafts, reviews, and stops at a draft the review accepts or at its limit. Called by ImprovementAgent, ImprovementSteps.
 - **EarlyTerminationPolicy, EarlyTermination, Usage**. Stop a process at its action, token or cost limit. PassLimits adds the run's deadline and its clarification limit, and RunStates reads which one stopped a run. Called by EmbabelRuns, PassLimits, RunStates, FactoryMeters.
 - **Awaitable, AbstractAwaitable, AwaitableResponse, AwaitableResponseException, ResponseImpact**. A process waiting for a person, and the answer that resumes it. QuestionsRequest and PersonRequest are the factory's two waits, and Stage throws one to wait. Called by QuestionsRequest, PersonRequest, Stage, RunStates.
@@ -111,9 +111,10 @@ Embabel calls models through Spring AI, so most of Spring AI runs inside Embabel
 - **`BeanFactoryPostProcessor`**. BackendCheck stops startup before any bean is built when a setting names a backend no packaged module provides.
 - **`Ordered`**. FactoryRoleResolver goes ahead of Embabel's own role resolver, and HitlApiConfig and BackendCheck order themselves.
 - **`SmartLifecycle`**. IntakePoller starts and stops the intake thread with the context, ImprovementWorker its worker, and HitlConfig the wait sweeper.
-- **`ResourcePatternResolver` and `Resource`**. AgentPacks reads `classpath*:agents/*/agent.md` and each pack's `prompts/<id>.jinja`.
+- **`ResourcePatternResolver` and `Resource`**. AgentPacks reads `classpath*:agents/*/agent.md` and each pack's `prompts/<id>.jinja`, and its `prompts/<id>.system.jinja` when it has one.
 - **`ApplicationListener`**. RedisPersistenceCheck and ObsidianVaultCheck.
-- **RestClient and JavaMailSender**. LlmConfig hands Boot's RestClient builder to the Anthropic and Ollama clients. EmailInbox sends a person's request by mail.
+- **RestClient and JavaMailSender**. LlmConfig builds the Ollama client on the RestClient builder Boot configures from `spring.http.clients` (`spring-boot-starter-restclient`), which gives it its connect and read timeouts. Embabel's Anthropic client takes the builder too but sends through OkHttp. EmailInbox sends a person's request by mail.
+- **RetryTemplate and RetryPolicy**. OllamaModels gives Ollama's chat model a template that sends each request once, so the step's retry, Embabel's, is the only one.
 
 ### Spring Modulith 2.1.3
 
@@ -227,7 +228,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain` in `factory-core`
 
-- **package-info**. Cloud-neutral core: workflow rules, verdict post-checks, task-specific agents, the shared board, long-term memory, model limits and the ports the adapters implement. Library: none.
+- **package-info**. Cloud-neutral core: the agents' ids, roles and try limits and the rules that hold a run for a person, a run's ports and records, the design outputs and their checks, the readiness verdict and its post-check, the ids memory is kept under, and the improvement workflow's store and judgments. Library: none.
 
 ### Domain: agents
 
@@ -257,17 +258,17 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.domain.run` in `factory-core`
 
 - **HumanDecision**. What a person decided on a request, added to the run's blackboard by their answer, so the admin API shows `Producer.human()` as who put it there. Library: none.
-- **HumanDelivery**. How one notice reached, or failed to reach, one inbox, appended to the link's index work rather than the run's board so a slow send never moves the board under a running pass. Library: none.
+- **HumanDelivery**. How one notice reached, or failed to reach, one inbox, added to the link's index context rather than the run's blackboard so a slow send never conflicts with a running pass. Library: none.
 - **HumanLink**. A link issued for a request, kept on the run's blackboard beside the `HumanRequest`. Library: none.
 - **HumanNotice**. The fixed facts a notice about a request carries: what is needed, where, the rule that fired, the expiry and, when it opened, the link. Library: none.
 - **HumanNotifier**. Tells people about a request through the inboxes its rule names. Library: none.
 - **HumanRequest**. What the run asked a person, kept on its blackboard and copied from the rule that fired, so editing the pack does not change an open request. Library: none.
-- **HumanRequestStatus**. Where a request stands, worked out from the board each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open. Library: none.
+- **HumanRequestStatus**. Where a request stands, worked out from the run's blackboard each time rather than stored: answered, expired, closed because the run is final or has moved past it, or open. Library: none.
 - **IntakeMessage**. A start or a clarification answer delivered to one work. Library: none.
 - **IntakePump**. Turns an intake message into a start or an answer of the work's run. Library: none.
 - **KillSwitch**. Stops passes in this process. Library: none.
-- **LinkTarget**. The first entry of a link's index work: which work and request the link answers. Library: none.
-- **RequestTokens**. Issues the ids and link tokens of a person's requests, and hashes a token the way the board stores it. Library: none.
+- **LinkTarget**. The first object in a link's index context: which work and request the link answers. Library: none.
+- **RequestTokens**. Issues the ids and link tokens of a person's requests, and hashes a token the way the link index stores it. Library: none.
 - **RiskTier**. How much care a run's work calls for. Library: none.
 - **RunArchive**. Stores what a completed run's blackboard held for one work as one object. Library: none.
 - **RunGovernance**. Who is accountable for a run, and the `RiskTier` it was started at. Library: none.
@@ -309,7 +310,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ReadinessGuard**. Rules the judge cannot override from the prompt: READY without a cited acceptance criterion is downgraded to NEEDS_CLARIFICATION. Library: none.
 - **ReadinessStatus**. The readiness judge's call on a requirements document. Library: none.
 - **ReadinessVerdict**. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why. Library: none.
-- **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
+- **RequirementsDocument**. The requirements text a run works from: `EmbabelRuns` binds it to the run's process as the run starts, and the screen, readiness and design steps read it from the blackboard. Library: none.
 - **package-info**. Whether the requirements are ready to design from. Library: Spring Modulith.
 
 ### Domain: work and context ids
@@ -317,7 +318,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.domain.memory` in `factory-core`
 
 - **ContextId**. Names memory that outlives a single work's board, such as everything learned about one product, after Embabel's `ContextId`. Library: none.
-- **Producer**. Who put an entry on the board: an agent, a named system source such as the run intake or the board compactor, or a human. Library: none.
+- **Producer**. Who put an object on a run's blackboard: an agent, a named source such as the memory context an answer was copied from, or a human. Library: none.
 - **WorkId**. Identifies one piece of work whose memories an agent may read and write. Library: none.
 - **package-info**. The names the factory's memory is read by: the `WorkId` a run's process is keyed by, the `ContextId` of a memory context that outlives runs, and who put an object on a run's blackboard. Library: Spring Modulith.
 
@@ -343,8 +344,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.pass` in `factory-core`
 
-- **AgentPack**. What one `agents/<pack>/agent.md` says of its agent beyond the prompt, which is the Jinja template `prompts/<id>.jinja`: the model category it runs on, the text it reads for the input screen, its tools, what it reads from long-term memory and the rules that hold a run for a person. Library: none.
-- **AgentPacks**. Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`. Library: Spring Framework.
+- **AgentPack**. What one `agents/<pack>/agent.md` says of its agent beyond the prompt, which is the Jinja template `prompts/<id>.jinja` and, when the pack has one, the system template `prompts/<id>.system.jinja`: the model category it runs on, the text it reads for the input screen, its tools, what it reads from long-term memory and the rules that hold a run for a person. Library: Embabel Agent.
+- **AgentPacks**. Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`, and a system template at `prompts/<id>.system.jinja` when it has one. Library: Spring Framework.
 - **ContextPromotion**. Copies the answers a person gave a run into each memory context the run read, once the run completes, so the next run on that context starts with them. Library: Embabel Agent.
 - **DesignChecks**. The validators of the design outputs' constraints, which check an output against what the run holds: the requirements, the component draft and the task plan on the blackboard of the process the output was made for. Library: Jakarta Validation, Embabel Agent.
 - **EmbabelRuns**. Runs the factory's pass as Embabel processes named after their work. Library: Embabel Agent.
@@ -395,7 +396,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelProvider**. The model providers an agent can run on: OpenAI, Anthropic and Ollama, whose support core brings, and ModelJars, whose support is in the `modeljars` module. Library: none.
 - **ModelServices**. The Embabel `LlmService` for each configured model, built once by its provider's `ProviderModels`, and the `LlmOptions` that call it as configured. Library: Embabel Agent.
 - **ModelSettings**. One model as configuration names it, with how to call it. Library: none.
-- **OllamaModels**. Ollama models, each as an Embabel `SpringAiLlmService` over Spring AI's Ollama chat model. Library: Spring AI, Micrometer, Embabel Agent.
+- **OllamaModels**. Ollama models, each as an Embabel `SpringAiLlmService` over Spring AI's Ollama chat model. Library: Spring AI, Spring Framework, Micrometer, Embabel Agent.
 - **OpenAiModels**. OpenAI models through Embabel's `OpenAiCompatibleModelFactory`; effort is the reasoning effort. Library: Embabel Agent.
 - **PromptCache**. What an Anthropic model caches of a call: nothing, the tools and the system prompt, or the whole conversation, which suits an agent that calls tools and sends a growing conversation again and again. Library: none.
 - **ProviderModels**. Builds Embabel `LlmService`s for one provider, from the factory's model settings. Library: Embabel Agent.
@@ -549,14 +550,14 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AwsProperties**. `factory.aws`: the region, credentials and endpoint the AWS adapters use. Library: Spring Boot.
 - **AwsSecretReader**. The `SecretReader` on Secrets Manager: reads the string value of the secret with the given name. Library: AWS SDK.
 - **DynamoContexts**. DynamoDB contexts: each context is one versioned document, its objects as one JSON array in the body. Library: AWS SDK, Embabel Agent.
-- **DynamoItems**. Memory documents as DynamoDB items and back. Library: AWS SDK.
+- **DynamoItems**. Fields as DynamoDB items and back, such as a process snapshot's head, and the size DynamoDB counts for an item. Library: AWS SDK.
 - **DynamoMemoryAutoConfiguration**. The DynamoDB adapters for each memory part whose backend is `dynamodb`, on the endpoint `factory.aws` names. Library: Spring Boot, Spring Framework, Embabel Agent, DICE.
 - **DynamoMemoryProperties**. `factory.dynamodb.*`: the memory tables' names. Library: Spring Boot.
 - **DynamoMemoryTables**. The DynamoDB tables the memory adapters share, named from one prefix. Library: AWS SDK.
 - **DynamoPropositions**. DynamoDB propositions: each DICE proposition is an item in its context's partition, holding the proposition as JSON and the Base64 of its embedding, and an index item in its own partition names that context. Library: AWS SDK, Embabel Agent, DICE.
 - **DynamoSnapshots**. Embabel process snapshots in DynamoDB: each process's newest snapshot is one versioned document, its fields in the head and its payload in the body. Library: AWS SDK, Embabel Agent.
 - **DynamoSpendStore**. Spend rows in the DynamoDB table `factory-spend`, keyed by the ledger key and the time they were recorded. Library: AWS SDK.
-- **S3ObjectStore**. The `ObjectStore` on S3 for the run archive: the bucket is named on each call, the key is the work id and the body is the completed run's board snapshot. Library: AWS SDK.
+- **S3ObjectStore**. The `ObjectStore` on S3 for the run archive: the bucket is named on each call, the key is the work id and the body is a summary of the completed run and its blackboard. Library: AWS SDK.
 - **SnsMessageTopic**. The `MessageTopic` for run status notices on SNS. Library: AWS SDK.
 - **SqsMessageQueue**. The `MessageQueue` for run intake on SQS. Library: AWS SDK.
 
@@ -570,7 +571,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **GcpModule**. The gcp module: messages on Pub/Sub, the archive on Cloud Storage and secrets on Secret Manager as `gcp`, and spend on Firestore as `firestore`. Library: none.
 - **GcpProperties**. `factory.gcp`: the project the GCP adapters use and, for an emulator, its endpoint. Library: Spring Boot.
 - **GcpSecretReader**. The `SecretReader` on Secret Manager: reads the latest version of the named secret in the project. Library: JDK HTTP client through GcpHttp.
-- **GcsObjectStore**. The `ObjectStore` on Cloud Storage for the run archive: the bucket is named on each call, the object name is the work id and the body is the completed run's board snapshot. Library: JDK HTTP client through GcpHttp.
+- **GcsObjectStore**. The `ObjectStore` on Cloud Storage for the run archive: the bucket is named on each call, the object name is the work id and the body is a summary of the completed run and its blackboard. Library: JDK HTTP client through GcpHttp.
 - **PubSubMessageQueue**. The `MessageQueue` for run intake on Pub/Sub: a topic and a subscription to it, both named after the queue, which the constructor creates when they are missing. Library: JDK HTTP client through GcpHttp.
 - **PubSubMessageTopic**. The `MessageTopic` for run status notices on Pub/Sub. Library: JDK HTTP client through GcpHttp.
 
@@ -750,7 +751,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 Prompt packs owned by this repository, loaded by AgentPacks. Not a library.
 
-- **readiness**. Judges a requirements document and returns a ReadinessVerdict. Model role decision. Files: `factory-core/src/main/resources/agents/readiness/agent.md` and `factory-core/src/main/resources/prompts/readiness.jinja`.
+- **readiness**. Judges a requirements document and returns a ReadinessVerdict. Model role decision. Files: `factory-core/src/main/resources/agents/readiness/agent.md`, `factory-core/src/main/resources/prompts/readiness.jinja` and `factory-core/src/main/resources/prompts/readiness.system.jinja`.
 - **design-components**. Drafts components that cite requirement ids. Model role design. Files: `factory-core/src/main/resources/agents/design-components/agent.md` and `factory-core/src/main/resources/prompts/design.components.jinja`.
 - **design.risks**. Lists risks implied by the requirements. Model role design. Files: `factory-core/src/main/resources/agents/design.risks/agent.md` and `factory-core/src/main/resources/prompts/design.risks.jinja`.
 - **design.task-plan**. Lists tasks, each citing a requirement id. Model role design. Files: `factory-core/src/main/resources/agents/design.task-plan/agent.md` and `factory-core/src/main/resources/prompts/design.task-plan.jinja`.

@@ -28,8 +28,8 @@ import com.davidparry.factory.domain.run.HumanNotifier;
  * <p>Each inbox is paced to its service's rate. An attempt worth repeating is retried with
  * exponential backoff and jitter, or after the {@code Retry-After} the service sent, until it is
  * sent, refused for good, or fifteen minutes have passed or the request has expired. Each result is
- * appended to the link's index work, not the run's board, so a slow send never conflicts with a
- * running pass. Logs name the inbox, never its address or the link.
+ * added to the link's index context, not the run's blackboard, so a slow send never conflicts with
+ * a running pass. Logs name the inbox, never its address or the link.
  */
 public final class InboxNotifier implements HumanNotifier, AutoCloseable {
 

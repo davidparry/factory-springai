@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.aws`. Source: [backends/factory-aws/src/
 
 ## The type
 
-The `ObjectStore` on S3 for the run archive: the bucket is named on each call, the key is the work id and the body is the completed run's board snapshot. A write that finds no bucket creates it in the client's region and writes again, so a bucket made beforehand needs no permission to create one. With an endpoint override, as for an emulator, buckets are addressed path-style, since an emulator's buckets have no DNS names.
+The `ObjectStore` on S3 for the run archive: the bucket is named on each call, the key is the work id and the body is a summary of the completed run and its blackboard. A write that finds no bucket creates it in the client's region and writes again, so a bucket made beforehand needs no permission to create one. With an endpoint override, as for an emulator, buckets are addressed path-style, since an emulator's buckets have no DNS names.
 
 Public surface:
 
@@ -30,6 +30,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. The `ObjectStore` on S3 for the run archive: the bucket is named on each call, the key is the work id and the body is the completed run's board snapshot.
+1. The `ObjectStore` on S3 for the run archive: the bucket is named on each call, the key is the work id and the body is a summary of the completed run and its blackboard.
 2. `put`, `get`, `close`.
 3. `aMissingBucketIsCreatedInTheRegionThenWrittenAgain` in [backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/S3ObjectStoreTest.java](../../../../backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/S3ObjectStoreTest.java): Answers the first write with `NoSuchBucket`, then checks that the bucket is created with `eu-west-1` as its location and the write is sent again. Other tests in that file: `aBucketThatIsThereIsNeverCreated`, `inUsEast1TheBucketIsCreatedWithoutALocation`, `aMissingBucketKnownOnlyByItsErrorCodeIsCreatedToo`, `aBucketAnotherWriterCreatedFirstIsWrittenTo`, `anyOtherRefusalIsNotRetried`. Tests in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/S3ObjectStoreIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/S3ObjectStoreIT.java): `aBucketIsCreatedOutsideUsEast1`. [S3ObjectStoreIT](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/S3ObjectStoreIT.java) also runs the 6 tests of [ObjectStoreContract](../../contract/ObjectStoreContract.md).

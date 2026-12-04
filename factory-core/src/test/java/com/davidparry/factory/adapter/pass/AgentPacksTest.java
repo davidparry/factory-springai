@@ -47,9 +47,21 @@ class AgentPacksTest {
         assertThat(pack.scope()).isEqualTo("billing");
         assertThat(pack.tools()).containsExactly("glossary");
         assertThat(pack.directory()).isEqualTo("agents/billing/");
+        assertThat(pack.systemTemplate()).isEmpty();
         assertThat(packs.all()).containsExactly(pack);
         assertThatIllegalStateException().isThrownBy(() -> packs.pack(new AgentId("billing.audit")))
                 .withMessage("No agent pack has the id billing.audit");
+    }
+
+    @Test
+    void aSystemTemplateBesideThePromptIsThePacksSystemPrompt() {
+        AgentPacks packs = AgentPacks.load(
+                new Classpath().pack("billing", PACK).prompt("billing.review").prompt("billing.review.system"));
+
+        AgentPack pack = packs.pack(new AgentId("billing.review"));
+        assertThat(pack.systemPrompt()).isTrue();
+        assertThat(pack.systemTemplate()).contains("billing.review.system");
+        assertThat(pack.template()).isEqualTo("billing.review");
     }
 
     @Test

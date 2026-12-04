@@ -22,7 +22,7 @@ Tests:
 
 Helpers it uses:
 
-- [LiveSteps](../../../../factory-app/src/integration/java/com/davidparry/factory/live/LiveSteps.java): One step of the factory pass outside a run, on its agent's models: the step's template with the values a run gives it, sent through Embabel's `Ai` under the agent's role and id, as `RoleStepModels` sends a run's step.
+- [LiveSteps](../../../../factory-app/src/integration/java/com/davidparry/factory/live/LiveSteps.java): One step of the factory pass outside a run, on its agent's models: the step's templates with the values a run gives them, sent on the runner `AgentPack.runner` opens in an Embabel operation context of its own, as `RoleStepModels` and `PassSteps` send a run's step.
 - [LocalOllama](../../../../factory-app/src/integration/java/com/davidparry/factory/testsupport/LocalOllama.java): The Ollama runtime on this machine, for the opt-in live suite.
 
 ## Training

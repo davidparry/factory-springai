@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.aws`. Source: [backends/factory-aws/src/
 
 ## The type
 
-Memory documents as DynamoDB items and back. Strings, numbers, booleans, lists and maps keep their types and null fields are left out. Numbers come back as their digits, which `MemoryDocuments` reads without losing any.
+Fields as DynamoDB items and back, such as a process snapshot's head, and the size DynamoDB counts for an item. Strings, numbers, booleans, lists and maps keep their types and null fields are left out. A number comes back as its digits, so none is lost.
 
 Package-private and protected members:
 
@@ -28,6 +28,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Memory documents as DynamoDB items and back.
+1. Fields as DynamoDB items and back, such as a process snapshot's head, and the size DynamoDB counts for an item.
 2. `item`, `fields`, `value`, `plain`, `size`.
 3. `aSnapshotHeadComesBackAsItWent` in [backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoItemsTest.java](../../../../backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoItemsTest.java) is the first test of `DynamoItems`. It exercises the behavior named by that method: a snapshot head comes back as it went. Other tests in that file: `numbersKeepEveryDigit`, `nullFieldsAreLeftOutAndAStoredNullReadsAsNull`, `aStoredItemReadsBackAsPlainValues`, `aSetMemoryNeverWritesHasNoSize`, `anItemsSizeCountsNamesAndUtf8ValuesAtLeastAsDynamodbDoes`, `aValueWithNoDynamodbTypeIsRefused`, `aBodyChunkCountsItsBytesButIsNoField`.

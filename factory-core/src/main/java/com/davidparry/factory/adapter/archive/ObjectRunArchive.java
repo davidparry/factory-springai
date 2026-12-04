@@ -8,8 +8,9 @@ import com.davidparry.factory.domain.run.RunArchive;
 
 /**
  * The {@link RunArchive} used when the archive backend is not {@code local}: one object per work
- * in the {@code factory.archive.bucket} bucket, keyed by the work id. The body is the board
- * snapshot the caller already built; a missing body is stored as empty text.
+ * in the {@code factory.archive.bucket} bucket, keyed by the work id. The body is the summary of
+ * the completed run and its blackboard that the caller already built; a missing body is stored as
+ * empty text.
  */
 public final class ObjectRunArchive implements RunArchive {
 

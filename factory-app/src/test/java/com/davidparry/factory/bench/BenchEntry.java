@@ -59,7 +59,25 @@ public record BenchEntry(AgentId id, AgentPack pack, String folder, BenchManifes
 
     /** The agent's prompt template, {@code prompts/<id>.jinja} on the classpath. */
     public String template() {
-        String location = "prompts/" + this.pack.template() + ".jinja";
+        return read(this.pack.template());
+    }
+
+    /** The agent's system template, {@code prompts/<id>.system.jinja} on the classpath, or empty text when none. */
+    public String systemTemplate() {
+        return this.pack.systemTemplate().map(this::read).orElse("");
+    }
+
+    /**
+     * The first line of the system template, or of the prompt template when the agent has no system
+     * template: every prompt the agent is given holds it.
+     */
+    public String opening() {
+        String first = this.pack.systemPrompt() ? systemTemplate() : template();
+        return first.lines().findFirst().orElse("").strip();
+    }
+
+    private String read(String template) {
+        String location = "prompts/" + template + ".jinja";
         try (InputStream in = BenchEntry.class.getClassLoader().getResourceAsStream(location)) {
             if (in == null) {
                 throw new IllegalStateException(this.id + " has no prompt template at " + location);
@@ -69,11 +87,6 @@ public record BenchEntry(AgentId id, AgentPack pack, String folder, BenchManifes
         catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
-    }
-
-    /** The template's first line, which every prompt the agent is given holds. */
-    public String opening() {
-        return template().lines().findFirst().orElse("").strip();
     }
 
     /** The type the output pointers point into. */

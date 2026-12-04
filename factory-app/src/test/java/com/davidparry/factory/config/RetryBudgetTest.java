@@ -26,8 +26,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The two steps that ask a model retry as Embabel's action retry, which Embabel reads from
- * {@code factory.runs.retry}: {@code max-attempts} counts every try, and every try of a step, with
- * its pauses, fits well inside the run's {@code max-duration}.
+ * {@code factory.runs.retry}: {@code max-attempts} counts every try, and every try of a step, each
+ * as long as Embabel lets a model call run, fits with its pauses inside the run's
+ * {@code max-duration}.
  */
 class RetryBudgetTest {
 
@@ -69,7 +70,9 @@ class RetryBudgetTest {
     void everyTryOfAStepAndItsPausesFitInsideTheRunsDuration() {
         ActionQos qos = qos("design");
         Binder binder = Binder.get(environment);
-        Duration perCall = binder.bind("spring.http.clients.connect-timeout", Duration.class).get()
+        Duration perTry = binder.bind("embabel.agent.platform.llm-operations.prompts.default-timeout", Duration.class)
+                .get();
+        Duration perRequest = binder.bind("spring.http.clients.connect-timeout", Duration.class).get()
                 .plus(binder.bind("spring.http.clients.read-timeout", Duration.class).get());
         Duration pauses = Duration.ZERO;
         double pause = qos.getBackoffMillis();
@@ -79,7 +82,8 @@ class RetryBudgetTest {
         }
         Duration maxDuration = binder.bind("factory.runs", RunProperties.class).get().maxDuration();
 
-        assertThat(perCall.multipliedBy(qos.getMaxAttempts()).plus(pauses)).isLessThan(maxDuration);
+        assertThat(perRequest).as("one Ollama request, inside the model call Embabel times").isLessThan(perTry);
+        assertThat(perTry.multipliedBy(qos.getMaxAttempts()).plus(pauses)).isLessThan(maxDuration);
     }
 
     /** What Embabel gives the action {@code name} of the factory pass, as it does when it deploys the agent. */

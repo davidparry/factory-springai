@@ -4,7 +4,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.live`. Sourc
 
 ## The suite
 
-Ollama counts a prompt in full even when a loaded model reads most of it from its cache. A reply that reports far fewer prompt tokens than were sent is refused as a prompt Ollama cut, so a count of only the tokens evaluated, as Ollama 0.30.0 and 0.30.1 reported, would refuse every call the cache sped up. The two calls are sent with the application's own Ollama defaults, keep-alive included, the way every agent's options start.
+Ollama counts a prompt in full even when a loaded model reads most of it from its cache. A pass's token budget (`factory.runs.max-tokens`) and its spend entries count the prompt tokens a reply reports, so a count of only the tokens evaluated, as Ollama 0.30.0 and 0.30.1 reported, would leave most of every prompt the cache sped up out of both. The two calls go through the Embabel service the factory builds for the model, with the options it sends: the window, the keep-alive and `truncate: false`.
 
 Annotations: `@SpringBootTest`, `@ActiveProfiles("local")`, `@Timeout(value = 5, unit = TimeUnit.MINUTES)`.
 

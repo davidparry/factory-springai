@@ -57,9 +57,9 @@ class CloudConfigTest {
     void thePhraseScreenKeepsTheReadinessScopeOrAStandInAndEveryOtherNeedsIt() {
         List<AgentPack> packs = AgentPacks.load(new DefaultResourceLoader()).all();
         AgentPack unscoped = new AgentPack(AgentId.READINESS, ModelRole.DECISION, null, null, null, null, null,
-                "agents/readiness/");
+                "agents/readiness/", false);
         AgentPack other = new AgentPack(AgentId.TRACEABILITY, ModelRole.DECISION, "traceability reports", null, null,
-                null, null, "agents/traceability/");
+                null, null, "agents/traceability/", false);
 
         assertThat(CloudConfig.scope(packs)).startsWith("software requirements");
         assertThat(CloudConfig.firstReaderScope(packs)).isEqualTo(CloudConfig.scope(packs));

@@ -1,8 +1,8 @@
 # Factory gaps and the Embabel adoption
 
-Advisory note for `factory-springai` 0.0.13. It records which hand-built pieces Embabel took over, where Embabel does the job differently from the code it replaced, what stays hand-built, and what a 2026 autonomous deployment still lacks.
+Advisory note for `factory-springai` on Embabel, after release 0.0.13. It records which hand-built pieces Embabel took over, where Embabel does the job differently from the code it replaced, what stays hand-built, and what a 2026 autonomous deployment still lacks.
 
-Checked against the tree on 2 Dec 2026. The factory runs on Spring Boot 4.1.3, Spring AI 2.0.1 and Spring Modulith 2.1.3, the line Embabel agent 1.5.4 is built on, with Embabel's BOM (`com.embabel.agent:embabel-agent-dependencies` 1.5.4) and DICE 0.4.0 (`pom.xml`). 0.0.12 ran Spring Boot 4.2.0, Spring AI 2.1.0 and Spring Modulith 2.2.0. Moving down a minor line is what adopting Embabel costs, because Embabel ties its OpenAI client to Spring AI 2.0. Embabel brings the Kotlin 2.2 runtime with it. Java 25 stays.
+Checked against the tree on 4 Dec 2026. The factory runs on Spring Boot 4.1.3, Spring AI 2.0.1 and Spring Modulith 2.1.3, the line Embabel agent 1.5.4 is built on, with Embabel's BOM (`com.embabel.agent:embabel-agent-dependencies` 1.5.4) and DICE 0.4.0 (`pom.xml`). 0.0.13 ran Spring Boot 4.2.0, Spring AI 2.1.0 and Spring Modulith 2.2.0. Moving down a minor line is what adopting Embabel costs, because Embabel ties its OpenAI client to Spring AI 2.0. Embabel brings the Kotlin 2.2 runtime with it. Java 25 stays.
 
 Where Embabel solves a problem the factory had solved by hand, Embabel's way was taken, including where it behaves a little differently. Each difference is listed under the area it belongs to.
 
@@ -25,9 +25,9 @@ Sources for the outside comparison:
 - A step's tries are Embabel action retries (`ActionQos`): 3 attempts, with a 1-second backoff that doubles up to 8 seconds (`factory.runs.retry`). Embabel's data binding asks again once, with what was wrong, when a reply fails its schema or its validation, so one failed try can cost two model calls.
 - Differences:
   - The order comes from the stage types rather than a policy switch, and an escalation is a goal state.
-  - One attempt budget per action replaces 0.0.12's separate budgets for transient, conflict and semantic failures. A write conflict is not retried: the snapshot store's version check refuses it.
+  - One attempt budget per action replaces 0.0.13's separate budgets for transient, conflict and semantic failures. A write conflict is not retried: the snapshot store's version check refuses it.
   - A plan that cannot be traced fails the try and counts toward the step's `factory.runs.retry.max-attempts`, as any other failed try does.
-  - A pack's `tries: N` rule holds only while N is at most `factory.runs.retry.max-attempts`, because a step gets no more tries than Embabel's action retry makes. 0.0.12 gave the step N tries whatever the retry settings said.
+  - A pack's `tries: N` rule holds only while N is at most `factory.runs.retry.max-attempts`, because a step gets no more tries than Embabel's action retry makes. 0.0.13 gave the step N tries whatever the retry settings said.
 
 ### Model calls
 
@@ -40,13 +40,19 @@ Sources for the outside comparison:
   - The `CHEAPEST` and `BEST_FIT` strategies and the `allowed` list are gone. A role tries its models in the configured order.
   - When every candidate is passed over, the first one still within its budgets is called anyway, and its failure is the step's. When every candidate has used up a budget, `SpendGuardRail`, an Embabel guardrail, refuses the call before it is sent, and the step fails as `budget`.
   - Startup no longer asks providers for their limits. The configured windows are what the check uses.
+  - Embabel cancels a model call that runs longer than `embabel.agent.platform.llm-operations.prompts.default-timeout`, its tool calls included, and the try fails. Embabel's default is 60 seconds, less than the judge inside the JVM takes for some reviews on a CPU, or a design draft that calls tools on Ollama or thinks at length on Claude, so the factory sets 5 minutes. Three tries at that, with their pauses, still end inside the 30-minute run (`RetryBudgetTest`). 0.0.13 had no limit over a whole call: each provider's client timed out on its own, at 120 seconds. Embabel's Anthropic and OpenAI clients read for up to 10 minutes, so the 5 minutes is what bounds them now.
+  - Ollama's client sends each request once, where 0.0.13 let Spring AI retry it once (`spring.ai.retry.max-attempts`). The step's retry, Embabel's, is the only one. Spring AI's own default would try a down Ollama ten times, inside one try. The client is still built on Boot's `RestClient.Builder` (`spring-boot-starter-restclient`), so `spring.http.clients` gives it 2 seconds to connect and 120 seconds to read.
+  - The factory builds its Ollama models itself, so it reads `spring.ai.ollama.chat.think`, which Spring AI's Ollama starter read in 0.0.13, and gives it to each model whose own `think` is unset. It is `false`, as it was then: Ollama lets a thinking model think unless told otherwise, and the thinking counts against `max-tokens`. Without it, design's model on Ollama in `ReviewOllamaIT` thought before every call and answered some task plans and drafts with nothing. The judge's profiles set `think: true` on its own model.
   - An `Error` thrown inside a model call counts as an unknown failure.
   - `ReadinessGuard`'s downgrade counts no guardrail violation.
 
 ### Packs and prompts
 
-- A pack is the front matter of `agents/<id>/agent.md` (model role, LLM options, tools, tool minimums, `long-term`, scope and the `human` block) and the Jinja template `prompts/<id>.jinja`. `AgentPacks` loads them, and Embabel renders the template with the action's typed inputs.
-- Differences: a template that does not render fails at render, not at a pack check. The improvement loop drafts changes to templates rather than to pack markdown. Embabel's Agent Skills are not used, because readiness runs without tools on the judge in the JVM.
+- A pack is the front matter of `agents/<id>/agent.md` (model role, LLM options, tools, tool minimums, `long-term`, scope and the `human` block) and the Jinja template `prompts/<id>.jinja`. `AgentPacks` loads them, and Embabel renders the template with the action's typed inputs. A pack may also have a system template, `prompts/<id>.system.jinja`, which Embabel renders from the same inputs and sends as the system prompt (`withSystemPrompt`). Readiness has one, which holds its rules.
+- Differences:
+  - A template that does not render fails at render, not at a pack check. The improvement loop drafts changes to templates rather than to pack markdown. Embabel's Agent Skills are not used, because readiness runs without tools on the judge in the JVM.
+  - Embabel sends one system message: the step's prompt contributors, such as the current date, the system template and long-term memory, then the reply's format instructions and JSON schema. The template is the user message. In 0.0.13 an agent's `system.md` and its skills were the system message, and the user message held its memories and the task, with the format instructions after them. With readiness's rules in its user message, Qwen3 8B on Ollama called the story without a retention period READY, where the golden set needs NEEDS_CLARIFICATION (`ReviewOllamaIT`). The same model inside the JVM thought through its 2,048 tokens without answering (`ReviewModelJarsIT`). Its rules are now its system template, with the ambiguity rule under the heading 0.0.13 gave its skill, `## Skill: Ambiguity default`. The design and improvement packs keep their rules in their templates.
+  - Embabel puts the current date at the head of every prompt. A step on the decision role leaves it out: `AgentPack.runner` gives Embabel an empty contribution in the date's role, and Embabel keeps one contribution per role and drops an empty one. The judge runs at temperature zero so that the same requirements get the same verdict, and the date changed its prompt every day. Inside the JVM, the readiness prompt dated 4 Dec 2026 called the story without a retention period READY, and the same prompt dated 3, 5 or 6 Dec called it NEEDS_CLARIFICATION. Without the date, the judge got all three golden cases right, inside the JVM and on Ollama. The design steps keep Embabel's date.
 
 ### Tools and MCP
 
@@ -77,14 +83,14 @@ Sources for the outside comparison:
 ### People
 
 - A request for a person and the readiness questions are Embabel `Awaitable`s (`PersonRequest` and `QuestionsRequest`). The process goes `WAITING`, the snapshot keeps it across a restart, and `AgentProcessWaitingEvent` sends the notice through `InboxNotifier`. An answer on the request page or on `POST /api/runs/{work}/answers` resumes it through `HumanDesk`.
-- Embabel waits have no deadline, so `WaitSweeper` runs every minute (`factory.hitl.sweep-every`) and resumes each run whose request expired, which escalates the run. In 0.0.12 a request expired only when its run passed again.
+- Embabel waits have no deadline, so `WaitSweeper` runs every minute (`factory.hitl.sweep-every`) and resumes each run whose request expired, which escalates the run. In 0.0.13 a request expired only when its run passed again.
 
 ### Long-term memory
 
 - Long-term memory is DICE: `Proposition`s with confidence, decay and importance, in a DICE `PropositionRepository` (`StoredPropositionRepository`) that each backend extends: Postgres, Redis, MongoDB, Cosmos DB, DynamoDB and the Obsidian vault.
 - `AnswerProposer` and `DecisionProposer` turn a completed run's answers and decisions into propositions, at importance 0.8 and 0.5. `LongTermLearning` asks DICE's reviser, on the decision role, whether each one is new, reinforces one the context holds or contradicts it. `DreamLoop` runs DICE's passes on a context once 10 propositions there have changed. `LongTermStepMemory` gives a step the 5 nearest.
-- Search is vector similarity on all-MiniLM-L6-v2, run in the JVM by `embabel-agent-starter-onnx`, which downloads the model into `~/.embabel/models` on its first start. Without an embedding model, memory search matches words, as 0.0.12's did.
-- Differences: revision is a model's judgment, where 0.0.12's admission gates were rules. When the reviser fails, the proposition is saved as offered. DICE's decay replaces the old one, and nothing is deleted.
+- Search is vector similarity on all-MiniLM-L6-v2, run in the JVM by `embabel-agent-starter-onnx`, which downloads the model into `~/.embabel/models` on its first start. Without an embedding model, memory search matches words, as 0.0.13's did.
+- Differences: revision is a model's judgment, where 0.0.13's admission gates were rules. When the reviser fails, the proposition is saved as offered. DICE's decay replaces the old one, and nothing is deleted.
 
 ### The input screen
 
@@ -152,7 +158,7 @@ Per-step tool minimums are opt-in under a pack's `tool-minimums`. The list below
 ### Assurance and governance
 
 - Prompt and completion text stay out of logs and spans on purpose. `RunArchive` keeps the completed blackboard, not the prompt, so a reviewer still cannot reconstruct the prompt from retained evidence.
-- By default the screen catches only instruction overrides on its fixed list. Its model, which also looks for requests to do harm and for work outside the readiness agent's scope, is off. On 0.0.12's screen, Qwen3 8B refused 2 of 38 requirements, and let through 3 of 20 requests for something else and 1 of 20 requests to do harm. Those numbers have not been measured again on the decision service. The [test report](test-report.md#the-input-screen) has the texts.
+- By default the screen catches only instruction overrides on its fixed list. Its model, which also looks for requests to do harm and for work outside the readiness agent's scope, is off. On the decision service, Qwen3 8B refused 2 of 38 requirements, and let through 3 of 20 requests for something else and 1 of 20 requests to do harm, the same as on 0.0.13's screen, in both runs of `ScreenModelJarsIT` on 3 Dec 2026. The [test report](test-report.md#the-input-screen) has the texts.
 - A person's decision records what was decided and when, not who decided. The request page has no sign-in, so anyone holding the link can answer it once. Only the channel or list the link goes to limits who that is.
 
 ### Changing a repository
@@ -177,7 +183,7 @@ Use a library only for the gap named next to it.
 | Running generated code | A container sandbox outside the run | Only if agents run code. |
 | Crash recovery in the middle of a model call | Temporal's `io.temporal:spring-ai` module (public preview) | Only when a pass must survive a crash between snapshots. Between them, the snapshot is already the resume record. |
 
-The Spring AI 2.1 types 0.0.12 named here, `FinishReasonCategory`, `ToolCallConfirmationPolicy`, the Session API and the Decision Extensions on 2.1's `DecisionModel`, are not on this build. They come back into reach when Embabel moves to Spring AI 2.1.
+The Spring AI 2.1 types 0.0.13 named here, `FinishReasonCategory`, `ToolCallConfirmationPolicy`, the Session API and the Decision Extensions on 2.1's `DecisionModel`, are not on this build. They come back into reach when Embabel moves to Spring AI 2.1.
 
 ## Do not add
 

@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RunArchiveTest {
 
     @Test
-    void theLocalArchiveKeepsNothingBecauseTheBoardIsTheRecord() {
+    void theLocalArchiveKeepsNothingBecauseTheProcessIsTheRecord() {
         RunArchive archive = RunArchive.none();
         WorkId work = new WorkId("REQ-1");
 

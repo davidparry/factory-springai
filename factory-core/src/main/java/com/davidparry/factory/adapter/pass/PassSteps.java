@@ -12,6 +12,7 @@ import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import com.embabel.agent.api.common.OperationContext;
+import com.embabel.agent.api.common.PromptRunner;
 import com.embabel.agent.api.tool.ToolControlFlowSignal;
 import com.embabel.agent.core.ActionException;
 import com.embabel.agent.core.Blackboard;
@@ -206,8 +207,9 @@ public final class PassSteps {
         T output;
         StepTools.Equipped equipped;
         try {
-            equipped = this.tools.equip(this.memory.remember(this.models.prompt(context, pack), pack, context), pack,
-                    context);
+            PromptRunner runner = pack.withSystemPrompt(this.models.prompt(context, pack),
+                    context.agentPlatform().getPlatformServices().getTemplateRenderer(), model);
+            equipped = this.tools.equip(this.memory.remember(runner, pack, context), pack, context);
             output = equipped.runner().rendering(pack.template()).createObject(type, model);
         }
         catch (RuntimeException ex) {

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-Cloud-neutral core: workflow rules, verdict post-checks, task-specific agents, the shared board, long-term memory, model limits and the ports the adapters implement. Its types live in the sub-packages `agent`, `run`, `design`, `readiness`, `memory`, `model`, `longterm` and `improvement`; this package holds none of its own.
+Cloud-neutral core: the agents' ids, roles and try limits and the rules that hold a run for a person, a run's ports and records, the design outputs and their checks, the readiness verdict and its post-check, the ids memory is kept under, and the improvement workflow's store and judgments. Its types live in the sub-packages `agent`, `run`, `design`, `readiness`, `memory` and `improvement`; this package holds none of its own.
 
 Packages inside it:
 
@@ -22,5 +22,5 @@ Packages inside it:
 
 ### Answers
 
-1. Cloud-neutral core: workflow rules, verdict post-checks, task-specific agents, the shared board, long-term memory, model limits and the ports the adapters implement.
+1. Cloud-neutral core: the agents' ids, roles and try limits and the rules that hold a run for a person, a run's ports and records, the design outputs and their checks, the readiness verdict and its post-check, the ids memory is kept under, and the improvement workflow's store and judgments.
 2. `com.davidparry.factory.domain.agent`, `com.davidparry.factory.domain.design`, `com.davidparry.factory.domain.improvement`, `com.davidparry.factory.domain.memory`, `com.davidparry.factory.domain.readiness`, `com.davidparry.factory.domain.run`.

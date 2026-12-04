@@ -8,9 +8,9 @@ import com.davidparry.factory.adapter.archive.ObjectStore;
 
 /**
  * The {@link ObjectStore} on Cloud Storage for the run archive: the bucket is named on each call,
- * the object name is the work id and the body is the completed run's board snapshot. An upload
- * that finds no bucket creates it in the project and uploads again, so a bucket made beforehand
- * needs no permission to create one.
+ * the object name is the work id and the body is a summary of the completed run and its blackboard.
+ * An upload that finds no bucket creates it in the project and uploads again, so a bucket made
+ * beforehand needs no permission to create one.
  */
 public final class GcsObjectStore implements ObjectStore {
 

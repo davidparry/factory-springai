@@ -177,7 +177,7 @@ public class CucumberSpringConfiguration {
             Map<String, Integer> minimums = new HashMap<>(pack.toolMinimums());
             minimums.putAll(extra);
             return new AgentPack(pack.id(), pack.role(), pack.scope(), pack.tools(), minimums, pack.longTerm(),
-                    pack.human(), pack.directory());
+                    pack.human(), pack.directory(), pack.systemPrompt());
         }
     }
 

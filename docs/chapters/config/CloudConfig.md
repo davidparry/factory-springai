@@ -18,7 +18,7 @@ Beans:
 - `RunIntake queueIntake(MessageQueue queue, IntakeCodec codec)` when `@ConditionalOnBackend(component = BackendComponent.MESSAGES, value = "!local")`
 - `RunNotice localNotice()` when `@ConditionalOnBackend(component = BackendComponent.MESSAGES, value = "local")`
 - `RunNotice topicNotice(MessageTopic topic, NoticeCodec codec)` when `@ConditionalOnBackend(component = BackendComponent.MESSAGES, value = "!local")`
-- `RunArchive localArchive()` when `@ConditionalOnBackend(component = BackendComponent.ARCHIVE, value = "local")`: Keeps nothing: the board itself is the record of a local run.
+- `RunArchive localArchive()` when `@ConditionalOnBackend(component = BackendComponent.ARCHIVE, value = "local")`: Keeps nothing: a local run's process is its record.
 - `RunArchive objectArchive(ObjectStore objects, CloudProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.ARCHIVE, value = "!local")`: One object per work in `factory.archive.bucket`, keyed by the work id.
 - `SecretSource localSecrets()` when `@ConditionalOnBackend(component = BackendComponent.SECRETS, value = "local")`: Reads each secret from the process environment.
 - `SecretSource storedSecrets(SecretReader reader)` when `@ConditionalOnBackend(component = BackendComponent.SECRETS, value = "!local")`: Resolves each named secret through the module's `SecretReader`.

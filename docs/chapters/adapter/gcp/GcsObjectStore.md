@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.gcp`. Source: [backends/factory-gcp/src/
 
 ## The type
 
-The `ObjectStore` on Cloud Storage for the run archive: the bucket is named on each call, the object name is the work id and the body is the completed run's board snapshot. An upload that finds no bucket creates it in the project and uploads again, so a bucket made beforehand needs no permission to create one.
+The `ObjectStore` on Cloud Storage for the run archive: the bucket is named on each call, the object name is the work id and the body is a summary of the completed run and its blackboard. An upload that finds no bucket creates it in the project and uploads again, so a bucket made beforehand needs no permission to create one.
 
 Public surface:
 
@@ -26,6 +26,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. The `ObjectStore` on Cloud Storage for the run archive: the bucket is named on each call, the object name is the work id and the body is the completed run's board snapshot.
+1. The `ObjectStore` on Cloud Storage for the run archive: the bucket is named on each call, the object name is the work id and the body is a summary of the completed run and its blackboard.
 2. `put`, `get`.
 3. [backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcsObjectStoreIT.java](../../../../backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcsObjectStoreIT.java) runs the 6 tests of [ObjectStoreContract](../../contract/ObjectStoreContract.md) against `GcsObjectStore`.

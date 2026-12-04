@@ -1,10 +1,10 @@
 # readiness
 
-Project prompt pack. Files: [factory-core/src/main/resources/agents/readiness/agent.md](../../../factory-core/src/main/resources/agents/readiness/agent.md) and [factory-core/src/main/resources/prompts/readiness.jinja](../../../factory-core/src/main/resources/prompts/readiness.jinja).
+Project prompt pack. Files: [factory-core/src/main/resources/agents/readiness/agent.md](../../../factory-core/src/main/resources/agents/readiness/agent.md), [factory-core/src/main/resources/prompts/readiness.jinja](../../../factory-core/src/main/resources/prompts/readiness.jinja) and [factory-core/src/main/resources/prompts/readiness.system.jinja](../../../factory-core/src/main/resources/prompts/readiness.system.jinja).
 
 ## The type
 
-Agent id `readiness`. Model role `decision`. `AgentPacks` reads `agent.md`, which must set `id` and `model-role`, and requires the prompt template `prompts/readiness.jinja`, which Embabel renders with Jinja for each try of the step, from the requirements, people's answers, a reviewer's note and the components drafted before it. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack has none, so its step never waits for one.
+Agent id `readiness`. Model role `decision`. `AgentPacks` reads `agent.md`, which must set `id` and `model-role`, and requires the prompt template `prompts/readiness.jinja`, which Embabel renders with Jinja for each try of the step, from the requirements, people's answers, a reviewer's note and the components drafted before it. Its system template `prompts/readiness.system.jinja` is rendered from the same values into Embabel's system prompt, which Embabel sends in one system message with the step's memory and the reply's format, ahead of the message the prompt template renders. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack has none, so its step never waits for one.
 
 Front matter:
 
@@ -27,14 +27,14 @@ long-term:
   search-tool: false
 ```
 
-Prompt template, first line:
+System template, first line:
 
 You are the readiness judge for a software factory.
 
 ## Training
 
 1. What model role does the `readiness` pack use?
-2. What is the first line of the prompt template?
+2. What is the first line of the system template?
 3. Who loads this pack?
 
 ### Answers

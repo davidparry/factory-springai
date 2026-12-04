@@ -12,7 +12,7 @@ import org.springframework.context.annotation.Bean;
 
 import tools.jackson.databind.json.JsonMapper;
 
-import com.embabel.agent.api.common.Ai;
+import com.embabel.agent.api.common.ExecutingOperationContext;
 import com.embabel.agent.api.tool.Tool;
 import com.embabel.agent.core.AgentPlatform;
 import com.embabel.dice.proposition.PropositionRepository;
@@ -64,7 +64,8 @@ public class BenchConfig {
     }
 
     @Bean
-    ImprovementRunner improvementRunner(ImprovementStore store, JsonMapper json, ObjectProvider<Ai> ai) {
-        return new ImprovementRunner(store, json, ai.getIfAvailable());
+    ImprovementRunner improvementRunner(ImprovementStore store, JsonMapper json, AgentPacks packs,
+            ObjectProvider<ExecutingOperationContext> contexts) {
+        return new ImprovementRunner(store, json, packs, contexts::getObject);
     }
 }

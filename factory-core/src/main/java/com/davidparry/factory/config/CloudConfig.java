@@ -137,7 +137,7 @@ public class CloudConfig {
         return new TopicRunNotice(topic, codec);
     }
 
-    /** Keeps nothing: the board itself is the record of a local run. */
+    /** Keeps nothing: a local run's process is its record. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.ARCHIVE, value = "local")
     RunArchive localArchive() {

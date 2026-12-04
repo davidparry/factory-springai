@@ -11,14 +11,13 @@ Annotations: `@Agent(name = ImprovementAgent.NAME, description = "Triage a stopp
 Public surface:
 
 - `String NAME = "factory-improvement"`
-- `Decision judge(ImprovementCase input, ActionContext context, ImprovementSteps steps)`
+- `Decision judge(ImprovementCase input, ActionContext context, ImprovementSteps steps, AgentPacks packs)`
 
 ## Libraries in this chapter
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. `ImprovementAgent.judge` uses `ActionContext`.
-- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. ImprovementAgent uses `LlmOptions` in this file.
 
 ## Training
 

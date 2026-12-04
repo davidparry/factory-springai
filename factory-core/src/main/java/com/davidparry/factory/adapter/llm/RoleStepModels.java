@@ -6,7 +6,6 @@ import java.util.Optional;
 import com.embabel.agent.api.common.OperationContext;
 import com.embabel.agent.api.common.PromptRunner;
 import com.embabel.agent.api.validation.guardrails.support.TokenBudgetGuardRail;
-import com.embabel.common.ai.model.LlmOptions;
 import com.embabel.common.ai.model.TokenCountEstimator;
 import com.embabel.common.core.validation.ValidationSeverity;
 
@@ -35,8 +34,7 @@ public final class RoleStepModels implements StepModels {
     @Override
     public PromptRunner prompt(OperationContext context, AgentPack pack) {
         String role = pack.id().value();
-        PromptRunner runner = context.ai().withLlm(LlmOptions.withLlmForRole(role)).withId(role)
-                .withGuardRails(new SpendGuardRail(this.resolver, role));
+        PromptRunner runner = pack.runner(context).withGuardRails(new SpendGuardRail(this.resolver, role));
         Integer window = this.resolver.choose(role).map(choice -> promptWindow(choice.settings())).orElse(null);
         return window == null ? runner
                 : runner.withGuardRails(new TokenBudgetGuardRail(this.estimator, window, ValidationSeverity.CRITICAL));

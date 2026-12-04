@@ -11,7 +11,9 @@ spring:
     default: local
   http:
     clients:
-      # Ollama's RestClient is built from these and has no timeouts of its own.
+      # Ollama's RestClient is built from these and has no timeouts of its own. The Anthropic and
+      # OpenAI SDKs keep their own, and embabel.agent.platform.llm-operations.prompts.default-timeout
+      # bounds every model call.
       connect-timeout: 2s
       read-timeout: 120s
   ai:
@@ -30,6 +32,10 @@ spring:
     ollama:
       base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
       chat:
+        # Whether a model thinks when its own think key is unset. Thinking models (qwen3, qwen3.6)
+        # think by default, and the thinking counts against max-tokens: left to think, design's
+        # model answered some task plans and drafts with nothing (ReviewOllamaIT, 2026-12-04).
+        think: false
         # How long a model stays loaded after its last call; Ollama's own default is 5m. A loaded
         # model reuses the start of a prompt it has already read, so the next call of a step skips
         # re-reading its system prompt and tools. The cost is the model's memory, held for 30
@@ -69,6 +75,13 @@ embabel:
         enabled: true
         checkpoint-policy: LIFECYCLE
       llm-operations:
+        prompts:
+          # How long one model call may take, its tool calls included, before Embabel cancels it
+          # and the step's retry moves on. Embabel's own 60s is less than the judge inside the JVM
+          # takes for some reviews on a CPU, or a design draft that calls tools on Ollama or thinks
+          # at length on Claude. Every try of a step, with its pauses, still ends inside
+          # factory.runs.max-duration.
+          default-timeout: 5m
         data-binding:
           # A reply that fails its schema or its validation is asked again once, with what was
           # wrong; that retry is Embabel's validation retry, apart from this. More attempts here

@@ -10,13 +10,14 @@ import com.davidparry.factory.domain.agent.StepFailure;
 
 /**
  * What one run of one case produced: the output as JSON, or the failure the step ended with; every
- * model call and tool call it made, the synthetic MCP server's calls, and the opening of the prompt
- * template the agent under test renders.
+ * model call and tool call it made, the synthetic MCP server's calls, and the opening of the
+ * templates the agent under test renders.
  *
  * @param failure the step's failure, or {@code null} when it returned an output
  * @param error anything else that ended the run, such as an exception from the runner, or {@code null}
  * @param calls the model calls, nested agents' included, in order
- * @param opening the first line of the agent's prompt template, which every prompt it is given holds
+ * @param opening the first line of the agent's system template, or of its prompt template when it has
+ *        none, which every prompt it is given holds
  */
 public record CaseRun(AgentCase source, String agent, JsonNode output, StepFailure failure, String error,
         List<ModelCall> calls, List<ToolCall> tools, List<SyntheticMcpServer.Call> mcpCalls, String opening,

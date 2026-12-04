@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Blank text is refused.
+The requirements text a run works from: `EmbabelRuns` binds it to the run's process as the run starts, and the screen, readiness and design steps read it from the blackboard. Blank text is refused.
 
 Public surface:
 
@@ -18,6 +18,6 @@ Public surface:
 
 ### Answers
 
-1. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft.
+1. The requirements text a run works from: `EmbabelRuns` binds it to the run's process as the run starts, and the screen, readiness and design steps read it from the blackboard.
 2. `RequirementsDocument(String text)`
 3. `refusesBlankText` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/RequirementsDocumentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/RequirementsDocumentTest.java) is the first test of `RequirementsDocument`. It exercises the behavior named by that method: refuses blank text.

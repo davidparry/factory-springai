@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.pass`. Source: [factory-core/src/main/ja
 
 ## The type
 
-Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`. A pack without an `id` or a `model-role`, a pack whose template is missing, two packs with one id, and a classpath without any pack all fail startup.
+Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`, and a system template at `prompts/<id>.system.jinja` when it has one. A pack without an `id` or a `model-role`, a pack whose template is missing, two packs with one id, and a classpath without any pack all fail startup.
 
 Public surface:
 
@@ -27,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`.
+1. Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`, and a system template at `prompts/<id>.system.jinja` when it has one.
 2. `load`, `pack`, `all`, `rulebook`.
-3. `aPackIsReadFromItsManifestAndItsPromptIsThere` in [factory-core/src/test/java/com/davidparry/factory/adapter/pass/AgentPacksTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/pass/AgentPacksTest.java) is the first test of `AgentPacks`. It exercises the behavior named by that method: a pack is read from its manifest and its prompt is there. Other tests in that file: `aClasspathWithoutPacksOrWithTwoOfOneIdFailsStartup`, `aPackNeedsAnIdARoleAndAPrompt`, `frontMatterNothingReadsOrOfTheWrongShapeIsRefusedByName`, `aPackOutsideAnAgentsFolderIsNamedByWhereItIs`, `aClasspathThatCannotBeReadFailsStartup`.
+3. `aPackIsReadFromItsManifestAndItsPromptIsThere` in [factory-core/src/test/java/com/davidparry/factory/adapter/pass/AgentPacksTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/pass/AgentPacksTest.java) is the first test of `AgentPacks`. It exercises the behavior named by that method: a pack is read from its manifest and its prompt is there. Other tests in that file: `aSystemTemplateBesideThePromptIsThePacksSystemPrompt`, `aClasspathWithoutPacksOrWithTwoOfOneIdFailsStartup`, `aPackNeedsAnIdARoleAndAPrompt`, `frontMatterNothingReadsOrOfTheWrongShapeIsRefusedByName`, `aPackOutsideAnAgentsFolderIsNamedByWhereItIs`, `aClasspathThatCannotBeReadFailsStartup`.

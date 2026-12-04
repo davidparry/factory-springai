@@ -8,7 +8,7 @@ Redis key names, each starting with the configured prefix. Every key for one wor
 
 Package-private and protected members:
 
-- `String tagged(String kind, String id, String part)`: One part of what a work, context or spend key keeps, such as a board's head.
+- `String tagged(String kind, String id, String part)`: One part of what a snapshot, context, spend or propositions key keeps, such as the latest snapshot.
 - `String shared(String kind, String part)`: A key shared by everything of one kind.
 
 ## Training
