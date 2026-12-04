@@ -20,4 +20,4 @@ Public surface:
 
 1. Structured output of the design-risks agent: the risks the requirements imply, one string each.
 2. `RiskList(List<String> risks)`
-3. [AgentConfig](../../config/AgentConfig.md) and [FactoryRoute](../../adapter/graph/FactoryRoute.md).
+3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md) and [WorkAgent](../../a2a/WorkAgent.md).

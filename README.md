@@ -168,6 +168,18 @@ A reviewer can overrule a refusal. `POST /api/admin/screen-overrides` names the 
 
 The owner and the tier are written once, on the board's `governance` slice, at the first start. A board written before that slice existed reads back with neither.
 
+## Serving other agents over A2A
+
+With `factory.a2a.enabled: true` the factory is also an [A2A](https://a2a-protocol.org) agent, so another agent can send it requirements and get the design back. Spring AI Agent's A2A server adapts the run: the task's `contextId` is the work id, and each message the task is sent runs one pass, as `POST /api/runs` does. The card is at `/.well-known/agent-card.json` and the JSON-RPC endpoint at `/a2a`. `factory.runs.token` guards `/a2a` as it guards `/api/runs`. The card stays open, so a caller can read from it that the token is needed.
+
+- The first message for a work starts its run. The text parts are the requirements. A data part may name the `owner`, the `riskTier` and the memory `contexts`, as the body of `POST /api/runs` does.
+- A run that waits for answers puts the task in `input-required`, with the readiness step's open questions. The reply is appended as `prior-qa` and runs the next pass. A run that waits for a person says which step waits and when the request expires. The person answers on the request's page, so a reply to that task is not taken as an answer.
+- A completed run completes the task, with one artifact for each design output: `design.components`, `design.risks`, `design.task-plan` and `traceability`.
+- A run that ends any other way fails the task, without a message. `GET /api/runs/{work}` gives the status and the reason.
+- Cancelling a waiting task ends the task, not the run. `POST /api/runs/{work}/answers`, or a new task for the same work, can still answer it. A task whose pass is under way takes neither a message nor a cancel until the pass stops.
+
+A message waits up to `factory.a2a.wait`, 10 minutes by default, for its pass to stop. A longer pass leaves the task `working`, and `GetTask` shows where the pass stopped. Tasks live in the memory of the instance that served them, so a restart forgets them. The run stays on its board, and a new task for the same work carries on with it. Only `SendMessage`, `GetTask` and `CancelTask` are served. There is no streaming and there are no push notifications. Tasks are not listed, because a task's history holds the requirements and answers it was sent, which `/api/runs` never returns. A request names its protocol version in the `A2A-Version: 1.0` header, which the A2A SDK's clients send. `factory.a2a.url` sets the address the card gives for `/a2a`. When it is empty, the card gives the address it was fetched from.
+
 ## Governance
 
 `factory.governance.kill-switch` engages the kill switch when the process starts. `GET` and `POST /api/admin/governance/kill-switch` read it and flip it for this process. A restart returns to the configured value. While it is engaged, a pass is recorded `terminated` with reason `kill-switch` and no model call starts. A call already inside a model finishes, and the next step does not start. A run that has already completed stays completed.

@@ -2,7 +2,7 @@
 
 A product owner sends the work `REQ-1` with a requirements text, the context `product:billing`, an owner, and a risk tier. You will follow that one pass until the board has a status you can read back, and you will see which second call continues it.
 
-The same pass starts from `POST /api/runs` or from a message on the intake queue. [IntakePump](chapters/domain/run/IntakePump.md) turns either one into a board write and one call to the [RunDriver](chapters/domain/run/RunDriver.md). A start appends the requirements text. An answer appends `prior-qa`. Blank text appends nothing, and the pass still runs. A start with no owner, and no `factory.governance.owner`, is refused before that write: the board stays empty. A start that omits the tier is stored as `low`.
+The same pass starts from `POST /api/runs`, from a message on the intake queue, or from an A2A task when `factory.a2a.enabled` is on. [IntakePump](chapters/domain/run/IntakePump.md) turns either one into a board write and one call to the [RunDriver](chapters/domain/run/RunDriver.md). A start appends the requirements text. An answer appends `prior-qa`. Blank text appends nothing, and the pass still runs. A start with no owner, and no `factory.governance.owner`, is refused before that write: the board stays empty. A start that omits the tier is stored as `low`.
 
 ## What the driver does, in order
 
@@ -24,6 +24,10 @@ The pass stops itself when it crosses a limit in [application.yml](../factory-ap
 ## What you see
 
 `GET /api/runs/REQ-1` returns the status, the reason, the owner, the tier, and the context ids. The body never includes the requirement or the answer. The admin Runs page shows the same pass, and the run page shows the recording once the worker has stored it. `app.ai.run.status` counts the status the pass entered. `app.ai.verdict` and `app.ai.clarification.round` are names only: no production code registers a meter under them.
+
+## From another agent
+
+Another agent sends the same start as an A2A message to `/a2a`, with `REQ-1` as the task's `contextId`. [WorkAgent](chapters/a2a/WorkAgent.md) hands it to the same `IntakePump`, so the pass above runs unchanged. A wait for answers comes back as `input-required`, with readiness's open questions, and the agent's reply is the answer that resumes the run. A wait for a person comes back as `input-required` too, and the person still answers on the request's page. A completed pass returns the four design outputs as the task's artifacts. Any other final status fails the task, and `GET /api/runs/REQ-1` gives the reason.
 
 ## Exercise
 

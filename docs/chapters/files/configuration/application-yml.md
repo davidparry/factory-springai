@@ -48,8 +48,12 @@ Settings:
 - `factory.memory`: bound to [MemoryProperties](../../config/MemoryProperties.md).
 - `factory.memory.backend` = `memory`: Process-local adapters for the board, context, long-term and locks, unless one sets factory.memory.\<part>.backend.
 - `factory.memory.long-term`: Propositions a completed run leaves in each of its contexts.
+- `factory.a2a`
+- `factory.a2a.enabled` = `false`: Serves the factory as an A2A agent: JSON-RPC at /a2a, behind factory.runs.token, and the agent card at /.well-known/agent-card.json.
+- `factory.a2a.url` = `""`: The address the card gives for /a2a.
+- `factory.a2a.wait` = `10m`: How long a message waits for the pass it starts.
 - `factory.runs`: bound to [RunProperties](../../config/RunProperties.md).
-- `factory.runs.token` = `""`: Bearer token for /api/runs.
+- `factory.runs.token` = `""`: Bearer token for /api/runs and /a2a.
 - `factory.runs.max-steps` = `16`: Distinct steps one run may start; readiness rounds and design count separately.
 - `factory.runs.max-tokens` = `600000`: Prompt and completion tokens over every attempt of every step.
 - `factory.runs.max-duration` = `30m`: Wall time from a run's first start, waiting for answers included.
@@ -80,5 +84,5 @@ Settings:
 ### Answers
 
 1. The factory's defaults, which every profile starts from: Spring AI's providers and their retries, the backend each component uses, the models each agent category runs on with their budgets and routing, the input screen, context budgets, memory, run limits, and what actuator exposes.
-2. `spring.application`, `spring.profiles`, `spring.http`, `spring.ai`, `factory.cloud`, `factory.spend`, `factory.messages`, `factory.archive`, `factory.secrets`, `factory.improvement`, `factory.admin`, `factory.governance`, `factory.aws`, `factory.gcp`, `factory.models`, `factory.screen` and 8 more.
+2. `spring.application`, `spring.profiles`, `spring.http`, `spring.ai`, `factory.cloud`, `factory.spend`, `factory.messages`, `factory.archive`, `factory.secrets`, `factory.improvement`, `factory.admin`, `factory.governance`, `factory.aws`, `factory.gcp`, `factory.models`, `factory.screen` and 9 more.
 3. [CloudProperties](../../config/CloudProperties.md) binds `factory`, [AwsProperties](../../adapter/aws/AwsProperties.md) binds `factory.aws`, [ContextProperties](../../config/ContextProperties.md) binds `factory.context`, [CosmosMemoryProperties](../../adapter/azure/CosmosMemoryProperties.md) binds `factory.cosmos`, [DynamoMemoryProperties](../../adapter/aws/DynamoMemoryProperties.md) binds `factory.dynamodb`, [GcpProperties](../../adapter/gcp/GcpProperties.md) binds `factory.gcp`, [GovernanceProperties](../../config/GovernanceProperties.md) binds `factory.governance`, [HitlProperties](../../config/HitlProperties.md) binds `factory.hitl`, [ImprovementProperties](../../config/ImprovementProperties.md) binds `factory.improvement`, [KafkaBackendProperties](../../adapter/kafka/KafkaBackendProperties.md) binds `factory.kafka`, [MemoryProperties](../../config/MemoryProperties.md) binds `factory.memory`, [ModelJarsProperties](../../adapter/modeljars/ModelJarsProperties.md) binds `factory.modeljars`, [ModelsProperties](../../config/ModelsProperties.md) binds `factory.models`, [MongoBackendProperties](../../adapter/mongodb/MongoBackendProperties.md) binds `factory.mongodb`, [ObsidianBackendProperties](../../adapter/obsidian/ObsidianBackendProperties.md) binds `factory.obsidian`, [RedisBackendProperties](../../adapter/redis/RedisBackendProperties.md) binds `factory.redis`, [RunProperties](../../config/RunProperties.md) binds `factory.runs` and [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md) binds `factory.screen`.

@@ -814,7 +814,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **PrometheusController**. The Prometheus tab. Library: Spring Framework.
 - **PrometheusReadConfig**. The client that reads `factory.prometheus.url`. Library: JDK HTTP client, Spring Framework, Jackson.
 - **RunController**. Starts a run and sends the answer that resumes a waiting one. Library: Spring Framework.
-- **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs`. Library: Spring Boot, Spring Framework.
+- **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs` and on the A2A server's `/a2a`. Library: Spring Boot, Spring Framework.
 - **ScreenOverrideController**. A person overrules the texts on one work that the screen still refuses, and the run is driven again. Library: Spring Framework.
 
 ### The request page's API
@@ -824,6 +824,18 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **HitlApiConfig**. The HITL API's headers, and its errors as problem details, ahead of the admin API's plain-string errors, which keep applying everywhere else. Library: Spring Framework.
 - **HitlController**. The page a person answers a request on calls this, with the link's GUID as a bearer token. Library: SLF4J, Spring Framework, Spring Boot, Jackson.
 - **HitlHeaders**. Every reply under `/api/hitl` is kept out of caches, sends no referrer, and asks search engines not to index it, whatever produced it, because a request's page is a capability. Library: Spring Framework, Spring Boot.
+
+### The A2A server
+
+`com.davidparry.factory.a2a` in `factory-app`
+
+- **A2aConfig**. Serves the factory as an A2A agent when `factory.a2a.enabled` is true. Library: Spring AI Agent, Spring Framework, Spring Boot, Jackson.
+- **A2aController**. The A2A endpoints: JSON-RPC at `/a2a`, behind the run token as `/api/runs` is, and the agent card at `/.well-known/agent-card.json`, which any caller may read. Library: Spring Boot, A2A Java SDK, Spring Framework.
+- **A2aServer**. The A2A SDK's server, wired by hand: its classes are CDI beans, which the factory does not run as Spring beans. Library: A2A Java SDK, SLF4J, Spring AI Agent, Spring Framework, Gson, Protocol Buffers.
+- **EventBusLoop**. The A2A SDK's event bus processor, which saves each task event to the store and hands it to the task's queues. Library: A2A Java SDK.
+- **JsonRpcTransport**. Tells the A2A SDK that this server speaks JSON-RPC. Library: A2A Java SDK.
+- **TaskExecutor**. Runs tasks on the executor it wraps, Spring AI Agent's adapter, one pass at a time for each task: a message or a cancel that reaches a task while a pass is ending waits for it. Library: A2A Java SDK, Spring AI Agent.
+- **WorkAgent**. The factory as an agent an A2A task drives. Library: A2A Java SDK, Spring AI Agent, Spring Framework, Jackson.
 
 ### Observability
 
@@ -852,4 +864,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 459.
+Project types cataloged: 466.

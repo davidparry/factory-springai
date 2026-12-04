@@ -201,6 +201,7 @@ public class Chapters {
             "config", "Configuration",
             "admin", "Admin",
             "hitl", "The request page's API",
+            "a2a", "The A2A server",
             "observability", "Observability",
             "contract", "Test contracts",
             "testsupport", "Test support",
@@ -613,13 +614,19 @@ public class Chapters {
             library("Spring AI Agent", "Spring AI Agent",
                     "Agents with a run around them: hooks at a run's start and end, interceptors around each step,"
                             + " listeners on its events, and a run identification that resumes an interrupted or"
-                            + " failed run where it stopped. It is experimental, at 0.8.0. Only the graph adapter"
-                            + " and the configuration import it, and the board stays the run's record.",
+                            + " failed run where it stopped. It is experimental, at 0.8.0. Only the graph adapter,"
+                            + " the configuration and the A2A server import it, and the board stays the run's"
+                            + " record.",
                     "org.springframework.ai.agent."),
+            library("Spring AI Agent A2A server", "Spring AI Agent",
+                    "Serves an agent to A2A callers. ConvertingAgent turns a task's message parts into the agent's"
+                            + " input, its output into artifacts, and an interruption into a request for input;"
+                            + " AgentExecutorAdapter runs it for each message a task is sent.",
+                    "org.springframework.ai.agent.a2a.server."),
             library("Spring AI Agent checkpoints", "Spring AI Agent",
                     "CheckpointFeature saves where a run stopped after each node it completes, and a CheckpointStore"
                             + " keeps the latest snapshot of each run. BoardCheckpointStore keeps it on the work's"
-                            + " board.",
+                            + " board. The A2A server keeps its tasks' snapshots in memory, as the SDK keeps the tasks.",
                     "org.springframework.ai.agent.checkpoint."),
             library("Spring AI graphs", "Spring AI Agent",
                     "Typed graphs of nodes and edges. Each node has an input and an output type, and the edges"
@@ -630,8 +637,17 @@ public class Chapters {
                     "io.spring.streamsource."),
             library("A2A Java SDK", "A2A Java SDK",
                     "The server side of the Agent2Agent protocol: the agent card, JSON-RPC requests, and tasks with"
-                            + " their statuses and artifacts.",
-                    "org.a2aproject.sdk."));
+                            + " their statuses and artifacts. The A2A server wires its task store, event bus and"
+                            + " request handler by hand, as plain objects rather than beans.",
+                    "org.a2aproject.sdk."),
+            library("Gson", "Gson",
+                    "The JSON parser the A2A SDK reads JSON-RPC requests with. The A2A server answers its syntax"
+                            + " error as a JSON-RPC parse error.",
+                    "com.google.gson."),
+            library("Protocol Buffers", "Protocol Buffers",
+                    "The A2A SDK writes JSON-RPC results from protobuf messages, so the A2A server hands it each"
+                            + " result as one.",
+                    "com.google.protobuf."));
 
     /** A project type that holds a library for its callers, which then use the library without importing it. */
     private record Indirect(String library, String sentence, String catalogSuffix) {

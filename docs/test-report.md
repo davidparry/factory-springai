@@ -1,6 +1,83 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the cutover](#4-dec-2026-the-cutover), the sixth change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the A2A server
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The change path is the A2A server and the guides for the move onto Spring AI Agent. The server is `factory-app`'s new `a2a` package. When `factory.a2a.enabled` is on, it serves the factory to other agents: JSON-RPC at `/a2a`, behind the run token, and the agent card at `/.well-known/agent-card.json`. It is off by default. A task's `contextId` names the work, readiness questions become a request for input, and a completed task holds the design outputs as its artifacts. Its tests are `A2aServerTest`, `TaskExecutorTest`, `A2aConfigTest` and `A2aServerIT`. `factory-app/pom.xml` adds `spring-ai-agent-a2a-server` 0.8.0 and the A2A SDK's JSON-RPC transport, and the SDK's JSON-RPC client for `A2aServerIT`. The guides are the README's new [Serving other agents over A2A](../README.md#serving-other-agents-over-a2a), `docs/factory-gaps.md`, `docs/asdlc-factory-run.md` and `docs/asdlc-operate.md`. Files changed outside that path were tested on their own and are listed under [Outside the A2A server](#outside-the-a2a-server).
+
+### While the server was built
+
+Two runs failed before the server took its final shape. `A2aServerTest` failed 9 of its 11 tests: the SDK reads a request without an `A2A-Version` header as protocol 0.3 and refuses it with `VERSION_NOT_SUPPORTED`. The tests now send `A2A-Version: 1.0`, as the SDK's own client does, and the server still refuses a request without it. `A2aServerIT` then failed its refusal test. It expected an `A2AClientHTTPError`, but the SDK's JDK HTTP client reports a 401 as an `IOException`, wrapped in an `A2AClientException`. The test now checks that message, and a raw `POST` checks the 401.
+
+Reading the SDK's request handler found two more problems, which the tests now pin. An executor that refuses a cancel makes the SDK fail the task, and a message sent to a task mid-pass would have reached the run before the pass stopped. The server now refuses a message or a cancel to a task in `TASK_STATE_SUBMITTED` or `TASK_STATE_WORKING` before the SDK sees it, and leaves the task as it is. `TaskExecutor` runs one pass at a time for each task, so a reply that arrives as a pass stops waits for it instead of being refused, and a message that waited for a pass which ended the task is not delivered. A message waits for its pass up to `factory.a2a.wait`, 10 minutes by default, where the SDK's default is 30 seconds. A longer pass leaves the task working, and `GetTask` shows where it stopped. `A2aServerTest`'s `aPassLongerThanTheWaitLeavesTheTaskWorkingUntilItStops` runs that case with no wait at all.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 3 min 34 s, finished at 17:19:14. Surefire, then Failsafe. None failed. `RunCucumberTest` ran 50 tests: 40 scenarios passed and the 10 `@wip` scenarios were skipped. `factory-obsidian` skipped the two unreachable-backend tests.
+
+Against [the cutover](#4-dec-2026-the-cutover), `factory-app` has 19 more unit tests: `A2aServerTest`'s 12, `TaskExecutorTest`'s 3, `A2aConfigTest`'s 3 and `AppArchitectureTest`'s new rule. It has 2 more integration tests, `A2aServerIT`'s. Every other module ran the same tests.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 226 | 33 | 0 | 10 |
+| `factory-aws` | 43 | 102 | 0 | 0 |
+| `factory-azure` | 55 | 74 | 0 | 0 |
+| `factory-core` | 1,002 | 0 | 0 | 0 |
+| `factory-gcp` | 38 | 29 | 0 | 0 |
+| `factory-jdbc` | 12 | 63 | 0 | 0 |
+| `factory-kafka` | 24 | 18 | 0 | 0 |
+| `factory-modeljars` | 86 | 0 | 0 | 0 |
+| `factory-mongodb` | 13 | 58 | 0 | 0 |
+| `factory-obsidian` | 132 | 13 | 0 | 2 |
+| `factory-redis` | 25 | 61 | 0 | 0 |
+| `factory-test-contracts` | 114 | 0 | 0 | 0 |
+| **Total** | **1,770** | **451** | **0** | **12** |
+
+The coverage gate passed. It printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.1%  branch 88.8%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+`factory-app`'s own line check, which runs in its test phase, passed at 96.55%: 784 lines covered and 28 missed. Every line of the `a2a` package ran. Of its branches, `WorkAgent` ran 35 of 39 and its `RunEnded` record 1 of 2, `A2aServer` ran 23 of 24, and `TaskExecutor`, `A2aConfig` and `A2aController` ran all of theirs.
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30.2 s, finished at 17:20:11. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 25.16 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4. In the run's coverage report, `factory-app/target/site/jacoco-e2e`, `GraphRunDriver` ran 36 of its 42 lines, `RunPass` 90 of its 113, `FactoryGraph` all 21 and `BoardCheckpointStore` 26 of its 32, as on the cutover. The stack runs with the A2A server off and sends nothing to `/api/runs` or `/a2a`. Its report counts only the ten modules `factory-app` depends on, so it says nothing of the server or of `RunTokenFilter`, which `A2aServerIT` runs.
+
+The other fourteen stacks did not run: `FactoryStackE2EIT` did not change, and the server is off on every stack. Playwright did not run, because neither UI is in the change. The live suites did not run, because neither changed.
+
+On 4 Dec, before the commit, `java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1. Against the cutover's 580, the book has 8 more pages: the seven chapters of the `a2a` package and `A2aServerIT`'s suite page. The write after the last code change printed 4 written, 0 removed and 584 unchanged. The last, after this section was written, printed 0 written, 0 removed and 588 unchanged, and check found all 588 generated pages match the code.
+
+### Outside the A2A server
+
+| File and change | Test run | Result |
+| --- | --- | --- |
+| The root `pom.xml`: `a2a-sdk.version` holds the A2A SDK at 1.5.1.Final, where `spring-ai-agent-a2a-server` 0.8.0 declares 1.4.0.Final, and dependency management names the server and four of the SDK's artifacts | `mvn -B -o -Pall-modules -pl factory-app -am dependency:tree -Dincludes=org.a2aproject.sdk,org.springframework.experimental.ai:spring-ai-agent-a2a-server`, then the `factory-app` unit command and the `A2aServerIT` command in the next row | Passed. Every SDK artifact `factory-app` resolves is at 1.5.1.Final, the transitive ones too, and no other module resolves the SDK. `A2aServerTest` 12, `TaskExecutorTest` 3, `A2aConfigTest` 3 and `A2aServerIT` 2 ran on it, with 0 failures, 0 errors and 0 skipped. |
+| `RunTokenFilter` requires the run token on `/a2a` as well as on `/api/runs`, and leaves the agent card open | `mvn -B -Pall-modules -pl factory-app -am test '-Dtest=RunControllerTest,A2aServerTest,TaskExecutorTest,A2aConfigTest,AppArchitectureTest,FactoryApplicationTest,AgentWiringTest,PrometheusEndpointTest' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`, then `mvn -B -Pall-modules -pl factory-app -am verify -DskipTests -Djacoco.check.skip=true -Dchapters.skip=true '-Dit.test=A2aServerIT' -Dfailsafe.failIfNoSpecifiedTests=false` | Passed. The unit command ran 47 tests, with 0 failures, 0 errors and 0 skipped, among them `RunControllerTest` 5, on `/api/runs`, and `A2aServerTest` 12, whose token test refuses `/a2a` without the token and serves the card to anyone. `A2aServerIT` ran 2, with 0 failures, 0 errors and 0 skipped: a caller without the token gets 401 and starts no run. |
+| `application.yml`'s `factory.a2a` block, with the server off, and the run token's comment | The same two commands | Passed. `FactoryApplicationTest` 9, `AgentWiringTest` 7 and `PrometheusEndpointTest` 6 start the application on it with the server off, and `A2aServerIT` 2 with the server on, with 0 failures, 0 errors and 0 skipped. |
+| `AppArchitectureTest`'s new rule, `a2aProtocolStaysInTheA2aServer`: only the `a2a` package uses the A2A SDK | The same unit command | Passed. 2 tests, with 0 failures, 0 errors and 0 skipped. |
+| `Chapters.java` titles the `a2a` package, adds the Spring AI Agent A2A server, Gson and Protocol Buffers as libraries, and names the A2A server in the Spring AI Agent, checkpoint and A2A SDK entries | `java factory-app/src/docs/Chapters.java write .`, then `check .`, and the verify's `-Dchapters.mode=check` | All 588 generated pages match the code. |
+| The generated pages. Eight are new: the seven chapters of the `a2a` package and `A2aServerIT`'s suite page. 22 others under `docs/chapters` changed: `RunTokenFilter`'s; those of the types that use Spring AI Agent, whose library entry now names the A2A server; those of the domain types `WorkAgent` uses, which now name it; the configuration pages of `application.yml` and `application-local.yml`; the two module pages; and the chapters' README. `docs/_sidebar.md` and `docs/component-catalog.md` add the new package | The same Chapters commands | All 588 generated pages match the code. |
+| `docs/running-configurations.md` shows another agent sending the work over A2A with `curl` | None | Not tested. No suite reads a guide. The message it sends has the shape `A2aServerTest` sends, but the `curl` commands were not run against a jar. |
 
 ## 4 Dec 2026, the cutover
 

@@ -2,10 +2,11 @@
 
 Advisory note for `factory-springai` 0.0.13. It names what a 2026 autonomous deployment still lacks, which hand-built pieces a Spring Boot library can take over, and which pieces should stay in this codebase. It does not migrate the project.
 
-Checked against the tree on 24 Nov 2026, and again on 29 Nov for 0.0.12. The factory is Spring Boot 4.2.0 and Spring AI 2.1.0 (`pom.xml`), the current GA releases. A 2.1 type named in the gap table below is on this build and is not adopted yet.
+Checked against the tree on 24 Nov 2026, again on 29 Nov for 0.0.12, and on 4 Dec for 0.0.13, after runs moved onto Spring AI Agent 0.8.0 and the A2A server was added. The factory is Spring Boot 4.2.0 and Spring AI 2.1.0 (`pom.xml`), the current GA releases. A 2.1 type named in the gap table below is on this build and is not adopted yet.
 
 Sources for the outside comparison:
 
+- [Spring AI Agent announcement](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement), 3 Dec 2026
 - [Spring AI 2.1.0 GA](https://spring.io/blog/2026/11/20/spring-ai-2-1-0-GA-available-now/), Christian Tzolov, 20 Nov 2026
 - [Spring AI guardrails](https://docs.spring.io/spring-ai/reference/2.1-SNAPSHOT/resilience/guardrails.html) and [session memory](https://docs.spring.io/spring-ai/reference/api/session.html)
 - [Spring AI vs LangChain4j vs Embabel vs AgentScope Java](https://howtodoinjava.com/ai/java-ai-frameworks-compared/), versions checked 25 Oct 2026
@@ -25,6 +26,7 @@ These behaviors already come from Spring AI. Rebuild none of them.
 - Chat, advisor, and tool calls are already observed. The factory adds its own `app.ai.*` meters in `AppMeters` for run status, step attempts, model route, tokens, cost, guardrail violations, and memory writes. Prompt text is not logged.
 - Provider retries sit under the step retry policy: OpenAI and Anthropic `max-retries: 1`, Ollama Spring retry `max-attempts: 1`. One extra provider call, then `ModelRouter`, then `StepRunner`.
 - A run's pass is a Spring AI Agent 0.8.0 graph. `GraphRunDriver` walks it, `CheckpointFeature` saves a checkpoint after each node through `BoardCheckpointStore` to the board's `checkpoints` slice, and a pass after a restart resumes after the last node that completed. The improvement worker's triage, draft and review are `ChatClientAgent` subagents on a graph of their own, `GraphImprovementWorkflow`.
+- Another agent can reach the factory over A2A when `factory.a2a.enabled` is on. Spring AI Agent's A2A server turns a run into a task: `ConvertingAgent` reads a message's parts as a start or an answer, a wait as `input-required`, and the design as the task's artifacts, and `AgentExecutorAdapter` runs a pass for each message. The A2A Java SDK serves it over JSON-RPC, wired by hand rather than as CDI beans, behind `factory.runs.token`. The adapter's 0.8.0 release declares the SDK at 1.4.0.Final. The build holds the SDK at 1.5.1.Final, where every SDK member the adapter calls has the signature it was compiled against.
 - Finish reasons are Spring AI 2.1's `FinishReasonCategory`. `FinishReasons` fails a reply by the category every provider's reasons are filed under, so no provider keeps a table of its own. It reads one raw reason itself: Spring AI files a request that overflowed the context window under `TRUNCATED`, the same as a reply cut at the output limit, and only the cut reply is worth another try.
 
 ## Keep hand-built
@@ -71,6 +73,8 @@ Per-step tool minimums are opt-in under a pack's `tool-minimums`. The list below
 - Kafka intake is at most once, the same as SQS: a record is committed before it is handed out, so a crash between the two loses it.
 - With its model on, the input screen runs on the CPU, about 11 seconds a text on an Apple M4 Max, and screens take turns on its one open model. Ten requirements that arrive together wait about two minutes before the last one's judge starts.
 - A request for a person expires only when its run passes again. Nothing sweeps a waiting run that gets no further message, so it stays `waiting` past the expiry until one arrives.
+- A2A tasks, and the checkpoint of each task's place, live in the memory of the instance that served them. A restart forgets them, and another instance does not know them. The run stays on its board, and a new task for the same work carries on with it.
+- An A2A message holds its HTTP thread for up to `factory.a2a.wait`, 10 minutes by default. There is no streaming and there are no push notifications, so a caller follows a longer pass with `GetTask`. A task the run fails carries no message, because the adapter sends none: `GET /api/runs/{work}` has the reason.
 
 ### Assurance and governance
 
@@ -105,6 +109,7 @@ Use a library only for the gap named next to it.
 | A model-scored replacement for `GoldenSetTest`, and a screen model that lets every requirement through, which Qwen3 8B does not | Spring AI Decision Extensions 0.5.0: `DecisionGuardrailAdvisor`, `DecisionJudge`, on the 2.1 `DecisionModel` API | Only as a replacement. The golden gate already runs, and a candidate screen model has to let every requirement in `ScreenSet`, the live labelled texts, through first. `OllamaDecisionModel` defaults to `d1-omni:600m` and needs no API key. |
 | Word-match search in `LongTermMemory` | A Spring AI 2.1 vector store, pgvector being the natural match for the existing Postgres profile | Not adopted. Admission, decay, and pinning stay here. `DecisionDocumentFilter` can screen retrieved text for injection, contradiction, and relevance before it enters the prompt. |
 | Running generated code | Spring AI Agent Utils 0.14.0 `ExecBackend` with the Docker backend | Only if agents run code. It does not replace `GraphRunDriver`. |
+| A2A tasks that outlive the instance that served them | The A2A Java SDK's `a2a-java-extras-task-store-database-jpa` 1.5.1.Final, `JpaDatabaseTaskStore` | Only when callers need a task back after a restart or from another instance. It is a CDI bean on JPA, neither of which the factory runs, and each task's checkpoint would need a shared store as well. |
 
 `DecisionDocumentReranker` and `DecisionToolIndex` ship in Spring AI 2.1 itself. They are useful once a vector store or a large tool catalog exists. They do not replace the router or the board.
 

@@ -2,7 +2,7 @@
 
 The lessons before this one decide a status, a refusal, a verdict, a design step, a memory, or a judgment. This lesson is where you look to see that decision, and which settings change it. The admin UI is [factory-admin-ui/src/App.tsx](../factory-admin-ui/src/App.tsx). It has no generated chapter: the generator covers Java, packs, and project files, and this client is TypeScript. The API it calls is [AdminController](chapters/admin/AdminController.md), [RunController](chapters/admin/RunController.md), and [PrometheusController](chapters/admin/PrometheusController.md).
 
-Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`.
+Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`, and for `/a2a` when the A2A server is on.
 
 ## Where each decision shows up
 

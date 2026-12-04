@@ -350,8 +350,17 @@ factory:
       slices: [prior-qa]
       after-tokens: 2000
       keep-tokens: 800
+  a2a:
+    # Serves the factory as an A2A agent: JSON-RPC at /a2a, behind factory.runs.token, and the agent
+    # card at /.well-known/agent-card.json. Tasks are kept in memory, so each instance has its own.
+    enabled: false
+    # The address the card gives for /a2a. Empty gives the address the card was fetched from.
+    url: ""
+    # How long a message waits for the pass it starts. A longer pass leaves the task working, and
+    # GetTask shows where it stopped. Keep it under the timeout of any proxy in front of /a2a.
+    wait: 10m
   runs:
-    # Bearer token for /api/runs. Empty leaves the API open, as an empty admin token does.
+    # Bearer token for /api/runs and /a2a. Empty leaves them open, as an empty admin token does.
     token: ""
     # Distinct steps one run may start; readiness rounds and design count separately.
     # A requirement that uses every clarification round and both spec-fix rounds is 14 steps:

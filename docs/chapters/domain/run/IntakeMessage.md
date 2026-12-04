@@ -26,4 +26,4 @@ Nested enum `IntakeMessage.Kind`:
 
 1. A start or a clarification answer delivered to one work.
 2. `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier)`
-3. [InMemoryRunIntake](../../adapter/messages/InMemoryRunIntake.md), [IntakeCodec](../../adapter/messages/IntakeCodec.md), [IntakePump](IntakePump.md), [QueueRunIntake](../../adapter/messages/QueueRunIntake.md), [RunController](../../admin/RunController.md) and [RunIntake](RunIntake.md).
+3. [InMemoryRunIntake](../../adapter/messages/InMemoryRunIntake.md), [IntakeCodec](../../adapter/messages/IntakeCodec.md), [IntakePump](IntakePump.md), [QueueRunIntake](../../adapter/messages/QueueRunIntake.md), [RunController](../../admin/RunController.md), [RunIntake](RunIntake.md) and [WorkAgent](../../a2a/WorkAgent.md).

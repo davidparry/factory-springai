@@ -319,6 +319,17 @@ docker exec factory-kafka \
 
 A run that fails, for example because a model is missing, sends no notice; the board's `run-status` slice holds `FAILED` and the reason. Text the screen refuses escalates the run before any model reads it, with the reason `prompt-injection`, or with `harmful-request` or `out-of-scope` too when its model is on. A run that completes leaves its propositions in long-term memory, which with `obsidian` means new notes in the context's folder. To reset Kafka, run `docker rm -f factory-kafka`.
 
+Another agent can send the same work over A2A instead, with no messages backend. Start the jar with `--factory.a2a.enabled=true` as well, read the card, and send the requirement as a message whose `contextId` is the work's id:
+
+```bash
+curl -s localhost:8080/.well-known/agent-card.json
+curl -s localhost:8080/a2a -H 'Content-Type: application/json' -H 'A2A-Version: 1.0' -d '{"jsonrpc":"2.0","id":1,
+  "method":"SendMessage","params":{"message":{"messageId":"m-1","contextId":"REQ-2","role":"ROLE_USER","parts":[
+  {"text":"Invoices are issued in EUR and kept for 90 days."},{"data":{"owner":"Ada Lovelace","contexts":["product:billing"]}}]}}}'
+```
+
+The response holds the task. Its `status.state` is `TASK_STATE_INPUT_REQUIRED` when readiness has questions, and the status message lists them. Answer with another message that sends the task's `id` as `taskId`. A completed task holds the design outputs as its `artifacts`. The README's [Serving other agents over A2A](../README.md#serving-other-agents-over-a2a) covers the rest.
+
 **Models.** With the default settings, design runs on Claude, which needs `ANTHROPIC_API_KEY`, and falls back to Ollama's `qwen3.6:35b-a3b-coding-mtp-q4_K_M`. Pull that model with `ollama pull`, and set `OLLAMA_BASE_URL` if Ollama is not on `localhost:11434`. The judge runs inside the JVM on Qwen3 8B, which is why every command here passes two flags to java. It runs on the CPU only, so it is slower than Ollama on a Mac's GPU: a review takes 30 to 50 seconds on an Apple M4 Max. The first run also downloads 5 GB of weights into `~/.modeljars/cache`, which adds a few minutes to it. With `--factory.screen.backend=modeljars`, the input screen also asks that model about the requirements and each answer before the judge reads them, which takes about 11 seconds a text; the README's [The input screen](../README.md#the-input-screen) says why it is off by default. To run the judge on Ollama's `qwen3:8b-q4_K_M` instead, Ollama's build of the same model, pull it and add the `ollama-judge` profile, as in `--spring.profiles.active=local,redis,obsidian,ollama-judge`. On the same Mac's GPU, a review takes 5 to 8 seconds. A jar built with `-Dwithout-modeljars` needs that profile. If Ollama has not pulled the judge, the first readiness step fails with the reason `not-found`. `/actuator/health` shows each model's limits check.
 
 ## Asking a person

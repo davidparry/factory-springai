@@ -519,6 +519,14 @@
     - [HitlApiConfig](/docs/chapters/hitl/HitlApiConfig.md)
     - [HitlController](/docs/chapters/hitl/HitlController.md)
     - [HitlHeaders](/docs/chapters/hitl/HitlHeaders.md)
+  - The A2A server
+    - [A2aConfig](/docs/chapters/a2a/A2aConfig.md)
+    - [A2aController](/docs/chapters/a2a/A2aController.md)
+    - [A2aServer](/docs/chapters/a2a/A2aServer.md)
+    - [EventBusLoop](/docs/chapters/a2a/EventBusLoop.md)
+    - [JsonRpcTransport](/docs/chapters/a2a/JsonRpcTransport.md)
+    - [TaskExecutor](/docs/chapters/a2a/TaskExecutor.md)
+    - [WorkAgent](/docs/chapters/a2a/WorkAgent.md)
   - Observability
     - [AppMeters](/docs/chapters/observability/AppMeters.md)
     - [MeteredMemoryListener](/docs/chapters/observability/MeteredMemoryListener.md)
@@ -595,6 +603,7 @@
     - [retries.feature](/docs/chapters/files/features/retries-feature.md)
     - [skeleton.feature](/docs/chapters/files/features/skeleton-feature.md)
   - Test suites
+    - [A2aServerIT](/docs/chapters/files/suites/A2aServerIT.md)
     - [BackendBootIT](/docs/chapters/files/suites/BackendBootIT.md)
     - [DesignAnthropicIT](/docs/chapters/files/suites/DesignAnthropicIT.md)
     - [DesignFallbackOllamaIT](/docs/chapters/files/suites/DesignFallbackOllamaIT.md)

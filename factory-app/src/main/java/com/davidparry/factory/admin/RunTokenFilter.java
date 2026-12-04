@@ -12,8 +12,10 @@ import org.springframework.core.env.Environment;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
- * Requires {@code factory.runs.token} as a bearer token on {@code /api/runs}. An empty token leaves
- * the API open. The token is compared without early return so its length is not revealed.
+ * Requires {@code factory.runs.token} as a bearer token on {@code /api/runs} and on the A2A server's
+ * {@code /a2a}. An empty token leaves both open. The agent card stays open, since callers read it to
+ * learn that the token is needed. The token is compared without early return so its length is not
+ * revealed.
  */
 public class RunTokenFilter extends OncePerRequestFilter {
 
@@ -26,7 +28,7 @@ public class RunTokenFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path == null || !path.startsWith("/api/runs");
+        return path == null || !(path.startsWith("/api/runs") || path.equals("/a2a") || path.startsWith("/a2a/"));
     }
 
     @Override

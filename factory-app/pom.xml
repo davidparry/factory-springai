@@ -103,6 +103,15 @@
             <artifactId>opentelemetry-context</artifactId>
             <scope>runtime</scope>
         </dependency>
+        <!-- The A2A server: Spring AI Agent's adapter from agents to A2A tasks, served over JSON-RPC. -->
+        <dependency>
+            <groupId>org.springframework.experimental.ai</groupId>
+            <artifactId>spring-ai-agent-a2a-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.a2aproject.sdk</groupId>
+            <artifactId>a2a-java-sdk-transport-jsonrpc</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>com.davidparry</groupId>
@@ -113,6 +122,12 @@
         <dependency>
             <groupId>com.davidparry</groupId>
             <artifactId>factory-test-contracts</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- The A2A client A2aServerIT calls the server with, as another agent would. -->
+        <dependency>
+            <groupId>org.a2aproject.sdk</groupId>
+            <artifactId>a2a-java-sdk-client-transport-jsonrpc</artifactId>
             <scope>test</scope>
         </dependency>
 

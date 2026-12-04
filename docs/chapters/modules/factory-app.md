@@ -10,13 +10,18 @@ Parent: [factory-springai](factory-springai.md).
 
 Project modules it uses: [factory-core](factory-core.md), [factory-jdbc](factory-jdbc.md) (scope `${jdbc.scope}`), [factory-aws](factory-aws.md) (scope `${aws.scope}`), [factory-gcp](factory-gcp.md) (scope `${gcp.scope}`), [factory-kafka](factory-kafka.md) (scope `${kafka.scope}`), [factory-redis](factory-redis.md) (scope `${redis.scope}`), [factory-mongodb](factory-mongodb.md) (scope `${mongodb.scope}`), [factory-azure](factory-azure.md) (scope `${azure.scope}`), [factory-obsidian](factory-obsidian.md) (scope `${obsidian.scope}`), [factory-modeljars](factory-modeljars.md) (scope `${modeljars.scope}`), [factory-core](factory-core.md) (test-jar, test) and [factory-test-contracts](factory-test-contracts.md) (test).
 
-Libraries: `io.opentelemetry:opentelemetry-context` (runtime), `io.cucumber:cucumber-java` (test), `io.cucumber:cucumber-spring` (test), `io.cucumber:cucumber-junit-platform-engine` (test), `org.junit.platform:junit-platform-suite` (test), `net.datafaker:datafaker` (test), `org.springframework.boot:spring-boot-testcontainers` (test), `org.testcontainers:testcontainers-junit-jupiter` (test), `org.testcontainers:testcontainers-postgresql` (test), `org.testcontainers:testcontainers-kafka` (test), `org.testcontainers:testcontainers-mongodb` (test), `io.floci:testcontainers-floci-aws` (test), `io.floci:testcontainers-floci-gcp` (test) and `io.floci:testcontainers-floci-az` (test).
+Libraries: `io.opentelemetry:opentelemetry-context` (runtime), `org.springframework.experimental.ai:spring-ai-agent-a2a-server`, `org.a2aproject.sdk:a2a-java-sdk-transport-jsonrpc`, `org.a2aproject.sdk:a2a-java-sdk-client-transport-jsonrpc` (test), `io.cucumber:cucumber-java` (test), `io.cucumber:cucumber-spring` (test), `io.cucumber:cucumber-junit-platform-engine` (test), `org.junit.platform:junit-platform-suite` (test), `net.datafaker:datafaker` (test), `org.springframework.boot:spring-boot-testcontainers` (test), `org.testcontainers:testcontainers-junit-jupiter` (test), `org.testcontainers:testcontainers-postgresql` (test), `org.testcontainers:testcontainers-kafka` (test), `org.testcontainers:testcontainers-mongodb` (test), `io.floci:testcontainers-floci-aws` (test), `io.floci:testcontainers-floci-gcp` (test) and `io.floci:testcontainers-floci-az` (test).
 
 Packages:
 
 - [`com.davidparry.factory`](../FactoryApplication.md), in Application: 1 type
+- [`com.davidparry.factory.a2a`](../a2a/A2aConfig.md), in The A2A server: 7 types
 - [`com.davidparry.factory.admin`](../admin/AdminConfig.md), in Admin: 12 types
 - [`com.davidparry.factory.hitl`](../hitl/HitlApiConfig.md), in The request page's API: 3 types
+
+Registers:
+
+- [`META-INF/services/org.a2aproject.sdk.server.TransportMetadata`](../../../factory-app/src/main/resources/META-INF/services/org.a2aproject.sdk.server.TransportMetadata): [JsonRpcTransport](../a2a/JsonRpcTransport.md), a `TransportMetadata` service.
 
 Files:
 
@@ -110,7 +115,7 @@ Files:
 - [`src/test/resources/hitl-packs/agents/design-risks/agent.md`](../../../factory-app/src/test/resources/hitl-packs/agents/design-risks/agent.md): Read by [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [ClasspathAgentPackLoaderTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ClasspathAgentPackLoaderTest.java), [CloudConfig](../config/CloudConfig.md), [GitHubChangePublisher](../adapter/improvement/GitHubChangePublisher.md), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [HitlProperties](../config/HitlProperties.md), [HumanBlock](../adapter/agent/HumanBlock.md) and 3 more.
 - [`src/test/resources/hitl-packs/agents/design-risks/system.md`](../../../factory-app/src/test/resources/hitl-packs/agents/design-risks/system.md): Read by [AdminControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java), [AdminPreview](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminPreview.java), [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [ClasspathAgentPackLoaderTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ClasspathAgentPackLoaderTest.java), [FileEditTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/improvement/FileEditTest.java), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [HttpGitHubClientTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java) and 15 more.
 
-Test sources: 50 files under `src/test/java` and 35 under `src/integration/java`.
+Test sources: 53 files under `src/test/java` and 36 under `src/integration/java`.
 
 Profiles:
 
@@ -142,10 +147,10 @@ Plugins:
 
 1. What does the `factory-app` module hold?
 2. Which project modules does `factory-app` use?
-3. Which profiles does `factory-app` define?
+3. How does `factory-app` register its classes?
 
 ### Answers
 
 1. The runnable factory: FactoryApplication, its profiles, context tests, Cucumber and E2E.
 2. `factory-core`, `factory-jdbc` (scope `${jdbc.scope}`), `factory-aws` (scope `${aws.scope}`), `factory-gcp` (scope `${gcp.scope}`), `factory-kafka` (scope `${kafka.scope}`), `factory-redis` (scope `${redis.scope}`), `factory-mongodb` (scope `${mongodb.scope}`), `factory-azure` (scope `${azure.scope}`), `factory-obsidian` (scope `${obsidian.scope}`), `factory-modeljars` (scope `${modeljars.scope}`), `factory-core` (test-jar, test) and `factory-test-contracts` (test).
-3. `jdbc`, `aws`, `gcp`, `modeljars`, `with-jdbc`, `with-aws`, `with-gcp`, `with-kafka`, `with-redis`, `with-mongodb`, `with-azure`, `with-obsidian`, `with-modeljars`, `e2e`, `all-modules`, `coverage-floors-skipped`.
+3. `META-INF/services/org.a2aproject.sdk.server.TransportMetadata` names `JsonRpcTransport`.
