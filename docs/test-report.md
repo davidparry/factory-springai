@@ -1,6 +1,119 @@
 # Test report
 
-The latest validation is [4 Dec 2026, every suite on Embabel](#4-dec-2026-every-suite-on-embabel), on the `embable` branch. It runs the live suites, which [3 Dec 2026, Embabel replaces the orchestration](#3-dec-2026-embabel-replaces-the-orchestration) left out, and everything else again after their fixes. Before them, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) released 0.0.13, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the Embabel course](#4-dec-2026-the-embabel-course), on the `embable` branch, which adds the Embabel course to the book and teaches Embabel's pieces in the chapters' training. Before it, [4 Dec 2026, every suite on Embabel](#4-dec-2026-every-suite-on-embabel) ran the live suites, which [3 Dec 2026, Embabel replaces the orchestration](#3-dec-2026-embabel-replaces-the-orchestration) left out, and everything else again after their fixes. Before them, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) released 0.0.13, [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the Embabel course
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The tree is the `embable` branch at `d19a66c`, the change [4 Dec, every suite on Embabel](#4-dec-2026-every-suite-on-embabel) validated, with this change on top. The request was to put Embabel into the book's teaching and training: each Embabel and DICE piece the factory uses, and how it uses it, without going into Spring Boot. Its path is the documentation: the new [Embabel course](embabel.md) and its ten lessons, the README's book section, the [ASDLC course](asdlc.md)'s map, two bullets of the [component catalog](component-catalog.md), and this report. The book's generator, `factory-app/src/docs/Chapters.java`, and the 117 pages it regenerated are outside that path. They were tested on their own, under [Outside the documentation path](#outside-the-documentation-path).
+
+Every run passed. The verify passed, with 1,230 unit and 295 integration tests, the coverage gate and the chapters check. All 15 E2E stacks passed, `cloudfoundry` on Redis 7.0 first, with the validation rule's command as it is written. No live suite ran, because no code they call changed. Playwright did not run, because neither UI changed. Nothing was pushed, so CI has not run this tree.
+
+### What the book gained
+
+- **The Embabel course.** [Embabel in the factory](embabel.md) maps ten lessons in the order a pass meets the pieces: the agent and its stages, the process, the decision service, model calls, tools, waits, events, contexts and DICE, the improvement agent, and testing.
+  - Each lesson follows `REQ-1` through its pieces and links the chapters of the classes it names. It ends with what you see, three training questions with their answers, and an exercise with its answer.
+  - Where a lesson says what Embabel does, it was checked against Embabel 1.5.4's source. `DefaultAgentPlatform` fills a new process's blackboard from the context its `ProcessOptions` name. `AgentInvocation` runs the first deployed agent with a goal whose output fits the type asked for. `InMemoryBlackboard.hide` keeps a hidden object, but leaves it out of what is read.
+  - All 160 of the lessons' links resolve, and a search for Spring Boot's words in them found none.
+- **The pieces in the chapters.** The generator explained Embabel and DICE as three library entries. It now has 30, one per piece, such as Embabel's blackboard, prompt runner, waits, roles and decisions, and DICE's propositions, revision and `Memory`.
+  - Each entry says what the piece is and how the factory uses it.
+  - A chapter whose type uses a piece says where: on or in which members, which of its types implements or extends it, and where it is an annotation.
+  - An Embabel import that no piece covers falls to a `com.embabel.` entry with no explanation, and the generator stops.
+- **A fourth training question.** 115 chapters ask which Embabel pieces they use, and where, and answer it: 107 type chapters and the 8 agent packs. None is a domain chapter, which `ArchitectureTest` keeps free of Embabel.
+  - A pack's answer follows a call through the pack: the prompt runner and its role, the Jinja templates, the guardrails, DICE's memory and the tools. The improvement packs' answers say what they leave out.
+  - Each pack chapter also names the values its templates read. It used to say every template read the same four.
+- **The links.**
+  - The README's book section lists the Embabel course after the ASDLC course. It also gains [Asking a person](asdlc-human-review.md), the ASDLC lesson it was missing.
+  - The ASDLC map points to the Embabel course.
+  - The component catalog said `PassLimits` adds "the run's deadline and its clarification limit". It adds the kill switch and the run's deadline, and `Budget` moved to that bullet.
+
+### The verify on the course
+
+`mvn -B verify -Pall-modules -Dchapters.mode=check` passed in 3 min 15 s. Surefire ran, then Failsafe, and none failed.
+- Cucumber's `RunCucumberTest` ran 49: 44 scenarios passed, and the 5 `@wip` scenarios were skipped.
+- `factory-obsidian` skipped its two unreachable-backend tests.
+- The chapters check found all 467 generated pages matching the code.
+
+The counts are those of [4 Dec](#the-verify-after-the-fixes), because no test and no tested code changed.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 196 | 29 | 0 | 5 |
+| `factory-aws` | 43 | 63 | 0 | 0 |
+| `factory-azure` | 34 | 35 | 0 | 0 |
+| `factory-core` | 532 | 0 | 0 | 0 |
+| `factory-gcp` | 37 | 29 | 0 | 0 |
+| `factory-jdbc` | 11 | 42 | 0 | 0 |
+| `factory-kafka` | 23 | 16 | 0 | 0 |
+| `factory-modeljars` | 80 | 0 | 0 | 0 |
+| `factory-mongodb` | 16 | 31 | 0 | 0 |
+| `factory-obsidian` | 135 | 12 | 0 | 2 |
+| `factory-redis` | 30 | 38 | 0 | 0 |
+| `factory-test-contracts` | 93 | 0 | 0 | 0 |
+| **Total** | **1,230** | **295** | **0** | **7** |
+
+The coverage gate passed, with the same figures as on 4 Dec:
+
+```text
+coverage gate: factory-aws        line 99.2%  branch 91.1%
+coverage gate: factory-azure      line 100.0%  branch 96.3%
+coverage gate: factory-core       line 98.3%  branch 90.3%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 97.8%  branch 90.5%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.6%
+coverage gate: factory-mongodb    line 100.0%  branch 97.2%
+coverage gate: factory-obsidian   line 97.6%  branch 91.3%
+coverage gate: factory-redis      line 100.0%  branch 98.8%
+```
+
+### End to end on the course
+
+Each stack ran once, one stack at a time, after the verify, on the Redis server CI gives it. Unit tests and the chapters were skipped, and the `e2e` profile skips the coverage gate.
+- `cloudfoundry` ran first, with the validation rule's command as it is written, on `redis:7.0.15-alpine`. It passed 15 tests, 4 skipped, in 33 s, with `FactoryStackE2EIT` in 28.64 s.
+- The other 14 ran offline (`-o -B`), `obsidian` on `valkey/valkey:9.2.0-alpine`. All passed, in 7 min 14 s.
+
+| Stack | Redis server | `FactoryStackE2EIT` | `ModelProvidersE2EIT` | Time |
+| --- | --- | --- | --- | ---: |
+| `cloudfoundry` | Redis 7.0 | 11 passed, 1 skipped | Skipped | 33 s |
+| `aws` | Redis | 12 passed | 3 passed | 41 s |
+| `gcp` | Redis | 11 passed, 1 skipped | Skipped | 31 s |
+| `azure` | Redis | 12 passed | Skipped | 32 s |
+| `redis` | Redis | 12 passed | Skipped | 36 s |
+| `obsidian` | Valkey | 12 passed | Skipped | 35 s |
+| `mongodb` | Redis | 12 passed | Skipped | 35 s |
+| `local` | Redis | 11 passed, 1 skipped | Skipped | 29 s |
+| `local-jdbc` | Redis | 11 passed, 1 skipped | Skipped | 27 s |
+| `local-jdbc-redis` | Redis | 11 passed, 1 skipped | Skipped | 28 s |
+| `local-jdbc-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 28 s |
+| `local-redis-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 27 s |
+| `local-redis` | Redis | 11 passed, 1 skipped | Skipped | 26 s |
+| `local-obsidian` | Redis | 11 passed, 1 skipped | Skipped | 27 s |
+| `mix` | Redis | 11 passed, 1 skipped | Skipped | 32 s |
+
+### Outside the documentation path
+
+The tree differs from `d19a66c` in 133 files.
+- 15 are on the documentation path: the course's 11 pages, the README, the ASDLC map, the component catalog and this report.
+- The other 118 are outside it: the generator, and the 117 pages it wrote.
+- Those pages are 116 chapters and the sidebar. The chapters are the 115 that gained the fourth question, and the chapters index, whose text now points to the Embabel course.
+
+| Change | Test run | Result |
+| --- | --- | --- |
+| `Chapters.java` explains Embabel and DICE piece by piece, and says where each chapter's type uses each piece. It asks the fourth training question in every chapter that uses one and in every pack's, names the values a pack's templates read, and lists the Embabel course among the guides | `$HOME/.jenv/versions/25/bin/java factory-app/src/docs/Chapters.java check .`, on its own after the verify, and the verify's `-Dchapters.mode=check` | All 467 generated pages match the code, in 4.2 s on its own, and in the verify |
+| The 116 regenerated chapters, and `docs/_sidebar.md`, which lists the Embabel course after the ASDLC course | The same check. A read of the chapters of `FactoryPass`, `PassSteps`, `QuestionsRequest` and `LongTermStepMemory` and of the `design-components`, `readiness` and `improvement.review` packs. A search of every chapter's Embabel and DICE entries for Spring Boot's words | All 467 match. The search found only class names, such as `JdbcMemoryAutoConfiguration` |
+
+### Commands on the course
+
+```bash
+$HOME/.jenv/versions/25/bin/java factory-app/src/docs/Chapters.java write .
+$HOME/.jenv/versions/25/bin/java factory-app/src/docs/Chapters.java check .
+export JAVA_HOME=$HOME/.jenv/versions/25
+caffeinate -dims mvn -B verify -Pall-modules -Dchapters.mode=check
+$HOME/.jenv/versions/25/bin/java factory-app/src/docs/Chapters.java check .
+caffeinate -dims mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+# each other stack, one at a time, under caffeinate -dims: obsidian on valkey, the rest on redis
+mvn -o -B verify -Pe2e -Pall-modules -Dstack="$stack" -Dredis.server="$server" -Dchapters.skip=true -DskipTests -DskipITs=false
+```
 
 ## 4 Dec 2026, every suite on Embabel
 

@@ -46,16 +46,18 @@ Nested interface `ImprovementSteps.Model`: One typed reply from an improvement a
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **SLF4J.** The logging API. Adapters log. The domain does not. ImprovementSteps uses `Logger` in this file.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. ImprovementSteps uses `Feedback` in this file.
+- **Embabel RepeatUntilAcceptable.** A loop that drafts, evaluates the draft, and drafts again with the evaluation's feedback until a draft scores at the threshold or the loop runs out of iterations; AttemptHistory holds the drafts so far. ImprovementAgent drafts and reviews one change in it as a sub-process: two drafts at most, at a threshold of 1.0, a review's rejection going into the next draft as its Feedback. In `ImprovementSteps`: `Feedback`, which `Checked` implements.
 
 ## Training
 
 1. What is `ImprovementSteps` responsible for?
 2. Which methods does `ImprovementSteps` expose?
 3. What does the test `aTriageThatNamesNoFactoryAgentKeepsTheJudgmentOnTheFallback` cover?
+4. Which Embabel pieces does `ImprovementSteps` use, and where?
 
 ### Answers
 
 1. Triage, draft and review for one stopped pass: triage names the agent that failed and the kind of change, a publishable change is drafted and reviewed, and a draft the review or the path allowlist rejects is drafted once more with the rejection.
 2. `judge`.
 3. `aTriageThatNamesNoFactoryAgentKeepsTheJudgmentOnTheFallback` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementStepsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementStepsTest.java) is the first test of `ImprovementSteps`. It exercises the behavior named by that method: a triage that names no factory agent keeps the judgment on the fallback. Other tests in that file: `aVerdictAndAChangeKindTriageCannotSpellAreMissedAndAnInstruction`, `aDraftThatFailsKeepsTheJudgmentAsAnInstruction`, `aConfigurationDraftWithNoFilesIsRedraftedWithTheAgentsEarlierJudgments`, `aDraftNoReviewCheckedIsAnInstructionWithTheDraftsSuggestionOrElseTriages`, `onlyAPublishableChangeHasPathsToMatch`.
+4. Embabel RepeatUntilAcceptable: `Feedback`, which `Checked` implements.

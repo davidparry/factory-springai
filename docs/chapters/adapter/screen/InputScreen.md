@@ -18,16 +18,18 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. `InputScreen.inspect` uses `DecisionService`.
+- **Embabel decisions.** Multiple-choice questions about a text, asked of the DecisionService the registry holds for a role. ScreenQuestions is the input screen's DecisionSpec of three ChoiceQuestionSpecs, and InputScreen asks it of the screen role's service and reads each answer's probabilities. PhraseDecisions and ModelJarsDecisions are the factory's own services, which answer a whole set as one QuestionSetExecution. In `InputScreen`: `DecisionResponse` in `judge`; `DecisionService` in `inspect` and `judge`; `DecisionSpec` in `spec`.
 
 ## Training
 
 1. What is `InputScreen` responsible for?
 2. Which methods does `InputScreen` expose?
 3. What does the test `aScreenNeedsAScopeAndChunksLongerThanTwiceTheOverlap` cover?
+4. Which Embabel pieces does `InputScreen` use, and where?
 
 ### Answers
 
 1. Screens text sent to the factory before any agent reads it, by asking the Embabel decision service on the role the `ScreenQuestions`.
 2. `allow`, `inspect`.
 3. `aScreenNeedsAScopeAndChunksLongerThanTwiceTheOverlap` in [factory-core/src/test/java/com/davidparry/factory/adapter/screen/InputScreenTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/screen/InputScreenTest.java) is the first test of `InputScreen`. It exercises the behavior named by that method: a screen needs a scope and chunks longer than twice the overlap. Other tests in that file: `anEmptyTextIsNeitherAskedAboutNorAllowed`, `aServiceThatFailsAtShutdownEndsThePassInsteadOfRefusingTheText`, `theOldestVerdictIsForgottenOnceTheScreenRemembersItsLimit`, `aTextCannotCloseItsFenceEvenWithMarkersThatRemovingOthersWouldMake`, `longTextIsCutAtWhitespaceInAChunksLastFifth`, `aChunkNeverSplitsACharacterThatTakesTwoChars`.
+4. Embabel decisions: `DecisionResponse` in `judge`; `DecisionService` in `inspect` and `judge`; `DecisionSpec` in `spec`.

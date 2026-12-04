@@ -23,17 +23,20 @@ Package-private and protected members:
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Jackson.** Jackson 3's JsonMapper reads and writes the factory's JSON: the objects a context holds, intake messages, status notices and board events, DICE propositions in every store, a person's answers, and the summary a finished run is archived as. Its YAMLMapper writes and reads the properties at the top of each Obsidian note. Records bind through their canonical constructors; a stored context is read as a tree first, so each object's type name is checked before it is bound. MemoryViews uses `JacksonException` in this file.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. MemoryViews uses `Context` in this file.
-- **DICE.** Long-term memory as Embabel's DICE keeps it: a Proposition with its confidence, decay and pinning, the PropositionRepository SPI every long-term backend implements with embedding search, PropositionQuery, the LLM reviser that merges, reinforces or contradicts what a run proposes, the passes that abstract, resolve contradictions and decay, and Memory, which gives a step its key propositions and a search tool. MemoryViews uses `EntityMention` in this file.
+- **Embabel contexts.** A Context is a named set of objects that outlives one run, and ContextRepository the SPI that stores contexts. The contexts a run names are on its blackboard from its start, and ContextPromotion adds the answers people gave once it completes, for later runs. FactoryContext carries the version a context was read at, each memory backend implements the SPI, CheckedContexts wraps each one, and ContextRepositoryContract holds them to the same behaviour. In `MemoryViews`: `Context` in `entries`.
+- **DICE propositions.** One thing long-term memory holds: a statement with its context, confidence, decay, importance and status, and the entities it mentions. AnswerProposer and DecisionProposer make them from a completed run's answers and decisions, PropositionCodec writes them as JSON for the stores, and the admin API shows them. In `MemoryViews`: `EntityMention`, `MentionRole` and `Proposition` in `proposition`.
+- **DICE proposition repository.** The SPI long-term memory is kept behind, read with a PropositionQuery by context, confidence, importance and order, and searched by meaning or by words. StoredPropositionRepository implements it once over each backend's proposition store, the memory backend uses DICE's InMemoryPropositionRepository, and PropositionRepositoryContract holds them all to the same behaviour. In `MemoryViews`: `PropositionQuery` in `levels`; `PropositionRepository` in `propositions` and the constructor.
 
 ## Training
 
 1. What is `MemoryViews` responsible for?
 2. Which package-private or protected methods does `MemoryViews` declare?
 3. Which project types use `MemoryViews`?
+4. Which Embabel pieces does `MemoryViews` use, and where?
 
 ### Answers
 
 1. How the admin API shows a run's blackboard, a memory context and the long-term propositions of contexts.
 2. `board`, `entries`, `levels`, `slice`, `producer`, `payload`, `proposition`.
 3. [AdminController](AdminController.md) and [ContextAdminController](ContextAdminController.md).
+4. Embabel contexts: `Context` in `entries`. DICE propositions: `EntityMention`, `MentionRole` and `Proposition` in `proposition`. DICE proposition repository: `PropositionQuery` in `levels`; `PropositionRepository` in `propositions` and the constructor.

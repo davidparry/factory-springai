@@ -16,16 +16,18 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. HumanRequests uses `OperationContext` in this file.
+- **Embabel operation context.** What an action is handed while it runs: its process and blackboard, the platform's services, and the prompt runners and decision services it asks models through. FactoryPass's actions pass it to PassSteps, which opens each step's prompt on it, and ImprovementAgent's action receives an ActionContext, which can run a loop as a sub-process of its own. In `HumanRequests`: `OperationContext` in `open` and `reruns`.
 
 ## Training
 
 1. What is `HumanRequests` responsible for?
 2. Which methods does `HumanRequests` expose?
 3. Which project types use `HumanRequests`?
+4. Which Embabel pieces does `HumanRequests` use, and where?
 
 ### Answers
 
 1. Opens a request for a person when a pack's rule fires: renders its page from the step's values, issues its link, writes the request and the link's hash to the run's blackboard and the link's index, and holds the run at the request.
 2. `rules`, `unsent`.
 3. [HitlConfig](../../config/HitlConfig.md), [HumanDesk](HumanDesk.md), [PassSteps](PassSteps.md) and [RunConfig](../../config/RunConfig.md).
+4. Embabel operation context: `OperationContext` in `open` and `reruns`.

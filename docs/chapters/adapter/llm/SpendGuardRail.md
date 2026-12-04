@@ -18,17 +18,19 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. SpendGuardRail implements `UserInputGuardRail`.
-- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. `SpendGuardRail.validate` uses `ValidationResult`.
+- **Embabel guardrails.** Checks Embabel runs on a call before sending it. A UserInputGuardRail validates the prompt into a ValidationResult, and a CRITICAL ValidationError refuses the call with a GuardRailViolationException. SpendGuardRail refuses a call once every model its role may use is over a spend budget, TokenBudgetGuardRail one larger than the chosen model's window, and StepFailures reads those refusals as budget and context-budget. In `SpendGuardRail`: `UserInputGuardRail`, which `SpendGuardRail` implements; `ValidationError`, `ValidationResult` and `ValidationSeverity` in `validate`.
+- **Embabel blackboard.** A process's working memory: the typed objects its actions take and return, oldest first. last reads the newest object of a type, objectsOfType reads them all, and a hidden object stays out of what the planner and the actions see. A run's blackboard holds its requirements, people's answers and decisions, each step's tries and output, and its stage, and the factory reads a run's state from it rather than from tables of its own. In `SpendGuardRail`: `Blackboard` in `validate`.
 
 ## Training
 
 1. What is `SpendGuardRail` responsible for?
 2. Which methods does `SpendGuardRail` expose?
 3. Which project types use `SpendGuardRail`?
+4. Which Embabel pieces does `SpendGuardRail` use, and where?
 
 ### Answers
 
 1. Embabel's budget guardrail on one role's calls: it refuses a call, before it is sent, when the model the role would get has used up a spend budget.
 2. `getName`, `getDescription`, `validate`.
 3. [RoleStepModels](RoleStepModels.md).
+4. Embabel guardrails: `UserInputGuardRail`, which `SpendGuardRail` implements; `ValidationError`, `ValidationResult` and `ValidationSeverity` in `validate`. Embabel blackboard: `Blackboard` in `validate`.

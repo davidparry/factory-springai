@@ -20,16 +20,18 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. The `HumanLinks` constructor takes `ContextRepository`.
+- **Embabel contexts.** A Context is a named set of objects that outlives one run, and ContextRepository the SPI that stores contexts. The contexts a run names are on its blackboard from its start, and ContextPromotion adds the answers people gave once it completes, for later runs. FactoryContext carries the version a context was read at, each memory backend implements the SPI, CheckedContexts wraps each one, and ContextRepositoryContract holds them to the same behaviour. In `HumanLinks`: `Context` in `target` and `deliveries`; `ContextRepository` in `contexts` and the constructor.
 
 ## Training
 
 1. What is `HumanLinks` responsible for?
 2. Which methods does `HumanLinks` expose?
 3. Which project types use `HumanLinks`?
+4. Which Embabel pieces does `HumanLinks` use, and where?
 
 ### Answers
 
 1. The index that lets a link's token find its request: the Embabel context `human-link-<sha256>` holds a `LinkTarget`, then the link's `HumanDelivery` records.
 2. `context`, `create`, `target`, `delivered`, `deliveries`.
 3. [HitlConfig](../../config/HitlConfig.md), [HumanDesk](../pass/HumanDesk.md), [HumanRequests](../pass/HumanRequests.md), [InboxNotifier](InboxNotifier.md) and [RunConfig](../../config/RunConfig.md).
+4. Embabel contexts: `Context` in `target` and `deliveries`; `ContextRepository` in `contexts` and the constructor.

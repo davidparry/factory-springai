@@ -369,11 +369,25 @@ Start with the [ASDLC course](docs/asdlc.md). It teaches the two workflows this 
 2. [The screen and the person accountable](docs/asdlc-screen-and-governance.md)
 3. [Judging readiness](docs/asdlc-readiness.md)
 4. [Designing from a ready verdict](docs/asdlc-design.md)
-5. [What the next pass is allowed to remember](docs/asdlc-memory.md)
-6. [Judging a stopped pass](docs/asdlc-improvement.md)
-7. [Operating the pass](docs/asdlc-operate.md)
+5. [Asking a person](docs/asdlc-human-review.md)
+6. [What the next pass is allowed to remember](docs/asdlc-memory.md)
+7. [Judging a stopped pass](docs/asdlc-improvement.md)
+8. [Operating the pass](docs/asdlc-operate.md)
 
-The guides and the generated chapters follow that course. Together they read as a book in the browser, with a sidebar, search, previous and next links, and each source file shown in the page. The Pages workflow, [.github/workflows/pages.yml](.github/workflows/pages.yml), publishes it on every push to `trunk` at https://davidparry.github.io/factory-springai/docs/, under a landing page built from `docs/site`. It publishes only when the committed docs match the code, then checks that the live site serves the pushed commit. To read a checkout instead, serve the repository root with the JDK's web server, then open http://127.0.0.1:8000/docs/:
+Then take the [Embabel course](docs/embabel.md). It teaches the Embabel and DICE pieces the factory runs on, in the order a pass meets them, and how the factory uses each one. Each lesson follows `REQ-1` through its pieces and ends with training questions and an exercise, with their answers.
+
+1. [The pass is an Embabel agent](docs/embabel-agent.md)
+2. [A run is an Embabel process](docs/embabel-process.md)
+3. [The screen asks Embabel's decision service](docs/embabel-decisions.md)
+4. [A step asks a model](docs/embabel-model-calls.md)
+5. [What a step may call](docs/embabel-tools.md)
+6. [Waiting for a person](docs/embabel-waits.md)
+7. [What Embabel tells the factory](docs/embabel-events.md)
+8. [What outlives a run](docs/embabel-memory.md)
+9. [A second agent judges the pass](docs/embabel-improvement.md)
+10. [Testing code that runs on Embabel](docs/embabel-testing.md)
+
+The guides and the generated chapters follow those courses. Every chapter whose code uses Embabel or DICE explains each piece it uses and where, and asks about them in its training. Together they read as a book in the browser, with a sidebar, search, previous and next links, and each source file shown in the page. The Pages workflow, [.github/workflows/pages.yml](.github/workflows/pages.yml), publishes it on every push to `trunk` at https://davidparry.github.io/factory-springai/docs/, under a landing page built from `docs/site`. It publishes only when the committed docs match the code, then checks that the live site serves the pushed commit. To read a checkout instead, serve the repository root with the JDK's web server, then open http://127.0.0.1:8000/docs/:
 
 ```bash
 jwebserver -b 127.0.0.1 -p 8000 -d "$PWD"

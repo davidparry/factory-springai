@@ -29,16 +29,18 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 - **SLF4J.** The logging API. Adapters log. The domain does not. FactoryRoleResolver uses `Logger` in this file.
 - **Spring Framework.** Beans and their wiring, lifecycle callbacks such as SmartLifecycle, the environment, resources, conversion, transactions, and the RestClient that Spring AI's Ollama client sends its calls through. The factory uses these to wire adapters and to read HTTP failures. The domain does not import them. FactoryRoleResolver implements `Ordered`.
-- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. FactoryRoleResolver implements `RoleResolver`.
+- **Embabel roles.** How a call's role becomes a model. Embabel asks the RoleResolver on every call, and FactoryRoleResolver answers a step's role, its agent's id, with the first of the agent's models that is neither cooling down nor over a spend budget, as a RoleResolution naming the LlmService and its options; so when a try fails and the action runs again, the next try reaches the next model. A ModelSelectionCriteria names a model directly, as FreshAi and LongTermEmbeddings do. In `FactoryRoleResolver`: `ModelSelectionContext` and `RoleResolution` in `resolve`; `RoleResolver`, which `FactoryRoleResolver` implements.
 
 ## Training
 
 1. What is `FactoryRoleResolver` responsible for?
 2. Which methods does `FactoryRoleResolver` expose?
 3. What does the test `anOverrideForAnAgentNoPackDefinesIsRefused` cover?
+4. Which Embabel pieces does `FactoryRoleResolver` use, and where?
 
 ### Answers
 
 1. What a role means for one call: the first of its candidates that is neither on cooldown nor over a spend budget.
 2. `resolve`, `choose`, `available`, `overBudget`, `getOrder`.
 3. `anOverrideForAnAgentNoPackDefinesIsRefused` in [factory-core/src/test/java/com/davidparry/factory/adapter/llm/FactoryRoleResolverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/llm/FactoryRoleResolverTest.java) is the first test of `FactoryRoleResolver`. It exercises the behavior named by that method: an override for an agent no pack defines is refused. Other tests in that file: `anAgentGetsItsRolesModelAsAServiceWithItsOptions`, `aModelRolesNameIsARoleToo`, `aRoleItDoesNotKnowIsLeftToTheNextResolver`, `aCoolingModelIsPassedOverAndTriedFirstWhenEveryOneIsCooling`, `aRoleIsOverBudgetOnlyOnceEveryCandidateHasUsedOneUp`, `aRoleWhoseOnlyModelIsOverBudgetNamesTheBudget`, `itGoesAheadOfEmbabelsOwnResolver`.
+4. Embabel roles: `ModelSelectionContext` and `RoleResolution` in `resolve`; `RoleResolver`, which `FactoryRoleResolver` implements.

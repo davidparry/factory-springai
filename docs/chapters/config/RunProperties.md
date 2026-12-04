@@ -21,16 +21,18 @@ Nested record `RunProperties.Retry`: Embabel's action retry for every step, whic
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Spring Boot.** Starts the process, serves HTTP and the actuator endpoints, binds application.yml onto @ConfigurationProperties classes, and auto-configures beans under conditions, among them the factory's own @ConditionalOnBackend. The admin API's token filter is a servlet filter. RunProperties uses `ConfigurationProperties` in this file.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. RunProperties uses `Budget` in this file.
+- **Embabel budgets and early termination.** What stops a process between actions. A Budget caps its actions, tokens and cost, 40, 600,000 and 20 US dollars for a run, as early-termination policies, and EarlyTerminationPolicy.firstOf adds PassLimits' two: the kill switch, and the run's deadline less the time it waited for people's decisions. A process one of them stops is TERMINATED with the EarlyTermination it gave, which RunStates turns into the run's reason; Usage is what the process spent. In `RunProperties`: `Budget` in `budget`.
 
 ## Training
 
 1. What is `RunProperties` responsible for?
 2. How is a `RunProperties` constructed?
 3. What does the test `aPassCanFinishBothSpecFixRounds` cover?
+4. Which Embabel pieces does `RunProperties` use, and where?
 
 ### Answers
 
 1. `factory.runs`: when a run stops, and how each step retries.
 2. `RunProperties(Integer maxTokens, Integer maxActions, Double maxCost, Duration maxDuration, Integer maxClarificationRounds, Retry retry)`
 3. `aPassCanFinishBothSpecFixRounds` in [factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java](../../../factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java): `factory.runs` in `application.yml`, bound to `RunProperties`, gives a pass 40 actions, 600000 tokens, $20 and 30 minutes, the same limits `RunProperties` defaults to.
+4. Embabel budgets and early termination: `Budget` in `budget`.

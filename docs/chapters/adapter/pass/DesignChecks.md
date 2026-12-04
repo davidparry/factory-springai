@@ -25,16 +25,19 @@ Registered as a `ConstraintValidator` service in [META-INF/services/jakarta.vali
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Jakarta Validation.** The constraint annotations and ConstraintValidators on the design records. Embabel validates a bound reply against them and asks the model again with the violations, which is how a draft that cites no requirement, or a plan that misses one, is retried. DesignChecks uses `ConstraintValidator` in this file.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. DesignChecks uses `AgentProcess` in this file.
+- **Embabel platform and processes.** The AgentPlatform holds the agents and runs their processes. createAgentProcess starts one from ProcessOptions, which carry its Budget, its early-termination policies, its tool-call context, its context id and the Identities it runs for, and run carries it on the caller's thread until it reaches a goal, waits or stops. EmbabelRuns starts, resumes and restarts each pass this way, with the run's owner as its User, and binds the requirements onto the process so its event listeners hear them; AgentInvocation runs the improvement agent to its goal in one call. In `DesignChecks`: `AgentProcess` in `check`.
+- **Embabel blackboard.** A process's working memory: the typed objects its actions take and return, oldest first. last reads the newest object of a type, objectsOfType reads them all, and a hidden object stays out of what the planner and the actions see. A run's blackboard holds its requirements, people's answers and decisions, each step's tries and output, and its stage, and the factory reads a run's state from it rather than from tables of its own. In `DesignChecks`: `Blackboard` in `check`.
 
 ## Training
 
 1. What is `DesignChecks` responsible for?
 2. Which types does `DesignChecks` nest?
 3. How is `DesignChecks` registered?
+4. Which Embabel pieces does `DesignChecks` use, and where?
 
 ### Answers
 
 1. The validators of the design outputs' constraints, which check an output against what the run holds: the requirements, the component draft and the task plan on the blackboard of the process the output was made for.
 2. `Cites`, `Traces`, `Covers`.
 3. [META-INF/services/jakarta.validation.ConstraintValidator](../../../../factory-core/src/main/resources/META-INF/services/jakarta.validation.ConstraintValidator) in `factory-core` names it, so `ServiceLoader` loads it as a `ConstraintValidator` service.
+4. Embabel platform and processes: `AgentProcess` in `check`. Embabel blackboard: `Blackboard` in `check`.

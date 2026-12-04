@@ -21,16 +21,18 @@ Public surface:
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Jackson.** Jackson 3's JsonMapper reads and writes the factory's JSON: the objects a context holds, intake messages, status notices and board events, DICE propositions in every store, a person's answers, and the summary a finished run is archived as. Its YAMLMapper writes and reads the properties at the top of each Obsidian note. Records bind through their canonical constructors; a stored context is read as a tree first, so each object's type name is checked before it is bound. The `ContextCodec` constructor takes `JsonMapper`.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. `ContextCodec.objects` uses `Context`.
+- **Embabel contexts.** A Context is a named set of objects that outlives one run, and ContextRepository the SPI that stores contexts. The contexts a run names are on its blackboard from its start, and ContextPromotion adds the answers people gave once it completes, for later runs. FactoryContext carries the version a context was read at, each memory backend implements the SPI, CheckedContexts wraps each one, and ContextRepositoryContract holds them to the same behaviour. In `ContextCodec`: `Context` in `objects` and `writeObjects`.
 
 ## Training
 
 1. What is `ContextCodec` responsible for?
 2. Which methods does `ContextCodec` expose?
 3. Which project types use `ContextCodec`?
+4. Which Embabel pieces does `ContextCodec` use, and where?
 
 ### Answers
 
 1. Writes a context's objects as JSON a backend can store, each with the name of its type, and reads them back.
 2. `objects`, `context`, `writeObjects`, `readObjects`, `write`, `read`.
 3. [ContextAdminController](../../admin/ContextAdminController.md), [CosmosContexts](../azure/CosmosContexts.md), [CosmosMemoryAutoConfiguration](../azure/CosmosMemoryAutoConfiguration.md), [DynamoContexts](../aws/DynamoContexts.md), [DynamoMemoryAutoConfiguration](../aws/DynamoMemoryAutoConfiguration.md), [JdbcContexts](../jdbc/JdbcContexts.md), [JdbcMemoryAutoConfiguration](../jdbc/JdbcMemoryAutoConfiguration.md), [MemoryConfig](../../config/MemoryConfig.md) and 4 more.
+4. Embabel contexts: `Context` in `objects` and `writeObjects`.

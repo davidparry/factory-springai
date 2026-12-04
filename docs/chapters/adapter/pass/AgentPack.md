@@ -19,17 +19,19 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. `AgentPack.runner` uses `OperationContext`.
-- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. `AgentPack.withSystemPrompt` uses `TemplateRenderer`.
+- **Embabel operation context.** What an action is handed while it runs: its process and blackboard, the platform's services, and the prompt runners and decision services it asks models through. FactoryPass's actions pass it to PassSteps, which opens each step's prompt on it, and ImprovementAgent's action receives an ActionContext, which can run a loop as a sub-process of its own. In `AgentPack`: `OperationContext` in `runner`.
+- **Embabel prompt runner.** One model call from an action. AgentPack opens a step's runner on LlmOptions.withLlmForRole and the agent's id, so the role resolver picks its model. rendering renders the pack's Jinja template from the step's values as the message, withSystemPrompt adds the system template TemplateRenderer renders, prompt contributors add the current date and long-term memory, and createObject binds the reply to the step's record, asking the model once more with what was wrong when the reply breaks the record's constraints. Each call that answers is an LlmInvocation on the process. Outside a run, Ai asks a model the same way, as FreshAi does for DICE. In `AgentPack`: `PromptRunner` in `runner` and `withSystemPrompt`; `LlmOptions` in `runner`; `PromptContribution` in `NO_DATE`; `PromptContributor` in `NO_DATE` and `runner`; `TemplateRenderer` in `withSystemPrompt`.
 
 ## Training
 
 1. What is `AgentPack` responsible for?
 2. Which methods does `AgentPack` expose?
 3. Which project types use `AgentPack`?
+4. Which Embabel pieces does `AgentPack` use, and where?
 
 ### Answers
 
 1. What one `agents/<pack>/agent.md` says of its agent beyond the prompt, which is the Jinja template `prompts/<id>.jinja` and, when the pack has one, the system template `prompts/<id>.system.jinja`: the model category it runs on, the text it reads for the input screen, its tools, what it reads from long-term memory and the rules that hold a run for a person.
 2. `template`, `runner`, `systemTemplate`, `withSystemPrompt`, `memory`.
 3. [AgentPacks](AgentPacks.md), [CloudConfig](../../config/CloudConfig.md), [FactoryTools](../tools/FactoryTools.md), [LlmConfig](../../config/LlmConfig.md), [LongTermStepMemory](../longterm/LongTermStepMemory.md), [PassSteps](PassSteps.md), [RoleStepModels](../llm/RoleStepModels.md), [StepMemory](StepMemory.md) and 2 more.
+4. Embabel operation context: `OperationContext` in `runner`. Embabel prompt runner: `PromptRunner` in `runner` and `withSystemPrompt`; `LlmOptions` in `runner`; `PromptContribution` in `NO_DATE`; `PromptContributor` in `NO_DATE` and `runner`; `TemplateRenderer` in `withSystemPrompt`.

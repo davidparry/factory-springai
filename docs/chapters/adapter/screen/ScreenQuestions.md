@@ -27,16 +27,18 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel common.** The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each LlmService carries, the DecisionService the input screen asks its questions through, and the EmbeddingService DICE embeds propositions with. `ScreenQuestions.verdict` uses `DecisionResponse`.
+- **Embabel decisions.** Multiple-choice questions about a text, asked of the DecisionService the registry holds for a role. ScreenQuestions is the input screen's DecisionSpec of three ChoiceQuestionSpecs, and InputScreen asks it of the screen role's service and reads each answer's probabilities. PhraseDecisions and ModelJarsDecisions are the factory's own services, which answer a whole set as one QuestionSetExecution. In `ScreenQuestions`: `CategoryProbability` in `probability`; `ClassificationResult` in `verdict`, `probability`, `distribution` and `choice`; `ChoiceQuestionSpec` in `question`; `DecisionAnswer` in `scores` and `choice`; `DecisionResponse` in `verdict`, `scores` and `choice`; `DecisionSpec` in `spec`, `questions` and `question`; `Question` in `questions`.
 
 ## Training
 
 1. What is `ScreenQuestions` responsible for?
 2. Which methods does `ScreenQuestions` expose?
 3. What does the test `theLikeliestKindDecidesWhenNeitherYesIsLikely` cover?
+4. Which Embabel pieces does `ScreenQuestions` use, and where?
 
 ### Answers
 
 1. The three questions the input screen asks about a text, as an Embabel decision spec, and what their answers mean.
 2. `spec`, `verdict`, `questions`, `scores`.
 3. `theLikeliestKindDecidesWhenNeitherYesIsLikely` in [factory-core/src/test/java/com/davidparry/factory/adapter/screen/ScreenQuestionsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/screen/ScreenQuestionsTest.java) is the first test of `ScreenQuestions`. It exercises the behavior named by that method: the likeliest kind decides when neither yes is likely. Other tests in that file: `aYesIsReadFromTheConfidenceInTheChoiceWhenThereIsNoDistribution`, `anAnswerThatIsNotASelectionLeavesTheScreenUnavailable`, `theScoresShowEachDistribution`.
+4. Embabel decisions: `CategoryProbability` in `probability`; `ClassificationResult` in `verdict`, `probability`, `distribution` and `choice`; `ChoiceQuestionSpec` in `question`; `DecisionAnswer` in `scores` and `choice`; `DecisionResponse` in `verdict`, `scores` and `choice`; `DecisionSpec` in `spec`, `questions` and `question`; `Question` in `questions`.

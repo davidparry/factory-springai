@@ -29,16 +29,19 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 - **Spring Framework.** Beans and their wiring, lifecycle callbacks such as SmartLifecycle, the environment, resources, conversion, transactions, and the RestClient that Spring AI's Ollama client sends its calls through. The factory uses these to wire adapters and to read HTTP failures. The domain does not import them. SnapshotFields uses `MediaType` in this file.
 - **Jackson.** Jackson 3's JsonMapper reads and writes the factory's JSON: the objects a context holds, intake messages, status notices and board events, DICE propositions in every store, a person's answers, and the summary a finished run is archived as. Its YAMLMapper writes and reads the properties at the top of each Obsidian note. Records bind through their canonical constructors; a stored context is read as a tree first, so each object's type name is checked before it is bound. SnapshotFields uses `TypeReference` in this file.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. `SnapshotFields.write` uses `SerializedAgentProcessSnapshot`.
+- **Embabel process repository.** The processes the platform knows, each with its AgentProcessStatusCode: NOT_STARTED, RUNNING, WAITING, PAUSED, COMPLETED, FAILED, TERMINATED, KILLED or STUCK. A process this instance does not hold is rebuilt from its newest snapshot. EmbabelRuns and HumanDesk save a process through it after changing its blackboard, RunStates maps each status code onto the run's status, and each snapshot store keeps a snapshot's code, so the runs that are waiting can be listed without restoring them. In `SnapshotFields`: `AgentProcessStatusCode` in `read`.
+- **Embabel snapshot store.** The SPI a backend implements to keep each process's newest snapshot: save writes one only at the version it expects, and findLatestByProcessId reads it back. Embabel writes a run's snapshot when it waits and when it ends, never while it runs. Each board backend implements the SPI, Embabel's own JdbcAgentProcessSnapshotStore serves Postgres, CheckedSnapshots wraps each one, and SnapshotStoreContract holds them all to the same behaviour. In `SnapshotFields`: `SerializedAgentProcessSnapshot` in `write`, `head` and `read`.
 
 ## Training
 
 1. What is `SnapshotFields` responsible for?
 2. Which methods does `SnapshotFields` expose?
 3. Which project types use `SnapshotFields`?
+4. Which Embabel pieces does `SnapshotFields` use, and where?
 
 ### Answers
 
 1. An Embabel process snapshot as flat text fields, for a document or key-value backend: the payload in Base64, the times in ISO-8601 and the metadata as a JSON object.
 2. `write`, `head`, `read`.
 3. [CosmosSnapshots](../azure/CosmosSnapshots.md), [DynamoSnapshots](../aws/DynamoSnapshots.md), [MongoSnapshots](../mongodb/MongoSnapshots.md) and [RedisSnapshots](../redis/RedisSnapshots.md).
+4. Embabel process repository: `AgentProcessStatusCode` in `read`. Embabel snapshot store: `SerializedAgentProcessSnapshot` in `write`, `head` and `read`.

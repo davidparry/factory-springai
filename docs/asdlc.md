@@ -38,6 +38,8 @@ Read the lessons in this order. Each one is a pass you can follow on a running f
 7. [Judging a stopped pass](asdlc-improvement.md) is triage, one draft, one review, and a pull request that stays off until you turn it on.
 8. [Operating the pass](asdlc-operate.md) is where you look, and which settings change the outcome of the lessons above.
 
+[The Embabel course](embabel.md) teaches the framework under these lessons: each Embabel and DICE piece the pass runs on, and how the factory uses it.
+
 The chapters under [chapters](chapters/README.md) are the reference for every type and file. They restate each source comment. These lessons are the path through those types. When a lesson and a chapter disagree, the chapter was generated from the source, and the source wins: fix the lesson.
 
 ## A pass returns before it is judged

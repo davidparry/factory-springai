@@ -146,10 +146,25 @@ public class Chapters {
     /** The most users a training answer names before it counts the rest. */
     private static final int USERS_SHOWN = 8;
 
-    /** Guides in the order the sidebar lists them; any other page under docs follows. */
+    /** The most members a training answer names for one imported class before it counts the rest. */
+    private static final int PLACES_SHOWN = 4;
+
+    /** The catalog names of the libraries a chapter's training asks about piece by piece. */
+    private static final Set<String> EMBABEL = Set.of("Embabel Agent", "DICE");
+
+    /**
+     * Guides in the order the sidebar lists them, each course's map before its lessons in the order
+     * the map gives; any other page under docs follows.
+     */
     private static final List<String> GUIDES = List.of("docs/running-configurations.md", "docs/cloud-foundry.md",
             "docs/adding-a-backend.md", CATALOG, "docs/domain-modules.md", "docs/test-report.md",
-            "docs/factory-gaps.md");
+            "docs/factory-gaps.md", "docs/asdlc.md", "docs/asdlc-factory-run.md",
+            "docs/asdlc-screen-and-governance.md", "docs/asdlc-readiness.md", "docs/asdlc-design.md",
+            "docs/asdlc-human-review.md", "docs/asdlc-memory.md", "docs/asdlc-improvement.md",
+            "docs/asdlc-operate.md", "docs/embabel.md", "docs/embabel-agent.md", "docs/embabel-process.md",
+            "docs/embabel-decisions.md", "docs/embabel-model-calls.md", "docs/embabel-tools.md",
+            "docs/embabel-waits.md", "docs/embabel-events.md", "docs/embabel-memory.md",
+            "docs/embabel-improvement.md", "docs/embabel-testing.md");
 
     private static final Set<String> TEST_ANNOTATIONS = Set.of("Test", "ParameterizedTest", "RepeatedTest",
             "TestFactory", "TestTemplate");
@@ -236,30 +251,248 @@ public class Chapters {
                             + " depend on. DomainModulesTest verifies those declarations and draws"
                             + " docs/domain-modules.md from them.",
                     "org.springframework.modulith."),
-            library("Embabel Agent", "Embabel Agent",
-                    "Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State"
-                            + " records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans"
-                            + " the next action after each one, and stops it at its Budget or at an"
-                            + " EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on"
-                            + " its role's LlmService and bind the reply, asking again when it breaks a constraint."
-                            + " Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository"
-                            + " are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are"
-                            + " the tools a step may call, and the AgenticEventListener events drive the notices,"
-                            + " the archive, board events and the factory's meters.",
-                    "com.embabel.agent.", "com.embabel.chat."),
-            library("Embabel common", "Embabel Agent",
-                    "The model vocabulary under Embabel Agent: LlmOptions and the role a step asks for, the"
-                            + " ModelSelectionCriteria the failover resolver picks a model by, the PricingModel each"
-                            + " LlmService carries, the DecisionService the input screen asks its questions through,"
-                            + " and the EmbeddingService DICE embeds propositions with.",
-                    "com.embabel.common."),
-            library("DICE", "DICE",
-                    "Long-term memory as Embabel's DICE keeps it: a Proposition with its confidence, decay and"
-                            + " pinning, the PropositionRepository SPI every long-term backend implements with"
-                            + " embedding search, PropositionQuery, the LLM reviser that merges, reinforces or"
-                            + " contradicts what a run proposes, the passes that abstract, resolve contradictions and"
-                            + " decay, and Memory, which gives a step its key propositions and a search tool.",
-                    "com.embabel.dice."),
+            library("Embabel agents and actions", "Embabel Agent",
+                    "An @Agent class holds @Action methods, and Embabel's goal-oriented planner chains them by their"
+                            + " types: an action can run once the blackboard holds an object of each type it takes,"
+                            + " what it returns goes onto the blackboard, and the planner plans again after every"
+                            + " action. A @State type is a state machine whose states carry actions of their own;"
+                            + " when one returns the next state, Embabel hides the state it leaves. @AchievesGoal"
+                            + " marks an action that ends the process at a goal, and @Provided a parameter the"
+                            + " platform supplies rather than the blackboard. FactoryPass is the factory's pass,"
+                            + " Stage's records are its states from screening to its four goals, and ImprovementAgent"
+                            + " is a second agent, which judges a stopped pass.",
+                    "com.embabel.agent.api.annotation.Agent", "com.embabel.agent.api.annotation.Action",
+                    "com.embabel.agent.api.annotation.AchievesGoal", "com.embabel.agent.api.annotation.State",
+                    "com.embabel.agent.api.annotation.Provided"),
+            library("Embabel platform and processes", "Embabel Agent",
+                    "The AgentPlatform holds the agents and runs their processes. createAgentProcess starts one from"
+                            + " ProcessOptions, which carry its Budget, its early-termination policies, its tool-call"
+                            + " context, its context id and the Identities it runs for, and run carries it on the"
+                            + " caller's thread until it reaches a goal, waits or stops. EmbabelRuns starts, resumes"
+                            + " and restarts each pass this way, with the run's owner as its User, and binds the"
+                            + " requirements onto the process so its event listeners hear them; AgentInvocation"
+                            + " runs the improvement agent to its goal in one call.",
+                    "com.embabel.agent.core.Agent", "com.embabel.agent.core.AgentPlatform",
+                    "com.embabel.agent.core.AgentProcess", "com.embabel.agent.core.ProcessOptions",
+                    "com.embabel.agent.core.Identities", "com.embabel.agent.core.IoBinding",
+                    "com.embabel.agent.core.support.InMemoryBlackboard", "com.embabel.agent.api.identity.User",
+                    "com.embabel.agent.api.invocation.AgentInvocation"),
+            library("Embabel process ids", "Embabel Agent",
+                    "Names each new process. WorkIdProcessIds makes a run's process id the work id its tool-call"
+                            + " context carries, so the platform, the snapshot store and the API all find REQ-1"
+                            + " under REQ-1; a process started without one gets a random id, as Embabel's own does.",
+                    "com.embabel.agent.spi.AgentProcessIdGenerator"),
+            library("Embabel blackboard", "Embabel Agent",
+                    "A process's working memory: the typed objects its actions take and return, oldest first. last"
+                            + " reads the newest object of a type, objectsOfType reads them all, and a hidden object"
+                            + " stays out of what the planner and the actions see. A run's blackboard holds its"
+                            + " requirements, people's answers and decisions, each step's tries and output, and its"
+                            + " stage, and the factory reads a run's state from it rather than from tables of its"
+                            + " own.",
+                    "com.embabel.agent.core.Blackboard"),
+            library("Embabel operation context", "Embabel Agent",
+                    "What an action is handed while it runs: its process and blackboard, the platform's services,"
+                            + " and the prompt runners and decision services it asks models through. FactoryPass's"
+                            + " actions pass it to PassSteps, which opens each step's prompt on it, and"
+                            + " ImprovementAgent's action receives an ActionContext, which can run a loop as a"
+                            + " sub-process of its own.",
+                    "com.embabel.agent.api.common.OperationContext", "com.embabel.agent.api.common.ActionContext"),
+            library("Embabel prompt runner", "Embabel Agent",
+                    "One model call from an action. AgentPack opens a step's runner on"
+                            + " LlmOptions.withLlmForRole and the agent's id, so the role resolver picks its model."
+                            + " rendering renders the pack's Jinja template from the step's values as the message,"
+                            + " withSystemPrompt adds the system template TemplateRenderer renders, prompt"
+                            + " contributors add the current date and long-term memory, and createObject binds the"
+                            + " reply to the step's record, asking the model once more with what was wrong when the"
+                            + " reply breaks the record's constraints. Each call that answers is an LlmInvocation on"
+                            + " the process. Outside a run, Ai asks a model the same way, as FreshAi does for DICE.",
+                    "com.embabel.agent.api.common.PromptRunner", "com.embabel.agent.api.common.Ai",
+                    "com.embabel.agent.core.LlmInvocation", "com.embabel.common.ai.model.LlmOptions",
+                    "com.embabel.common.textio.template.TemplateRenderer",
+                    "com.embabel.common.ai.prompt.PromptContributor",
+                    "com.embabel.common.ai.prompt.PromptContribution"),
+            library("Embabel RepeatUntilAcceptable", "Embabel Agent",
+                    "A loop that drafts, evaluates the draft, and drafts again with the evaluation's feedback until a"
+                            + " draft scores at the threshold or the loop runs out of iterations; AttemptHistory holds"
+                            + " the drafts so far. ImprovementAgent drafts and reviews one change in it as a"
+                            + " sub-process: two drafts at most, at a threshold of 1.0, a review's rejection going"
+                            + " into the next draft as its Feedback.",
+                    "com.embabel.agent.api.common.workflow.loop."),
+            library("Embabel budgets and early termination", "Embabel Agent",
+                    "What stops a process between actions. A Budget caps its actions, tokens and cost, 40, 600,000"
+                            + " and 20 US dollars for a run, as early-termination policies, and"
+                            + " EarlyTerminationPolicy.firstOf adds PassLimits' two: the kill switch, and the run's"
+                            + " deadline less the time it waited for people's decisions. A process one of them stops"
+                            + " is TERMINATED with the EarlyTermination it gave, which RunStates turns into the run's"
+                            + " reason; Usage is what the process spent.",
+                    "com.embabel.agent.core.Budget", "com.embabel.agent.core.EarlyTerminationPolicy",
+                    "com.embabel.agent.core.EarlyTermination", "com.embabel.agent.core.Usage"),
+            library("Embabel waits", "Embabel Agent",
+                    "How a process waits for a person. An action throws AwaitableResponseException with an"
+                            + " Awaitable, and the process goes WAITING with the awaitable on its blackboard; an"
+                            + " AwaitableResponse later resumes it, and the awaitable's onResponse changes the"
+                            + " blackboard and returns its ResponseImpact. QuestionsRequest waits for answers to a"
+                            + " readiness verdict and PersonRequest for a person's decision; Stage's two waiting"
+                            + " states throw them.",
+                    "com.embabel.agent.core.hitl."),
+            library("Embabel process repository", "Embabel Agent",
+                    "The processes the platform knows, each with its AgentProcessStatusCode: NOT_STARTED, RUNNING,"
+                            + " WAITING, PAUSED, COMPLETED, FAILED, TERMINATED, KILLED or STUCK. A process this"
+                            + " instance does not hold is rebuilt from its newest snapshot. EmbabelRuns and HumanDesk"
+                            + " save a process through it after changing its blackboard, RunStates maps each status"
+                            + " code onto the run's status, and each snapshot store keeps a snapshot's code, so the"
+                            + " runs that are waiting can be listed without restoring them.",
+                    "com.embabel.agent.core.AgentProcessRepository", "com.embabel.agent.core.AgentProcessStatusCode"),
+            library("Embabel snapshot store", "Embabel Agent",
+                    "The SPI a backend implements to keep each process's newest snapshot: save writes one only at"
+                            + " the version it expects, and findLatestByProcessId reads it back. Embabel writes a"
+                            + " run's snapshot when it waits and when it ends, never while it runs. Each board backend"
+                            + " implements the SPI, Embabel's own JdbcAgentProcessSnapshotStore serves Postgres,"
+                            + " CheckedSnapshots wraps each one, and SnapshotStoreContract holds them all to the same"
+                            + " behaviour.",
+                    "com.embabel.agent.spi.persistence.", "com.embabel.agent.core.persistence.",
+                    "com.embabel.agent.jdbc."),
+            library("Embabel contexts", "Embabel Agent",
+                    "A Context is a named set of objects that outlives one run, and ContextRepository the SPI that"
+                            + " stores contexts. The contexts a run names are on its blackboard from its start, and"
+                            + " ContextPromotion adds the answers people gave once it completes, for later runs."
+                            + " FactoryContext carries the version a context was read at, each memory backend"
+                            + " implements the SPI, CheckedContexts wraps each one, and ContextRepositoryContract holds"
+                            + " them to the same behaviour.",
+                    "com.embabel.agent.core.Context", "com.embabel.agent.spi.ContextRepository",
+                    "com.embabel.agent.spi.support.InMemoryContext"),
+            library("Embabel tools", "Embabel Agent",
+                    "A Tool is something a model may call during a prompt: @LlmTool turns a method into one, and a"
+                            + " DelegatingTool wraps another. A ToolCallContext carries values to a tool from outside"
+                            + " the prompt; a run's carries its work id, so BoardTools reads that run's blackboard."
+                            + " CountedTool counts each call against the step's cap and cuts a long result, and a"
+                            + " tool's exception goes back to the model as its result, except a"
+                            + " ToolControlFlowSignal, which is Embabel's to handle.",
+                    "com.embabel.agent.api.tool.", "com.embabel.agent.api.annotation.LlmTool"),
+            library("Embabel MCP tools", "Embabel Agent",
+                    "How an MCP server's tools become Embabel tools, and what of a call's tool-call context reaches"
+                            + " the server. SpringToolCallbackWrapper turns each tool of Spring AI's MCP client into an"
+                            + " Embabel Tool, GuardedMcpTool refuses a call made outside a step, and FactoryMcpMeta,"
+                            + " a ToolCallContextMcpMetaConverter, sends only the agent and the call's id as the"
+                            + " call's _meta.",
+                    "com.embabel.agent.tools.mcp.", "com.embabel.agent.spi.support.springai.SpringToolCallbackWrapper"),
+            library("Embabel guardrails", "Embabel Agent",
+                    "Checks Embabel runs on a call before sending it. A UserInputGuardRail validates the prompt into a"
+                            + " ValidationResult, and a CRITICAL ValidationError refuses the call with a"
+                            + " GuardRailViolationException. SpendGuardRail refuses a call once every model its role"
+                            + " may use is over a spend budget, TokenBudgetGuardRail one larger than the chosen"
+                            + " model's window, and StepFailures reads those refusals as budget and context-budget.",
+                    "com.embabel.agent.api.validation.", "com.embabel.common.core.validation."),
+            library("Embabel events", "Embabel Agent",
+                    "What Embabel tells its AgenticEventListeners about each process, on the process's own thread: a"
+                            + " process waiting, completing, failing or being stopped, an object added to or bound on"
+                            + " its blackboard, an action starting and finishing, and each model call with its reply"
+                            + " or failure. PassEvents sends the notices and archives a completed run,"
+                            + " BoardEventPublisher sends board events, FactoryMeters counts the factory's meters,"
+                            + " ModelEvents cools down a failing model and adds up a call's spend, and ReplayRecorder"
+                            + " records a pass for the improvement loop.",
+                    "com.embabel.agent.api.event."),
+            library("Embabel model services", "Embabel Agent",
+                    "An LlmService is one model Embabel can call, with its name, provider and PricingModel."
+                            + " ModelServices builds one for each configured model: Embabel's own for Claude and"
+                            + " OpenAI, and a SpringAiLlmService over a Spring AI chat model for Ollama and the"
+                            + " ModelJars models inside the JVM, whose OptionsConverter passes the context window,"
+                            + " the seed and the think switch. Thinking sets Claude's thinking budget, and a"
+                            + " TokenCountEstimator counts a prompt's tokens for the token guardrail.",
+                    "com.embabel.agent.spi.LlmService", "com.embabel.agent.spi.support.springai.SpringAiLlmService",
+                    "com.embabel.common.ai.model.PricingModel", "com.embabel.common.ai.model.OptionsConverter",
+                    "com.embabel.common.ai.model.TokenCountEstimator", "com.embabel.common.ai.model.Thinking"),
+            library("Embabel Claude and OpenAI models", "Embabel Agent",
+                    "Embabel's model factories for Claude and for OpenAI-compatible APIs. AnthropicModels builds"
+                            + " Claude's services with AnthropicModelFactory and turns a model's prompt-cache setting"
+                            + " into AnthropicCachingConfig, and OpenAiModels builds OpenAI's with"
+                            + " OpenAiCompatibleModelFactory and passes a model's reasoning effort.",
+                    "com.embabel.agent.anthropic.", "com.embabel.agent.openai."),
+            library("Embabel model registration", "Embabel Agent",
+                    "How models become known to Embabel by name. LlmConfig builds every configured model and"
+                            + " registers each as a RegisteredModel, so Embabel lists them all, and a decision role"
+                            + " or a ModelSelectionCriteria can name one.",
+                    "com.embabel.common.ai.autoconfig."),
+            library("Embabel roles", "Embabel Agent",
+                    "How a call's role becomes a model. Embabel asks the RoleResolver on every call, and"
+                            + " FactoryRoleResolver answers a step's role, its agent's id, with the first of the"
+                            + " agent's models that is neither cooling down nor over a spend budget, as a"
+                            + " RoleResolution naming the LlmService and its options; so when a try fails and the"
+                            + " action runs again, the next try reaches the next model. A ModelSelectionCriteria"
+                            + " names a model directly, as FreshAi and LongTermEmbeddings do.",
+                    "com.embabel.common.ai.model.RoleResolver", "com.embabel.common.ai.model.RoleResolution",
+                    "com.embabel.common.ai.model.ModelSelectionContext",
+                    "com.embabel.common.ai.model.ModelSelectionCriteria",
+                    "com.embabel.common.ai.model.DefaultModelSelectionCriteria"),
+            library("Embabel decisions", "Embabel Agent",
+                    "Multiple-choice questions about a text, asked of the DecisionService the registry holds for a"
+                            + " role. ScreenQuestions is the input screen's DecisionSpec of three"
+                            + " ChoiceQuestionSpecs, and InputScreen asks it of the screen role's service and reads"
+                            + " each answer's probabilities. PhraseDecisions and ModelJarsDecisions are the"
+                            + " factory's own services, which answer a whole set as one QuestionSetExecution.",
+                    "com.embabel.common.ai.decision.", "com.embabel.common.ai.classification.",
+                    "com.embabel.common.ai.model.DecisionServiceRegistry"),
+            library("Embabel embeddings", "Embabel Agent",
+                    "The model long-term memory finds propositions by meaning with. LongTermEmbeddings takes the"
+                            + " EmbeddingService Embabel's ModelProvider names as its default, all-MiniLM-L6-v2, which"
+                            + " Embabel runs inside the JVM with ONNX, and each proposition store embeds a"
+                            + " proposition's text with it; without one, memory is searched by its words.",
+                    "com.embabel.common.ai.model.EmbeddingService", "com.embabel.common.ai.model.ModelProvider"),
+            library("Embabel similarity search", "Embabel Agent",
+                    "The request and the scored results of a search by meaning, and the identifier Embabel's RAG"
+                            + " module gives what it finds. StoredPropositionRepository answers DICE's similarity"
+                            + " searches with them over each backend's propositions, comparing their stored"
+                            + " embeddings with the query's.",
+                    "com.embabel.common.core.types.", "com.embabel.agent.rag."),
+            library("Embabel call failures", "Embabel Agent",
+                    "What a failed model call or action throws. A reply Embabel cannot bind to the record is an"
+                            + " InvalidLlmReturnFormatException or InvalidLlmReturnTypeException, an empty one an"
+                            + " EmptyLlmResponseException, and a tool loop past its iterations a"
+                            + " MaxIterationsExceededException; StepFailures gives each one a reason code. PassSteps"
+                            + " throws ActionException.Transient for a failed try, which Embabel's action retry runs"
+                            + " again after its backoff.",
+                    "com.embabel.agent.core.ActionException", "com.embabel.agent.core.support.",
+                    "com.embabel.agent.spi.loop.", "com.embabel.chat.EmptyLlmResponseException"),
+            library("Embabel chat messages", "Embabel Agent",
+                    "The messages of a model conversation and their roles. ReplayRecorder records each message a"
+                            + " step sent for the improvement loop, and AnthropicModels sets Claude's prompt-cache"
+                            + " time for each MessageRole.",
+                    "com.embabel.chat."),
+            library("DICE propositions", "DICE",
+                    "One thing long-term memory holds: a statement with its context, confidence, decay, importance"
+                            + " and status, and the entities it mentions. AnswerProposer and DecisionProposer make"
+                            + " them from a completed run's answers and decisions, PropositionCodec writes them as"
+                            + " JSON for the stores, and the admin API shows them.",
+                    "com.embabel.dice.proposition.Proposition", "com.embabel.dice.proposition.PropositionStatus",
+                    "com.embabel.dice.proposition.EntityMention", "com.embabel.dice.proposition.MentionRole"),
+            library("DICE proposition repository", "DICE",
+                    "The SPI long-term memory is kept behind, read with a PropositionQuery by context, confidence,"
+                            + " importance and order, and searched by meaning or by words. StoredPropositionRepository"
+                            + " implements it once over each backend's proposition store, the memory backend uses"
+                            + " DICE's InMemoryPropositionRepository, and PropositionRepositoryContract holds them all"
+                            + " to the same behaviour.",
+                    "com.embabel.dice.proposition.PropositionRepository", "com.embabel.dice.proposition.PropositionQuery",
+                    "com.embabel.dice.proposition.PropositionStoreType", "com.embabel.dice.proposition.store."),
+            library("DICE revision", "DICE",
+                    "Weighs each new proposition against what its context already holds. LongTermLearning asks DICE's"
+                            + " LlmPropositionReviser, on the dice-revision role, and saves what each RevisionResult"
+                            + " leaves: a new proposition, a merge, a reinforcement, a generalization, or a"
+                            + " contradiction that lowers the original's confidence. When revision fails, the"
+                            + " propositions are saved as they were offered.",
+                    "com.embabel.dice.proposition.revision."),
+            library("DICE dream loop", "DICE",
+                    "Consolidates a context's long-term memory once enough has changed there. Its passes abstract many"
+                            + " propositions into fewer summaries, resolve contradictions and mark faded propositions"
+                            + " stale; DreamLoop runs DICE's orchestrator over each context a completed run learned"
+                            + " in.",
+                    "com.embabel.dice.projection.memory.", "com.embabel.dice.operations."),
+            library("DICE Memory", "DICE",
+                    "What a step reads from long-term memory, over the run's first context. LongTermStepMemory builds"
+                            + " one from a pack's long-term block: its eager query puts the most important"
+                            + " propositions in the prompt, and with search-tool on, the model may also search the rest"
+                            + " with DICE's memory tool.",
+                    "com.embabel.dice.agent."),
+            library(null, null, null, "com.embabel."),
             library("Jakarta Validation", "Jakarta Validation",
                     "The constraint annotations and ConstraintValidators on the design records. Embabel validates a"
                             + " bound reply against them and asks the model again with the violations, which is how a"
@@ -530,6 +763,13 @@ public class Chapters {
 
     private static final Pattern BLANK_LINE = Pattern.compile("\\n[ \\t]*\\n");
 
+    /** A Jinja loop, whose first group is the name each item takes. */
+    private static final Pattern JINJA_LOOP = Pattern.compile("\\{%-?\\s*for\\s+(\\w+)\\s+in\\s");
+
+    /** A value a Jinja template reads: printed, tested by an if, or looped over. */
+    private static final Pattern JINJA_READ = Pattern.compile("\\{\\{-?\\s*(\\w+)"
+            + "|\\{%-?\\s*(?:if|elif)\\s+(?:not\\s+)?(\\w+)" + "|\\{%-?\\s*for\\s+\\w+\\s+in\\s+(\\w+)");
+
     private static final Set<String> BLOCK_ELEMENTS = Set.of("p", "ul", "ol", "li", "pre", "table", "dl", "blockquote",
             "h1", "h2", "h3", "h4", "h5", "h6", "hr");
 
@@ -583,12 +823,16 @@ public class Chapters {
     private record TestFile(Unit unit, List<TestMethod> tests, Unit contract, int contractTests) {
     }
 
-    private record Usage(Library library, String sentence, String catalog) {
+    /** A library a type uses: the sentence its chapter says it with, and the simple names the type imports from it. */
+    private record Usage(Library library, String sentence, String catalog, List<String> names) {
     }
 
-    /** An agent pack; {@code system} is its system template, or empty when it has none. */
+    /**
+     * An agent pack; {@code system} is its system template, or empty when it has none, and
+     * {@code values} and {@code systemValues} are what each template reads.
+     */
     private record Pack(String name, String dir, String id, String role, String frontMatter, String firstLine,
-            String template, String system) {
+            String template, String system, List<String> values, List<String> systemValues) {
 
         List<String> files() {
             List<String> files = new ArrayList<>(List.of(this.dir + "/agent.md", this.template));
@@ -1245,19 +1489,166 @@ public class Chapters {
         }
         String[] q2 = secondQuestion(type, surface, hidden);
         String[] q3 = thirdQuestion(type, surface, here, subs);
+        String[] q4 = embabelQuestion(type, usages);
         out.add("## Training");
         out.add("");
         out.add("1. What is `" + type.name() + "` responsible for?");
         out.add("2. " + q2[0]);
         out.add("3. " + q3[0]);
+        if (q4 != null) {
+            out.add("4. " + q4[0]);
+        }
         out.add("");
         out.add("### Answers");
         out.add("");
         out.add("1. " + firstSentence(doc));
         out.add("2. " + q2[1]);
         out.add("3. " + q3[1]);
+        if (q4 != null) {
+            out.add("4. " + q4[1]);
+        }
         out.add("");
         return String.join("\n", out);
+    }
+
+    /**
+     * The question on the Embabel and DICE pieces a type uses, answered with where its code uses each
+     * class it imports from them, or {@code null} when it uses none.
+     */
+    private static String[] embabelQuestion(Type type, List<Usage> usages) {
+        List<String> pieces = usages.stream().filter(Chapters::embabel)
+                .map(usage -> usage.library().label() + ": " + whereUsed(type, usage.names()) + ".").toList();
+        return pieces.isEmpty() ? null : new String[] {
+            "Which Embabel pieces does `" + type.name() + "` use, and where?", String.join(" ", pieces)};
+    }
+
+    private static boolean embabel(Usage usage) {
+        return EMBABEL.contains(usage.library().catalog()) && !usage.names().isEmpty();
+    }
+
+    /** Where a type's code uses each of {@code names}, the names used in the same places listed together. */
+    private static String whereUsed(Type type, List<String> names) {
+        Map<String, List<String>> byPlace = new LinkedHashMap<>();
+        for (String name : names) {
+            String shown = "`" + (annotates(type.tree(), name) ? "@" : "") + name + "`";
+            byPlace.computeIfAbsent(places(type, name), place -> new ArrayList<>()).add(shown);
+        }
+        return byPlace.entrySet().stream().map(entry -> list(entry.getValue()) + entry.getKey())
+                .collect(Collectors.joining("; "));
+    }
+
+    /**
+     * Where a type's code names one class it imports, as the words that follow the class's name: the
+     * types that implement or extend it, the members it annotates, and the members whose declaration
+     * or body use it. A member of a nested type is named with that type, as {@code Screening.screen}.
+     */
+    private static String places(Type type, String name) {
+        List<String> implementers = new ArrayList<>();
+        List<String> extenders = new ArrayList<>();
+        List<String> on = new ArrayList<>();
+        List<String> in = new ArrayList<>();
+        places(type.tree(), "", type.name(), name, implementers, extenders, on, in);
+        List<String> parts = new ArrayList<>();
+        if (!implementers.isEmpty()) {
+            parts.add(", which " + list(implementers) + (implementers.size() == 1 ? " implements" : " implement"));
+        }
+        if (!extenders.isEmpty()) {
+            parts.add(", which " + list(extenders) + (extenders.size() == 1 ? " extends" : " extend"));
+        }
+        if (!on.isEmpty()) {
+            parts.add(" on " + placed(on));
+        }
+        if (!in.isEmpty()) {
+            parts.add(" in " + placed(in));
+        }
+        if (parts.isEmpty()) {
+            return identifiers(type.tree()).contains(name) ? " in `" + type.name() + "`" : " in its Javadoc";
+        }
+        return String.join(", and", parts);
+    }
+
+    private static void places(ClassTree owner, String path, String top, String name, List<String> implementers,
+            List<String> extenders, List<String> on, List<String> in) {
+        String self = "`" + (path.isEmpty() ? top : path) + "`";
+        if (owner.getModifiers().getAnnotations().stream().anyMatch(a -> annotationName(a).equals(name))) {
+            on.add(self);
+        }
+        if (owner.getImplementsClause().stream().anyMatch(t -> head(typeName(t)).equals(name))) {
+            (owner.getKind() == Tree.Kind.INTERFACE ? extenders : implementers).add(self);
+        }
+        if (owner.getExtendsClause() != null && head(typeName(owner.getExtendsClause())).equals(name)) {
+            extenders.add(self);
+        }
+        String prefix = path.isEmpty() ? "" : path + ".";
+        for (Tree member : owner.getMembers()) {
+            switch (member) {
+                case ClassTree nested -> places(nested, prefix + nested.getSimpleName(), top, name, implementers,
+                        extenders, on, in);
+                case MethodTree method -> {
+                    String label = !method.getName().contentEquals("<init>") ? "`" + prefix + method.getName() + "`"
+                            : path.isEmpty() ? "the constructor" : "the `" + path + "` constructor";
+                    if (method.getModifiers().getAnnotations().stream().anyMatch(a -> annotationName(a).equals(name))) {
+                        on.add(label);
+                    }
+                    else if (uses(name, method.getReturnType(), method.getParameters(), method.getTypeParameters(),
+                            method.getThrows(), method.getBody(), method.getDefaultValue())) {
+                        in.add(label);
+                    }
+                }
+                case VariableTree field -> {
+                    String label = "`" + prefix + field.getName() + "`";
+                    if (field.getModifiers().getAnnotations().stream().anyMatch(a -> annotationName(a).equals(name))) {
+                        on.add(label);
+                    }
+                    else if (uses(name, field.getType(), field.getInitializer())) {
+                        in.add(label);
+                    }
+                }
+                default -> {
+                    if (identifiers(member).contains(name)) {
+                        in.add(path.isEmpty() ? "an initializer" : "an initializer of `" + path + "`");
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean uses(String name, Object... parts) {
+        for (Object part : parts) {
+            boolean found = switch (part) {
+                case null -> false;
+                case Tree tree -> identifiers(tree).contains(name);
+                case List<?> trees -> trees.stream().anyMatch(t -> identifiers((Tree) t).contains(name));
+                default -> false;
+            };
+            if (found) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether {@code name} is used as an annotation anywhere in {@code tree}. */
+    private static boolean annotates(Tree tree, String name) {
+        boolean[] found = {false};
+        new TreeScanner<Void, Void>() {
+
+            @Override
+            public Void visitAnnotation(AnnotationTree node, Void unused) {
+                found[0] |= annotationName(node).equals(name);
+                return super.visitAnnotation(node, unused);
+            }
+        }.scan(tree, null);
+        return found[0];
+    }
+
+    /** Places as a list, the first PLACES_SHOWN and how many more there are. */
+    private static String placed(List<String> places) {
+        List<String> distinct = List.copyOf(new LinkedHashSet<>(places));
+        if (distinct.size() <= PLACES_SHOWN + 1) {
+            return list(distinct);
+        }
+        return String.join(", ", distinct.subList(0, PLACES_SHOWN)) + " and " + (distinct.size() - PLACES_SHOWN) + " more";
     }
 
     private String[] secondQuestion(Type type, Surface surface, Surface hidden) {
@@ -1697,8 +2088,8 @@ public class Chapters {
         }
         if (type.packageInfo()) {
             return found.entrySet().stream().map(entry -> new Usage(entry.getKey(),
-                    "The package is annotated with `" + entry.getValue().getFirst() + "`.", entry.getKey().catalog()))
-                    .toList();
+                    "The package is annotated with `" + entry.getValue().getFirst() + "`.", entry.getKey().catalog(),
+                    entry.getValue())).toList();
         }
         Set<String> implemented = new LinkedHashSet<>();
         type.tree().getImplementsClause().forEach(t -> implemented.add(head(typeName(t))));
@@ -1740,7 +2131,10 @@ public class Chapters {
                     .or(() -> simples.stream().filter(methodTypes::containsKey).findFirst()
                             .map(s -> "`" + name + "." + methodTypes.get(s) + "` uses `" + s + "`."))
                     .orElse(name + " uses `" + simples.getFirst() + "` in this file.");
-            usages.add(new Usage(entry.getKey(), sentence, entry.getKey().catalog()));
+            if (EMBABEL.contains(entry.getKey().catalog())) {
+                sentence = "In `" + name + "`: " + whereUsed(type, simples) + ".";
+            }
+            usages.add(new Usage(entry.getKey(), sentence, entry.getKey().catalog(), simples));
         }
         Set<String> referenced = referencedTypes(type.unit());
         for (Map.Entry<String, Indirect> indirect : INDIRECT.entrySet()) {
@@ -1749,7 +2143,7 @@ public class Chapters {
             if (!type.fqn().equals(indirect.getKey()) && referenced.contains(indirect.getKey())
                     && !found.containsKey(library)) {
                 usages.add(new Usage(library, indirect.getValue().sentence().formatted(name),
-                        library.catalog() + indirect.getValue().catalogSuffix()));
+                        library.catalog() + indirect.getValue().catalogSuffix(), List.of()));
             }
         }
         return usages;
@@ -1934,7 +2328,9 @@ public class Chapters {
                             .filter(l -> !l.isBlank()).findFirst().orElse("").strip();
                     packs.add(new Pack(dir.getFileName().toString(), rel(this.root, dir), id,
                             yamlValue(front, "model-role"), String.join("\n", front), firstLine,
-                            rel(this.root, template), hasSystem ? rel(this.root, system) : ""));
+                            rel(this.root, template), hasSystem ? rel(this.root, system) : "",
+                            templateValues(Files.readString(template)),
+                            hasSystem ? templateValues(Files.readString(system)) : List.of()));
                 }
             }
         }
@@ -1944,6 +2340,51 @@ public class Chapters {
     private static String yamlValue(List<String> front, String key) {
         return front.stream().filter(l -> l.startsWith(key + ":")).findFirst()
                 .map(l -> l.substring(key.length() + 1).strip().replaceAll("^[\"']|[\"']$", "")).orElse("");
+    }
+
+    /** A top-level list, written inline as {@code [a, b]} or as the {@code - item} lines under its key. */
+    private static List<String> yamlList(List<String> front, String key) {
+        String inline = yamlValue(front, key);
+        if (inline.startsWith("[")) {
+            return Arrays.stream(inline.replaceAll("^\\[|]$", "").split(",")).map(String::strip)
+                    .filter(item -> !item.isEmpty()).toList();
+        }
+        return yamlBlock(front, key).stream().filter(l -> l.strip().startsWith("- "))
+                .map(l -> l.strip().substring(2).strip()).toList();
+    }
+
+    /** The indented lines under a top-level key, without their comments. */
+    private static List<String> yamlBlock(List<String> front, String key) {
+        int at = front.indexOf(front.stream().filter(l -> l.startsWith(key + ":")).findFirst().orElse(""));
+        List<String> block = new ArrayList<>();
+        for (int i = at + 1; at >= 0 && i < front.size(); i++) {
+            String line = front.get(i);
+            if (!line.isBlank() && !Character.isWhitespace(line.charAt(0))) {
+                break;
+            }
+            if (!line.isBlank() && !line.strip().startsWith("#")) {
+                block.add(line);
+            }
+        }
+        return block;
+    }
+
+    /** The values a Jinja template reads, in the order it first reads them, leaving out its loops' own names. */
+    private static List<String> templateValues(String template) {
+        Set<String> loops = new HashSet<>();
+        Matcher loop = JINJA_LOOP.matcher(template);
+        while (loop.find()) {
+            loops.add(loop.group(1));
+        }
+        Set<String> values = new LinkedHashSet<>();
+        Matcher read = JINJA_READ.matcher(template);
+        while (read.find()) {
+            String value = read.group(1) != null ? read.group(1) : read.group(2) != null ? read.group(2) : read.group(3);
+            if (!loops.contains(value)) {
+                values.add(value);
+            }
+        }
+        return List.copyOf(values);
     }
 
     private String packChapter(Pack pack) {
@@ -1959,11 +2400,12 @@ public class Chapters {
         out.add("");
         out.add("Agent id `" + pack.id() + "`. Model role `" + pack.role() + "`. `AgentPacks` reads `agent.md`, which"
                 + " must set `id` and `model-role`, and requires the prompt template `prompts/" + pack.id()
-                + ".jinja`, which Embabel renders with Jinja for each try of the step, from the requirements,"
-                + " people's answers, a reviewer's note and the components drafted before it. "
-                + (system ? "Its system template `prompts/" + pack.id() + ".system.jinja` is rendered from the same"
-                        + " values into Embabel's system prompt, which Embabel sends in one system message with the"
-                        + " step's memory and the reply's format, ahead of the message the prompt template renders. "
+                + ".jinja`, which Embabel renders with Jinja for each try of the step, " + reads(pack.values()) + ". "
+                + (system ? "Its system template `prompts/" + pack.id() + ".system.jinja`, "
+                        + (pack.systemValues().isEmpty() ? "which reads none of them," : reads(pack.systemValues()) + ",")
+                        + " is rendered into Embabel's system prompt, which Embabel sends in one system message with"
+                        + " the step's memory and the reply's format, ahead of the message the prompt template"
+                        + " renders. "
                         : "")
                 + "A `human` block in the front matter holds the rules"
                 + " that stop the run at this agent's step for a person's decision, with the page, outcomes, answer"
@@ -1986,6 +2428,7 @@ public class Chapters {
         out.add("1. What model role does the `" + pack.name() + "` pack use?");
         out.add("2. What is the first line of the " + firstOf + "?");
         out.add("3. Who loads this pack?");
+        out.add("4. Which Embabel pieces does a call through this pack run on?");
         out.add("");
         out.add("### Answers");
         out.add("");
@@ -1994,8 +2437,65 @@ public class Chapters {
         out.add("3. `AgentPacks` reads every `classpath*:agents/*/agent.md` at startup and checks that its template"
                 + " `prompts/<id>.jinja` exists; each try of the step asks Embabel for the agent's object through"
                 + " that template, on the model the agent's role resolves to.");
+        out.add("4. " + packPieces(pack));
         out.add("");
         return String.join("\n", out);
+    }
+
+    /** What a template reads, as a pack chapter says it. */
+    private static String reads(List<String> values) {
+        return values.isEmpty() ? "which reads none of the step's values"
+                : "from " + (values.size() == 1 ? "the value " : "the values ") + list(values.stream().map(v -> "`" + v + "`").toList());
+    }
+
+    /**
+     * The Embabel and DICE pieces a call through a pack runs on, read from its front matter and
+     * templates. An {@code improvement.} pack is the improvement agent's, which asks it on a bare
+     * prompt runner; every other pack is a step of the factory pass.
+     */
+    private static String packPieces(Pack pack) {
+        boolean improvement = pack.id().startsWith("improvement.");
+        List<String> front = pack.frontMatter().lines().toList();
+        List<String> out = new ArrayList<>();
+        out.add((improvement ? "`ImprovementAgent`'s `judge` action" : "Each try of the step, in `PassSteps`,")
+                + " opens Embabel's prompt runner on the role `" + pack.id() + "`, which `FactoryRoleResolver`"
+                + " answers on every call with the first of the agent's `" + pack.role() + "` models that is neither"
+                + " cooling down nor over a spend budget.");
+        out.add(pack.role().equals("decision")
+                ? "On the `decision` role Embabel's current date is left out, so the same text gets the same prompt on"
+                        + " any day."
+                : "Embabel puts the current date at the head of the prompt.");
+        out.add("Embabel's Jinja renderer turns `prompts/" + pack.id() + ".jinja` into the message"
+                + (pack.system().isEmpty() ? "" : " and `prompts/" + pack.id() + ".system.jinja` into the system prompt")
+                + (improvement ? "" : ", Embabel's guardrails `SpendGuardRail` and `TokenBudgetGuardRail` check the"
+                        + " prompt before it is sent,")
+                + " and Embabel binds the reply to the step's record.");
+        if (improvement) {
+            out.add("The improvement agent gives it no long-term memory, no tools and no person's review.");
+            return String.join(" ", out);
+        }
+        List<String> longTerm = yamlBlock(front, "long-term");
+        if (longTerm.isEmpty()) {
+            out.add("It reads nothing from DICE's long-term memory.");
+        }
+        else {
+            String eager = longTerm.stream().map(String::strip).filter(l -> l.startsWith("eager:")).findFirst()
+                    .map(l -> l.substring("eager:".length()).strip()).orElse("5");
+            boolean search = longTerm.stream().map(String::strip).anyMatch(l -> l.equals("search-tool: true"));
+            out.add("DICE's `Memory`, over the run's first context, lists its " + eager + " most important"
+                    + " propositions in the prompt" + (search ? ", and DICE's memory tool lets the model search the rest"
+                            : ", without the memory tool") + ".");
+        }
+        List<String> tools = yamlList(front, "tools");
+        out.add((tools.isEmpty() ? "Its pack lists no tools of its own"
+                : "Its pack lists " + list(tools.stream().map(tool -> tool.equals("board")
+                        ? "`board`, which is the `@LlmTool` method `BoardTools.boardLast`" : "`" + tool + "`").toList()))
+                + "; every MCP tool the factory's MCP clients found is added, guarded by `GuardedMcpTool`, and a"
+                + " `CountedTool` counts and caps each tool's calls.");
+        out.add(front.stream().anyMatch(l -> l.startsWith("human:"))
+                ? "Its `human` block can hold the run on a `PersonRequest`, an Embabel `Awaitable`."
+                : "It has no `human` block, so its step never waits on a `PersonRequest`.");
+        return String.join(" ", out);
     }
 
     // ---------------------------------------------------------------- index, sidebar, catalog
@@ -2035,8 +2535,11 @@ public class Chapters {
                 + " [the component catalog](../component-catalog.md), with the contract suites and test support every"
                 + " backend's tests use; each agent pack; each configuration file, migration, behavior spec,"
                 + " deployment and monitoring file; each E2E and live suite; and the build. A library type has no"
-                + " chapter of its own: its explanation is repeated in every chapter whose type imports it. Each"
-                + " chapter ends with three training questions and their answers.");
+                + " chapter of its own: its explanation is repeated in every chapter whose type imports it, and"
+                + " Embabel and DICE are explained piece by piece. Each chapter ends with three training questions"
+                + " and their answers; a chapter whose code uses Embabel or DICE, and each agent pack's, adds a"
+                + " fourth on the Embabel pieces it runs on and where. " + link(here, "docs/embabel.md",
+                        "The Embabel course") + " teaches those pieces in the order a pass meets them.");
         out.add("");
         out.add("Every `mvn package` regenerates these pages from the code with "
                 + link(here, APP + "/src/docs/Chapters.java", "Chapters.java") + ". A chapter's prose is its source's"

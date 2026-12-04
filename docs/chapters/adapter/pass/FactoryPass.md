@@ -20,16 +20,19 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. `FactoryPass.judge` uses `OperationContext`.
+- **Embabel agents and actions.** An @Agent class holds @Action methods, and Embabel's goal-oriented planner chains them by their types: an action can run once the blackboard holds an object of each type it takes, what it returns goes onto the blackboard, and the planner plans again after every action. A @State type is a state machine whose states carry actions of their own; when one returns the next state, Embabel hides the state it leaves. @AchievesGoal marks an action that ends the process at a goal, and @Provided a parameter the platform supplies rather than the blackboard. FactoryPass is the factory's pass, Stage's records are its states from screening to its four goals, and ImprovementAgent is a second agent, which judges a stopped pass. In `FactoryPass`: `@Action` on `begin`, `judge` and `design`; `@Agent` on `FactoryPass`; `@Provided` in `judge` and `design`.
+- **Embabel operation context.** What an action is handed while it runs: its process and blackboard, the platform's services, and the prompt runners and decision services it asks models through. FactoryPass's actions pass it to PassSteps, which opens each step's prompt on it, and ImprovementAgent's action receives an ActionContext, which can run a loop as a sub-process of its own. In `FactoryPass`: `OperationContext` in `judge` and `design`.
 
 ## Training
 
 1. What is `FactoryPass` responsible for?
 2. Which methods does `FactoryPass` expose?
 3. What does the test `aReadyVerdictLeadsThroughEveryDesignStepToACompletedRun` cover?
+4. Which Embabel pieces does `FactoryPass` use, and where?
 
 ### Answers
 
 1. The factory's run, as one Embabel agent: a run starts at the screen, and its `Stage`s take it from there to one of four goals.
 2. `begin`, `judge`, `design`.
 3. `aReadyVerdictLeadsThroughEveryDesignStepToACompletedRun` in [factory-core/src/test/java/com/davidparry/factory/adapter/pass/FactoryPassTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/pass/FactoryPassTest.java) is the first test of `FactoryPass`. It exercises the behavior named by that method: a ready verdict leads through every design step to a completed run. Other tests in that file: `theJudgesRulesAreItsSystemPromptAndTheRequirementsItsMessage`, `theJudgesPromptsLeaveOutTheDateThatEmbabelGivesTheDesignSteps`, `aRunWithoutRequirementsEscalatesWithoutAskingAModel`, `aVerdictWithoutAStatusEscalates`, `questionsWaitForAnAnswerAndTheNextRoundReadsIt`, `aRunThatStillNeedsAnswersAfterItsLastRoundEscalates`, `aFinishedRunIsReturnedAsItStandsAndKeepsALateAnswer`, `aWorkWithoutARunHasNothingToShowAndCannotBeAnswered`, `theScreenRefusesAnInjectionUntilAReviewerAllowsIt`, `aTransientFailureIsTriedAgain`, `aToolCalledPastItsCapFailsTheTryInsteadOfAnsweringTheModel`, `failuresInARowEscalate`, `aFatalFailureFailsTheRun`, `anUnparseableReplyIsTriedAgainAndAPlanThatDoesNotTraceIsSentBackWithWhatIsWrong`, `aPlanThatStillDoesNotTraceWhenSentBackFailsItsTry`, `theKillSwitchStopsARunBeforeItsNextStep`, `anOwnerAndARiskTierAreKeptWithTheRun`.
+4. Embabel agents and actions: `@Action` on `begin`, `judge` and `design`; `@Agent` on `FactoryPass`; `@Provided` in `judge` and `design`. Embabel operation context: `OperationContext` in `judge` and `design`.

@@ -74,16 +74,19 @@ Nested record `HumanDesk.Overview`: A request with where it stands, its decision
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. The `HumanDesk` constructor takes `AgentPlatform`.
+- **Embabel platform and processes.** The AgentPlatform holds the agents and runs their processes. createAgentProcess starts one from ProcessOptions, which carry its Budget, its early-termination policies, its tool-call context, its context id and the Identities it runs for, and run carries it on the caller's thread until it reaches a goal, waits or stops. EmbabelRuns starts, resumes and restarts each pass this way, with the run's owner as its User, and binds the requirements onto the process so its event listeners hear them; AgentInvocation runs the improvement agent to its goal in one call. In `HumanDesk`: `AgentPlatform` in `platform` and the constructor; `AgentProcess` in `find`, `record`, `expire`, `reissue` and 7 more.
+- **Embabel process repository.** The processes the platform knows, each with its AgentProcessStatusCode: NOT_STARTED, RUNNING, WAITING, PAUSED, COMPLETED, FAILED, TERMINATED, KILLED or STUCK. A process this instance does not hold is rebuilt from its newest snapshot. EmbabelRuns and HumanDesk save a process through it after changing its blackboard, RunStates maps each status code onto the run's status, and each snapshot store keeps a snapshot's code, so the runs that are waiting can be listed without restoring them. In `HumanDesk`: `AgentProcessRepository` in `processes` and the constructor; `AgentProcessStatusCode` in `waitingFor`.
 
 ## Training
 
 1. What is `HumanDesk` responsible for?
 2. Which methods does `HumanDesk` expose?
 3. Which project types use `HumanDesk`?
+4. Which Embabel pieces does `HumanDesk` use, and where?
 
 ### Answers
 
 1. Where a person's answer meets a run: finds the request a link's token opens, records the person's decision once beside the run's `PersonRequest`, which resuming the run settles, and issues a request a new link.
 2. `find`, `decide`, `expire`, `reissue`, `requests`, `waiting`.
 3. [HitlConfig](../../config/HitlConfig.md), [HitlController](../../hitl/HitlController.md), [HumanRequestController](../../admin/HumanRequestController.md), [PassEvents](PassEvents.md), [RunConfig](../../config/RunConfig.md) and [WaitSweeper](WaitSweeper.md).
+4. Embabel platform and processes: `AgentPlatform` in `platform` and the constructor; `AgentProcess` in `find`, `record`, `expire`, `reissue` and 7 more. Embabel process repository: `AgentProcessRepository` in `processes` and the constructor; `AgentProcessStatusCode` in `waitingFor`.

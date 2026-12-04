@@ -20,16 +20,18 @@ Public surface:
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Spring Data Redis.** StringRedisTemplate, RedisScript, and RedisConnectionFactory on Lettuce, built by Boot from spring.data.redis.*. A snapshot save, a context save and a context's propositions each run as one Lua script, so the version check and the writes are one atomic step. The `RedisContexts` constructor takes `StringRedisTemplate`.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. RedisContexts implements `ContextRepository`.
+- **Embabel contexts.** A Context is a named set of objects that outlives one run, and ContextRepository the SPI that stores contexts. The contexts a run names are on its blackboard from its start, and ContextPromotion adds the answers people gave once it completes, for later runs. FactoryContext carries the version a context was read at, each memory backend implements the SPI, CheckedContexts wraps each one, and ContextRepositoryContract holds them to the same behaviour. In `RedisContexts`: `Context` in `create`, `createWithId`, `save`, `findById` and `delete`; `ContextRepository`, which `RedisContexts` implements.
 
 ## Training
 
 1. What is `RedisContexts` responsible for?
 2. Which methods does `RedisContexts` expose?
 3. What does the test `aFactoryContextWhoseSaveRedisDoesNotConfirmIsAConflict` cover?
+4. Which Embabel pieces does `RedisContexts` use, and where?
 
 ### Answers
 
 1. Redis contexts: each context is one hash under its hash tag, holding its version and its objects as one JSON array.
 2. `create`, `createWithId`, `save`, `findById`, `delete`.
 3. `aFactoryContextWhoseSaveRedisDoesNotConfirmIsAConflict` in [backends/factory-redis/src/test/java/com/davidparry/factory/adapter/redis/RedisContextsTest.java](../../../../backends/factory-redis/src/test/java/com/davidparry/factory/adapter/redis/RedisContextsTest.java) is the first test of `RedisContexts`. It exercises the behavior named by that method: a factory context whose save redis does not confirm is a conflict. Other tests in that file: `anotherContextIsSavedAtVersionOneWhenRedisDoesNotSayWhichVersion`, `aContextMissingItsVersionOrItsObjectsIsNotFound`.
+4. Embabel contexts: `Context` in `create`, `createWithId`, `save`, `findById` and `delete`; `ContextRepository`, which `RedisContexts` implements.

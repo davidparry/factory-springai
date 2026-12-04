@@ -25,16 +25,19 @@ These types belong to a library. The same explanation is repeated in every chapt
 - **SLF4J.** The logging API. Adapters log. The domain does not. HitlConfig uses `Logger` in this file.
 - **Spring Framework.** Beans and their wiring, lifecycle callbacks such as SmartLifecycle, the environment, resources, conversion, transactions, and the RestClient that Spring AI's Ollama client sends its calls through. The factory uses these to wire adapters and to read HTTP failures. The domain does not import them. HitlConfig uses `ObjectProvider` in this file.
 - **Spring Boot.** Starts the process, serves HTTP and the actuator endpoints, binds application.yml onto @ConfigurationProperties classes, and auto-configures beans under conditions, among them the factory's own @ConditionalOnBackend. The admin API's token filter is a servlet filter. HitlConfig uses `EnableConfigurationProperties` in this file.
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. HitlConfig uses `AgentPlatform` in this file.
+- **Embabel platform and processes.** The AgentPlatform holds the agents and runs their processes. createAgentProcess starts one from ProcessOptions, which carry its Budget, its early-termination policies, its tool-call context, its context id and the Identities it runs for, and run carries it on the caller's thread until it reaches a goal, waits or stops. EmbabelRuns starts, resumes and restarts each pass this way, with the run's owner as its User, and binds the requirements onto the process so its event listeners hear them; AgentInvocation runs the improvement agent to its goal in one call. In `HitlConfig`: `AgentPlatform` in `humanDesk` and `waitSweeper`.
+- **Embabel process repository.** The processes the platform knows, each with its AgentProcessStatusCode: NOT_STARTED, RUNNING, WAITING, PAUSED, COMPLETED, FAILED, TERMINATED, KILLED or STUCK. A process this instance does not hold is rebuilt from its newest snapshot. EmbabelRuns and HumanDesk save a process through it after changing its blackboard, RunStates maps each status code onto the run's status, and each snapshot store keeps a snapshot's code, so the runs that are waiting can be listed without restoring them. In `HitlConfig`: `AgentProcessRepository` in `humanDesk`.
 
 ## Training
 
 1. What is `HitlConfig` responsible for?
 2. Which beans does `HitlConfig` define?
 3. What does the test `theLinkBaseDefaultsToTheLocalPageAndListsAreNeverNull` cover?
+4. Which Embabel pieces does `HitlConfig` use, and where?
 
 ### Answers
 
 1. A person in the loop: the inboxes a request's link is sent to, the desk a person's answer is recorded at, which answers the run's Embabel wait, and the sweep that expires a wait nobody answered.
 2. `requestTokens`, `memoryInboxDeliveries`, `humanNotifier`, `humanDesk`, `answerReader`, `waitSweeper`, `waitSweeps`.
 3. `theLinkBaseDefaultsToTheLocalPageAndListsAreNeverNull` in [factory-core/src/test/java/com/davidparry/factory/config/HitlConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/HitlConfigTest.java) is the first test of `HitlConfig`. It exercises the behavior named by that method: the link base defaults to the local page and lists are never null. Other tests in that file: `everyRuleReachesAnInboxThatExists`, `aRuleThatReachesNobodyOrAnUnknownInboxStopsStartup`.
+4. Embabel platform and processes: `AgentPlatform` in `humanDesk` and `waitSweeper`. Embabel process repository: `AgentProcessRepository` in `humanDesk`.

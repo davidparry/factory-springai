@@ -29,7 +29,8 @@ Nested record `PersonRequest.Answer`: A person's decision on the request, or its
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **Embabel Agent.** Runs the factory pass. FactoryPass is an @Agent whose @Action methods move a run between @State records; the AgentPlatform starts it as an AgentProcess on its own Blackboard, plans the next action after each one, and stops it at its Budget or at an EarlyTerminationPolicy. The Ai and PromptRunner interfaces render a step's template on its role's LlmService and bind the reply, asking again when it breaks a constraint. Awaitables hold a run for a person, AgentProcessSnapshotStore and ContextRepository are the SPIs every memory backend implements, Tool, DelegatingTool and @LlmTool are the tools a step may call, and the AgenticEventListener events drive the notices, the archive, board events and the factory's meters. PersonRequest extends `AbstractAwaitable`.
+- **Embabel platform and processes.** The AgentPlatform holds the agents and runs their processes. createAgentProcess starts one from ProcessOptions, which carry its Budget, its early-termination policies, its tool-call context, its context id and the Identities it runs for, and run carries it on the caller's thread until it reaches a goal, waits or stops. EmbabelRuns starts, resumes and restarts each pass this way, with the run's owner as its User, and binds the requirements onto the process so its event listeners hear them; AgentInvocation runs the improvement agent to its goal in one call. In `PersonRequest`: `AgentProcess` in `settle` and `onResponse`.
+- **Embabel waits.** How a process waits for a person. An action throws AwaitableResponseException with an Awaitable, and the process goes WAITING with the awaitable on its blackboard; an AwaitableResponse later resumes it, and the awaitable's onResponse changes the blackboard and returns its ResponseImpact. QuestionsRequest waits for answers to a readiness verdict and PersonRequest for a person's decision; Stage's two waiting states throw them. In `PersonRequest`: `AbstractAwaitable`, which `PersonRequest` extends; `ResponseImpact` in `settle` and `onResponse`.
 - **Jackson 2.** The Cosmos DB SDK's own JSON library. It sizes documents the way Cosmos DB will, so a document over Cosmos DB's limit is refused before it is sent. PersonRequest uses `JsonCreator` in this file.
 
 ## Training
@@ -37,9 +38,11 @@ These types belong to a library. The same explanation is repeated in every chapt
 1. What is `PersonRequest` responsible for?
 2. Which methods does `PersonRequest` expose?
 3. Which project types use `PersonRequest`?
+4. Which Embabel pieces does `PersonRequest` use, and where?
 
 ### Answers
 
 1. What a run waits on while a person decides request `getPayload()`.
 2. `onResponse`, `equals`, `hashCode`, `toString`.
 3. [EmbabelRuns](EmbabelRuns.md), [HumanDesk](HumanDesk.md), [RunStates](RunStates.md) and [Stage](Stage.md).
+4. Embabel platform and processes: `AgentProcess` in `settle` and `onResponse`. Embabel waits: `AbstractAwaitable`, which `PersonRequest` extends; `ResponseImpact` in `settle` and `onResponse`.
