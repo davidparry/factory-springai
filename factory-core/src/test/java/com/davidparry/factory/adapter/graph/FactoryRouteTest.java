@@ -93,7 +93,7 @@ class FactoryRouteTest {
         post(STORY);
         judged(1, ReadinessStatus.NEEDS_CLARIFICATION);
 
-        assertThat(FactoryRoute.next(this.board, new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, List.of())))
+        assertThat(FactoryRoute.next(this.board, new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, 5, List.of())))
                 .isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, "clarification-rounds"));
     }
 

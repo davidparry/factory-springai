@@ -349,7 +349,7 @@ class HumanGateTest {
         this.readiness.add(session -> READY);
         this.design.add(session -> ComponentDraft.named("one component", "ledger"));
         ask(AgentId.READINESS, rule(1, new AskCondition.Failed()));
-        RunLimits oneRound = new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, List.of("prior-qa"));
+        RunLimits oneRound = new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, 5, List.of("prior-qa"));
 
         RunResult held = driver(oneRound).run(RunRequest.of(WORK));
 
@@ -371,7 +371,7 @@ class HumanGateTest {
         this.readiness.add(session -> UNCLEAR);
         ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Failed()));
 
-        RunResult result = driver(new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, List.of()))
+        RunResult result = driver(new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, 5, List.of()))
                 .run(RunRequest.of(WORK));
 
         assertThat(result.status()).isEqualTo(RunStatus.ESCALATED);
@@ -407,7 +407,7 @@ class HumanGateTest {
         ready();
         this.design.add(session -> ComponentDraft.named("one component", "ledger"));
         ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
-        RunLimits hour = new RunLimits(16, 600_000, Duration.ofHours(1), 3, List.of());
+        RunLimits hour = new RunLimits(16, 600_000, Duration.ofHours(1), 3, 5, List.of());
         driver(hour).run(RunRequest.of(WORK));
         this.clock.advance(Duration.ofHours(2));
 

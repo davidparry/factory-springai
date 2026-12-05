@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 487. Agent packs: 9. Project files, suites and build tools: 77.
+Modules: 14. Project types: 488. Agent packs: 9. Project files, suites and build tools: 77.
 
 ## Modules
 
@@ -162,6 +162,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [CriteriaConflicts](domain/readiness/CriteriaConflicts.md)
 - [DecisionProposer](domain/readiness/DecisionProposer.md)
 - [GoldenCase](domain/readiness/GoldenCase.md)
+- [OpenQuestions](domain/readiness/OpenQuestions.md)
 - [ReadinessGuard](domain/readiness/ReadinessGuard.md)
 - [ReadinessStatus](domain/readiness/ReadinessStatus.md)
 - [ReadinessVerdict](domain/readiness/ReadinessVerdict.md)

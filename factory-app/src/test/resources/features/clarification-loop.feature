@@ -3,7 +3,6 @@ Feature: Clarification loop
   Questions go out, answers come back into memory, and the loop is bounded so a stubborn
   requirement escalates to a human instead of burning budget.
 
-  @wip
   Scenario: questions are sent when the verdict needs clarification
     Given requirements "REQ-2" that need clarification about "retention period"
     When the requirements are evaluated
@@ -16,7 +15,6 @@ Feature: Clarification loop
     Then the answer is written to memory
     And the requirements are evaluated again
 
-  @wip
   Scenario: a question already asked is not asked twice
     Given a run paused on "REQ-2" that already asked about "retention period"
     When the decision model asks about "retention period" again

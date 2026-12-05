@@ -1,6 +1,76 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the meters](#4-dec-2026-the-meters), the fourth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the questions](#4-dec-2026-the-questions), the fifth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the questions
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes the `@wip` tag off the two clarification scenarios, `questions are sent when the verdict needs clarification` and `a question already asked is not asked twice`, and has a waiting run's notice ask its questions:
+
+- `StatusNotice` gains `questions`, what a run that starts waiting for answers asks in this round. They are the short missing items its readiness verdicts named, never the requirements, the prompt or the model's rationale, and the record's contract says so. The constructors without questions ask none.
+- The new `OpenQuestions` picks them. It replays the run's verdicts in order, so an item an earlier round asked is never asked again, and one an earlier round left out at its limit is asked in a later round. Items match whatever their case and spacing.
+- `RunPass.finish` fills them for the pass that starts the wait. A pass that finds the run already waiting for answers, and runs no step, publishes its notice with none. The new `FactoryRoute.verdicts` reads the run's verdicts off the board, one per round, and the route now reads them through it too.
+- `factory.runs.max-questions`, 5 by default, caps one round's questions. It reaches `RunLimits` through `RunProperties`, and `application.yml` sets it.
+- `NoticeCodec` leaves an empty list out, so a notice that asks nothing is written as before, and a notice written before this change reads as asking none. `NoticeInbox` decodes through the codec and needed no change.
+- `ReadinessSteps` gains the steps of the two scenarios. `requirements "<id>" that need clarification about "<topic>"` scripts a verdict missing seven items, so the first scenario sees the limit of 5. The second scenario's run is asked about its topic again, and its second notice asks nothing.
+
+The change path is the questions and their scenarios: `StatusNotice`, the new `OpenQuestions`, `RunPass`, `NoticeCodec`, `RunLimits` and `RunProperties` with `factory.runs.max-questions`, and `clarification-loop.feature` with its steps, with their tests. `factory-core` ran 1,070 tests in the reactor, 12 more than before: 6 in `OpenQuestionsTest`, 2 in the new `RunPropertiesTest`, 2 more in `NoticeCodecTest`, and one more each in `RunDriverTest` and `RunLimitsTest`. In `factory-core`'s own report `OpenQuestions` covers 17 of 17 lines and 12 of 12 branches, and `StatusNotice`, `NoticeCodec`, `RunLimits`, `RunProperties` and `FactoryRoute` cover all of theirs. `RunProperties` had none of its 15 lines covered there before; only the application's tests bound it. `RunPass` covers 117 of 121 lines and 59 of 67 branches. Every line this change added to it is covered, and what it misses is the older gap the coverage changes close.
+
+### Collateral files
+
+Seven files outside the change path changed:
+
+- `FactoryRoute` gains `verdicts`, which `RunPass` reads the questions through.
+- `FactoryRouteTest`, `HumanGateTest` and `RunDriverTest` build `RunLimits` with the new limit. `RunDriverTest` also records the notices it publishes, for its new test of each round's questions.
+- `application.yml` sets `factory.runs.max-questions`.
+- `ReadinessSteps` holds the new steps, and the steps of other scenarios share its paused run.
+- `FactoryStackE2EIT` checks that the waiting notice of `aQueuedRunWithAContextIsJudgedAnsweredAndRemembered` asks for the verdict's missing item, `currency`, through each stack's status topic.
+
+Each one's tests ran on their own:
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `adapter/graph/FactoryRoute.java` | `mvn -B -pl factory-core test -Dtest='FactoryRouteTest,GraphRunDriverTest,RunDriverTest'` | 37 | 0 | 0 | 0 |
+| `adapter/graph/FactoryRouteTest.java` | `mvn -B -pl factory-core test -Dtest='FactoryRouteTest'` | 6 | 0 | 0 | 0 |
+| `domain/run/HumanGateTest.java` | `mvn -B -pl factory-core test -Dtest='HumanGateTest'` | 31 | 0 | 0 | 0 |
+| `domain/run/RunDriverTest.java` | `mvn -B -pl factory-core test -Dtest='RunDriverTest'` | 24 | 0 | 0 | 0 |
+| `factory-app/src/main/resources/application.yml` | `mvn -B -Pall-modules -pl factory-app -am test -Dtest='ConfiguredSpendLimitsTest,RetryBudgetTest'` | 5 | 0 | 0 | 0 |
+| `factory-app/src/test/java/.../cucumber/ReadinessSteps.java` | `mvn -B -Pall-modules -pl factory-app -am test -Dtest=RunCucumberTest` | 50 | 0 | 0 | 3 |
+| `factory-app/src/integration/java/.../e2e/FactoryStackE2EIT.java` | the cloudfoundry stack below | 13 | 0 | 0 | 1 |
+
+The `factory-core` commands also took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Djacoco.check.skip=true -Dchapters.skip=true`. The `factory-app` commands took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`. Cucumber's 50 are scenarios: 47 passed, and the intake feature's 3, still `@wip`, were skipped. `FactoryStackE2EIT` ran the changed test, which passed, and skipped `awsRefusesARequestSignedWithAnotherKey`.
+
+The generated pages changed too. `java factory-app/src/docs/Chapters.java write .` wrote 17 pages, among them the new `OpenQuestions` page, `RunPropertiesTest`'s entry on the `RunProperties` page, `docs/_sidebar.md` and `docs/component-catalog.md`. `check .` then passed with all 591 pages matching the code.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 3 min 31 s, finished at 22:14:54. It ran 1,838 unit tests and 451 integration tests, with none failed. It skipped 5: the intake feature's 3 scenarios and `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests: 47 scenarios passed and 3 were skipped. The book check passed with all 591 pages matching. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.2%  branch 89.4%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30 s, finished at 22:15:31, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests, among them the waiting notice's questions read through the stack's status topic, and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 4 Dec 2026, the meters
 

@@ -58,6 +58,7 @@ Settings:
 - `factory.runs.max-tokens` = `600000`: Prompt and completion tokens over every attempt of every step.
 - `factory.runs.max-duration` = `30m`: Wall time from a run's first start, waiting for answers included.
 - `factory.runs.max-clarification-rounds` = `3`: Readiness rounds before a run that still needs answers is escalated.
+- `factory.runs.max-questions` = `5`: Questions the notice of a run waiting for answers asks in one round: the verdict's missing items that no earlier round asked, in the verdict's order.
 - `factory.runs.step-deadline` = `5m`: Nothing retries past this, counted from when the step starts or resumes.
 - `factory.runs.transient-retries` = `2`: Provider or network failures; each retry waits initial-backoff \* multiplier^(n-1), at most max-backoff.
 - `factory.runs.conflict-retries` = `2`: Another writer moved the board; reruns start at once.

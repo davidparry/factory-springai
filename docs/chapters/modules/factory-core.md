@@ -32,7 +32,7 @@ Packages:
 - [`com.davidparry.factory.domain.longterm`](../domain/longterm/package-info.md), in Domain: long-term memory: 14 types
 - [`com.davidparry.factory.domain.memory`](../domain/memory/package-info.md), in Domain: board: 22 types
 - [`com.davidparry.factory.domain.model`](../domain/model/package-info.md), in Domain: models: 6 types
-- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 7 types
+- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 8 types
 - [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 41 types
 - [`com.davidparry.factory.observability`](../observability/AppMeters.md), in Observability: 9 types
 
@@ -53,7 +53,7 @@ Files:
 - [`src/test/resources/golden/readiness/ready-cited.json`](../../../factory-core/src/test/resources/golden/readiness/ready-cited.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
 - Agent packs: [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md) and [traceability](../agents/traceability.md).
 
-Test sources: 225 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 227 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

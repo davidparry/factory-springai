@@ -148,6 +148,7 @@
     - [CriteriaConflicts](/docs/chapters/domain/readiness/CriteriaConflicts.md)
     - [DecisionProposer](/docs/chapters/domain/readiness/DecisionProposer.md)
     - [GoldenCase](/docs/chapters/domain/readiness/GoldenCase.md)
+    - [OpenQuestions](/docs/chapters/domain/readiness/OpenQuestions.md)
     - [ReadinessGuard](/docs/chapters/domain/readiness/ReadinessGuard.md)
     - [ReadinessStatus](/docs/chapters/domain/readiness/ReadinessStatus.md)
     - [ReadinessVerdict](/docs/chapters/domain/readiness/ReadinessVerdict.md)

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.messages`. Source: [factory-core/src/mai
 
 ## The type
 
-The status payload: work, status and reason, and the request a run waiting for a person stops at. Prompt text is not a field, and a notice without a request has no request key.
+The status payload: work, status and reason, the request a run waiting for a person stops at, and the questions a run waiting for answers asks. Prompt text is not a field. A notice without a request has no request key, and one that asks nothing has no questions key, so it reads as it did before either existed.
 
 Public surface:
 
@@ -27,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. The status payload: work, status and reason, and the request a run waiting for a person stops at.
+1. The status payload: work, status and reason, the request a run waiting for a person stops at, and the questions a run waiting for answers asks.
 2. `encode`, `decode`.
-3. `aNoticeSurvivesTheRoundTrip` in [factory-core/src/test/java/com/davidparry/factory/adapter/messages/NoticeCodecTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/messages/NoticeCodecTest.java) is the first test of `NoticeCodec`. It exercises the behavior named by that method: a notice survives the round trip. Other tests in that file: `aNoticeWithoutARequestHasNoRequestKeySoOlderReadersSeeTheSamePayload`, `aRunWaitingForAPersonCarriesItsRequest`, `aBodyThatIsNotANoticeIsRefused`.
+3. `aNoticeSurvivesTheRoundTrip` in [factory-core/src/test/java/com/davidparry/factory/adapter/messages/NoticeCodecTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/messages/NoticeCodecTest.java) is the first test of `NoticeCodec`. It exercises the behavior named by that method: a notice survives the round trip. Other tests in that file: `aNoticeWithoutARequestHasNoRequestKeySoOlderReadersSeeTheSamePayload`, `aRunWaitingForAPersonCarriesItsRequest`, `aRunWaitingForAnswersCarriesItsQuestions`, `aNoticeWrittenBeforeQuestionsReadsAsAskingNone`, `aBodyThatIsNotANoticeIsRefused`.

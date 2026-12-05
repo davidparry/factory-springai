@@ -23,6 +23,8 @@ import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.readiness.OpenQuestions;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.RiskTier;
@@ -58,6 +60,8 @@ final class RunPass {
     private final long started;
 
     private int stepsRun;
+
+    private boolean asking;
 
     private FactoryRoute.@Nullable Route route;
 
@@ -198,11 +202,13 @@ final class RunPass {
     }
 
     /**
-     * The run waits for answers. That starts a clarification round unless the run already waited for
-     * them when this pass took it up and the pass ran no step, so nothing new asked.
+     * The run waits for answers. That starts a clarification round, whose notice asks the verdict's
+     * questions, unless the run already waited for them when this pass took it up and the pass ran no
+     * step, so nothing new asked.
      */
     String awaitAnswers(String work, ExecutionContext context) {
-        if (this.stepsRun > 0 || !this.awaitedAnswers) {
+        this.asking = this.stepsRun > 0 || !this.awaitedAnswers;
+        if (this.asking) {
             this.wiring.observer().clarificationRound();
         }
         throw stop(stopped(RunStatus.WAITING, route().reason(), null), FactoryRoute.AWAIT_ANSWERS, context);
@@ -247,8 +253,9 @@ final class RunPass {
     }
 
     /**
-     * Records where the pass stopped, archives a completed run, and publishes the status notice. A
-     * request this pass opened is sent to its inboxes only after the run is recorded waiting at it.
+     * Records where the pass stopped, archives a completed run, and publishes the status notice, with
+     * the questions of a clarification round this pass started. A request this pass opened is sent to
+     * its inboxes only after the run is recorded waiting at it.
      */
     void finish(HumanGate.Stop stop) {
         RunStatus status = stop.status();
@@ -259,7 +266,7 @@ final class RunPass {
         }
         if (status == RunStatus.WAITING || status == RunStatus.COMPLETED || status == RunStatus.ESCALATED) {
             this.wiring.notice().publish(new StatusNotice(this.board.work(), status, reason,
-                    this.wiring.gate().statusRequest(stop)));
+                    this.wiring.gate().statusRequest(stop), this.asking ? questions() : List.of()));
         }
         if (stop.opened()) {
             this.wiring.observer().humanRequested(new AgentId(stop.request().agent()), stop.request().kind(),
@@ -271,6 +278,13 @@ final class RunPass {
 
     RunResult result() {
         return Objects.requireNonNull(this.result, "the pass has not stopped");
+    }
+
+    private List<String> questions() {
+        List<ReadinessVerdict> rounds = FactoryRoute.verdicts(this.board).stream()
+                .map(verdict -> this.board.output(verdict, ReadinessVerdict.class))
+                .toList();
+        return OpenQuestions.of(rounds, this.wiring.limits().maxQuestions());
     }
 
     static HumanGate.Stop stopped(RunStatus status, @Nullable String reason, @Nullable String step) {

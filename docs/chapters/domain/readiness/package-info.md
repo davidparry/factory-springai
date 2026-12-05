@@ -11,6 +11,7 @@ Types in this package:
 - [CriteriaConflicts](CriteriaConflicts.md)
 - [DecisionProposer](DecisionProposer.md)
 - [GoldenCase](GoldenCase.md)
+- [OpenQuestions](OpenQuestions.md)
 - [ReadinessGuard](ReadinessGuard.md)
 - [ReadinessStatus](ReadinessStatus.md)
 - [ReadinessVerdict](ReadinessVerdict.md)
@@ -24,4 +25,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from.
-2. `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.
+2. `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `OpenQuestions`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.

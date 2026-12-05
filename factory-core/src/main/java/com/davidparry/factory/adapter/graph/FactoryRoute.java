@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.graph;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -63,19 +64,12 @@ final class FactoryRoute {
         if (requirements.isEmpty()) {
             return Route.to(ESCALATE, "no-requirements");
         }
-        int round = 0;
-        RecordedAttempt verdictAttempt = null;
-        for (int next = 1;; next++) {
-            Optional<RecordedAttempt> done = board.succeeded(StepKey.of(AgentId.READINESS, next));
-            if (done.isEmpty()) {
-                break;
-            }
-            round = next;
-            verdictAttempt = done.get();
-        }
-        if (verdictAttempt == null) {
+        List<RecordedAttempt> verdicts = verdicts(board);
+        if (verdicts.isEmpty()) {
             return readiness(1, requirements.get());
         }
+        int round = verdicts.size();
+        RecordedAttempt verdictAttempt = verdicts.getLast();
         ReadinessVerdict verdict = board.output(verdictAttempt, ReadinessVerdict.class);
         return switch (verdict.status()) {
             case READY -> designChain(board, requirements.get());
@@ -89,6 +83,18 @@ final class FactoryRoute {
             }
             case null -> Route.to(ESCALATE, "unknown-verdict");
         };
+    }
+
+    /** The recorded verdict of each readiness round, in the order the rounds ran. */
+    static List<RecordedAttempt> verdicts(RunBoard board) {
+        List<RecordedAttempt> verdicts = new ArrayList<>();
+        for (int round = 1;; round++) {
+            Optional<RecordedAttempt> done = board.succeeded(StepKey.of(AgentId.READINESS, round));
+            if (done.isEmpty()) {
+                return verdicts;
+            }
+            verdicts.add(done.get());
+        }
     }
 
     private static Route readiness(int round, String requirements) {

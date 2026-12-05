@@ -14,6 +14,7 @@ Package-private and protected members:
 - `String COMPLETE = "complete"`
 - `List<String> STEPS`: The step nodes, one per agent, in the order a run reaches them.
 - `static Route next(RunBoard board, RunLimits limits)`
+- `static List<RecordedAttempt> verdicts(RunBoard board)`: The recorded verdict of each readiness round, in the order the rounds ran.
 
 ## Training
 
@@ -24,5 +25,5 @@ Package-private and protected members:
 ### Answers
 
 1. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says.
-2. `next`.
+2. `next`, `verdicts`.
 3. `withoutRequirementsTheRunEscalates` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java) is the first test of `FactoryRoute`. It exercises the behavior named by that method: without requirements the run escalates. Other tests in that file: `theJudgeIsGivenTheRequirementsOnTheBoard`, `aReadyVerdictRunsDesignRisksTheTaskPlanAndTraceabilityThenCompletes`, `anUnclearVerdictWaitsForAnswersAndAnAnswerStartsTheNextRound`, `anUnclearVerdictOnTheLastAllowedRoundHasRunOutOfRounds`, `aVerdictWithoutAStatusEscalates`.

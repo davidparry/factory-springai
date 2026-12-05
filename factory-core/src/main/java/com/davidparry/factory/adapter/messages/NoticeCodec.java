@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.messages;
 
+import java.util.List;
 import java.util.Objects;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -8,8 +9,10 @@ import tools.jackson.databind.json.JsonMapper;
 import com.davidparry.factory.domain.run.StatusNotice;
 
 /**
- * The status payload: work, status and reason, and the request a run waiting for a person stops at.
- * Prompt text is not a field, and a notice without a request has no request key.
+ * The status payload: work, status and reason, the request a run waiting for a person stops at,
+ * and the questions a run waiting for answers asks. Prompt text is not a field. A notice without a
+ * request has no request key, and one that asks nothing has no questions key, so it reads as it did
+ * before either existed.
  */
 public final class NoticeCodec {
 
@@ -18,6 +21,8 @@ public final class NoticeCodec {
     public NoticeCodec(JsonMapper json) {
         this.json = Objects.requireNonNull(json, "json").rebuild()
                 .changeDefaultPropertyInclusion(inclusion -> inclusion.withValueInclusion(JsonInclude.Include.NON_NULL))
+                .withConfigOverride(List.class, override -> override.setInclude(
+                        JsonInclude.Value.construct(JsonInclude.Include.NON_EMPTY, JsonInclude.Include.USE_DEFAULTS)))
                 .build();
     }
 

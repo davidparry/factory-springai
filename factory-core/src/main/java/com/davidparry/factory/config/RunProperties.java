@@ -9,15 +9,16 @@ import com.davidparry.factory.domain.agent.RetryPolicy;
 import com.davidparry.factory.domain.run.RunLimits;
 
 /**
- * {@code factory.runs}: how a run retries its steps, when it stops, and which board slices it
- * promotes to its memory contexts when it completes. Anything left out keeps the default of
- * {@link RetryPolicy#defaults()} or {@link RunLimits#defaults()}.
+ * {@code factory.runs}: how a run retries its steps, when it stops, how many questions it asks in a
+ * round while it waits for answers, and which board slices it promotes to its memory contexts when
+ * it completes. Anything left out keeps the default of {@link RetryPolicy#defaults()} or
+ * {@link RunLimits#defaults()}.
  */
 @ConfigurationProperties("factory.runs")
 public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds,
-        Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries,
-        Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff,
-        List<String> promoteSlices) {
+        Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries,
+        Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier,
+        Duration maxBackoff, List<String> promoteSlices) {
 
     RetryPolicy toRetryPolicy() {
         RetryPolicy defaults = RetryPolicy.defaults();
@@ -34,6 +35,7 @@ public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDurati
         return new RunLimits(or(this.maxSteps, defaults.maxSteps()), or(this.maxTokens, defaults.maxTokens()),
                 or(this.maxDuration, defaults.maxDuration()),
                 or(this.maxClarificationRounds, defaults.maxClarificationRounds()),
+                or(this.maxQuestions, defaults.maxQuestions()),
                 this.promoteSlices == null ? defaults.promoteSlices() : this.promoteSlices);
     }
 

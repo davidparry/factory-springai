@@ -377,6 +377,9 @@ factory:
     max-duration: 30m
     # Readiness rounds before a run that still needs answers is escalated.
     max-clarification-rounds: 3
+    # Questions the notice of a run waiting for answers asks in one round: the verdict's missing
+    # items that no earlier round asked, in the verdict's order.
+    max-questions: 5
     # Nothing retries past this, counted from when the step starts or resumes.
     step-deadline: 5m
     # Provider or network failures; each retry waits initial-backoff * multiplier^(n-1), at most max-backoff.

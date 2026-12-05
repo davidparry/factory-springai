@@ -18,6 +18,7 @@ import com.davidparry.factory.adapter.graph.GraphRunDriver;
 import com.davidparry.factory.adapter.memory.InMemoryContextRepository;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.adapter.messages.InMemoryRunNotice;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
@@ -77,6 +78,8 @@ class RunDriverTest {
     private final Map<AgentId, Integer> calls = new HashMap<>();
 
     private final Deque<Function<AgentSession, ReadinessVerdict>> readiness = new ArrayDeque<>();
+
+    private final InMemoryRunNotice notices = new InMemoryRunNotice();
 
     private final Deque<Function<AgentSession, ComponentDraft>> design = new ArrayDeque<>();
 
@@ -209,6 +212,28 @@ class RunDriverTest {
         this.readiness.add(session -> UNCLEAR);
         assertThat(driver.run(RunRequest.of(WORK)).state().awaitingAnswers()).isTrue();
         assertThat(this.rounds).isEqualTo(2);
+    }
+
+    @Test
+    void eachRoundsNoticeAsksWhatNoEarlierRoundAskedAtMostTheLimit() {
+        postRequirements();
+        this.readiness.add(session -> unclear("retention period", "owner", "legal hold", "archive format"));
+        RunDriver driver = driver(new RunLimits(16, 600_000, Duration.ofMinutes(30), 3, 3, List.of()));
+
+        driver.run(RunRequest.of(WORK));
+        driver.run(RunRequest.of(WORK));
+        answer("Q: retention period? A: not decided yet");
+        this.readiness.add(session -> unclear("Retention Period", "archive format", "who may delete records"));
+        driver.run(RunRequest.of(WORK));
+
+        assertThat(this.notices.published()).extracting(StatusNotice::status).containsOnly(RunStatus.WAITING);
+        assertThat(this.notices.published()).extracting(StatusNotice::questions).as("one notice per pass")
+                .containsExactly(List.of("retention period", "owner", "legal hold"), List.of(),
+                        List.of("archive format", "who may delete records"));
+    }
+
+    private static ReadinessVerdict unclear(String... missing) {
+        return new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4, List.of(missing), List.of(), "unclear");
     }
 
     @Test
@@ -385,7 +410,7 @@ class RunDriverTest {
             return READY;
         });
 
-        RunResult broke = driver(new RunLimits(8, 1000, Duration.ofMinutes(30), 3, List.of()))
+        RunResult broke = driver(new RunLimits(8, 1000, Duration.ofMinutes(30), 3, 5, List.of()))
                 .run(RunRequest.of(WORK));
 
         assertThat(broke.status()).isEqualTo(RunStatus.TERMINATED);
@@ -397,7 +422,7 @@ class RunDriverTest {
         this.memory.append(capped, 0, Producer.source("requirements-fetcher"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", "Must do X. AC-1: X happens.")));
         this.readiness.add(session -> READY);
-        assertThat(driver(new RunLimits(1, 200_000, Duration.ofMinutes(30), 3, List.of()))
+        assertThat(driver(new RunLimits(1, 200_000, Duration.ofMinutes(30), 3, 5, List.of()))
                 .run(RunRequest.of(capped)).reason()).isEqualTo("step-limit");
 
         WorkId slow = new WorkId("REQ-3");
@@ -610,7 +635,7 @@ class RunDriverTest {
                 : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
                 this.clock, this.pauses::add);
         return new GraphRunDriver(catalog(), this.memory, this.codec, runner, limits, this.clock, this.observer,
-                runMemory, this.compacted::add, screen, RunNotice.none(), RunArchive.none(), killSwitch,
+                runMemory, this.compacted::add, screen, this.notices, RunArchive.none(), killSwitch,
                 HumanGate.none(this.clock));
     }
 

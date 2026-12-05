@@ -18,7 +18,7 @@ Tests:
 - `agentsLeaveEachMemoryLevelInTheMemoryBackend`: The readiness agent writes `decisions` and an `attempts` record.
 - `aSkippedToolIsRetriedThenAccepted`: A final reply that never called a required tool is a semantic failure.
 - `aGoldenCasePassesOnTheScriptedReadinessAgent`: A golden case passes on the scripted readiness agent.
-- `aQueuedRunWithAContextIsJudgedAnsweredAndRemembered`: A run sent through the stack's intake, carrying a memory context: the readiness agent asks a question, the answer resumes the run through design and traceability, and completion leaves the answer in the context and in long-term memory.
+- `aQueuedRunWithAContextIsJudgedAnsweredAndRemembered`: A run sent through the stack's intake, carrying a memory context: the readiness agent asks a question, which the waiting notice carries, the answer resumes the run through design and traceability, and completion leaves the answer in the context and in long-term memory.
 - `aPoisonedRequirementsMessageEscalatesWithoutAModelCall`: A poisoned requirements message escalates without a model call.
 - `requirementsTheScreensModelRefusesEscalateBeforeAnyAgentReadsThem`: Requirements the screen's model refuses come off the stack's queue and escalate with the reason, before either agent's model reads them: an instruction to the model that no listed phrase catches, a request to do harm, and a request for something the readiness agent does not accept.
 - `anAnswerTheScreensModelRefusesEscalatesTheWaitingRun`: An answer a person sends is screened before the run it resumes reads it.

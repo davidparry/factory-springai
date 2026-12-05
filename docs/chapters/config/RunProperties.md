@@ -4,13 +4,13 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-`factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes. Anything left out keeps the default of `RetryPolicy.defaults()` or `RunLimits.defaults()`.
+`factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, and which board slices it promotes to its memory contexts when it completes. Anything left out keeps the default of `RetryPolicy.defaults()` or `RunLimits.defaults()`.
 
 Annotations: `@ConfigurationProperties("factory.runs")`.
 
 Public surface:
 
-- `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices)`
+- `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices)`
 
 ## Libraries in this chapter
 
@@ -22,10 +22,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `RunProperties` responsible for?
 2. How is a `RunProperties` constructed?
-3. What does the test `aRunCanFinishBothSpecFixRounds` cover?
+3. What does the test `aSettingLeftOutKeepsItsDefault` cover?
 
 ### Answers
 
-1. `factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes.
-2. `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices)`
-3. `aRunCanFinishBothSpecFixRounds` in [factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java](../../../factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java): `factory.runs` in `application.yml`, bound to `RunProperties`, gives a run 16 steps and 600000 tokens, the same limits as `RunLimits.defaults()`.
+1. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, and which board slices it promotes to its memory contexts when it completes.
+2. `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices)`
+3. `aSettingLeftOutKeepsItsDefault` in [factory-core/src/test/java/com/davidparry/factory/config/RunPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/RunPropertiesTest.java) is the first test of `RunProperties`. It exercises the behavior named by that method: a setting left out keeps its default. Other tests in that file: `eachSettingIsTheLimitOrRetryItNames`.

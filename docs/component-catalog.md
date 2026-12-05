@@ -341,6 +341,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CriteriaConflicts**. Finds acceptance criteria that contradict each other in a form code can read, so a READY verdict on them is not kept whatever the judge says. Library: none.
 - **DecisionProposer**. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on. Library: none.
 - **GoldenCase**. One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite. Library: none.
+- **OpenQuestions**. What a run waiting for answers asks: its newest verdict's missing items that no earlier round asked, in the verdict's order, at most a round's limit. Library: none.
 - **ReadinessGuard**. Rules the judge cannot override from the prompt. Library: none.
 - **ReadinessStatus**. The readiness judge's call on a requirements document. Library: none.
 - **ReadinessVerdict**. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why. Library: none.
@@ -601,7 +602,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **IntakePoller**. Keeps the intake pump draining the run intake, at most 10 messages at a time, on one daemon thread until the context stops. Library: SLF4J, Spring Framework.
 - **MessageQueue**. One queue of text bodies, such as the run intake queue. Library: none.
 - **MessageTopic**. One topic, such as the run status topic: a subscriber listening when a body is published gets it once, with its exact text, in no guaranteed order. Library: none.
-- **NoticeCodec**. The status payload: work, status and reason, and the request a run waiting for a person stops at. Library: Jackson 2, Jackson.
+- **NoticeCodec**. The status payload: work, status and reason, the request a run waiting for a person stops at, and the questions a run waiting for answers asks. Library: Jackson 2, Jackson.
 - **QueueRunIntake**. The `RunIntake` over a `MessageQueue`, used when the messages backend is not `local`. Library: none.
 - **TopicRunNotice**. The `RunNotice` used when the messages backend is not `local`: each status notice is published to one `MessageTopic` as its `NoticeCodec` JSON. Library: none.
 
@@ -799,7 +800,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelsProperties**. Which model each `ModelRole` category runs on by default, the models it falls back to, the allow-list of models any agent may use, this environment's overrides of single agents and model profiles, token and dollar budgets, routing, and the check of each model's profile against its provider. Library: Spring Boot, Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
 - **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
-- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, and which board slices it promotes to its memory contexts when it completes. Library: Spring Boot.
+- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, and which board slices it promotes to its memory contexts when it completes. Library: Spring Boot.
 
 ### Admin
 
@@ -866,4 +867,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 468.
+Project types cataloged: 469.

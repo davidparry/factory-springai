@@ -1,5 +1,7 @@
 package com.davidparry.factory.adapter.messages;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.domain.memory.WorkId;
@@ -38,6 +40,27 @@ class NoticeCodecTest {
 
         assertThat(body).contains("\"request\":{\"id\":\"request-1\"").contains("\"expiresAtMillis\":1000");
         assertThat(this.codec.decode(body)).isEqualTo(notice);
+    }
+
+    @Test
+    void aRunWaitingForAnswersCarriesItsQuestions() {
+        StatusNotice notice = new StatusNotice(new WorkId("REQ-1"), RunStatus.WAITING, "awaiting-answers", null,
+                List.of("retention period", "who may delete records"));
+
+        String body = this.codec.encode(notice);
+
+        assertThat(body).isEqualTo("{\"work\":{\"value\":\"REQ-1\"},\"status\":\"WAITING\","
+                + "\"reason\":\"awaiting-answers\",\"questions\":[\"retention period\",\"who may delete records\"]}");
+        assertThat(this.codec.decode(body)).isEqualTo(notice);
+    }
+
+    @Test
+    void aNoticeWrittenBeforeQuestionsReadsAsAskingNone() {
+        StatusNotice notice = this.codec.decode("{\"work\":{\"value\":\"REQ-1\"},\"status\":\"WAITING\","
+                + "\"reason\":\"awaiting-answers\"}");
+
+        assertThat(notice.questions()).isEmpty();
+        assertThat(notice).isEqualTo(new StatusNotice(new WorkId("REQ-1"), RunStatus.WAITING, "awaiting-answers"));
     }
 
     @Test

@@ -41,6 +41,7 @@ import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
+import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.StatusNotice;
 import com.davidparry.factory.observability.AppMeters;
@@ -120,6 +121,8 @@ public class ReadinessSteps {
 
     private boolean evaluatedByARun;
 
+    private List<String> missing = List.of();
+
     @Before
     public void startAScenarioOfItsOwn() {
         this.scenario = UUID.randomUUID().toString().substring(0, 8);
@@ -160,6 +163,16 @@ public class ReadinessSteps {
         this.evaluatedByARun = true;
     }
 
+    /** The verdict misses the topic and six more items, more than one round asks. */
+    @Given("requirements {string} that need clarification about {string}")
+    public void requirementsThatNeedClarificationAbout(String requirement, String topic) {
+        post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, RETENTION);
+        this.missing = List.of(topic, "who may delete records", "the archive format", "a legal hold",
+                "regional rules", "backup copies", "the deletion audit");
+        this.judge.respondsWithJson(verdict("NEEDS_CLARIFICATION", this.missing, List.of()));
+        this.evaluatedByARun = true;
+    }
+
     @Given("requirements containing {string}")
     public void requirementsContaining(String text) {
         post(newWork("INJ"), FETCHER, MemoryId.REQUIREMENTS, "Must charge in EUR. AC-1: the charge is in EUR. " + text);
@@ -178,12 +191,18 @@ public class ReadinessSteps {
 
     @Given("a run paused on {string} awaiting answers")
     public void aRunPausedAwaitingAnswers(String requirement) {
-        startARunThatNeedsAnswers(requirement);
+        startARunThatNeedsAnswers(requirement, "retention period");
+    }
+
+    @Given("a run paused on {string} that already asked about {string}")
+    public void aRunPausedThatAlreadyAskedAbout(String requirement, String topic) {
+        startARunThatNeedsAnswers(requirement, topic);
+        assertThat(waitingNotice().questions()).containsExactly(topic);
     }
 
     @Given("a run on {string} that has asked for answers in {int} clarification rounds")
     public void aRunThatHasAskedForAnswers(String requirement, int rounds) {
-        startARunThatNeedsAnswers(requirement);
+        startARunThatNeedsAnswers(requirement, "retention period");
         for (int round = 2; round <= rounds; round++) {
             theDecisionModelWillAnswerNeedsClarification("retention period");
             assertThat(this.intake.accept(answer("not decided yet")).status()).isEqualTo(RunStatus.WAITING);
@@ -226,6 +245,14 @@ public class ReadinessSteps {
         this.steps.run(StepKey.of(AgentId.READINESS, 1), StepHistory.empty(),
                 attempt -> readiness.run(requirements, new AgentSession(this.work).withAttempt(attempt)),
                 AttemptListener.none());
+    }
+
+    /** An answer lets the next round run, and its verdict misses the same item. */
+    @When("the decision model asks about {string} again")
+    public void theDecisionModelAsksAboutAgain(String topic) {
+        theDecisionModelWillAnswerNeedsClarification(topic);
+        this.noticesBefore = notices().size();
+        this.result = this.intake.accept(answer("not decided yet"));
     }
 
     /** Unless the scenario scripted the next verdict, the judge still needs answers and the run waits again. */
@@ -276,6 +303,30 @@ public class ReadinessSteps {
         assertThat(this.judge.lastPrompt().getUserMessage().getText()).contains(this.answer);
     }
 
+    /** The notice asks the verdict's first missing items, as many as a round asks. */
+    @Then("at most {int} questions are published")
+    public void atMostQuestionsArePublished(int most) {
+        assertThat(waitingNotice().questions())
+                .containsExactlyElementsOf(this.missing.subList(0, Math.min(most, this.missing.size())));
+    }
+
+    @Then("the run is paused awaiting answers")
+    public void theRunIsPausedAwaitingAnswers() {
+        assertThat(this.result.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.result.reason()).isEqualTo(RunState.AWAITING_ANSWERS);
+    }
+
+    /** The next round waits for answers again, and its notice asks nothing an earlier one asked. */
+    @Then("no duplicate question is published")
+    public void noDuplicateQuestionIsPublished() {
+        assertThat(this.result.state().awaitingAnswers()).isTrue();
+        List<StatusNotice> published = notices();
+        assertThat(published.subList(this.noticesBefore, published.size()))
+                .filteredOn(notice -> notice.work().equals(this.work))
+                .singleElement()
+                .satisfies(notice -> assertThat(notice.questions()).isEmpty());
+    }
+
     @Then("the run is escalated to a human")
     public void theRunIsEscalatedToAHuman() {
         assertThat(this.result.status()).isEqualTo(RunStatus.ESCALATED);
@@ -322,10 +373,18 @@ public class ReadinessSteps {
         this.judge.respondsWith(WorkflowSteps.TRACE);
     }
 
-    private void startARunThatNeedsAnswers(String requirement) {
+    private void startARunThatNeedsAnswers(String requirement, String missing) {
         post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, RETENTION);
-        theDecisionModelWillAnswerNeedsClarification("retention period");
+        theDecisionModelWillAnswerNeedsClarification(missing);
         assertThat(this.driver.run(RunRequest.of(this.work)).status()).isEqualTo(RunStatus.WAITING);
+    }
+
+    /** The newest notice of this scenario's run waiting for answers. */
+    private StatusNotice waitingNotice() {
+        return notices().stream()
+                .filter(notice -> notice.work().equals(this.work) && notice.status() == RunStatus.WAITING)
+                .reduce((earlier, later) -> later)
+                .orElseThrow(() -> new AssertionError("No waiting notice for " + this.work.value()));
     }
 
     private WorkId newWork(String requirement) {

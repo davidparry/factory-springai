@@ -24,7 +24,7 @@ Package-private and protected members:
 - `String complete(String work, ExecutionContext context)`: Adds the run to its memory contexts.
 - `RuntimeException stop(HumanGate.Stop stop, String node, ExecutionContext context)`: Where the pass stops at `node`.
 - `HumanGate.Stop held()`
-- `void finish(HumanGate.Stop stop)`: Records where the pass stopped, archives a completed run, and publishes the status notice.
+- `void finish(HumanGate.Stop stop)`: Records where the pass stopped, archives a completed run, and publishes the status notice, with the questions of a clarification round this pass started.
 - `RunResult result()`
 - `static HumanGate.Stop stopped(RunStatus status, String reason, String step)`
 

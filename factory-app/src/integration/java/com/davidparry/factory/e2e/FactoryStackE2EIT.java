@@ -90,6 +90,7 @@ import com.davidparry.factory.domain.run.RunIntake;
 import com.davidparry.factory.domain.run.RequestTokens;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.domain.run.SecretSource;
+import com.davidparry.factory.domain.run.StatusNotice;
 import com.davidparry.factory.golden.GoldenCases;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
@@ -483,10 +484,10 @@ class FactoryStackE2EIT {
 
     /**
      * A run sent through the stack's intake, carrying a memory context: the readiness agent asks a
-     * question, the answer resumes the run through design and traceability, and completion leaves
-     * the answer in the context and in long-term memory. Every model call reports usage, so each
-     * writes spend rows, and on a stack that publishes board events every board write goes out but
-     * the run's checkpoints, which the completed run has hidden.
+     * question, which the waiting notice carries, the answer resumes the run through design and
+     * traceability, and completion leaves the answer in the context and in long-term memory. Every
+     * model call reports usage, so each writes spend rows, and on a stack that publishes board events
+     * every board write goes out but the run's checkpoints, which the completed run has hidden.
      */
     @Test
     void aQueuedRunWithAContextIsJudgedAnsweredAndRemembered() {
@@ -506,7 +507,10 @@ class FactoryStackE2EIT {
             send(new IntakeMessage(work, IntakeMessage.Kind.START, "Charge the card. AC-1: the charge is in EUR.",
                     List.of(payments.value())));
 
-            assertThat(inbox.await(work, "waiting").reason()).isEqualTo("awaiting-answers");
+            StatusNotice waiting = inbox.await(work, "waiting");
+            assertThat(waiting.reason()).isEqualTo("awaiting-answers");
+            assertThat(waiting.questions()).as("the verdict's missing item, through the stack's status topic")
+                    .containsExactly("currency");
 
             this.ollama.respondsWithUsage(VERDICT, 800, 50)
                     .respondsWithUsage("{\"coveredRequirementIds\":[\"AC-1\"]}", 600, 20);
