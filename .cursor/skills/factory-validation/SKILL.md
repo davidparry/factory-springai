@@ -72,6 +72,9 @@ mvn verify -Pall-modules -Dchapters.mode=check
 mvn verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=redis -Dchapters.skip=true -DskipTests -DskipITs=false
 # obsidian: -Dredis.server=valkey    cloudfoundry: -Dredis.server=redis-7.0
 cd factory-admin-ui && npx playwright test
+ops/local/live-ui.sh
 ```
+
+`ops/local/live-ui.sh` is the local admin UI against the live judge. CI does not run it. Run it before a commit, with the factory already listening on 8080. The git hooks in `ops/local/git-hooks` run it before every commit and before a push to trunk. Install them with `cp ops/local/git-hooks/pre-commit.sh .git/hooks/pre-commit` and `cp ops/local/git-hooks/pre-push.sh .git/hooks/pre-push`.
 
 `-DskipTests` skips Surefire only in this repo. `-DskipITs=false` keeps Failsafe. Do not run two Testcontainers Maven builds at once.
