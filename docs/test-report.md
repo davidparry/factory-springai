@@ -1,6 +1,150 @@
 # Test report
 
-The latest validation is [5 Dec 2026, the guides](#5-dec-2026-the-guides), the eleventh of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed). It ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 5 Dec 2026, every suite with the gaps closed
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16, Docker 29.10.1, Node 24.13.0 with npm 11.6.2, and Ollama 0.40.20 on the Mac's GPU. Every suite and check the repository has ran again on `a55069e`, the commit that recorded [the guides](#5-dec-2026-the-guides), the last of the eleven changes since [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again). No code changed for this run, so there is no change path and nothing outside it. The runs are the ones of 4 Dec: CI's jobs in `ci.yml`, as `ops/ci.sh` runs them but without its version bump, then the live suites and the checks outside Maven. One failed: `DesignAnthropicIT`, whose key Anthropic refused again. Everything else passed, among it the three that failed on 4 Dec: `gitleaks`, `ReviewOllamaIT` and `RoutingScenarioOllamaIT`.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 4 min 7 s, finished at 12:13:29, with the same tests as [factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage)'s run: 2,136 unit tests and 472 integration tests, 366 and 21 more than on 4 Dec. None failed. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed, where 4 Dec skipped the 10 `@wip` ones. The 5 skipped are `factory-test-contracts`'s 3 unreachable-backend tests, run for a backend that keeps none of the three parts, and `factory-obsidian`'s 2 unreachable-backend tests.
+
+| Module | Unit | Integration | Failed | Skipped |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 265 | 33 | 0 | 0 |
+| `factory-aws` | 59 | 106 | 0 | 0 |
+| `factory-azure` | 65 | 76 | 0 | 0 |
+| `factory-core` | 1,276 | 0 | 0 | 0 |
+| `factory-gcp` | 44 | 29 | 0 | 0 |
+| `factory-jdbc` | 12 | 69 | 0 | 0 |
+| `factory-kafka` | 25 | 18 | 0 | 0 |
+| `factory-modeljars` | 88 | 0 | 0 | 0 |
+| `factory-mongodb` | 13 | 62 | 0 | 0 |
+| `factory-obsidian` | 136 | 13 | 0 | 2 |
+| `factory-redis` | 26 | 66 | 0 | 0 |
+| `factory-test-contracts` | 127 | 0 | 0 | 3 |
+| **Total** | **2,136** | **472** | **0** | **5** |
+
+The coverage gate passed with every module at 100%, where on 4 Dec it held the ten modules other than `factory-app` at 96.9% to 100% of lines and 85.5% to 100% of branches:
+
+```text
+coverage gate: factory-app        line 100.0%  branch 100.0%
+coverage gate: factory-aws        line 100.0%  branch 100.0%
+coverage gate: factory-azure      line 100.0%  branch 100.0%
+coverage gate: factory-core       line 100.0%  branch 100.0%
+coverage gate: factory-gcp        line 100.0%  branch 100.0%
+coverage gate: factory-jdbc       line 100.0%  branch 100.0%
+coverage gate: factory-kafka      line 100.0%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 100.0%
+coverage gate: factory-mongodb    line 100.0%  branch 100.0%
+coverage gate: factory-obsidian   line 100.0%  branch 100.0%
+coverage gate: factory-redis      line 100.0%  branch 100.0%
+```
+
+Each of the 12 modules' JaCoCo checks printed `All coverage checks have been met.` `factory-app`'s own report, which leaves `FactoryApplication` out, holds 872 of 872 lines and 309 of 309 branches, and `factory-test-contracts`'s holds 1,004 of 1,004 and 68 of 68. The book check printed `chapters: all 599 generated pages match the code`.
+
+### CI's other jobs
+
+```bash
+mvn -B install -DskipTests -DskipITs -pl backends/factory-redis -am
+mvn -B verify -pl backends/factory-redis -Dredis.server=valkey
+mvn -B verify -pl backends/factory-redis -Dredis.server=redis-7.0
+mvn -B clean -pl factory-app -am -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka
+mvn -B verify -pl factory-app -am -Dchapters.skip=true -Dbackends.coverage.skip=true -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka -Dtest=NoSuchUnitTest -Dsurefire.failIfNoSpecifiedTests=false -Dit.test=PackagedJarIT -Dfailsafe.failIfNoSpecifiedTests=false
+cd factory-admin-ui && npm ci && npm run build && npx playwright install chromium && npm test
+cd factory-hitl-ui && npm ci && npm run build && npx playwright install chromium && npm test
+```
+
+| Job | Result | Time |
+| --- | --- | ---: |
+| `redis-on-valkey` | Passed. 26 unit and 66 integration tests on `valkey/valkey:9.2.0-alpine`, none failed, and the module's coverage check passed. | 10 s |
+| `redis-on-redis-7` | Passed. The same 92 tests on `redis:7.0.15-alpine`. | 9 s |
+| `cloudfoundry-jar` | Passed. `PackagedJarIT` passed 1 of 1 in 5.9 s, on a jar that holds `factory-core`, `factory-jdbc`, `factory-kafka` and `factory-redis`. | 17 s |
+| `admin-ui` | Passed. `npm ci` added 76 packages and found 0 vulnerabilities, the build passed, and Playwright 1.65.1 passed 8 of 8. | 4 s |
+| `hitl-ui` | Passed. 85 packages with 0 vulnerabilities, the build, and Playwright 1.65.1 passed 8 of 8. | 7 s |
+
+The install ran once for both Redis jobs, in 2 s, where CI runs it in each. The Cloud Foundry jar's job ran from `clean`, as CI's fresh checkout does, so `PackagedJarIT` started the jar this build packaged. `factory-app` was cleaned again after it.
+
+### All fifteen stacks
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=<stack> -Dredis.server=<server> -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+The server is Redis 7.0 for `cloudfoundry`, Valkey for `obsidian` and Redis for the rest. The reactor verify had run the unit tests, which CI's `e2e` job runs again on each stack. The stacks ran one after another from 12:15:34 to 12:22:25, and every one passed. `FactoryStackE2EIT` ran 13 tests on each, with 0 failures and 0 errors. One of them, `theAlertRulesPassTheirPromtoolTestsAndLoad`, runs promtool's tests of the alerting rules on the stack's Prometheus. The stacks that do not sign AWS requests skip `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` ran its 4 tests on `aws` and skips them on the others.
+
+| Stack | Time | Finished | `FactoryStackE2EIT` |
+| --- | ---: | --- | --- |
+| `cloudfoundry` (Redis 7.0) | 30.4 s | 12:16:05 | 13 in 25.04 s, 1 skipped |
+| `aws` | 31.6 s | 12:16:38 | 13 in 21.50 s; `ModelProvidersE2EIT` 4 in 6.59 s |
+| `gcp` | 28.4 s | 12:17:07 | 13 in 24.86 s, 1 skipped |
+| `azure` | 27.4 s | 12:17:35 | 13 in 23.82 s |
+| `redis` | 30.3 s | 12:18:06 | 13 in 26.78 s |
+| `obsidian` (Valkey) | 30.1 s | 12:18:37 | 13 in 26.52 s |
+| `mongodb` | 30.5 s | 12:19:08 | 13 in 26.98 s |
+| `local` | 22.1 s | 12:19:31 | 13 in 18.56 s, 1 skipped |
+| `local-jdbc` | 23.6 s | 12:19:55 | 13 in 20.12 s, 1 skipped |
+| `local-jdbc-redis` | 24.3 s | 12:20:20 | 13 in 20.75 s, 1 skipped |
+| `local-jdbc-obsidian` | 23.8 s | 12:20:45 | 13 in 20.32 s, 1 skipped |
+| `local-redis-obsidian` | 23.3 s | 12:21:09 | 13 in 19.73 s, 1 skipped |
+| `local-redis` | 23.1 s | 12:21:33 | 13 in 19.59 s, 1 skipped |
+| `local-obsidian` | 22.3 s | 12:21:56 | 13 in 18.75 s, 1 skipped |
+| `mix` | 28.6 s | 12:22:25 | 13 in 25.04 s, 1 skipped |
+
+### The live suites
+
+```bash
+mvn -B verify -Pollama -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true -Dfailsafe.failIfNoSpecifiedTests=false
+mvn -B verify -Pmodeljars -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true -Dfailsafe.failIfNoSpecifiedTests=false
+mvn -B verify -Panthropic -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+Each Ollama suite ran on its default models. [The live judges](#4-dec-2026-the-live-judges) changed two of them: `ReviewOllamaIT` judges on `qwen3:8b-q4_K_M`, and `RoutingScenarioOllamaIT` gives its judge 8,192 output tokens. The ModelJars suites ran on the Mac's CPU with their timeouts in place. The Ollama build passed in 3 min 33 s with 22 tests, and the ModelJars build passed in 20 min 47 s with 10. The Anthropic build failed in 7 s.
+
+| Suite | Tests | Result | Time |
+| --- | ---: | --- | ---: |
+| `PinnedBuildOllamaIT` | 3 | Passed | 4.7 s |
+| `ModelLimitsOllamaIT` | 2 | Passed | 1.3 s |
+| `PromptCacheOllamaIT` | 1 | Passed | 4.0 s |
+| `DisabledModelOllamaIT` | 4 | Passed | 1.8 s |
+| `DesignFallbackOllamaIT` | 1 | Passed | 2.7 s |
+| `ReviewOllamaIT` | 8 | Passed | 40.3 s |
+| `RoutingScenarioOllamaIT` | 3 | Passed | 148.9 s |
+| `TokenizerModelJarsIT` | 2 | Passed | 11.5 s |
+| `ScreenModelJarsIT` | 2 | Passed | 1,036 s |
+| `ReviewModelJarsIT` | 6 | Passed | 194.6 s |
+| `DesignAnthropicIT` | 1 | Error before its test ran | 3.3 s |
+
+`ReviewOllamaIT`'s judge called the refund story READY at 0.95 confidence with nothing missing. It called the retention story NEEDS_CLARIFICATION at 0.8, naming "Retention period duration" as missing, the case its nvfp4 default failed on 4 Dec. It called the shipping-fees story NEEDS_CLARIFICATION at 0.5 and asked how AC-1 and AC-2 interact. `RoutingScenarioOllamaIT` passed under all three strategies. The judge called the long and the short story READY under each, and no verdict was cut at the output limit, which is what failed the ordered strategy on 4 Dec.
+
+`DesignAnthropicIT` stopped in its `@BeforeAll` again, with `Anthropic refused ANTHROPIC_API_KEY (HTTP 401). Check the key.` The free Models API it asks first refused the key in this shell's environment, so no request reached a model and nothing was spent. It needs a key Anthropic accepts.
+
+### Checks outside Maven
+
+```bash
+gitleaks git . --redact --no-banner
+gitleaks dir . --redact --no-banner
+actionlint .github/workflows/ci.yml .github/workflows/deploy.yml .github/workflows/live.yml .github/workflows/pages.yml
+shellcheck ops/ci.sh ops/cloudfoundry/create-services.sh ops/cloudfoundry/deploy.sh ops/cloudfoundry/local/run.sh ops/local/run.sh ops/local/try.sh
+docker run --rm --entrypoint promtool -v "$PWD/ops/prometheus/rules:/rules:ro" -w /rules prom/prometheus:v3.15.1 check rules guardrails.yml
+docker run --rm --entrypoint promtool -v "$PWD/ops/prometheus/rules:/rules:ro" -w /rules prom/prometheus:v3.15.1 test rules guardrails.test.yml
+java factory-app/src/docs/Chapters.java check .
+```
+
+| Check | Result |
+| --- | --- |
+| `gitleaks` 8.30.1 | Passed. `gitleaks git .` found no leaks in the 21 commits, and `gitleaks dir .` none in the tree, with the request page's `dist` built. |
+| `actionlint` 1.7.12 | Nothing found in the four workflows. |
+| `shellcheck` 0.11.0 | Nothing found in the six scripts under `ops`. |
+| promtool, Prometheus 3.15.1 | `check rules` found the 4 rules in `guardrails.yml` valid, and `test rules` passed `guardrails.test.yml`. |
+| The book | `chapters: all 599 generated pages match the code`. |
+
+`deploy.yml`, which deploys to a foundation, did not run. Of `pages.yml`, the book check ran and the site build did not.
 
 ## 5 Dec 2026, the guides
 
@@ -111,7 +255,7 @@ mvn -B -Pall-modules -pl factory-test-contracts -am test -Dchapters.skip=true
 | `factory-app` | 265 | 33 | 873 of 875 | 309 of 309 |
 | `factory-test-contracts` | 127 | 0 | 1,004 of 1,004 | 68 of 68 |
 
-None failed. The `factory-app` run took 65 s and finished at 11:51:56, with its execution data cleared first. Its two missed lines are `FactoryApplication.main`'s, which the gate excludes. The lines are those of the module's own report, which counts a source line once. The aggregate's CSV, which the gate sums, counts a line once per class, and holds 874 of 874 for `factory-app`'s 77 classes. `factory-test-contracts` skipped the unreachable-backend contract's 3, and its check with the new floors printed `All coverage checks have been met.`
+None failed. The `factory-app` run took 65 s and finished at 11:51:56, with its execution data cleared first. Its two missed lines are `FactoryApplication.main`'s, which the gate excludes. The lines are from a JaCoCo report of the module's own execution data over every class it has, `FactoryApplication` included, which counts a source line once. The module's own check leaves that class out. The aggregate's CSV, which the gate sums, counts a line once per class, and holds 874 of 874 for `factory-app`'s 77 classes. `factory-test-contracts` skipped the unreachable-backend contract's 3, and its check with the new floors printed `All coverage checks have been met.`
 
 ### The changed contracts on each backend
 
