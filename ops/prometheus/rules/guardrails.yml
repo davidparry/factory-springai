@@ -15,7 +15,7 @@ groups:
         annotations:
           summary: 'Guardrail {{ $labels.rule }} violated in step {{ $labels.step }}'
 
-      # The native tool cap returning an error response is recoverable, but a sustained rate means
+      # A pack's tool cap returning an error response is recoverable, but a sustained rate means
       # a step's contract is wrong rather than the model having a bad turn.
       - alert: ToolLimitHitRepeatedly
         expr: sum by (step, tool) (rate(app_ai_guardrail_violation_total{rule="tool-max"}[15m])) > 0.1

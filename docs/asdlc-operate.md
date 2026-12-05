@@ -2,7 +2,7 @@
 
 The lessons before this one decide a status, a refusal, a verdict, a design step, a memory, or a judgment. This lesson is where you look to see that decision, and which settings change it. The admin UI is [factory-admin-ui/src/App.tsx](../factory-admin-ui/src/App.tsx). It has no generated chapter: the generator covers Java, packs, and project files, and this client is TypeScript. The API it calls is [AdminController](chapters/admin/AdminController.md), [RunController](chapters/admin/RunController.md), and [PrometheusController](chapters/admin/PrometheusController.md).
 
-Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`, and for `/a2a` when the A2A server is on.
+Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`, for `/a2a` when the A2A server is on, and for `/api/intake` when the intake is on.
 
 ## Where each decision shows up
 
@@ -15,7 +15,7 @@ Leave the token box empty while the `local` profile is active. Outside that prof
 | Samples and alerts from a Prometheus server | Prometheus |
 | The chapter for a type, from inside the UI | A chapter link |
 
-A suggestion can be deleted once the improvement row is no longer open. The Prometheus page reads the server named by `factory.prometheus.url`. It does not scrape this process. The `local` profile points that URL at `http://127.0.0.1:9090`, which is the Prometheus in the Cloud Foundry laptop stack. An empty URL leaves the page with nothing to chart. Overview still lists the meters this process publishes, including `app.ai.run.status`, `app.ai.screen`, `app.ai.step.attempt`, and `app.ai.guardrail.violation`. `app.ai.verdict` and `app.ai.clarification.round` are reserved names. They do not appear because nothing registers them.
+A suggestion can be deleted once the improvement row is no longer open. The Prometheus page reads the server named by `factory.prometheus.url`. It does not scrape this process. The `local` profile points that URL at `http://127.0.0.1:9090`, which is the Prometheus in the Cloud Foundry laptop stack. An empty URL leaves the page with nothing to chart. Overview still lists the meters this process publishes, including `app.ai.run.status`, `app.ai.screen`, `app.ai.step.attempt`, `app.ai.guardrail.violation`, and the gauge `app.ai.requirements.pending.evaluation`, which is there from startup. `app.ai.verdict` appears once a readiness verdict reaches the board, and `app.ai.clarification.round` once a run first waits for answers.
 
 ## Settings that change a lesson
 
@@ -27,6 +27,39 @@ These are the switches the earlier lessons depend on. The shipped values are in 
 - The `jdbc` profile sets `factory.improvement.backend` to `jdbc`, so the replay survives a restart. Without it the replay is in the process, including when Redis or the vault holds the board.
 - `factory.governance.kill-switch` and `POST /api/admin/governance/kill-switch` stop the next factory step in this process. They do not delete a judgment already stored.
 - `factory.runs.max-clarification-rounds` is 3. The third readiness verdict that still needs a citation or an answer escalates.
+- `factory.runs.max-questions` is 5. A waiting run's status notice asks at most that many of its verdict's missing items in one round, and asks the rest in a later one.
+- `factory.intake.enabled` is false. `true` serves `POST /api/intake/events` and `POST /api/intake/alertmanager`, the two endpoints the next section's receiver sends to.
+
+## Alerts that start a run
+
+[ops/prometheus/rules/guardrails.yml](../ops/prometheus/rules/guardrails.yml) holds four alert rules on the factory's meters, each a warning. `prometheus.yml` loads them, and `guardrails.test.yml` beside them is promtool's test of them.
+
+| Alert | Reads | Fires on |
+| --- | --- | --- |
+| `GuardrailViolationsFiring` | `app_ai_guardrail_violation_total`, by rule and step | any violation in the last 5 minutes, held for 1 minute |
+| `ToolLimitHitRepeatedly` | that counter's `tool-max` series, by step and tool | more than 0.1 refusals a second over 15 minutes, held for 5 minutes |
+| `SchemaRetriesExhausted` | `app_ai_schema_retry_total` | more than 0.1 repair rounds a second over 15 minutes, held for 5 minutes |
+| `RequirementsBacklogStuck` | the gauge `app_ai_requirements_pending_evaluation` | a value above 0, held for 30 minutes |
+
+A `tool-max` series counts the calls a pack's `tool-maximums` refused, so `ToolLimitHitRepeatedly` stays quiet until a pack sets one, and the shipped packs set none. The gauge counts the works whose runs wait for answers, from an index the instances that share a board store share.
+
+Alertmanager can send these alerts back to the factory as work. With `factory.intake.enabled` on, a webhook receiver pointed at `/api/intake/alertmanager` starts a run for each firing alert, owned by `factory.governance.owner`, whose requirements are the alert's labels and annotations. The endpoint sits behind `factory.runs.token`, which Alertmanager sends as a bearer token from `http_config.authorization`:
+
+```yaml
+route:
+  receiver: factory
+receivers:
+  - name: factory
+    webhook_configs:
+      - url: https://factory.example.com/api/intake/alertmanager
+        send_resolved: false
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/factory-runs-token
+```
+
+The file holds the token, so it stays out of the configuration; `credentials` takes it inline instead. A resolved alert starts nothing, so `send_resolved: false` only saves the requests. Alertmanager's repeats and retries of one firing share a work id, `alert-<fingerprint>-<startsAt>`, so they start one run between them, and the same alert firing again later starts another.
 
 [Running each configuration](running-configurations.md) is the command that selects the memory profile. [Cloud Foundry](cloud-foundry.md) is the same factory with the judge and the screen model left out of the build, so the screen stays on `phrases` there.
 

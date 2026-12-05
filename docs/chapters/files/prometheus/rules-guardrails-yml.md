@@ -9,7 +9,7 @@ The alert rules Prometheus evaluates on the factory's meters: guardrail violatio
 Alerts:
 
 - `GuardrailViolationsFiring`: Guardrail violations are never routine.
-- `ToolLimitHitRepeatedly`: The native tool cap returning an error response is recoverable, but a sustained rate means a step's contract is wrong rather than the model having a bad turn.
+- `ToolLimitHitRepeatedly`: A pack's tool cap returning an error response is recoverable, but a sustained rate means a step's contract is wrong rather than the model having a bad turn.
 - `SchemaRetriesExhausted`, summarized as `Structured output is failing schema validation repeatedly`
 - `RequirementsBacklogStuck`, summarized as `Requirements have been pending evaluation for 30 minutes`
 

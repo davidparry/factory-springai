@@ -199,7 +199,7 @@ mvn -pl backends/factory-redis -am verify
 Coverage is checked twice:
 
 - **Module floor.** Each module needs 90% line coverage from its own tests. A backend counts its unit and integration tests together.
-- **Coverage gate.** After `report-aggregate`, `factory-app` runs [CoverageGate](../factory-app/src/coverage/CoverageGate.java) on the aggregate report. Every module needs 95% line and 85% branch coverage, and every class needs 90% line coverage. The build fails and lists each module and class below its floor.
+- **Coverage gate.** After `report-aggregate`, `factory-app` runs [CoverageGate](../factory-app/src/coverage/CoverageGate.java) on the aggregate report. Every module needs 100% line and branch coverage, and every class 100% line coverage, so a new backend's tests cover every line and branch it adds. The build fails and lists each module and class below its floor.
 
 A run that skips the unit or integration tests (`-DskipTests` or `-DskipITs`), or that passes `-Djacoco.check.skip=true` to narrow the tests with `-Dtest`, skips both checks. The E2E, Ollama, ModelJars and Anthropic profiles skip them as well.
 
@@ -248,7 +248,7 @@ Run the stack locally with `mvn verify -Pe2e -Pall-modules -Dstack=<name>`. `tar
 - [ ] A `FactoryModule` registered in `META-INF/services`, a module test, and, if the backend's name differs from the module's, an entry in `BackendCheck.MODULES`.
 - [ ] An `@AutoConfiguration` registered in `AutoConfiguration.imports`, with `@ConditionalOnBackend` on the class, a named component on each bean that returns one of core's types, no `@Component` classes, and an `ApplicationContextRunner` test.
 - [ ] One contract IT per port, an `UnreachableBackendContract` IT for a memory backend, and the image pinned in `TestImages`.
-- [ ] 90% line coverage for the module, and the coverage gate passing: 95% line and 85% branch for the module, 90% line for each class.
+- [ ] 90% line coverage for the module, and the coverage gate passing: 100% line and branch for the module, 100% line for each class.
 - [ ] The `factory-app` scope property, dependency, `with-<name>` profile, and `all-modules` entry; `FactoryApplicationTest`, `BackendBootIT`, and core's `ArchitectureTest` updated.
 - [ ] An E2E stack: an `application-e2e-<name>.yml`, an `E2EStack` constant with its container and probes, and a CI matrix entry.
 - [ ] Javadoc on every new type, a `<description>` in the POM, a header comment on every other file, the package in `TITLES` and the SDK in `LIBRARIES` in `Chapters.java`, the regenerated docs committed, the catalog's library section, and the README.

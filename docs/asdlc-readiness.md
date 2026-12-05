@@ -4,7 +4,7 @@ The screen has let `REQ-1` through. The requirements name acceptance criteria `A
 
 ## The verdict the route is allowed to trust
 
-[FactoryRoute](chapters/adapter/graph/FactoryRoute.md) sends the run to `readiness` for a [ReadinessVerdict](chapters/domain/readiness/ReadinessVerdict.md): a status, a confidence, what is missing, the acceptance criteria it cites, and why. The model proposes that verdict. [ReadinessGuard](chapters/domain/readiness/ReadinessGuard.md) decides whether `READY` may stand. `READY` with an empty criteria list is rewritten to `NEEDS_CLARIFICATION`, and `cited acceptance criterion` is added to what is missing. The route then reads the rewritten verdict. [Readiness verdict](chapters/files/features/readiness-feature.md) is the specification, including the case this lesson uses.
+[FactoryRoute](chapters/adapter/graph/FactoryRoute.md) sends the run to `readiness` for a [ReadinessVerdict](chapters/domain/readiness/ReadinessVerdict.md): a status, a confidence, what is missing, the acceptance criteria it cites, and why. The model proposes that verdict. [ReadinessGuard](chapters/domain/readiness/ReadinessGuard.md) decides whether `READY` may stand. `READY` with an empty criteria list is rewritten to `NEEDS_CLARIFICATION`, and `cited acceptance criterion` is added to what is missing. So is `READY` on requirements where two acceptance criteria contradict each other in a form code can read, such as `AC-2` saying with `not` what `AC-1` says without it, and `which of AC-1 and AC-2 holds` is added. The route then reads the rewritten verdict. [Readiness verdict](chapters/files/features/readiness-feature.md) is the specification, including the case this lesson uses.
 
 There is no `clarification` agent. That id is reserved and has no pack. A clarification round is a wait for a `prior-qa` entry newer than the verdict.
 
@@ -22,7 +22,7 @@ The readiness pack writes the `decisions` slice. It must read the whole `require
 
 ## What you see
 
-A downgraded verdict leaves the run `waiting` with reason `awaiting-answers`, and a status notice is published. The decisions entry on the board carries `NEEDS_CLARIFICATION` and the missing citation. Design agents have no succeeded step. `app.ai.run.status` counts `waiting`. The name `app.ai.clarification.round` is not a meter you can graph.
+A downgraded verdict leaves the run `waiting` with reason `awaiting-answers`, and a status notice is published that asks the round's questions, here `cited acceptance criterion`. The decisions entry on the board carries `NEEDS_CLARIFICATION` and the missing citation. Design agents have no succeeded step. `app.ai.run.status` counts `waiting`, `app.ai.clarification.round` counts the wait, and `app.ai.guardrail.violation` counts the downgrade, with the rule `ready-without-citation` and the outcome `corrected`.
 
 ## Exercise
 
