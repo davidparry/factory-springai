@@ -66,7 +66,8 @@ class ReviewOllamaIT {
 
     private static final Logger log = LoggerFactory.getLogger(ReviewOllamaIT.class);
 
-    private static final String DECISION_MODEL = System.getProperty("live.decision.model", "qwen3.6:35b-a3b-nvfp4");
+    /** The judge the ollama-judge and cloudfoundry profiles ship. */
+    private static final String DECISION_MODEL = System.getProperty("live.decision.model", "qwen3:8b-q4_K_M");
 
     private static final String DESIGN_MODEL = System.getProperty("live.design.model",
             "qwen3.6:35b-a3b-coding-mtp-q4_K_M");

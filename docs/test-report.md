@@ -1,6 +1,79 @@
 # Test report
 
-The latest validation is [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again), every suite and check run again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges), the first of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open. That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the live judges
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16, Docker 29.10.1, and Ollama 0.40.20 on the Mac's GPU. This change fixes the two Ollama suites that failed on their defaults in [every suite again](#4-dec-2026-every-suite-again):
+
+- `RoutingScenarioOllamaIT` gives its judge, nvfp4, 8,192 output tokens instead of the default 2,048. The judge thinks before it answers and the thinking counts against the limit, so on the long story it ran past 2,048 and the ordered strategy's verdict came back `output-truncated`. The judge's prompt for that story is about 4,400 tokens. With the 2,256-token tool reserve and 8,192 for the reply, it still fits nvfp4's 16,384 usable tokens.
+- `ReviewOllamaIT` judges on `qwen3:8b-q4_K_M` by default, the model the `ollama-judge` and `cloudfoundry` profiles ship, instead of nvfp4, which judged the retention story READY. `-Dlive.decision.model` still picks another model.
+
+The change path is those two files, in `factory-app/src/integration/java/com/davidparry/factory/live/`. Nothing outside it changed except this page, so there is no collateral file to test on its own. The book had nothing to regenerate: `java factory-app/src/docs/Chapters.java write .` wrote 0 pages and left 588 unchanged, and `check .` passed.
+
+### The Ollama suites, three times
+
+The three runs ran one after another, in a worktree of `01cf0ff` with the two files changed, so the next change could be written in the main tree meanwhile:
+
+```bash
+mvn -B verify -Pollama -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false \
+    -Djacoco.check.skip=true -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+Each run passed 22 of 22 tests, in 227 s, 204 s and 197 s. No suite failed in any run.
+
+| Suite | Tests | Run 1 | Run 2 | Run 3 |
+| --- | ---: | --- | --- | --- |
+| `PinnedBuildOllamaIT` | 3 | passed | passed | passed |
+| `ModelLimitsOllamaIT` | 2 | passed | passed | passed |
+| `PromptCacheOllamaIT` | 1 | passed | passed | passed |
+| `DisabledModelOllamaIT` | 4 | passed | passed | passed |
+| `RoutingScenarioOllamaIT` | 3 | passed in 160.1 s | passed in 140.9 s | passed in 134.5 s |
+| `ReviewOllamaIT` | 8 | passed in 40.2 s | passed in 38.0 s | passed in 38.2 s |
+| `DesignFallbackOllamaIT` | 1 | passed | passed | passed |
+
+In every run the judge found the long story READY under all three strategies. Its readiness call took these tokens on the long story:
+
+| Run | Ordered | Cheapest | Best-fit |
+| --- | ---: | ---: | ---: |
+| 1 | 5,643 | 6,005 | 6,330 |
+| 2 | 7,336 | 5,519 | 5,856 |
+| 3 | 5,867 | 5,874 | 5,421 |
+
+Design was answered by the same models in every run. Under ordered and best-fit the coder took the short story and nvfp4 the next two requests; under cheapest nvfp4 took all three. `ReviewOllamaIT`'s judge gave the same three verdicts in every run: the refund story READY at confidence 0.95, the retention story NEEDS_CLARIFICATION at 0.8 with the retention period missing, and the contradictory shipping story NEEDS_CLARIFICATION at 0.5.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It ran in the same worktree and passed in 3 min 23 s, finished at 21:11:29. It ran 1,770 unit tests and 451 integration tests with none failed, and skipped 12: the 10 `@wip` scenarios and `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests, 40 scenarios passed and 10 skipped. The book check passed, and the coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.1%  branch 88.7%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+`factory-core`'s branches read 88.7% where the last run read 88.8%. No code that check covers changed, so one branch went untaken this time.
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+The first attempt failed in 2 s, at `factory-app`'s JaCoCo check, before any test ran. The three Ollama runs had left `factory-app/target/jacoco.exec` in the worktree, so the check judged the live suites' coverage alone against the 90% floor, and with `-DskipTests` no unit test ran to add to it. With that file deleted, the second attempt passed in 32 s, finished at 21:07:40. `FactoryStackE2EIT` ran 13 tests and skipped one, `awsRefusesARequestSignedWithAnotherKey`, which runs on the `aws` stack only. `ModelProvidersE2EIT` skipped its four, which also run on `aws` only.
+
+The other fourteen stacks, the two UI suites, the in-JVM model suites and `DesignAnthropicIT` were not run for this change: none of them runs either file. The admin UI was not in the change, so Playwright was not run.
 
 ## 4 Dec 2026, every suite again
 

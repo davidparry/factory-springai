@@ -279,6 +279,9 @@ class RoutingScenarioOllamaIT {
             registry.add("factory.models.allowed",
                     () -> CHAIN.stream().map(Model::name).collect(Collectors.joining(",")));
             registry.add("factory.models.decision.model", NVFP4::name);
+            // The judge thinks before it answers, and the thinking counts against max-tokens: on the
+            // long story it runs past the default 2048. 8192 still fits nvfp4's window with that prompt.
+            registry.add("factory.models.decision.max-tokens", () -> 8192);
             registry.add("factory.models.design.provider", () -> "ollama");
             registry.add("factory.models.design.model", CODER::name);
             // Effort is Claude's.
