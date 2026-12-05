@@ -70,7 +70,8 @@ public class ClasspathAgentPackLoader {
 
     /** What {@code agent.md}'s front matter may set. */
     record Manifest(String id, ModelRole modelRole, String scope, List<String> skills, List<String> tools,
-            Map<String, Integer> toolMinimums, Memories memories, LongTerm longTerm, Llm llm) {
+            Map<String, Integer> toolMinimums, Map<String, Integer> toolMaximums, Memories memories,
+            LongTerm longTerm, Llm llm) {
     }
 
     record Memories(List<ReadItem> read, List<ReadItem> readAll, List<String> write) {
@@ -165,7 +166,7 @@ public class ClasspathAgentPackLoader {
         Map<String, Object> attributes = new LinkedHashMap<>(parsed.attributes());
         Object human = attributes.remove(HUMAN);
         Manifest declared = bind(subject, attributes, "", Manifest.class)
-                .orElseGet(() -> new Manifest(null, null, null, null, null, null, null, null, null));
+                .orElseGet(() -> new Manifest(null, null, null, null, null, null, null, null, null, null));
 
         AgentId id = new AgentId(required(text(declared.id()), "id", directory));
         ModelRole role = required(declared.modelRole(), "model-role", directory);
@@ -187,7 +188,7 @@ public class ClasspathAgentPackLoader {
         if (longTerm != null && longTerm.searchTool() && !tools.contains(MemorySearchTools.ID)) {
             tools = Stream.concat(tools.stream(), Stream.of(MemorySearchTools.ID)).toList();
         }
-        ToolContract contract = parseToolMinimums(id, tools, declared.toolMinimums());
+        ToolContract contract = parseToolContract(id, tools, declared.toolMinimums(), declared.toolMaximums());
         HumanRules rules = HumanBlock.parse(id, human);
         if (!rules.isEmpty() && reads.stream().noneMatch(read -> read.slice().equals(MemoryId.HUMAN_DECISIONS))) {
             reads = Stream.concat(reads.stream(), Stream.of(MemoryRead.all(MemoryId.HUMAN_DECISIONS))).toList();
@@ -198,35 +199,42 @@ public class ClasspathAgentPackLoader {
     }
 
     /**
-     * {@code tool-minimums} names how many times each pack tool must run. The map is read after
-     * {@code memory} has been added for a pack that searches long-term memory, so that tool can have
-     * a minimum. A missing map asks for nothing.
+     * {@code tool-minimums} names how many times each pack tool must run, and {@code tool-maximums}
+     * how many times each may run in one model call. The maps are read after {@code memory} has been
+     * added for a pack that searches long-term memory, so that tool can have limits. A missing map
+     * sets none.
      */
-    static ToolContract parseToolMinimums(AgentId id, List<ToolId> tools, Object raw) {
-        if (raw == null) {
-            return ToolContract.none();
-        }
-        if (!(raw instanceof Map<?, ?> map)) {
-            throw new IllegalStateException("Agent pack '%s' needs a mapping under tool-minimums".formatted(id));
-        }
-        Map<ToolId, Integer> minimums = new LinkedHashMap<>();
-        for (Map.Entry<?, ?> entry : map.entrySet()) {
-            String name = entry.getKey() == null ? "" : entry.getKey().toString().strip();
-            if (name.isEmpty()) {
-                throw new IllegalStateException("Agent pack '%s' has a tool minimum without a tool".formatted(id));
-            }
-            minimums.put(new ToolId(name), wholeNumber(id, name, entry.getValue()));
-        }
+    static ToolContract parseToolContract(AgentId id, List<ToolId> tools, Object minimums, Object maximums) {
+        Map<ToolId, Integer> least = toolCounts(id, "tool-minimums", minimums);
+        Map<ToolId, Integer> most = toolCounts(id, "tool-maximums", maximums);
         try {
-            return new ToolContract(minimums).checkedAgainst(tools);
+            return new ToolContract(least, most).checkedAgainst(tools);
         }
         catch (IllegalArgumentException ex) {
             throw new IllegalStateException(
-                    "Agent pack '%s' has an invalid tool-minimums block: %s".formatted(id, ex.getMessage()), ex);
+                    "Agent pack '%s' has invalid tool limits: %s".formatted(id, ex.getMessage()), ex);
         }
     }
 
-    private static int wholeNumber(AgentId id, String tool, Object value) {
+    private static Map<ToolId, Integer> toolCounts(AgentId id, String key, Object raw) {
+        if (raw == null) {
+            return Map.of();
+        }
+        if (!(raw instanceof Map<?, ?> map)) {
+            throw new IllegalStateException("Agent pack '%s' needs a mapping under %s".formatted(id, key));
+        }
+        Map<ToolId, Integer> counts = new LinkedHashMap<>();
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            String name = entry.getKey() == null ? "" : entry.getKey().toString().strip();
+            if (name.isEmpty()) {
+                throw new IllegalStateException("Agent pack '%s' has an entry in %s without a tool".formatted(id, key));
+            }
+            counts.put(new ToolId(name), wholeNumber(id, key, name, entry.getValue()));
+        }
+        return counts;
+    }
+
+    private static int wholeNumber(AgentId id, String key, String tool, Object value) {
         if (value instanceof Integer number) {
             return number;
         }
@@ -234,7 +242,7 @@ public class ClasspathAgentPackLoader {
             return number.intValue();
         }
         throw new IllegalStateException(
-                "Agent pack '%s' has '%s' in tool-minimums.%s; use a whole number".formatted(id, value, tool));
+                "Agent pack '%s' has '%s' in %s.%s; use a whole number".formatted(id, value, key, tool));
     }
 
     /**

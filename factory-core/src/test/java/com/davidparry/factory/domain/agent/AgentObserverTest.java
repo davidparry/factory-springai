@@ -36,6 +36,7 @@ class AgentObserverTest {
 
         all.guardrailViolated(PROBE, "model-a", ReasonCode.SCHEMA);
         all.outputCorrected(PROBE, "model-a", ReasonCode.READY_WITHOUT_CITATION);
+        all.toolRefused(PROBE, "model-a", "board", ReasonCode.TOOL_MAX);
         all.schemaRepaired(PROBE, 2);
         all.contextPlanned(PROBE, "model-a", 120, "fit");
         all.modelRouted(PROBE, "model-a", "served");
@@ -46,6 +47,7 @@ class AgentObserverTest {
         assertThat(this.heard).containsExactly(
                 "first guardrail schema", "second guardrail schema",
                 "first corrected ready-without-citation", "second corrected ready-without-citation",
+                "first refused board tool-max", "second refused board tool-max",
                 "first repaired 2", "second repaired 2",
                 "first planned 120 fit", "second planned 120 fit",
                 "first routed served", "second routed served",
@@ -77,6 +79,11 @@ class AgentObserverTest {
             @Override
             public void outputCorrected(AgentId agent, String model, ReasonCode rule) {
                 AgentObserverTest.this.heard.add(name + " corrected " + rule.code());
+            }
+
+            @Override
+            public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
+                AgentObserverTest.this.heard.add(name + " refused " + tool + " " + rule.code());
             }
 
             @Override

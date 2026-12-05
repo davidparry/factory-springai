@@ -1,6 +1,62 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard), the second of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), the third of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the per-tool cap
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes the `@wip` tag off the guardrails scenario `exceeding the per-tool cap returns an error the model can recover from`, and adds the code it needs:
+
+- A pack can set `tool-maximums` beside `tool-minimums`: how many times each of its tools may run in one model call. `ClasspathAgentPackLoader` reads both maps through one helper, and `ToolContract` holds both. A maximum must be at least 1 and no lower than the tool's minimum, and either map may name only the pack's own tools.
+- `CountedToolCallback` answers a call past its tool's maximum with `tool-max: <tool> may run at most <n> times in this call, and it has. Answer with what it returned.` It does not run the tool, and the refused call does not count as a run. `PackAgentFactory` passes each tool's maximum and reports the refusal through the new `AgentObserver.toolRefused`, with the model the call was on.
+- `MeteredWorkflowObserver` counts a refusal as `app.ai.guardrail.violation` with rule `tool-max`, outcome `refused` and the pack's tool id in the new `tool` tag. `AppMeters.guardrailTags` gives every series the `tool` key, `none` where no tool applies, so the model-limits listener and both workflow paths keep one set of keys. The input series in `ops/prometheus/rules/guardrails.test.yml` carry the label as the application now writes it, and the tool-max series gained their `model`.
+- The scenario's steps bind a `searchRequirements` pack tool that counts its runs, cap it at 2, and script three calls. The third call's result is the refusal, the step still succeeds on its first attempt, and one `tool-max` violation is counted.
+
+The change path is the cap and its scenario: `ReasonCode.TOOL_MAX`, `ToolContract`, `ClasspathAgentPackLoader`, `ToolCallLedger`, `CountedToolCallback`, `PackAgentFactory`, `AgentObserver`, `MeteredWorkflowObserver`, `AppMeters`, `guardrails.test.yml`, and `guardrails.feature` with `GuardrailSteps`, the new `SearchRequirementsTool` and its bean in `CucumberSpringConfiguration`, with their tests. `factory-core` ran 1,043 tests, 14 more than before, and its coverage checks passed.
+
+### Collateral files
+
+Three files outside the change path changed. `ToolContractAdvisor` now skips a contract that has maximums but no minimums, `RecordingAgentObserver` records refusals for the tests, and a comment in `application.yml` names the new key. Each one's tests ran on their own:
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `adapter/agent/ToolContractAdvisor.java` | `mvn -B -pl factory-core test -Dtest='ToolContractAdvisorTest'` | 6 | 0 | 0 | 0 |
+| `testsupport/RecordingAgentObserver.java` | `mvn -B -pl factory-core test -Dtest='CallTraceTest,PackAgentAttemptTest,PackAgentBudgetTest,PackAgentFactoryTest,PackAgentFallbackTest,PackAgentLongTermTest,PackAgentTest,ToolContractAdvisorTest,TracedMcpToolCallbackTest'` | 70 | 0 | 0 | 0 |
+| `factory-app/src/main/resources/application.yml` | `mvn -B -Pall-modules -pl factory-app -am test -Dtest='PrometheusEndpointTest'` | 6 | 0 | 0 | 0 |
+
+Each command also took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Djacoco.check.skip=true -Dchapters.skip=true`. `-Djacoco.check.skip=true` is new to these commands: `-Djacoco.skip=true` does not skip the check, which then fails on a run of a few classes after the tests have passed. The generated pages changed too: `java factory-app/src/docs/Chapters.java write .` wrote 13 pages, among them `docs/component-catalog.md`, and `check .` passed with all 589 pages matching the code.
+
+`promtool test rules guardrails.test.yml` passed by hand, in `prom/prometheus:v3.15.1`, and again inside the stack's Prometheus below.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 3 min 30 s, finished at 21:33:40. It ran 1,811 unit tests and 451 integration tests, with none failed. It skipped 9: the 7 scenarios still `@wip` and `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests: 43 scenarios passed and 7 were skipped. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.2%  branch 89.2%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 31 s, finished at 21:34:17. `FactoryStackE2EIT` ran 13 tests and skipped `awsRefusesARequestSignedWithAnotherKey`. `theAlertRulesPassTheirPromtoolTestsAndLoad` ran the rule tests in the stack's Prometheus, and `prometheusScrapesTheApplicationOnThisStack` scraped a violation with the new `tool` key. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 4 Dec 2026, the readiness guard
 

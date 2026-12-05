@@ -5,6 +5,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -17,6 +18,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.LlmOptions;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ToolContract;
 import com.davidparry.factory.domain.agent.ToolId;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.LongTermReference;
@@ -261,42 +263,101 @@ class ClasspathAgentPackLoaderTest {
     void toolMinimumsBindAndAMissingMapIsNone() {
         List<ToolId> tools = List.of(BoardTools.ID, MemorySearchTools.ID);
 
-        assertThat(ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS, tools, null).isEmpty())
+        assertThat(ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS, tools, null, null).isEmpty())
                 .isTrue();
-        assertThat(ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS, tools,
-                Map.of("board", 1, "memory", 2)).minimums())
+        assertThat(ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS, tools,
+                Map.of("board", 1, "memory", 2), null).minimums())
                 .containsOnly(Map.entry(BoardTools.ID, 1), Map.entry(MemorySearchTools.ID, 2));
+    }
+
+    @Test
+    void toolMaximumsBindBesideTheMinimums() {
+        ToolContract contract = ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                List.of(BoardTools.ID, MemorySearchTools.ID), Map.of("board", 1), Map.of("board", 3, "memory", 2L));
+
+        assertThat(contract.minimums()).containsOnly(Map.entry(BoardTools.ID, 1));
+        assertThat(contract.maximums())
+                .containsOnly(Map.entry(BoardTools.ID, 3), Map.entry(MemorySearchTools.ID, 2));
+    }
+
+    @Test
+    void aPackDeclaresItsToolMaximumsInTheFrontMatter() throws IOException {
+        write("agents/judge/agent.md", """
+                ---
+                id: judge
+                model-role: decision
+                tools: [board]
+                tool-maximums:
+                  board: 4
+                ---
+                """);
+        write("agents/judge/system.md", "You judge.");
+
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.toolContract().maximum(BoardTools.ID)).isEqualTo(4));
     }
 
     @Test
     void anUnknownToolOrAZeroMinimumIsRefused() {
         assertThatIllegalStateException()
-                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
-                        List.of(BoardTools.ID), Map.of("memory", 1)))
-                .withMessageContaining("invalid tool-minimums")
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("memory", 1), null))
+                .withMessageContaining("invalid tool limits")
                 .withMessageContaining("memory");
         assertThatIllegalStateException()
-                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
-                        List.of(BoardTools.ID), Map.of("board", 0)))
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", 0), null))
                 .withMessageContaining("at least 1");
         assertThatIllegalStateException()
-                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
-                        List.of(BoardTools.ID), Map.of("board", 1.5)))
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", 1.5), null))
                 .withMessageContaining("whole number");
         assertThatIllegalStateException()
-                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
-                        List.of(BoardTools.ID), "board"))
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), "board", null))
                 .withMessageContaining("needs a mapping under tool-minimums");
         assertThatIllegalStateException()
-                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS,
-                        List.of(BoardTools.ID), Map.of(" ", 1)))
-                .withMessageContaining("has a tool minimum without a tool");
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of(" ", 1), null))
+                .withMessage("Agent pack 'design.components' has an entry in tool-minimums without a tool");
+    }
+
+    @Test
+    void aBadMaximumIsRefusedUnderItsOwnKey() {
+        Map<Object, Object> unnamed = new HashMap<>();
+        unnamed.put(null, 1);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), null, List.of("board")))
+                .withMessage("Agent pack 'design.components' needs a mapping under tool-maximums");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), null, unnamed))
+                .withMessage("Agent pack 'design.components' has an entry in tool-maximums without a tool");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), null, Map.of("board", "two")))
+                .withMessage("Agent pack 'design.components' has 'two' in tool-maximums.board; use a whole number");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", 3), Map.of("board", 2)))
+                .withMessage("Agent pack 'design.components' has invalid tool limits: "
+                        + "tool 'board' needs at least 3 calls but allows at most 2");
     }
 
     @Test
     void aMinimumWrittenAsALongIsAWholeNumber() {
-        assertThat(ClasspathAgentPackLoader.parseToolMinimums(AgentId.DESIGN_COMPONENTS, List.of(BoardTools.ID),
-                Map.of("board", 2L)).minimums()).containsOnly(Map.entry(BoardTools.ID, 2));
+        assertThat(ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS, List.of(BoardTools.ID),
+                Map.of("board", 2L), null).minimums()).containsOnly(Map.entry(BoardTools.ID, 2));
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", Long.MAX_VALUE), null))
+                .withMessageContaining("use a whole number");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ClasspathAgentPackLoader.parseToolContract(AgentId.DESIGN_COMPONENTS,
+                        List.of(BoardTools.ID), Map.of("board", Long.MIN_VALUE), null))
+                .withMessageContaining("use a whole number");
     }
 
     @Test

@@ -20,6 +20,8 @@ public class RecordingAgentObserver implements AgentObserver {
 
     private final List<String> corrections = new CopyOnWriteArrayList<>();
 
+    private final List<String> refusals = new CopyOnWriteArrayList<>();
+
     private final List<Integer> repairs = new CopyOnWriteArrayList<>();
 
     private final List<String> contexts = new CopyOnWriteArrayList<>();
@@ -48,6 +50,11 @@ public class RecordingAgentObserver implements AgentObserver {
     @Override
     public void outputCorrected(AgentId agent, String model, ReasonCode rule) {
         this.corrections.add(agent.value() + "/" + model + "/" + rule.code());
+    }
+
+    @Override
+    public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
+        this.refusals.add(agent.value() + "/" + model + "/" + tool + "/" + rule.code());
     }
 
     @Override
@@ -88,6 +95,11 @@ public class RecordingAgentObserver implements AgentObserver {
     /** {@code agent/model/rule} per corrected reply, in order. */
     public List<String> corrections() {
         return List.copyOf(this.corrections);
+    }
+
+    /** {@code agent/model/tool/rule} per refused tool call, in order. */
+    public List<String> refusals() {
+        return List.copyOf(this.refusals);
     }
 
     public List<Integer> repairs() {

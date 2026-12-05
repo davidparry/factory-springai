@@ -29,6 +29,7 @@ import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.ContextPlanner;
 import com.davidparry.factory.domain.agent.MemorySelector;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.ToolId;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryCodec;
@@ -105,7 +106,9 @@ public class PackAgentFactory {
                 ToolId toolId = spec.tools().get(i);
                 for (ToolCallback callback : ToolCallbacks.from(toolObjects.get(i))) {
                     tools.add(new CountedToolCallback(
-                            new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()), toolId));
+                            new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()), toolId,
+                            spec.toolContract().maximum(toolId), refused -> this.runtime.observer()
+                                    .toolRefused(spec.id(), model.model(), refused.value(), ReasonCode.TOOL_MAX)));
                 }
             }
             for (ToolCallback callback : mcp) {

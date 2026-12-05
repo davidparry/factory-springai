@@ -10,6 +10,7 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -52,6 +53,8 @@ public class GuardrailSteps {
 
     private static final WorkId TOOL_WORK = new WorkId("GRD-tool-minimum");
 
+    private static final WorkId CAPPED_WORK = new WorkId("GRD-tool-max");
+
     @Autowired
     private AgentCatalog catalog;
 
@@ -75,6 +78,9 @@ public class GuardrailSteps {
     @Qualifier("anthropicScript")
     private ScriptedChatModel design;
 
+    @Autowired
+    private SearchRequirementsTool searchTool;
+
     private final Map<String, Double> violationsBefore = new HashMap<>();
 
     private double schemaRetriesBefore;
@@ -90,6 +96,10 @@ public class GuardrailSteps {
     private int requiredCalls;
 
     private Agent<String, String> contracted;
+
+    private WorkId contractedWork;
+
+    private int searchesBefore;
 
     private StepOutcome<String> outcome;
 
@@ -149,6 +159,31 @@ public class GuardrailSteps {
                 .userMessage(input -> input)
                 .build();
         this.contracted = this.agents.create(spec, MemorySelector.none());
+        this.contractedWork = TOOL_WORK;
+    }
+
+    /** The decision step, given the scenario's search tool and a cap on its calls. */
+    @Given("the decision step allows at most {int} calls to {string}")
+    public void theDecisionStepAllowsAtMost(int calls, String tool) {
+        ToolId capped = new ToolId(tool);
+        AgentSpec<String, String> spec = AgentSpec.of(AgentId.READINESS, String.class, String.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("Judge the requirements. Search them with the " + tool + " tool before you answer.")
+                .tools(capped)
+                .toolContract(new ToolContract(Map.of(), Map.of(capped, calls)))
+                .userMessage(input -> input)
+                .build();
+        this.contracted = this.agents.create(spec, MemorySelector.none());
+        this.contractedWork = CAPPED_WORK;
+        this.searchesBefore = this.searchTool.calls();
+    }
+
+    @Given("the model calls {string} {int} times")
+    public void theModelCallsTimes(String tool, int times) {
+        for (int call = 1; call <= times; call++) {
+            this.judge.respondsWithToolCall(tool, "{\"phrase\":\"charge " + call + "\"}");
+        }
+        this.judge.respondsWith("READY");
     }
 
     @Given("the model answers without calling any tool until it is reminded")
@@ -164,7 +199,7 @@ public class GuardrailSteps {
         if (this.contracted != null) {
             this.outcome = this.steps.run(StepKey.of(AgentId.READINESS, 1), StepHistory.empty(),
                     attempt -> this.contracted.run("Judge the requirements.",
-                            new AgentSession(TOOL_WORK).withAttempt(attempt)),
+                            new AgentSession(this.contractedWork).withAttempt(attempt)),
                     AttemptListener.none());
             return;
         }
@@ -179,6 +214,22 @@ public class GuardrailSteps {
         String shortfall = "skipped required tools (" + this.requiredTool.value() + " 0/" + this.requiredCalls + ")";
         assertThat(prompts.getFirst().getUserMessage().getText()).doesNotContain("skipped required tools");
         assertThat(prompts.get(1).getUserMessage().getText()).contains(shortfall);
+    }
+
+    @Then("the third call returns an error response instead of throwing")
+    public void theThirdCallReturnsAnErrorResponse() {
+        assertThat(this.outcome).as("the step answered").isInstanceOf(StepOutcome.Succeeded.class);
+        assertThat(this.outcome.attempts()).isEqualTo(1);
+        assertThat(this.searchTool.calls() - this.searchesBefore).as("the tool ran up to its cap").isEqualTo(2);
+        List<String> results = this.judge.lastPrompt().getInstructions().stream()
+                .filter(ToolResponseMessage.class::isInstance)
+                .flatMap(message -> ((ToolResponseMessage) message).getResponses().stream())
+                .map(ToolResponseMessage.ToolResponse::responseData)
+                .toList();
+        assertThat(results).hasSize(3);
+        assertThat(results.subList(0, 2)).allSatisfy(result -> assertThat(result).contains("AC-1"));
+        assertThat(results.get(2)).isEqualTo("tool-max: searchRequirements may run at most 2 times in this call, "
+                + "and it has. Answer with what it returned.");
     }
 
     @Then("the model is retried at most {int} times")

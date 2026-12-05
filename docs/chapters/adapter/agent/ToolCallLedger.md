@@ -11,6 +11,7 @@ Package-private and protected members:
 - `String KEY = "factory.tool-calls"`
 - `void record(ToolId tool)`
 - `Map<ToolId, Integer> counts()`
+- `int count(ToolId tool)`
 
 ## Training
 
@@ -21,5 +22,5 @@ Package-private and protected members:
 ### Answers
 
 1. How many times each pack tool ran during one attempt.
-2. `record`, `counts`.
+2. `record`, `counts`, `count`.
 3. `theAdvisorContextAndTheToolContextShareOneLedger` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentRequestsLedgerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentRequestsLedgerTest.java): `AgentRequests` puts one `ToolCallLedger` on both the advisor context and the tool context, and names the running agent on the tool context.

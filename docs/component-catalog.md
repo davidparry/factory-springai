@@ -267,7 +267,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **StepOptions**. What a run adds to one step beyond the retry policy: the step's own try limits, and a person's note for its first attempt after they sent it back. Library: none.
 - **StepOutcome**. How a step ended once its attempts were over: it succeeded, failed, escalated to a person, reached a try limit of its own, or was stopped by a budget or deadline. Library: none.
 - **StepRunner**. Runs one step until it succeeds or its `RetryPolicy` says stop. Library: none.
-- **ToolContract**. How many times each of an agent's tools must actually run before the attempt's reply is accepted. Library: none.
+- **ToolContract**. How many times each of an agent's tools must actually run before the attempt's reply is accepted, and how many times each may run in one model call before the next call of it is refused. Library: none.
 - **ToolId**. Name of a tool an agent is allowed to call. Library: none.
 - **TryLimit**. A step's own try limit, from a pack's `tries` rule: the step pauses for a person on the `tries`-th failure of `kinds` since its last success or decision, and those failures are left out of the global retry settings. Library: none.
 - **package-info**. Task-specific agents and what runs them: packs and specs, sessions and budgets, the context planner that fits memory into a prompt, and the step runner that retries failed attempts. Library: Spring Modulith.
@@ -440,7 +440,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
-- **CountedToolCallback**. Counts each execution of one pack tool. Library: Spring AI.
+- **CountedToolCallback**. Counts each execution of one pack tool, and refuses a call past the pack's maximum for it. Library: Spring AI.
 - **DefaultAgentCatalog**. In-process `AgentCatalog` of composed agents: a run's driver takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with. Library: none.
 - **FactoryMcpMetaConverter**. The only converter MCP callbacks use: `params._meta` gets the running agent and the call's id, and nothing else, so a work id, a requirement or a board slice stays on the tool context. Library: Spring AI.
 - **FrontMatter**. Splits an optional YAML front matter block from a markdown body. Library: SnakeYAML.

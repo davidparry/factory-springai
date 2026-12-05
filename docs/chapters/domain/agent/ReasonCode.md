@@ -30,6 +30,7 @@ Public surface:
 - `UNEXPECTED_FINISH("unexpected-finish")`
 - `TOOL_LIMIT("tool-limit")`: The model kept calling tools past the limit.
 - `TOOL_MINIMUM("tool-minimum")`: A tool the step required did not run enough times.
+- `TOOL_MAX("tool-max")`: The model asked for a pack tool more times in one call than its pack allows, so the tool did not run and the model was told why in the tool's result.
 - `MCP_UNVERIFIED("mcp-unverified")`: An MCP tool call did not carry the agent that is running the step.
 - `SCHEMA("schema")`: A guardrail: a reply failed its schema, whether or not a repair then fixed it.
 - `TOKEN_BUDGET("token-budget")`

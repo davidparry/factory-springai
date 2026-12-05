@@ -71,6 +71,12 @@ public enum ReasonCode {
     /** A tool the step required did not run enough times. */
     TOOL_MINIMUM("tool-minimum"),
 
+    /**
+     * The model asked for a pack tool more times in one call than its pack allows, so the tool did
+     * not run and the model was told why in the tool's result.
+     */
+    TOOL_MAX("tool-max"),
+
     /** An MCP tool call did not carry the agent that is running the step. */
     MCP_UNVERIFIED("mcp-unverified"),
 

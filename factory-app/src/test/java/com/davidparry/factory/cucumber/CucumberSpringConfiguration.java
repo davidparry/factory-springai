@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.davidparry.factory.FactoryApplication;
+import com.davidparry.factory.adapter.agent.NamedTool;
 import com.davidparry.factory.adapter.llm.InMemoryTokenLedger;
 import com.davidparry.factory.adapter.llm.ModelHealth;
 import com.davidparry.factory.adapter.llm.TokenLedger;
@@ -37,7 +38,8 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
 @ActiveProfiles("local")
 @Import({ ScriptedModels.class, CucumberSpringConfiguration.NoBackoff.class,
         CucumberSpringConfiguration.FreshRouting.class, CucumberSpringConfiguration.UnlistedTools.class,
-        CucumberSpringConfiguration.ScriptedScreen.class, FixtureHumanRules.Beans.class })
+        CucumberSpringConfiguration.CappedTools.class, CucumberSpringConfiguration.ScriptedScreen.class,
+        FixtureHumanRules.Beans.class })
 public class CucumberSpringConfiguration {
 
     /**
@@ -98,6 +100,21 @@ public class CucumberSpringConfiguration {
         @Bean
         UnlistedTool deployTool() {
             return new UnlistedTool("deployTool");
+        }
+    }
+
+    /** A pack tool any spec may list, for the scenario that caps its calls. */
+    @TestConfiguration(proxyBeanMethods = false)
+    static class CappedTools {
+
+        @Bean
+        SearchRequirementsTool searchRequirementsTool() {
+            return new SearchRequirementsTool();
+        }
+
+        @Bean
+        NamedTool searchRequirements(SearchRequirementsTool tool) {
+            return new NamedTool(SearchRequirementsTool.ID, tool);
         }
     }
 

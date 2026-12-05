@@ -10,7 +10,6 @@ Feature: Guardrails
     Then the model is nudged once to call the required tool
     And a guardrail violation is counted for rule "tool-minimum"
 
-  @wip
   Scenario: exceeding the per-tool cap returns an error the model can recover from
     Given the decision step allows at most 2 calls to "searchRequirements"
     And the model calls "searchRequirements" 3 times

@@ -33,7 +33,7 @@ public final class ToolContractAdvisor implements CallAdvisor {
     @Override
     public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
         ChatClientResponse response = chain.nextCall(request);
-        if (this.contract.isEmpty() || stillCallingTools(response)) {
+        if (this.contract.minimums().isEmpty() || stillCallingTools(response)) {
             return response;
         }
         if (!(request.context().get(ToolCallLedger.KEY) instanceof ToolCallLedger ledger)) {

@@ -14,9 +14,9 @@ tests:
   # counter that stopped rising does not fire.
   - interval: 1m
     input_series:
-      - series: 'app_ai_guardrail_violation_total{rule="schema", step="readiness", model="qwen3:8b-q4_K_M", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="schema", step="readiness", model="qwen3:8b-q4_K_M", tool="none", outcome="refused"}'
         values: '0+1x10'
-      - series: 'app_ai_guardrail_violation_total{rule="token-budget", step="design.components", model="claude-sonnet-5-5", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="token-budget", step="design.components", model="claude-sonnet-5-5", tool="none", outcome="refused"}'
         values: '4x10'
     alert_rule_test:
       - eval_time: 1m
@@ -36,9 +36,9 @@ tests:
   # minute crosses the threshold at 10m, as the 15m window fills, so it fires at 15m.
   - interval: 1m
     input_series:
-      - series: 'app_ai_guardrail_violation_total{rule="tool-max", step="readiness", tool="searchRequirements", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="tool-max", step="readiness", model="qwen3:8b-q4_K_M", tool="searchRequirements", outcome="refused"}'
         values: '0+10x40'
-      - series: 'app_ai_guardrail_violation_total{rule="tool-max", step="design.components", tool="board", outcome="refused"}'
+      - series: 'app_ai_guardrail_violation_total{rule="tool-max", step="design.components", model="claude-sonnet-5-5", tool="board", outcome="refused"}'
         values: '0+3x40'
     alert_rule_test:
       - eval_time: 13m

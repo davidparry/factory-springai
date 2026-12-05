@@ -63,8 +63,10 @@ spring:
     tools:
       limits:
         # Native per-turn caps (defaults are 40 per tool, 150 total, which are far too loose here).
-        # Per-step minimums are not native. A pack sets them under tool-minimums, and
-        # ToolContractAdvisor fails the attempt when a listed tool ran fewer times than that.
+        # A pack can cap one of its tools lower under tool-maximums: CountedToolCallback answers a
+        # call past that with an error the model reads, as the native cap does. Per-step minimums
+        # are not native. A pack sets them under tool-minimums, and ToolContractAdvisor fails the
+        # attempt when a listed tool ran fewer times than that.
         max-calls-per-tool-default: 5
         max-total-tool-calls: 20
         # Let the model see the error and recover instead of blowing up the step.

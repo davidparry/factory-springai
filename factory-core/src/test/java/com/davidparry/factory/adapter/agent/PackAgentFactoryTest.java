@@ -26,16 +26,20 @@ import com.davidparry.factory.adapter.llm.TokenEstimators;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.MemorySelector;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ToolContract;
 import com.davidparry.factory.domain.agent.ToolId;
+import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.ContextBudget;
 import com.davidparry.factory.domain.model.ModelProfile;
 import com.davidparry.factory.domain.model.Thinking;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.LookupTool;
 import com.davidparry.factory.testsupport.OfflineProviders;
+import com.davidparry.factory.testsupport.RecordingAgentObserver;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.TestAgents;
 
@@ -153,6 +157,39 @@ class PackAgentFactoryTest {
                 .isThrownBy(() -> factory(chatClients, perCall("nobody", "priced-model", "0.05"))
                         .requireKnownAgents(List.of(new AgentId("probe"))))
                 .withMessageContaining("factory.models.agent-cost-budgets names [nobody]");
+    }
+
+    @Test
+    void aCallPastAPackToolsMaximumIsAnsweredAndReportedWithItsModel() {
+        ToolId lookupId = new ToolId("lookup");
+        LookupTool lookup = new LookupTool();
+        ScriptedChatModel chat = ScriptedChatModel.scripted()
+                .respondsWithToolCall("lookup", "{\"id\":\"a\"}")
+                .respondsWithToolCall("lookup", "{\"id\":\"b\"}")
+                .respondsWith("done");
+        GuardedChatClientFactory chatClients = mock(GuardedChatClientFactory.class);
+        when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(chat));
+        when(chatClients.candidates(any(), any(), any())).thenReturn(List.of(model(32768, 1024)));
+        RecordingAgentObserver observer = new RecordingAgentObserver();
+        PackAgentFactory factory = new PackAgentFactory(chatClients, OfflineProviders.all(),
+                new MappingToolBinder(List.of(new NamedTool(lookupId, lookup))),
+                new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
+                new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(observer),
+                TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                new FactoryMcpMetaConverter(), null);
+        AgentSpec<String, String> spec = AgentSpec.of(new AgentId("probe"), String.class, String.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("You are a probe.")
+                .tools(lookupId)
+                .toolContract(new ToolContract(Map.of(), Map.of(lookupId, 1)))
+                .userMessage(input -> input)
+                .build();
+
+        String reply = factory.create(spec, MemorySelector.none()).run("look", new AgentSession(new WorkId("PRB-1")));
+
+        assertThat(reply).isEqualTo("done");
+        assertThat(lookup.ids()).as("the second lookup was past the maximum").containsExactly("a");
+        assertThat(observer.refusals()).containsExactly("probe/tiny-model/lookup/tool-max");
     }
 
     @Test

@@ -77,10 +77,23 @@ class MeteredWorkflowObserverTest {
         new MeteredModelLimitsListener(this.registry).mismatch(ModelRole.DECISION, "qwen3:4b-thinking-2507-q4_K_M",
                 true);
         this.observer.guardrailViolated(AgentId.READINESS, "claude-sonnet-5-5", ReasonCode.SCHEMA);
+        this.observer.toolRefused(AgentId.READINESS, "claude-sonnet-5-5", "board", ReasonCode.TOOL_MAX);
 
-        assertThat(this.registry.find(AppMeters.GUARDRAIL_VIOLATION).counters()).hasSize(2)
+        assertThat(this.registry.find(AppMeters.GUARDRAIL_VIOLATION).counters()).hasSize(3)
                 .extracting(counter -> counter.getId().getTags().stream().map(Tag::getKey).toList())
-                .containsOnly(List.of("model", "outcome", "rule", "step"));
+                .containsOnly(List.of("model", "outcome", "rule", "step", "tool"));
+    }
+
+    @Test
+    void aRefusedToolCallIsAViolationTaggedWithTheTool() {
+        this.observer.toolRefused(AgentId.READINESS, "qwen3:8b-q4_K_M", "searchRequirements", ReasonCode.TOOL_MAX);
+
+        assertThat(this.registry.get(AppMeters.GUARDRAIL_VIOLATION).tags("rule", "tool-max", "step", "readiness",
+                "model", "qwen3:8b-q4_K_M", "tool", "searchRequirements", "outcome", "refused").counter().count())
+                .isEqualTo(1);
+        this.observer.guardrailViolated(AgentId.READINESS, "qwen3:8b-q4_K_M", ReasonCode.SCHEMA);
+        assertThat(this.registry.get(AppMeters.GUARDRAIL_VIOLATION).tags("rule", "schema", "tool", "none").counter()
+                .count()).as("a rule that does not fire on a tool call has no tool").isEqualTo(1);
     }
 
     @Test

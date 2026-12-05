@@ -11,6 +11,7 @@ Public surface:
 - `default <T> T observeCall(AgentId agent, String model, Supplier<T> call)`: One call of the agent on `model`, its schema repairs and tool rounds included; `model` is `unprofiled` when the call has no profiled model.
 - `default void guardrailViolated(AgentId agent, String model, ReasonCode rule)`: A code-enforced rule refused a call on `model`, or its reply: `context-budget`, `schema`, ...
 - `default void outputCorrected(AgentId agent, String model, ReasonCode rule)`: A code-enforced rule corrected the reply `model` gave and the corrected reply was kept, such as `ready-without-citation` making a READY verdict NEEDS_CLARIFICATION.
+- `default void toolRefused(AgentId agent, String model, String tool, ReasonCode rule)`: A code-enforced rule refused a call of the pack tool `tool` during a call on `model`, and the model read why as the tool's result, such as `tool-max`.
 - `default void schemaRepaired(AgentId agent, int repairs)`: The model's output failed the schema and was asked for again `repairs` times.
 - `default void contextPlanned(AgentId agent, String model, int tokens, String outcome)`: The prompt was planned: `tokens` is its estimated size and `outcome` is `fit`, `selected` or `fallback`.
 - `default void modelRouted(AgentId agent, String model, String outcome)`: What one of the agent's models did with a call: `served`, `skipped-cooling`, `skipped-near-budget` when a model ahead of it answered first, `skipped-disabled`, `skipped-missing`, `skipped-budget`, `skipped-context-budget` when the task does not fit that model's window, or `failed-<reason>`.
@@ -33,5 +34,5 @@ Implemented by [AgentObserver.NoOp](AgentObserver.md), [MeteredWorkflowObserver]
 ### Answers
 
 1. Hears what happens inside agent calls, so metrics and traces stay out of the domain.
-2. `observeCall`, `guardrailViolated`, `outputCorrected`, `schemaRepaired`, `contextPlanned`, `modelRouted`, `modelSpent`, `modelTokens`, `mcpCalled`, `none`, `all`.
+2. `observeCall`, `guardrailViolated`, `outputCorrected`, `toolRefused`, `schemaRepaired`, `contextPlanned`, `modelRouted`, `modelSpent`, `modelTokens`, `mcpCalled`, `none`, `all`.
 3. `theFirstObserverWrapsTheRestAroundACall` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentObserverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentObserverTest.java) is the first test of `AgentObserver`. It exercises the behavior named by that method: the first observer wraps the rest around a call. Other tests in that file: `everyObserverHearsEveryEvent`, `withoutObserversTheCallStillRuns`.

@@ -23,6 +23,49 @@ class ToolContractTest {
         assertThat(none.unmet(Map.of())).isEmpty();
         assertThat(none.unmet(Map.of(this.board, 3))).isEmpty();
         assertThat(none.checkedAgainst(List.of())).isSameAs(none);
+        assertThat(none.checkedAgainst(null)).isSameAs(none);
+        assertThat(none.maximum(this.board)).isZero();
+    }
+
+    @Test
+    void aMaximumCapsItsToolAloneAndAsksForNoCalls() {
+        ToolContract capped = new ToolContract(null, Map.of(this.board, 2));
+
+        assertThat(capped.isEmpty()).isFalse();
+        assertThat(capped.minimums()).isEmpty();
+        assertThat(capped.maximum(this.board)).isEqualTo(2);
+        assertThat(capped.maximum(this.memory)).as("a tool without a maximum is not capped").isZero();
+        assertThat(capped.unmet(null)).isEmpty();
+    }
+
+    @Test
+    void aToolMayNeedAsManyCallsAsItAllowsButNoMore() {
+        assertThat(new ToolContract(Map.of(this.board, 2), Map.of(this.board, 2)).maximum(this.board)).isEqualTo(2);
+        assertThat(new ToolContract(Map.of(this.memory, 3), Map.of(this.board, 1)).minimums())
+                .containsOnly(Map.entry(this.memory, 3));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new ToolContract(Map.of(this.board, 3), Map.of(this.board, 2)))
+                .withMessage("tool 'board' needs at least 3 calls but allows at most 2");
+    }
+
+    @Test
+    void zeroAndMissingMaximumsAreRejected() {
+        Map<ToolId, Integer> missing = new LinkedHashMap<>();
+        missing.put(this.board, null);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> new ToolContract(Map.of(), Map.of(this.board, 0)))
+                .withMessage("tool 'board' needs a maximum of at least 1");
+        assertThatIllegalArgumentException().isThrownBy(() -> new ToolContract(Map.of(), missing))
+                .withMessage("tool 'board' needs a maximum of at least 1");
+    }
+
+    @Test
+    void aMaximumForAToolOutsideTheSpecIsRejected() {
+        ToolContract contract = new ToolContract(Map.of(this.board, 1), Map.of(this.memory, 1, this.board, 2));
+
+        assertThat(contract.checkedAgainst(List.of(this.board, this.memory))).isSameAs(contract);
+        assertThatIllegalArgumentException().isThrownBy(() -> contract.checkedAgainst(List.of(this.board)))
+                .withMessage("tool limits [memory] are not tools of this agent; tools are [board]");
     }
 
     @Test

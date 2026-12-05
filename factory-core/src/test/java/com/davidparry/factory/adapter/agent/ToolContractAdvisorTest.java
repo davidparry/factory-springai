@@ -89,6 +89,15 @@ class ToolContractAdvisorTest {
     }
 
     @Test
+    void aContractOfMaximumsAloneDoesNotJudgeTheReply() {
+        ChatClientRequest request = new ChatClientRequest(new Prompt(SECRET), Map.of());
+        ChatClientResponse response = reply("done");
+        ToolContract capped = new ToolContract(Map.of(), Map.of(this.board, 2));
+
+        assertThat(new ToolContractAdvisor(capped).adviseCall(request, chain(response))).isSameAs(response);
+    }
+
+    @Test
     void aMissingLedgerIsAWiringBug() {
         ChatClientRequest request = new ChatClientRequest(new Prompt(SECRET), Map.of(CallTrace.KEY, trace(null)));
 

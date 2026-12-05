@@ -36,6 +36,14 @@ public interface AgentObserver {
     default void outputCorrected(AgentId agent, String model, ReasonCode rule) {
     }
 
+    /**
+     * A code-enforced rule refused a call of the pack tool {@code tool} during a call on
+     * {@code model}, and the model read why as the tool's result, such as {@code tool-max}.
+     * {@code tool} is the pack's tool id.
+     */
+    default void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
+    }
+
     /** The model's output failed the schema and was asked for again {@code repairs} times. */
     default void schemaRepaired(AgentId agent, int repairs) {
     }
@@ -101,6 +109,11 @@ public interface AgentObserver {
             @Override
             public void outputCorrected(AgentId agent, String model, ReasonCode rule) {
                 copy.forEach(observer -> observer.outputCorrected(agent, model, rule));
+            }
+
+            @Override
+            public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
+                copy.forEach(observer -> observer.toolRefused(agent, model, tool, rule));
             }
 
             @Override

@@ -35,7 +35,8 @@ Public surface:
 - `String NONE = "none"`: The value of a tag that does not apply to the event, such as the step of a model-limits check or the model of an unverified MCP call.
 - `String REFUSED = "refused"`: The `GUARDRAIL_VIOLATION` outcome when the rule stopped a call, rejected its reply or stopped a run.
 - `String CORRECTED = "corrected"`: The `GUARDRAIL_VIOLATION` outcome when the rule changed a reply, such as a READY verdict made NEEDS_CLARIFICATION, and the changed reply was kept.
-- `static Tags guardrailTags(String rule, String step, String model, String outcome)`: The tags of a `GUARDRAIL_VIOLATION`: the rule, the step and model it fired on, and what it did.
+- `static Tags guardrailTags(String rule, String step, String model, String outcome)`: The tags of a `GUARDRAIL_VIOLATION` that did not fire on a tool call.
+- `static Tags guardrailTags(String rule, String step, String model, String tool, String outcome)`: The tags of a `GUARDRAIL_VIOLATION`: the rule, the step, model and pack tool it fired on, and what it did.
 
 ## Libraries in this chapter
 

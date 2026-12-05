@@ -22,4 +22,8 @@ final class ToolCallLedger {
     Map<ToolId, Integer> counts() {
         return Map.copyOf(this.counts);
     }
+
+    int count(ToolId tool) {
+        return this.counts.getOrDefault(tool, 0);
+    }
 }

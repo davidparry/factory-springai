@@ -126,13 +126,20 @@ public final class AppMeters {
     private AppMeters() {
     }
 
-    /**
-     * The tags of a {@link #GUARDRAIL_VIOLATION}: the rule, the step and model it fired on, and what
-     * it did. Every caller tags through here, so each series has the same keys and a query can
-     * filter or group by any of them; a step or model that does not apply is {@link #NONE}.
-     */
+    /** The tags of a {@link #GUARDRAIL_VIOLATION} that did not fire on a tool call. */
     public static Tags guardrailTags(String rule, String step, String model, String outcome) {
-        return Tags.of("rule", rule, "step", orNone(step), "model", orNone(model), "outcome", outcome);
+        return guardrailTags(rule, step, model, null, outcome);
+    }
+
+    /**
+     * The tags of a {@link #GUARDRAIL_VIOLATION}: the rule, the step, model and pack tool it fired
+     * on, and what it did. Every caller tags through here, so each series has the same keys and a
+     * query can filter or group by any of them; a step, model or tool that does not apply is
+     * {@link #NONE}.
+     */
+    public static Tags guardrailTags(String rule, String step, String model, String tool, String outcome) {
+        return Tags.of("rule", rule, "step", orNone(step), "model", orNone(model), "tool", orNone(tool), "outcome",
+                outcome);
     }
 
     private static String orNone(String value) {

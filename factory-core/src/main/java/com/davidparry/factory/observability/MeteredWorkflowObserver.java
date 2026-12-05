@@ -41,6 +41,12 @@ public class MeteredWorkflowObserver implements AgentObserver, RunObserver {
     }
 
     @Override
+    public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
+        this.registry.counter(AppMeters.GUARDRAIL_VIOLATION,
+                AppMeters.guardrailTags(rule.code(), agent.value(), model, tool, AppMeters.REFUSED)).increment();
+    }
+
+    @Override
     public void schemaRepaired(AgentId agent, int repairs) {
         if (repairs > 0) {
             this.registry.counter(AppMeters.SCHEMA_RETRY, "step", agent.value()).increment(repairs);

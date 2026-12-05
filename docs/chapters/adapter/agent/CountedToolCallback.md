@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-Counts each execution of one pack tool. The model-facing method name stays the delegate's; the count is the pack id, so `boardLast` counts as `board`.
+Counts each execution of one pack tool, and refuses a call past the pack's maximum for it. The model-facing method name stays the delegate's; the count is the pack id, so `boardLast` counts as `board`. A refused call does not run the tool and is not counted as a run: the model reads why as the tool's result, so it can answer with what it has, and `refusals` hears the tool. The count, and so the maximum, is per model call, on the call's ledger.
 
 Public surface:
 
@@ -28,6 +28,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Counts each execution of one pack tool.
+1. Counts each execution of one pack tool, and refuses a call past the pack's maximum for it.
 2. `getToolDefinition`, `getToolMetadata`, `call`.
-3. `bothCallOverloadsIncrementThePackId` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CountedToolCallbackTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CountedToolCallbackTest.java) is the first test of `CountedToolCallback`. It exercises the behavior named by that method: both call overloads increment the pack id. Other tests in that file: `aThrownDelegateStillCounts`, `aContextWithoutALedgerStillReturnsTheResult`.
+3. `bothCallOverloadsIncrementThePackId` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CountedToolCallbackTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CountedToolCallbackTest.java) is the first test of `CountedToolCallback`. It exercises the behavior named by that method: both call overloads increment the pack id. Other tests in that file: `aThrownDelegateStillCounts`, `aContextWithoutALedgerStillReturnsTheResult`, `aCallPastTheMaximumIsAnswered`, `aDirectCallPastTheMaximumIsAnsweredToo`, `aLedgerSetForADirectCallIsRestoredAfterANestedOne`, `aContextValueThatIsNotALedgerFallsBackToTheDirectOne`.
