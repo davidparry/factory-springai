@@ -6,7 +6,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -214,14 +214,19 @@ public abstract class MemoryStoreContract {
     void concurrentWritersThatRetryOnConflictLoseNothing() throws Exception {
         int writers = 8;
         int appendsEach = 25;
-        CountDownLatch start = new CountDownLatch(1);
+        // Every writer reads the head before any of them appends, so all but one of the first
+        // appends conflict and are retried, however the threads are scheduled.
+        CyclicBarrier headsRead = new CyclicBarrier(writers);
         List<Callable<Void>> tasks = new ArrayList<>();
         for (int w = 0; w < writers; w++) {
             Producer producer = Producer.agent("writer-" + w);
             tasks.add(() -> {
-                start.await();
                 for (int i = 0; i < appendsEach; i++) {
-                    appendRetryingOnConflict(producer, decision(producer.name() + "-" + i));
+                    long head = this.store.head(WORK);
+                    if (i == 0) {
+                        headsRead.await(30, TimeUnit.SECONDS);
+                    }
+                    appendRetryingOnConflict(producer, decision(producer.name() + "-" + i), head);
                 }
                 return null;
             });
@@ -229,7 +234,6 @@ public abstract class MemoryStoreContract {
         ExecutorService pool = Executors.newFixedThreadPool(writers);
         try {
             List<Future<Void>> running = tasks.stream().map(pool::submit).toList();
-            start.countDown();
             for (Future<Void> task : running) {
                 task.get(30, TimeUnit.SECONDS);
             }
@@ -245,15 +249,16 @@ public abstract class MemoryStoreContract {
         assertThat(this.store.head(WORK)).isEqualTo(writers * appendsEach);
     }
 
-    private void appendRetryingOnConflict(Producer producer, NewEntry entry) {
+    private void appendRetryingOnConflict(Producer producer, NewEntry entry, long head) {
+        long expected = head;
         while (true) {
-            long head = this.store.head(WORK);
             try {
-                this.store.append(WORK, head, producer, List.of(entry));
+                this.store.append(WORK, expected, producer, List.of(entry));
                 return;
             }
             catch (MemoryConflictException ex) {
                 Thread.onSpinWait();
+                expected = this.store.head(WORK);
             }
         }
     }
