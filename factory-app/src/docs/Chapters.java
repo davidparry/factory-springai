@@ -202,6 +202,7 @@ public class Chapters {
             "admin", "Admin",
             "hitl", "The request page's API",
             "a2a", "The A2A server",
+            "intake", "The intake endpoints",
             "observability", "Observability",
             "contract", "Test contracts",
             "testsupport", "Test support",
@@ -244,8 +245,10 @@ public class Chapters {
                             + " proposition sources, and model replies. Its YAMLMapper writes and reads the properties"
                             + " at the top of each Obsidian note. Records bind through their canonical constructors; a body that is"
                             + " checked or edited in place, such as a reply against its schema or an Ollama request,"
-                            + " is read as a tree.",
-                    "tools.jackson."),
+                            + " is read as a tree. Its annotations, such as @JsonInclude on a status notice and"
+                            + " @JsonIgnoreProperties on an intake event, keep the com.fasterxml.jackson.annotation"
+                            + " package Jackson 3 shares with Jackson 2.",
+                    "tools.jackson.", "com.fasterxml.jackson.annotation."),
             library("Jackson 2", "Jackson 2",
                     "The Cosmos DB SDK's own JSON library. It sizes documents the way Cosmos DB will, so a batch over"
                             + " the limits is refused before it is sent.",

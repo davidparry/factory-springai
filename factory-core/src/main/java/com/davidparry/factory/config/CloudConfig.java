@@ -46,7 +46,8 @@ import com.davidparry.factory.domain.run.SecretSource;
  * nothing is archived and secrets come from the process environment; any other backend's module
  * supplies a {@link MessageQueue} and {@link MessageTopic}, an {@link ObjectStore} or a
  * {@link SecretReader}, and the same wrapper here turns it into what the domain uses. An
- * {@link IntakePoller} drains the queue only when messages use a backend other than {@code local}.
+ * {@link IntakePoller} drains the queue here only when messages use a backend other than
+ * {@code local}; a local queue is drained by the application's intake endpoints when they are on.
  * The screen looks only for instruction overrides from its fixed list unless the {@code screen}
  * backend's module supplies a {@link ScreenModel}.
  */
@@ -160,7 +161,7 @@ public class CloudConfig {
         return new IntakePump(intake, memory, runs, governance.owner());
     }
 
-    /** Drains the intake queue on one daemon thread; a {@code local} intake has no poller. */
+    /** Drains the intake queue on one daemon thread; a {@code local} intake has none here. */
     @Bean
     @ConditionalOnBackend(component = BackendComponent.MESSAGES, value = "!local")
     IntakePoller intakePoller(IntakePump pump, Sleeper sleeper) {

@@ -16,7 +16,7 @@ Public surface:
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **commonmark-java.** Renders a request's page from the Markdown a pack's rule writes, with raw HTML escaped and unsafe URLs dropped. Values from the board go in as escaped text, so a model's output cannot add a link, an image or markup to the page a person reads. MarkdownPage uses `Parser` in this file.
-- **Jackson.** Jackson 3's JsonMapper reads and writes the factory's JSON: board payloads, intake messages, status notices and board events, the Redis store's documents, the JDBC store's proposition sources, and model replies. Its YAMLMapper writes and reads the properties at the top of each Obsidian note. Records bind through their canonical constructors; a body that is checked or edited in place, such as a reply against its schema or an Ollama request, is read as a tree. MarkdownPage uses `JacksonException` in this file.
+- **Jackson.** Jackson 3's JsonMapper reads and writes the factory's JSON: board payloads, intake messages, status notices and board events, the Redis store's documents, the JDBC store's proposition sources, and model replies. Its YAMLMapper writes and reads the properties at the top of each Obsidian note. Records bind through their canonical constructors; a body that is checked or edited in place, such as a reply against its schema or an Ollama request, is read as a tree. Its annotations, such as @JsonInclude on a status notice and @JsonIgnoreProperties on an intake event, keep the com.fasterxml.jackson.annotation package Jackson 3 shares with Jackson 2. MarkdownPage uses `JacksonException` in this file.
 
 ## Training
 

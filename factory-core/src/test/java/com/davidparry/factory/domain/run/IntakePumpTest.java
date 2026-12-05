@@ -74,6 +74,26 @@ class IntakePumpTest {
     }
 
     @Test
+    void aCheckRefusesWhatAcceptWouldWithoutWritingOrRunning() {
+        IntakePump unowned = new IntakePump(this.intake, this.memory, driver(), "");
+        WorkId seen = SeenDeliveries.work("alert\nabc123");
+
+        assertThatThrownBy(() -> this.pump.check(start(seen))).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Work ids starting with intake-seen- are reserved");
+        assertThatThrownBy(() -> this.pump.accept(start(seen))).hasMessage(
+                "Work ids starting with intake-seen- are reserved");
+        assertThatThrownBy(() -> this.pump.check(start(HumanLinks.work("abc"))))
+                .hasMessage("Work ids starting with human-link- are reserved");
+        assertThatThrownBy(() -> unowned.check(start(WORK))).isInstanceOf(UnownedStart.class);
+        unowned.check(new IntakeMessage(WORK, IntakeMessage.Kind.ANSWER, "EUR.", List.of()));
+        this.pump.check(start(WORK));
+
+        assertThat(this.memory.history(seen)).isEmpty();
+        assertThat(this.memory.history(WORK)).isEmpty();
+        assertThat(this.ran).isEmpty();
+    }
+
+    @Test
     void drainHandlesEachWaitingMessageOnce() {
         this.intake.send(new IntakeMessage(WORK, IntakeMessage.Kind.START, "First.", List.of()));
         this.intake.send(new IntakeMessage(new WorkId("REQ-2"), IntakeMessage.Kind.ANSWER, "Second.", List.of()));
@@ -81,6 +101,10 @@ class IntakePumpTest {
         assertThat(this.pump.drain(10)).isEqualTo(2);
         assertThat(this.pump.drain(10)).isZero();
         assertThat(this.ran).extracting(WorkId::value).containsExactly("REQ-1", "REQ-2");
+    }
+
+    private static IntakeMessage start(WorkId work) {
+        return new IntakeMessage(work, IntakeMessage.Kind.START, "Charge the card.", List.of());
     }
 
     /** Completes every pass at once: the pump hands a work to its driver and does not choose a step. */

@@ -361,8 +361,16 @@ factory:
     # How long a message waits for the pass it starts. A longer pass leaves the task working, and
     # GetTask shows where it stopped. Keep it under the timeout of any proxy in front of /a2a.
     wait: 10m
+  intake:
+    # Takes work as events, behind factory.runs.token: POST /api/intake/events, a CloudEvents 1.0
+    # event in structured JSON, and POST /api/intake/alertmanager, an Alertmanager v4 webhook, whose
+    # firing alerts each start a run owned by factory.governance.owner. Each start or answer is
+    # queued and answered 202, and a delivery taken before is not queued again. With messages kept
+    # in this process, a poller here drains that queue.
+    enabled: false
   runs:
-    # Bearer token for /api/runs and /a2a. Empty leaves them open, as an empty admin token does.
+    # Bearer token for /api/runs, /api/intake and /a2a. Empty leaves them open, as an empty admin
+    # token does.
     token: ""
     # Distinct steps one run may start; readiness rounds and design count separately.
     # A requirement that uses every clarification round and both spec-fix rounds is 14 steps:

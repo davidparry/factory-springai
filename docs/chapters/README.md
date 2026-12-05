@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 488. Agent packs: 9. Project files, suites and build tools: 77.
+Modules: 14. Project types: 494. Agent packs: 9. Project files, suites and build tools: 77.
 
 ## Modules
 
@@ -136,6 +136,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ScreenOverride](domain/run/ScreenOverride.md)
 - [ScreenQuestion](domain/run/ScreenQuestion.md)
 - [SecretSource](domain/run/SecretSource.md)
+- [SeenDeliveries](domain/run/SeenDeliveries.md)
 - [StatusNotice](domain/run/StatusNotice.md)
 - [UnownedStart](domain/run/UnownedStart.md)
 - [package-info](domain/run/package-info.md)
@@ -659,6 +660,16 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [JsonRpcTransport](a2a/JsonRpcTransport.md)
 - [TaskExecutor](a2a/TaskExecutor.md)
 - [WorkAgent](a2a/WorkAgent.md)
+
+## The intake endpoints
+
+`com.davidparry.factory.intake` in `factory-app`
+
+- [AlertmanagerPayload](intake/AlertmanagerPayload.md)
+- [CloudEvent](intake/CloudEvent.md)
+- [Delivery](intake/Delivery.md)
+- [IntakeConfig](intake/IntakeConfig.md)
+- [IntakeController](intake/IntakeController.md)
 
 ## Observability
 

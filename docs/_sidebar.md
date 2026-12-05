@@ -130,6 +130,7 @@
     - [ScreenOverride](/docs/chapters/domain/run/ScreenOverride.md)
     - [ScreenQuestion](/docs/chapters/domain/run/ScreenQuestion.md)
     - [SecretSource](/docs/chapters/domain/run/SecretSource.md)
+    - [SeenDeliveries](/docs/chapters/domain/run/SeenDeliveries.md)
     - [StatusNotice](/docs/chapters/domain/run/StatusNotice.md)
     - [UnownedStart](/docs/chapters/domain/run/UnownedStart.md)
     - [package-info](/docs/chapters/domain/run/package-info.md)
@@ -529,6 +530,12 @@
     - [JsonRpcTransport](/docs/chapters/a2a/JsonRpcTransport.md)
     - [TaskExecutor](/docs/chapters/a2a/TaskExecutor.md)
     - [WorkAgent](/docs/chapters/a2a/WorkAgent.md)
+  - The intake endpoints
+    - [AlertmanagerPayload](/docs/chapters/intake/AlertmanagerPayload.md)
+    - [CloudEvent](/docs/chapters/intake/CloudEvent.md)
+    - [Delivery](/docs/chapters/intake/Delivery.md)
+    - [IntakeConfig](/docs/chapters/intake/IntakeConfig.md)
+    - [IntakeController](/docs/chapters/intake/IntakeController.md)
   - Observability
     - [AppMeters](/docs/chapters/observability/AppMeters.md)
     - [MeteredMemoryListener](/docs/chapters/observability/MeteredMemoryListener.md)

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.admin`. Source: [factory-app/src/main/java/com/d
 
 ## The type
 
-Requires `factory.runs.token` as a bearer token on `/api/runs` and on the A2A server's `/a2a`. An empty token leaves both open. The agent card stays open, since callers read it to learn that the token is needed. The token is compared without early return so its length is not revealed.
+Requires `factory.runs.token` as a bearer token on `/api/runs`, on the intake's `/api/intake` and on the A2A server's `/a2a`. An empty token leaves them open. The agent card stays open, since callers read it to learn that the token is needed. The token is compared without early return so its length is not revealed.
 
 Public surface:
 
@@ -25,6 +25,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Requires `factory.runs.token` as a bearer token on `/api/runs` and on the A2A server's `/a2a`.
+1. Requires `factory.runs.token` as a bearer token on `/api/runs`, on the intake's `/api/intake` and on the A2A server's `/a2a`.
 2. `factory-app/src/main/java/com/davidparry/factory/admin/RunTokenFilter.java`.
 3. [AdminConfig](AdminConfig.md).

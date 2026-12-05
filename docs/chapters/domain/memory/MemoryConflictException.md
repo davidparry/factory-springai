@@ -25,4 +25,4 @@ Public surface:
 
 1. The board moved after the caller read it, so the write was refused and nothing was stored.
 2. `work`, `expectedHead`, `actualHead`, `producer`.
-3. [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [CosmosMemoryStore](../../adapter/azure/CosmosMemoryStore.md), [DynamoMemoryStore](../../adapter/aws/DynamoMemoryStore.md), [HumanDesk](../run/HumanDesk.md), [HumanLinks](../run/HumanLinks.md), [InMemoryMemoryStore](../../adapter/memory/InMemoryMemoryStore.md), [JdbcMemoryStore](../../adapter/jdbc/JdbcMemoryStore.md) and 9 more.
+3. [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [CosmosMemoryStore](../../adapter/azure/CosmosMemoryStore.md), [DynamoMemoryStore](../../adapter/aws/DynamoMemoryStore.md), [HumanDesk](../run/HumanDesk.md), [HumanLinks](../run/HumanLinks.md), [InMemoryMemoryStore](../../adapter/memory/InMemoryMemoryStore.md), [JdbcMemoryStore](../../adapter/jdbc/JdbcMemoryStore.md) and 10 more.

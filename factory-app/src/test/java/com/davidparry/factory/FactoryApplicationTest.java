@@ -24,6 +24,7 @@ import com.davidparry.factory.adapter.azure.CosmosMemoryContainers;
 import com.davidparry.factory.adapter.llm.ChatModelRegistry;
 import com.davidparry.factory.adapter.llm.ModelProvider;
 import com.davidparry.factory.adapter.memory.ObservedMemoryStore;
+import com.davidparry.factory.adapter.messages.IntakePoller;
 import com.davidparry.factory.adapter.obsidian.ObsidianPropositionRepository;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
@@ -35,6 +36,7 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.LongTermRunMemory;
 import com.davidparry.factory.domain.run.RunMemory;
+import com.davidparry.factory.intake.IntakeController;
 import com.mongodb.client.MongoClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -117,6 +119,13 @@ class FactoryApplicationTest {
         assertThat(this.context.getBeanNamesForType(MongoClient.class)).isEmpty();
         assertThat(this.context.getBeanNamesForType(CosmosMemoryContainers.class)).isEmpty();
         assertThat(this.context.getBeanNamesForType(ObsidianPropositionRepository.class)).isEmpty();
+    }
+
+    /** Nothing outside the process can queue work, and nothing drains the local queue, until it is enabled. */
+    @Test
+    void theIntakeEndpointsAndTheirPollerAreOffByDefault() {
+        assertThat(this.context.getBeanNamesForType(IntakeController.class)).isEmpty();
+        assertThat(this.context.getBeanNamesForType(IntakePoller.class)).isEmpty();
     }
 
     @Test

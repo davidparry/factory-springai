@@ -1,4 +1,4 @@
-@phase6 @wip
+@phase6
 Feature: Intake
   Work arrives as an application event, or as an Alertmanager webhook for health and guardrail
   alerts. Both are authenticated and both are idempotent on fingerprint.

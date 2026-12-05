@@ -18,6 +18,7 @@ Packages:
 - [`com.davidparry.factory.a2a`](../a2a/A2aConfig.md), in The A2A server: 7 types
 - [`com.davidparry.factory.admin`](../admin/AdminConfig.md), in Admin: 12 types
 - [`com.davidparry.factory.hitl`](../hitl/HitlApiConfig.md), in The request page's API: 3 types
+- [`com.davidparry.factory.intake`](../intake/AlertmanagerPayload.md), in The intake endpoints: 5 types
 
 Registers:
 
@@ -115,7 +116,7 @@ Files:
 - [`src/test/resources/hitl-packs/agents/design-risks/agent.md`](../../../factory-app/src/test/resources/hitl-packs/agents/design-risks/agent.md): Read by [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [ClasspathAgentPackLoaderTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ClasspathAgentPackLoaderTest.java), [CloudConfig](../config/CloudConfig.md), [GitHubChangePublisher](../adapter/improvement/GitHubChangePublisher.md), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [HitlProperties](../config/HitlProperties.md), [HumanBlock](../adapter/agent/HumanBlock.md) and 3 more.
 - [`src/test/resources/hitl-packs/agents/design-risks/system.md`](../../../factory-app/src/test/resources/hitl-packs/agents/design-risks/system.md): Read by [AdminControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java), [AdminPreview](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminPreview.java), [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [ClasspathAgentPackLoaderTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ClasspathAgentPackLoaderTest.java), [FileEditTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/improvement/FileEditTest.java), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [HttpGitHubClientTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java) and 15 more.
 
-Test sources: 55 files under `src/test/java` and 36 under `src/integration/java`.
+Test sources: 60 files under `src/test/java` and 36 under `src/integration/java`.
 
 Profiles:
 

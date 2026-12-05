@@ -33,4 +33,4 @@ Public surface:
 
 1. A part of the factory whose backend is chosen in configuration, such as the board, long-term memory, run messages or the prompt screen.
 2. `id`, `many`, `keys`.
-3. [AwsAutoConfiguration](../adapter/aws/AwsAutoConfiguration.md), [AwsModule](../adapter/aws/AwsModule.md), [AzureModule](../adapter/azure/AzureModule.md), [BackendCheck](BackendCheck.md), [BackendChoice](BackendChoice.md), [BackendSelection](BackendSelection.md), [ChatModelConfig](../config/ChatModelConfig.md), [CloudConfig](../config/CloudConfig.md) and 23 more.
+3. [AwsAutoConfiguration](../adapter/aws/AwsAutoConfiguration.md), [AwsModule](../adapter/aws/AwsModule.md), [AzureModule](../adapter/azure/AzureModule.md), [BackendCheck](BackendCheck.md), [BackendChoice](BackendChoice.md), [BackendSelection](BackendSelection.md), [ChatModelConfig](../config/ChatModelConfig.md), [CloudConfig](../config/CloudConfig.md) and 24 more.

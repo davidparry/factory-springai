@@ -1,6 +1,76 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the questions](#4-dec-2026-the-questions), the fifth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the intake](#4-dec-2026-the-intake), the sixth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the intake
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes the `@wip` tag off the intake feature's three scenarios, `an application event is accepted and enqueued`, `a redelivered alert is ignored` and `an unauthenticated webhook is rejected`, and lets work arrive as events:
+
+- The new `com.davidparry.factory.intake` package in `factory-app` serves `POST /api/intake/events`, a CloudEvents 1.0 event in structured JSON, and `POST /api/intake/alertmanager`, an Alertmanager webhook of version 4. An event of type `com.davidparry.factory.run.start` starts a run on the work its `subject` names, with its data's text, contexts, owner and risk tier, and one of type `com.davidparry.factory.run.answer` answers a waiting run. Each firing alert starts a run whose text is its labels and annotations, owned by `factory.governance.owner`. Resolved alerts are ignored.
+- Each start or answer a request carries is checked as `IntakePump` checks it before any is queued, then left on the `RunIntake` queue, and the caller gets 202 with the works it queued and the duplicates it did not, never their text. A request the pump would refuse, such as an alert when the deployment names no owner, queues nothing and gets 400 with the reason as a problem detail. The check is `IntakePump`'s new `check`, which `accept` now starts with.
+- The new `SeenDeliveries` keeps each delivery's marker on a reserved work of its own, `intake-seen-` and the SHA-256 of the delivery's key. The marker is appended at the head the claim read, 0 for a new key, so of two copies that arrive together only one is queued. A delivery the queue could not take is released, so the sender's retry is queued. `IntakePump` refuses work ids with that prefix, as it refuses `human-link-`.
+- `RunTokenFilter` requires `factory.runs.token` on `/api/intake` too. A missing or wrong token gets 401, and nothing is marked or queued.
+- `factory.intake.enabled`, false by default, turns the endpoints on. When messages stay in the process, the new `IntakeConfig` adds the poller that drains the in-memory queue, which `CloudConfig` adds only for a messages backend other than `local`. The Cucumber context leaves the intake off, so `IntakeSteps` reads the queue itself.
+
+Two choices differ from the plan. An alert's work is `alert-<fingerprint>-<startsAt>`, with `startsAt` in UTC as `yyyyMMdd'T'HHmmss'Z'`, rather than `alert-<fingerprint>`. A start on a work that has finished does not run it again, because the route finds the work's verdict and design on the board, so an alert that fires again after it resolved needs a work of its own to start a new run. Alertmanager's repeats of one firing keep its `startsAt`, so they share the work, which is the delivery's key: the fingerprint and `startsAt` the plan keys alerts on. An event's key is its `source` and its `id`, rather than its `id` alone, because CloudEvents makes only the pair unique.
+
+The book's library table changed too. `Chapters.java` counts `com.fasterxml.jackson.annotation` as Jackson, since Jackson 3 keeps its annotations in that package, so the catalog lists `NoticeCodec` and the two intake payloads under Jackson rather than under Jackson 2, which is again the Cosmos DB SDK's alone.
+
+The change path is the intake: the `intake` package and its tests, `SeenDeliveries` and its tests, `RunTokenFilter`, `factory.intake.enabled` in `application.yml`, the package's `TITLES` entry in `Chapters.java`, and `intake.feature` with `IntakeSteps`. `factory-core` ran 1,079 tests in the reactor, 9 more than before: 8 in the new `SeenDeliveriesTest` and 1 more in `IntakePumpTest`. `factory-app` ran 244 unit tests, 18 more: 4 in `CloudEventTest`, 4 in `AlertmanagerPayloadTest`, 6 in `IntakeControllerTest`, 3 in `IntakeConfigTest` and 1 more in `FactoryApplicationTest`. In `factory-core`'s own report `SeenDeliveries` covers 35 of 35 lines and 8 of 8 branches. In `factory-app`'s own report, drawn from the four intake test classes alone, every class in the package covers all of its lines and branches: `CloudEvent` 19 lines and 15 branches, `AlertmanagerPayload` 10 lines and 4 branches, its `Alert` 25 lines and 10 branches, `IntakeController` 24 lines and 4 branches, `IntakeConfig` 3 lines, and the `Delivery`, `Receipt` and event `Data` records 1 line each. The gate does not read `factory-app`'s own classes yet; the coverage change for `factory-app` adds them.
+
+### Collateral files
+
+Five files outside the change path changed:
+
+- `IntakePump` gains `check` and refuses the `intake-seen-` prefix. `RunController`, the A2A server's `WorkAgent`, `IntakePoller`, `FactoryStackE2EIT` and the live `ScreenModelJarsIT` drive it.
+- `IntakePumpTest` gains a test of the check and the prefix.
+- `CloudConfig`'s comments say that a `local` queue is drained by the application's intake endpoints when they are on. No code in it changed.
+- `FactoryApplicationTest` checks that the endpoints and their poller are off by default.
+- `Chapters.java` counts `com.fasterxml.jackson.annotation` as Jackson, as above.
+
+Each one's tests ran on their own:
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `domain/run/IntakePump.java` | `mvn -B -pl factory-core test -Dtest='IntakePumpTest,IntakePollerTest,HumanGateTest'` | 39 | 0 | 0 | 0 |
+| `domain/run/IntakePump.java`, the application's callers | `mvn -B -Pall-modules -pl factory-app -am test -Dtest='RunControllerTest,A2aServerTest,A2aConfigTest,RunCucumberTest'` | 70 | 0 | 0 | 0 |
+| `domain/run/IntakePump.java`, the stack's poller | the cloudfoundry stack below | 13 | 0 | 0 | 1 |
+| `domain/run/IntakePumpTest.java` | `mvn -B -pl factory-core test -Dtest='IntakePumpTest'` | 6 | 0 | 0 | 0 |
+| `config/CloudConfig.java` | `mvn -B -pl factory-core test -Dtest='CloudConfigTest'` | 5 | 0 | 0 | 0 |
+| `factory-app/src/test/java/.../FactoryApplicationTest.java` | `mvn -B -Pall-modules -pl factory-app -am test -Dtest='FactoryApplicationTest'` | 10 | 0 | 0 | 0 |
+
+The `factory-core` commands also took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Djacoco.check.skip=true -Dchapters.skip=true`. The `factory-app` commands took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`. Cucumber's 50 are scenarios, and all 50 passed, the intake feature's 3 among them. `ScreenModelJarsIT` needs the in-JVM model jars and was not run for this change. `Chapters.java` is checked by the book: `java factory-app/src/docs/Chapters.java write .` wrote 26 pages, among them the `intake` package's chapters, `SeenDeliveries`'s, `docs/_sidebar.md` and `docs/component-catalog.md`. After the library change it wrote 42 more: the 39 that quote the Jackson entry and the pages of the three classes it now covers. `check .` then passed with all 597 pages matching the code, as did the verify's `-Dchapters.mode=check`.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 3 min 31 s, finished at 22:45:18. It ran 1,865 unit tests and 451 integration tests, with none failed. It skipped 2, `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed. The book check passed with all 597 pages matching. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.2%  branch 89.4%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30 s, finished at 22:46:07, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests, whose queued runs reach `IntakePump` through the stack's poller, and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 4 Dec 2026, the questions
 

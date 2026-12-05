@@ -315,6 +315,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ScreenOverride**. Lets a named reviewer overrule the texts on one work that the `PromptScreen` still refuses, then runs one pass. Library: none.
 - **ScreenQuestion**. One closed question a `ScreenModel` answers about a text: the question, the labels it may answer with, in order, and what some or all of them mean. Library: none.
 - **SecretSource**. Resolves a named secret to its value. Library: none.
+- **SeenDeliveries**. The deliveries the intake has taken, so one that arrives again is not queued twice. Library: none.
 - **StatusNotice**. The status change a `RunNotice` publishes when a run waits for answers, completes or escalates. Library: none.
 - **UnownedStart**. A start named no owner, and the deployment named none either. Library: none.
 - **package-info**. A work's run, from intake to completion. Library: Spring Modulith.
@@ -602,7 +603,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **IntakePoller**. Keeps the intake pump draining the run intake, at most 10 messages at a time, on one daemon thread until the context stops. Library: SLF4J, Spring Framework.
 - **MessageQueue**. One queue of text bodies, such as the run intake queue. Library: none.
 - **MessageTopic**. One topic, such as the run status topic: a subscriber listening when a body is published gets it once, with its exact text, in no guaranteed order. Library: none.
-- **NoticeCodec**. The status payload: work, status and reason, the request a run waiting for a person stops at, and the questions a run waiting for answers asks. Library: Jackson 2, Jackson.
+- **NoticeCodec**. The status payload: work, status and reason, the request a run waiting for a person stops at, and the questions a run waiting for answers asks. Library: Jackson.
 - **QueueRunIntake**. The `RunIntake` over a `MessageQueue`, used when the messages backend is not `local`. Library: none.
 - **TopicRunNotice**. The `RunNotice` used when the messages backend is not `local`: each status notice is published to one `MessageTopic` as its `NoticeCodec` JSON. Library: none.
 
@@ -816,7 +817,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **PrometheusController**. The Prometheus tab. Library: Spring Framework.
 - **PrometheusReadConfig**. The client that reads `factory.prometheus.url`. Library: JDK HTTP client, Spring Framework, Jackson.
 - **RunController**. Starts a run and sends the answer that resumes a waiting one. Library: Spring Framework.
-- **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs` and on the A2A server's `/a2a`. Library: Spring Boot, Spring Framework.
+- **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs`, on the intake's `/api/intake` and on the A2A server's `/a2a`. Library: Spring Boot, Spring Framework.
 - **ScreenOverrideController**. A person overrules the texts on one work that the screen still refuses, and the run is driven again. Library: Spring Framework.
 
 ### The request page's API
@@ -838,6 +839,16 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **JsonRpcTransport**. Tells the A2A SDK that this server speaks JSON-RPC. Library: A2A Java SDK.
 - **TaskExecutor**. Runs tasks on the executor it wraps, Spring AI Agent's adapter, one pass at a time for each task: a message or a cancel that reaches a task while a pass is ending waits for it. Library: A2A Java SDK, Spring AI Agent.
 - **WorkAgent**. The factory as an agent an A2A task drives. Library: A2A Java SDK, Spring AI Agent, Spring Framework, Jackson.
+
+### The intake endpoints
+
+`com.davidparry.factory.intake` in `factory-app`
+
+- **AlertmanagerPayload**. An Alertmanager webhook, version 4. Library: Jackson.
+- **CloudEvent**. A CloudEvents 1.0 event, in structured JSON, that starts a run or answers one. Library: Jackson.
+- **Delivery**. One start or answer the intake takes, with the key that tells a repeat of it from a new one. Library: none.
+- **IntakeConfig**. What the intake endpoints need when `factory.intake.enabled` is true: the deliveries they have taken, kept on the board store so instances that share it share them, and, when messages stay in this process, a poller that drains the queue the endpoints fill. Library: Spring Boot, Spring Framework.
+- **IntakeController**. Work that arrives as an event: a CloudEvents 1.0 event at `POST /api/intake/events`, or an Alertmanager v4 webhook at `POST /api/intake/alertmanager`, both behind `factory.runs.token`. Library: Spring Boot, Spring Framework.
 
 ### Observability
 
@@ -867,4 +878,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 469.
+Project types cataloged: 475.

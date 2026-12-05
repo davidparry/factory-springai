@@ -14,8 +14,9 @@ import com.davidparry.factory.domain.memory.Producer;
  * appends requirements and an answer appends prior-qa from a human; blank text appends nothing but
  * the pass still runs. A start with no owner, and no deployment owner, is refused before that
  * write. A start that omits its risk tier uses {@code low}. It does not choose the next step. A
- * work id with the prefix of a link's index work, {@code human-link-}, is refused before anything
- * is written.
+ * work id with the prefix of a link's index work, {@code human-link-}, or of a delivery's,
+ * {@code intake-seen-}, is refused before anything is written. {@link #check} refuses a message the
+ * same way without accepting it, for an intake that queues it first.
  */
 public final class IntakePump {
 
@@ -55,15 +56,26 @@ public final class IntakePump {
         return handled;
     }
 
-    public RunResult accept(IntakeMessage message) {
+    /**
+     * Refuses {@code message} as {@link #accept} would before writing anything: a work id that is
+     * reserved, or a start with no owner when the deployment names none.
+     */
+    public void check(IntakeMessage message) {
         Objects.requireNonNull(message, "message");
         if (HumanLinks.reserved(message.work())) {
             throw new IllegalArgumentException("Work ids starting with " + HumanLinks.PREFIX + " are reserved");
         }
-        String owner = owner(message);
-        if (message.kind() == IntakeMessage.Kind.START && owner.isBlank()) {
+        if (SeenDeliveries.reserved(message.work())) {
+            throw new IllegalArgumentException("Work ids starting with " + SeenDeliveries.PREFIX + " are reserved");
+        }
+        if (message.kind() == IntakeMessage.Kind.START && owner(message).isBlank()) {
             throw new UnownedStart();
         }
+    }
+
+    public RunResult accept(IntakeMessage message) {
+        check(message);
+        String owner = owner(message);
         if (!message.text().isBlank()) {
             MemoryId slice = message.kind() == IntakeMessage.Kind.START ? MemoryId.REQUIREMENTS : MemoryId.PRIOR_QA;
             Producer producer = message.kind() == IntakeMessage.Kind.START ? INTAKE : Producer.human();
