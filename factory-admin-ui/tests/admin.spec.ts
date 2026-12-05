@@ -451,3 +451,46 @@ test("the client opens a session by either id and posts the next message", async
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("EUR is required.")).toBeVisible();
 });
+
+test("the client starts a session from the client id, the owner and the requirements", async ({ page }) => {
+  let posted: { clientId?: string; text?: string; owner?: string } | null = null;
+  const session = {
+    clientId: "web-2",
+    serverSessionId: "REQ-2",
+    status: "waiting",
+    reason: "awaiting-answers",
+    owner: "Ada Lovelace",
+    riskTier: "low",
+    interactions: [
+      { sequence: 1, side: "posting", kind: "requirements", text: "Keep invoices for 90 days.", questions: [] },
+      { sequence: 2, side: "agent", kind: "verdict", text: "NEEDS_CLARIFICATION\nwhich currency", questions: ["currency"] },
+    ],
+  };
+  await api(page, (path, method, request) => {
+    if (path === "/api/admin/sessions" && method === "GET") {
+      return {
+        status: 200,
+        json: posted === null ? [] : [{ clientId: "web-2", serverSessionId: "REQ-2", status: "waiting", reason: "awaiting-answers" }],
+      };
+    }
+    if (path === "/api/admin/sessions" && method === "POST") {
+      posted = request.postDataJSON();
+      return { status: 200, json: session };
+    }
+    if (path === "/api/admin/sessions/REQ-2" && method === "GET") {
+      return { status: 200, json: session };
+    }
+    return { status: 404 };
+  });
+
+  await page.goto("/client");
+  await expect(page.getByText("No sessions yet.")).toBeVisible();
+  await page.getByLabel("Client id").fill("web-2");
+  await page.getByLabel("Owner").fill("Ada Lovelace");
+  await page.getByLabel("Requirements").fill("Keep invoices for 90 days.");
+  await page.getByRole("button", { name: "Start" }).click();
+  await expect(page.getByText("Keep invoices for 90 days.")).toBeVisible();
+  await expect(page.getByText("which currency")).toBeVisible();
+  await expect(page.getByRole("button", { name: /REQ-2/ })).toBeVisible();
+  expect(posted).toEqual({ clientId: "web-2", text: "Keep invoices for 90 days.", owner: "Ada Lovelace" });
+});
