@@ -1,5 +1,7 @@
 package com.davidparry.factory.observability;
 
+import java.time.Clock;
+
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.config.MeterFilter;
 import io.micrometer.observation.ObservationRegistry;
@@ -9,12 +11,15 @@ import org.springframework.boot.micrometer.metrics.autoconfigure.MeterRegistryCu
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import com.davidparry.factory.domain.memory.MemoryStore;
+
 /**
  * The factory's meters and observations: the listeners that meter the board, model limits, agent
- * calls, runs and notices to people, the observer that traces each pass of a run, its steps and its model calls on the
- * context's {@link ObservationRegistry} or a no-op one, a registry filter that drops any
- * application meter with a tag key outside {@link AppMeters#ALLOWED_TAG_KEYS}, and the
- * {@code application} and {@code cloud} tags on every meter.
+ * calls, runs and notices to people, the index of works waiting for answers that a gauge counts,
+ * the observer that traces each pass of a run, its steps and its model calls on the context's
+ * {@link ObservationRegistry} or a no-op one, a registry filter that drops any application meter
+ * with a tag key outside {@link AppMeters#ALLOWED_TAG_KEYS}, and the {@code application} and
+ * {@code cloud} tags on every meter.
  */
 @Configuration(proxyBeanMethods = false)
 public class ObservabilityConfig {
@@ -42,6 +47,12 @@ public class ObservabilityConfig {
     @Bean
     MeteredNoticeListener meteredNoticeListener(MeterRegistry registry) {
         return new MeteredNoticeListener(registry);
+    }
+
+    /** The index of works waiting for answers, kept by every run's passes and read by its gauge. */
+    @Bean
+    PendingEvaluations pendingEvaluations(MemoryStore memory, Clock clock) {
+        return new PendingEvaluations(memory, clock);
     }
 
     /**

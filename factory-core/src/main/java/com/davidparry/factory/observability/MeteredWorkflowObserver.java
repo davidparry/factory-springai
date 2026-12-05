@@ -12,6 +12,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.model.PromptUsage;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.RunObserver;
 import com.davidparry.factory.domain.run.RunStatus;
 
@@ -44,6 +45,15 @@ public class MeteredWorkflowObserver implements AgentObserver, RunObserver {
     public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
         this.registry.counter(AppMeters.GUARDRAIL_VIOLATION,
                 AppMeters.guardrailTags(rule.code(), agent.value(), model, tool, AppMeters.REFUSED)).increment();
+    }
+
+    /** A readiness verdict is counted by its status; any other output is not a verdict. */
+    @Override
+    public void outputVerified(AgentId agent, String model, Object output) {
+        if (output instanceof ReadinessVerdict verdict) {
+            this.registry.counter(AppMeters.VERDICT, "status",
+                    verdict.status() == null ? AppMeters.NONE : verdict.status().name()).increment();
+        }
     }
 
     @Override
@@ -117,6 +127,11 @@ public class MeteredWorkflowObserver implements AgentObserver, RunObserver {
     public void guardrailViolated(ReasonCode rule) {
         this.registry.counter(AppMeters.GUARDRAIL_VIOLATION,
                 AppMeters.guardrailTags(rule.code(), "run", AppMeters.NONE, AppMeters.REFUSED)).increment();
+    }
+
+    @Override
+    public void clarificationRound() {
+        this.registry.counter(AppMeters.CLARIFICATION_ROUND).increment();
     }
 
     @Override

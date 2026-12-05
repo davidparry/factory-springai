@@ -65,6 +65,20 @@ class BoardEventPublisherTest {
     }
 
     @Test
+    void theIndexOfWorksWaitingForAnswersIsNotSent() {
+        MemoryEntry pending = new MemoryEntry(new WorkId("factory-pending-evaluation"), 1,
+                MemoryId.PENDING_EVALUATION, "String", "REQ-1", Producer.source("pending-evaluation"),
+                Instant.parse("2026-12-04T12:00:00Z"), false);
+
+        BoardEventPublisher publisher = publisher(true);
+        publisher.onAppended(List.of(pending, entry("REQ-1", 1)));
+        publisher.onHidden(pending.asHidden());
+
+        assertThat(this.sent).extracting(sent -> CODEC.decode(sent.getValue()).sequence()).containsExactly(1L);
+        assertThat(count("sent")).isEqualTo(1);
+    }
+
+    @Test
     void aFailedSendIsCountedAndTheRestStillGo() {
         BoardEventPublisher flaky = new BoardEventPublisher("kafka", CODEC, false, this.registry) {
 

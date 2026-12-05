@@ -453,7 +453,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelFailover**. Moves one call between an agent's models. Library: none.
 - **NamedTool**. One tool the application can attach to an agent: a domain id and an object whose `@Tool` methods the model may call. Library: none.
 - **OutputValidator**. Checks the final reply against the output's JSON schema once schema repairs are over. Library: JSON Schema Validator, Spring AI, Jackson.
-- **PackAgent**. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer, writes the gated memories and then reports each rule of the output guard that corrected the answer. Library: Spring AI, Jackson.
+- **PackAgent**. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer, writes the gated memories and then reports each rule of the output guard that corrected the answer, and the output it kept. Library: Spring AI, Jackson.
 - **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring AI, Spring Framework, Jackson.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
@@ -848,8 +848,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **MeteredNoticeListener**. Counts each notice about a request on `AppMeters.HUMAN_NOTICE`, tagged with the inbox `type`, the `outcome`, `delivered` or `failed`, and the last attempt's `error`, such as `http-429` or `smtp-535`. Library: Micrometer.
 - **MeteredWorkflowObserver**. Turns agent and run events into meters. Library: Micrometer.
 - **MetricTagGuard**. Keeps unbounded tag keys off application meters. Library: Micrometer.
-- **ObservabilityConfig**. The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter. Library: Micrometer, Spring Framework, Spring Boot.
+- **ObservabilityConfig**. The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the index of works waiting for answers that a gauge counts, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter. Library: Micrometer, Spring Framework, Spring Boot.
 - **ObservedWorkflowObserver**. Observes each pass of a run, its steps and each call on a model with Micrometer, so they share one trace. Library: Micrometer.
+- **PendingEvaluations**. The works whose runs wait for answers before their requirements are evaluated again, which the `AppMeters.REQUIREMENTS_PENDING_EVALUATION` gauge counts. Library: Micrometer, SLF4J.
 
 ### Agent packs
 
@@ -865,4 +866,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 467.
+Project types cataloged: 468.

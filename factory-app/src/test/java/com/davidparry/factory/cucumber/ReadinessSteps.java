@@ -118,6 +118,8 @@ public class ReadinessSteps {
 
     private int unlistedCallsBefore;
 
+    private boolean evaluatedByARun;
+
     @Before
     public void startAScenarioOfItsOwn() {
         this.scenario = UUID.randomUUID().toString().substring(0, 8);
@@ -142,6 +144,20 @@ public class ReadinessSteps {
                 AC-1: A card payment can be refunded within 30 days of the payment.
                 AC-2: A card payment can be refunded within 14 days of the payment.
                 """.formatted(requirement));
+    }
+
+    /** The judge finds them ready, and the steps after it have their answers scripted for a run. */
+    @Given("requirements {string} that are ready")
+    public void requirementsThatAreReady(String requirement) {
+        scriptARunThatCompletes(requirement);
+        this.evaluatedByARun = true;
+    }
+
+    @Given("requirements {string} that need clarification")
+    public void requirementsThatNeedClarification(String requirement) {
+        post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, RETENTION);
+        theDecisionModelWillAnswerNeedsClarification("retention period");
+        this.evaluatedByARun = true;
     }
 
     @Given("requirements containing {string}")
@@ -176,19 +192,18 @@ public class ReadinessSteps {
 
     @Given("a completed run for {string}")
     public void aCompletedRunFor(String requirement) {
-        post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS,
-                "Invoices are charged monthly. AC-1: an invoice is charged each month.");
-        theDecisionModelWillAnswerReadyCiting("AC-1");
-        this.design.respondsWith(WorkflowSteps.componentDraft("Billing"))
-                .respondsWith(WorkflowSteps.RISKS)
-                .respondsWith(WorkflowSteps.TASKS);
-        this.judge.respondsWith(WorkflowSteps.TRACE);
+        scriptARunThatCompletes(requirement);
         RunResult completed = this.driver.run(RunRequest.of(this.work));
         assertThat(completed.status()).as("reason: %s", completed.reason()).isEqualTo(RunStatus.COMPLETED);
     }
 
+    /** By a run when the scenario scripted one, and otherwise by the readiness agent alone. */
     @When("the requirements are evaluated")
     public void theRequirementsAreEvaluated() {
+        if (this.evaluatedByARun) {
+            this.result = this.driver.run(RunRequest.of(this.work));
+            return;
+        }
         String requirements = board().requirements().orElseThrow();
         try {
             this.verdict = this.catalog.require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
@@ -295,6 +310,16 @@ public class ReadinessSteps {
             }
         }
         assertThat(samples).as("the run recorded application meters").isPositive();
+    }
+
+    private void scriptARunThatCompletes(String requirement) {
+        post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS,
+                "Invoices are charged monthly. AC-1: an invoice is charged each month.");
+        theDecisionModelWillAnswerReadyCiting("AC-1");
+        this.design.respondsWith(WorkflowSteps.componentDraft("Billing"))
+                .respondsWith(WorkflowSteps.RISKS)
+                .respondsWith(WorkflowSteps.TASKS);
+        this.judge.respondsWith(WorkflowSteps.TRACE);
     }
 
     private void startARunThatNeedsAnswers(String requirement) {

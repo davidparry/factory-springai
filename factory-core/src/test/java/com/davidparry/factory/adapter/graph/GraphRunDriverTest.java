@@ -88,6 +88,15 @@ class GraphRunDriverTest {
 
     private RunArchive archive = RunArchive.none();
 
+    private int rounds;
+
+    private final RunObserver observer = new RunObserver() {
+        @Override
+        public void clarificationRound() {
+            GraphRunDriverTest.this.rounds++;
+        }
+    };
+
     @Test
     void aWaitingRunKeepsTheCheckpointOfItsLastNodeAndACompletedRunKeepsNone() {
         postRequirements();
@@ -164,6 +173,34 @@ class GraphRunDriverTest {
     }
 
     @Test
+    void aPassThatFindsTheRunStillWaitingForAnswersStartsNoRound() {
+        postRequirements();
+        board().recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS, UNCLEAR);
+        board().record(new RunState(RunStatus.WAITING, RunState.AWAITING_ANSWERS, null, List.of(),
+                this.clock.millis(), this.clock.millis(), 0, 1));
+
+        RunResult result = graph().run(RunRequest.of(WORK));
+
+        assertThat(result.state().awaitingAnswers()).isTrue();
+        assertThat(this.rounds).isZero();
+    }
+
+    /** As after a crash between the verdict and the wait: the pass runs no step, and the round starts. */
+    @Test
+    void aVerdictThatAsksForAnswersStartsARoundOnThePassThatFirstWaits() {
+        postRequirements();
+        board().recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS, UNCLEAR);
+        board().record(new RunState(RunStatus.RUNNING, null, null, List.of(), this.clock.millis(),
+                this.clock.millis(), 0, 1));
+
+        RunResult result = graph().run(RunRequest.of(WORK));
+
+        assertThat(result.stepsRun()).isZero();
+        assertThat(result.state().awaitingAnswers()).isTrue();
+        assertThat(this.rounds).isEqualTo(1);
+    }
+
+    @Test
     void aFailureThatIsNotAStopReachesTheCallerAsItWasThrown() {
         postRequirements();
         this.readiness.add(session -> READY);
@@ -186,7 +223,7 @@ class GraphRunDriverTest {
 
     private RunDriver graph() {
         return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(), this.clock,
-                RunObserver.none(), RunMemory.none(), work -> {
+                this.observer, RunMemory.none(), work -> {
                 }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false),
                 HumanGate.none(this.clock));
     }

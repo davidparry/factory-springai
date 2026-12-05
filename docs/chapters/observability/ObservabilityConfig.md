@@ -4,7 +4,7 @@ Package `com.davidparry.factory.observability`. Source: [factory-core/src/main/j
 
 ## The type
 
-The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter.
+The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the index of works waiting for answers that a gauge counts, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter.
 
 Annotations: `@Configuration(proxyBeanMethods = false)`.
 
@@ -15,6 +15,7 @@ Beans:
 - `MeteredModelLimitsListener meteredModelLimitsListener(MeterRegistry registry)`
 - `MeteredWorkflowObserver meteredWorkflowObserver(MeterRegistry registry)`
 - `MeteredNoticeListener meteredNoticeListener(MeterRegistry registry)`
+- `PendingEvaluations pendingEvaluations(MemoryStore memory, Clock clock)`: The index of works waiting for answers, kept by every run's passes and read by its gauge.
 - `ObservedWorkflowObserver observedWorkflowObserver(ObjectProvider<ObservationRegistry> registry)`: Observes on the context's `ObservationRegistry`, or on a no-op one when the context has no unique registry.
 - `MeterRegistryCustomizer<MeterRegistry> commonTags(String application, String cloud)`: Tags every meter with `application` from `spring.application.name` and `cloud` from `factory.cloud`.
 
@@ -30,10 +31,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `ObservabilityConfig` responsible for?
 2. Which beans does `ObservabilityConfig` define?
-3. What does the `commonTags` bean of `ObservabilityConfig` take?
+3. What does the `pendingEvaluations` bean of `ObservabilityConfig` take?
 
 ### Answers
 
-1. The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter.
-2. `denyHighCardinalityAppTags`, `meteredMemoryListener`, `meteredModelLimitsListener`, `meteredWorkflowObserver`, `meteredNoticeListener`, `observedWorkflowObserver`, `commonTags`.
-3. `commonTags` takes `application` (`String`) and `cloud` (`String`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/observability/ObservabilityConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/observability/ObservabilityConfig.java).
+1. The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the index of works waiting for answers that a gauge counts, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter.
+2. `denyHighCardinalityAppTags`, `meteredMemoryListener`, `meteredModelLimitsListener`, `meteredWorkflowObserver`, `meteredNoticeListener`, `pendingEvaluations`, `observedWorkflowObserver`, `commonTags`.
+3. `pendingEvaluations` takes `memory` (`MemoryStore`) and `clock` (`Clock`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/observability/ObservabilityConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/observability/ObservabilityConfig.java).

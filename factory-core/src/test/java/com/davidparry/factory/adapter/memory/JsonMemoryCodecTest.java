@@ -13,6 +13,8 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
@@ -43,6 +45,16 @@ class JsonMemoryCodecTest {
         assertThat(entry.type()).isEqualTo("ReadinessVerdict");
         assertThat(entry.payload()).startsWith("{").contains("\"status\":\"READY\"");
         assertThat(this.codec.decode(entry, ReadinessVerdict.class)).isEqualTo(verdict);
+    }
+
+    @Test
+    void aRunStateIsStoredAsItsComponentsAlone() {
+        RunState waiting = new RunState(RunStatus.WAITING, RunState.AWAITING_ANSWERS, null, List.of(), 1, 2, 3, 1);
+
+        MemoryEntry entry = stored(this.codec.entry(MemoryId.RUN_STATUS, waiting));
+
+        assertThat(entry.payload()).doesNotContain("awaitingAnswers");
+        assertThat(this.codec.decode(entry, RunState.class)).isEqualTo(waiting);
     }
 
     @Test

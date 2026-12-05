@@ -28,11 +28,11 @@ public final class AppMeters {
     public static final String GUARDRAIL_VIOLATION = PREFIX + "guardrail.violation";
     /** Repair rounds of replies that failed their schema, by step. */
     public static final String SCHEMA_RETRY = PREFIX + "schema.retry";
-    /** A name only: no production code registers a meter under it. */
+    /** Readiness verdicts that passed the guard and reached the board, by status. */
     public static final String VERDICT = PREFIX + "verdict";
-    /** A name only: no production code registers a meter under it. */
+    /** Times a run started waiting for answers to its readiness verdict's questions. */
     public static final String CLARIFICATION_ROUND = PREFIX + "clarification.round";
-    /** A name only: no production code registers a meter under it. */
+    /** Works whose runs wait for answers before their requirements are evaluated again: a gauge. */
     public static final String REQUIREMENTS_PENDING_EVALUATION = PREFIX + "requirements.pending.evaluation";
     /** Board writes, by step and outcome: {@code appended}, {@code hidden} or {@code conflict}. */
     public static final String MEMORY_WRITE = PREFIX + "memory.write";

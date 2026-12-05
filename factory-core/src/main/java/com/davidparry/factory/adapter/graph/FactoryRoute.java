@@ -19,6 +19,7 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
+import com.davidparry.factory.domain.run.RunState;
 
 /**
  * Where a run on the graph goes next, read from its board alone, so a pass resumed from any
@@ -83,7 +84,8 @@ final class FactoryRoute {
                     yield Route.to(ROUNDS_EXHAUSTED, "clarification-rounds");
                 }
                 boolean answered = board.newestSequence(MemoryId.PRIOR_QA) > verdictAttempt.entry().sequence();
-                yield answered ? readiness(round + 1, requirements.get()) : Route.to(AWAIT_ANSWERS, "awaiting-answers");
+                yield answered ? readiness(round + 1, requirements.get())
+                        : Route.to(AWAIT_ANSWERS, RunState.AWAITING_ANSWERS);
             }
             case null -> Route.to(ESCALATE, "unknown-verdict");
         };

@@ -22,10 +22,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `GraphRunDriver` responsible for?
 2. Which methods does `GraphRunDriver` expose?
-3. What does the test `aWaitingRunKeepsTheCheckpointOfItsLastNodeAndACompletedRunKeepsNone` cover?
+3. What does the test `aVerdictThatAsksForAnswersStartsARoundOnThePassThatFirstWaits` cover?
 
 ### Answers
 
 1. Drives a run's pass on a Spring AI Agent graph.
 2. `run`.
-3. `aWaitingRunKeepsTheCheckpointOfItsLastNodeAndACompletedRunKeepsNone` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java) is the first test of `GraphRunDriver`. It exercises the behavior named by that method: a waiting run keeps the checkpoint of its last node and a completed run keeps none. Other tests in that file: `aRunThatFailsKeepsNoCheckpoint`, `aPassAfterACrashResumesFromTheCheckpointOfTheLastNodeThatCompleted`, `aRunAnEarlierVersionLeftWaitingGoesOnFromItsBoard`, `aFailureThatIsNotAStopReachesTheCallerAsItWasThrown`.
+3. `aVerdictThatAsksForAnswersStartsARoundOnThePassThatFirstWaits` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphRunDriverTest.java): As after a crash between the verdict and the wait: the pass runs no step, and the round starts. Other tests in that file: `aWaitingRunKeepsTheCheckpointOfItsLastNodeAndACompletedRunKeepsNone`, `aRunThatFailsKeepsNoCheckpoint`, `aPassAfterACrashResumesFromTheCheckpointOfTheLastNodeThatCompleted`, `aRunAnEarlierVersionLeftWaitingGoesOnFromItsBoard`, `aPassThatFindsTheRunStillWaitingForAnswersStartsNoRound`, `aFailureThatIsNotAStopReachesTheCallerAsItWasThrown`.

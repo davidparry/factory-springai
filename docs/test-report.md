@@ -1,6 +1,80 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), the third of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the meters](#4-dec-2026-the-meters), the fourth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the meters
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes the `@wip` tag off the two observability scenarios, `a READY run counts a verdict` and `a clarification round is counted`, and adds the three meters they read:
+
+- `app.ai.verdict` counts each readiness verdict that passed its guard and reached the board, by `status`. `PackAgent` reports the output it kept, once the board has taken the write, through the new `AgentObserver.outputVerified`. `MeteredWorkflowObserver` counts a `ReadinessVerdict` by its status, `none` when it has none, and no other output.
+- `app.ai.clarification.round` counts each time a run starts waiting for answers to its verdict's questions, through the new `RunObserver.clarificationRound` hook at `RunPass.awaitAnswers`. A pass that finds the run already waiting for answers, and runs no step, does not count again. The wait's reason is now the constant `RunState.AWAITING_ANSWERS`, and `RunState.awaitingAnswers()` reads it.
+- The `app.ai.requirements.pending.evaluation` gauge counts the works whose runs wait for answers, which the `RequirementsBacklogStuck` alert reads. `MemoryStore` cannot list works, so the new `PendingEvaluations`, a `RunObserver` around each pass, keeps an index on the reserved work `factory-pending-evaluation`. The index holds one `pending-evaluation` entry per waiting work: a pass that leaves the run waiting for answers adds it, and a later pass that leaves the run any other way hides it. Each write is made at the head it read, and is tried again on a `MemoryConflictException`, up to five times. A failed update is logged and never fails the run. The gauge reads the index through a 10-second cache, which the process's own writes refresh. `BoardEventPublisher` keeps the new slice out of board events, as it does checkpoints.
+- The two new steps, `requirements "<id>" that are ready` and `requirements "<id>" that need clarification`, have `When the requirements are evaluated` drive a run. The new `ObservabilitySteps` reads each meter against its value at the start of the scenario, because every scenario shares one application.
+
+The change path is the meters and their scenarios: `AppMeters`, `MeteredWorkflowObserver`, `ObservabilityConfig`, the new `PendingEvaluations`, `RunObserver`, `RunPass`, and `observability.feature` with the new `ObservabilitySteps`, with their tests. `factory-core` ran 1,058 tests in the reactor, 15 more than before. In its own report `PendingEvaluations` covers all 45 of its lines and 14 branches, and every line this change added to `RunPass`, `RunObserver` and `MeteredWorkflowObserver` is covered. Those three still miss lines from before this change, which the coverage changes close: `RunPass` 4 lines and 8 branches, `RunObserver` 2 lines plus four hooks its combined observer forwards, and `MeteredWorkflowObserver` the 3 lines of its run-level violation count. `ObservabilityConfig` has none of its 9 lines covered by `factory-core`'s own tests. Only the application's context loads it, Cucumber's among them. `AgentObserverTest` now calls every default hook, so `AgentObserver` is at 14 of 14 lines.
+
+### Collateral files
+
+Nine files outside the change path changed:
+
+- `PackAgent` reports the output it kept, and `AgentObserver` gains the hook it reports through. `RecordingAgentObserver` records it for the tests.
+- `BoardEventPublisher` leaves the new slice out of board events, and `MemoryId` declares that slice.
+- `FactoryRoute` names the wait's reason by the new constant, and `RunState` declares it and gains `awaitingAnswers()`.
+- `JsonMemoryCodecTest` checks that `RunState`'s stored form gained no property.
+- `ReadinessSteps` gains the two steps. `a completed run for` now shares their scripted run.
+
+Each one's tests ran on their own:
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `adapter/agent/PackAgent.java` | `mvn -B -pl factory-core test -Dtest='PackAgentTest,PackAgentAttemptTest,PackAgentBudgetTest,PackAgentFallbackTest,PackAgentLongTermTest,PackAgentFactoryTest'` | 55 | 0 | 0 | 0 |
+| `domain/agent/AgentObserver.java` | `mvn -B -pl factory-core test -Dtest='AgentObserverTest,MeteredWorkflowObserverTest,ObservedWorkflowObserverTest'` | 24 | 0 | 0 | 0 |
+| `testsupport/RecordingAgentObserver.java` | `mvn -B -pl factory-core test -Dtest='CallTraceTest,PackAgentAttemptTest,PackAgentBudgetTest,PackAgentFactoryTest,PackAgentFallbackTest,PackAgentLongTermTest,PackAgentTest,ToolContractAdvisorTest,TracedMcpToolCallbackTest'` | 70 | 0 | 0 | 0 |
+| `adapter/events/BoardEventPublisher.java` | `mvn -B -pl factory-core test -Dtest='BoardEventPublisherTest'` | 6 | 0 | 0 | 0 |
+| `adapter/events/BoardEventPublisher.java` | `mvn -B -Pall-modules -pl factory-test-contracts -am test -Dtest=InMemoryBoardEventsTest` | 5 | 0 | 0 | 0 |
+| `adapter/events/BoardEventPublisher.java` | `mvn -B -Pall-modules -pl backends/factory-kafka -am verify -DskipTests -DskipITs=false -Dit.test=KafkaBoardEventsIT` | 5 | 0 | 0 | 0 |
+| `adapter/graph/FactoryRoute.java` | `mvn -B -pl factory-core test -Dtest='FactoryRouteTest,GraphRunDriverTest,RunDriverTest'` | 36 | 0 | 0 | 0 |
+| `domain/run/RunState.java` | `mvn -B -pl factory-core test -Dtest='RunStateTest,JsonMemoryCodecTest,RunDriverTest,GraphRunDriverTest'` | 41 | 0 | 0 | 0 |
+| `domain/memory/MemoryId.java` | `mvn -B -pl factory-core test -Dtest='MemoryEntryTest,BoardEventPublisherTest,PendingEvaluationsTest'` | 17 | 0 | 0 | 0 |
+| `adapter/memory/JsonMemoryCodecTest.java` | `mvn -B -pl factory-core test -Dtest='JsonMemoryCodecTest'` | 8 | 0 | 0 | 0 |
+| `factory-app/src/test/java/.../cucumber/ReadinessSteps.java` | `mvn -B -Pall-modules -pl factory-app -am test -Dtest=RunCucumberTest` | 50 | 0 | 0 | 5 |
+
+The `factory-core` commands also took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Djacoco.check.skip=true -Dchapters.skip=true`. The `factory-test-contracts` and `factory-app` commands took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`. The Kafka command took `-Dfailsafe.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`, and started `apache/kafka:4.2.0` in a container. Cucumber's 50 are scenarios: 45 passed, and the 5 still `@wip` were skipped.
+
+The generated pages changed too. `java factory-app/src/docs/Chapters.java write .` wrote 24 pages, among them the new `PendingEvaluations` page and `docs/component-catalog.md`. It wrote one more, `JsonMemoryCodec`, after its new test. `check .` then passed with all 590 pages matching the code.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+The first run failed. It finished at 21:56:41 after 2 min 52 s, with `BUILD FAILURE` at the book check: `docs/chapters/adapter/memory/JsonMemoryCodec.md` was stale, because the codec's new test came after the pages were written. Its tests had all passed, but `factory-app`'s 33 integration tests did not run.
+
+After the page was written, the second run passed in 3 min 26 s, finished at 22:00:31. It ran 1,826 unit tests and 451 integration tests, with none failed. It skipped 7: the 5 scenarios still `@wip` and `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests: 45 scenarios passed and 5 were skipped. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.2%  branch 89.2%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30 s, finished at 22:01:08, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`. The alert rules did not change, and the stack's Prometheus loaded and tested them as before.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 4 Dec 2026, the per-tool cap
 

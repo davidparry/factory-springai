@@ -179,6 +179,8 @@ class PackAgentTest {
         assertThat(this.codec.decode(this.memory.latest(WORK, MemoryId.DECISIONS).orElseThrow(), Answer.class))
                 .isEqualTo(answer);
         assertThat(observer.corrections()).containsExactly("probe/unprofiled/ready-without-citation");
+        assertThat(observer.verified()).as("the output the guard kept")
+                .containsExactly("probe/unprofiled/Answer[status=NEEDS_CLARIFICATION]");
     }
 
     @Test
@@ -198,6 +200,7 @@ class PackAgentTest {
         assertThatThrownBy(() -> agent(spec, model, observer).run("are we ready?", new AgentSession(WORK)))
                 .isInstanceOf(MemoryConflictException.class);
         assertThat(observer.corrections()).as("the retry that writes reports it").isEmpty();
+        assertThat(observer.verified()).isEmpty();
     }
 
     /** Turns READY into NEEDS_CLARIFICATION under the citation rule. */

@@ -22,4 +22,4 @@ Public surface:
 
 1. Where a run stopped this time: finished, or waiting for answers.
 2. `status`, `reason`.
-3. [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [ImprovementRunObserver](../../adapter/improvement/ImprovementRunObserver.md), [IntakePump](IntakePump.md), [ObservedWorkflowObserver](../../observability/ObservedWorkflowObserver.md), [RunController](../../admin/RunController.md), [RunDriver](RunDriver.md), [RunObserver](RunObserver.md), [RunPass](../../adapter/graph/RunPass.md) and 2 more.
+3. [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [ImprovementRunObserver](../../adapter/improvement/ImprovementRunObserver.md), [IntakePump](IntakePump.md), [ObservedWorkflowObserver](../../observability/ObservedWorkflowObserver.md), [PendingEvaluations](../../observability/PendingEvaluations.md), [RunController](../../admin/RunController.md), [RunDriver](RunDriver.md), [RunObserver](RunObserver.md) and 3 more.

@@ -45,9 +45,10 @@ class RunObserverTest {
 
         all.stepAttempted(AgentId.READINESS, "transient");
         all.runStatusChanged(RunStatus.WAITING);
+        all.clarificationRound();
 
         assertThat(this.heard).containsExactly("first readiness/transient", "second readiness/transient",
-                "first waiting", "second waiting");
+                "first waiting", "second waiting", "first round", "second round");
     }
 
     @Test
@@ -57,6 +58,9 @@ class RunObserverTest {
         assertThat(none.observeRun(new WorkId("REQ-1"), () -> COMPLETED)).isSameAs(COMPLETED);
         assertThat(none.observeStep(AgentId.READINESS, () -> new StepOutcome.Succeeded<>("ready", 1)).attempts())
                 .isEqualTo(1);
+        none.clarificationRound();
+        RunObserver.none().clarificationRound();
+        assertThat(this.heard).isEmpty();
     }
 
     private RunObserver recording(String name) {
@@ -85,6 +89,11 @@ class RunObserverTest {
             @Override
             public void runStatusChanged(RunStatus status) {
                 RunObserverTest.this.heard.add(name + " " + status.code());
+            }
+
+            @Override
+            public void clarificationRound() {
+                RunObserverTest.this.heard.add(name + " round");
             }
         };
     }

@@ -34,6 +34,13 @@ public record MemoryId(String value) {
      */
     public static final MemoryId CHECKPOINTS = new MemoryId("checkpoints");
 
+    /**
+     * One entry per work whose run waits for answers, on the factory's own pending-evaluation work,
+     * hidden when the run moves on. Written by the factory rather than by a pack, and kept out of
+     * board events.
+     */
+    public static final MemoryId PENDING_EVALUATION = new MemoryId("pending-evaluation");
+
     public MemoryId {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("A memory slice needs an id");

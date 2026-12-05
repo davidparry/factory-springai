@@ -111,7 +111,14 @@ class RunDriverTest {
         public void screened(String outcome, Duration took) {
             RunDriverTest.this.screens.add(outcome);
         }
+
+        @Override
+        public void clarificationRound() {
+            RunDriverTest.this.rounds++;
+        }
     };
+
+    private int rounds;
 
     private final List<String> screens = new ArrayList<>();
 
@@ -186,6 +193,22 @@ class RunDriverTest {
         assertThat(resumed.status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(board().succeeded(new com.davidparry.factory.domain.agent.StepKey("readiness#2"))).isPresent();
         assertThat(this.memoryCalls).as("memory is drawn once, at the first start").containsOnlyOnce("started []");
+    }
+
+    @Test
+    void eachVerdictThatAsksForAnswersStartsOneClarificationRound() {
+        postRequirements();
+        this.readiness.add(session -> UNCLEAR);
+        RunDriver driver = driver(RunLimits.defaults());
+
+        driver.run(RunRequest.of(WORK));
+        driver.run(RunRequest.of(WORK));
+        assertThat(this.rounds).as("a pass that finds the run still waiting asks nothing new").isEqualTo(1);
+
+        answer("Q: retention period? A: not decided yet");
+        this.readiness.add(session -> UNCLEAR);
+        assertThat(driver.run(RunRequest.of(WORK)).state().awaitingAnswers()).isTrue();
+        assertThat(this.rounds).isEqualTo(2);
     }
 
     @Test

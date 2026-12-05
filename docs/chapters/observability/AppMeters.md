@@ -11,9 +11,9 @@ Public surface:
 - `String PREFIX = "app.ai."`: The prefix of every meter this application registers; the cardinality filter checks only meters that have it.
 - `String GUARDRAIL_VIOLATION = PREFIX + "guardrail.violation"`: Rules enforced in code that fired, tagged by `guardrailTags`: `REFUSED` when one stopped a call, rejected a reply or stopped a run, `CORRECTED` when one changed a reply that was then kept, and `disabled` or `mismatch` when a model's profile disagrees with its provider.
 - `String SCHEMA_RETRY = PREFIX + "schema.retry"`: Repair rounds of replies that failed their schema, by step.
-- `String VERDICT = PREFIX + "verdict"`: A name only: no production code registers a meter under it.
-- `String CLARIFICATION_ROUND = PREFIX + "clarification.round"`: A name only: no production code registers a meter under it.
-- `String REQUIREMENTS_PENDING_EVALUATION = PREFIX + "requirements.pending.evaluation"`: A name only: no production code registers a meter under it.
+- `String VERDICT = PREFIX + "verdict"`: Readiness verdicts that passed the guard and reached the board, by status.
+- `String CLARIFICATION_ROUND = PREFIX + "clarification.round"`: Times a run started waiting for answers to its readiness verdict's questions.
+- `String REQUIREMENTS_PENDING_EVALUATION = PREFIX + "requirements.pending.evaluation"`: Works whose runs wait for answers before their requirements are evaluated again: a gauge.
 - `String MEMORY_WRITE = PREFIX + "memory.write"`: Board writes, by step and outcome: `appended`, `hidden` or `conflict`.
 - `String MEMORY_EVENT = PREFIX + "memory.event"`: Board changes handed to a publisher, by backend and outcome: `sent` or `failed`.
 - `String CONTEXT_TOKENS = PREFIX + "context.tokens"`: Estimated prompt tokens per call, by step, model and how the memory was chosen.
@@ -54,4 +54,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Names of the meters this application owns, and the only tag keys they may carry.
 2. `guardrailTags`.
-3. [BoardEventPublisher](../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../contract/BoardEventsContract.md), [MeteredMemoryListener](MeteredMemoryListener.md), [MeteredModelLimitsListener](MeteredModelLimitsListener.md), [MeteredNoticeListener](MeteredNoticeListener.md), [MeteredWorkflowObserver](MeteredWorkflowObserver.md), [MetricTagGuard](MetricTagGuard.md) and [ObservedWorkflowObserver](ObservedWorkflowObserver.md).
+3. [BoardEventPublisher](../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../contract/BoardEventsContract.md), [MeteredMemoryListener](MeteredMemoryListener.md), [MeteredModelLimitsListener](MeteredModelLimitsListener.md), [MeteredNoticeListener](MeteredNoticeListener.md), [MeteredWorkflowObserver](MeteredWorkflowObserver.md), [MetricTagGuard](MetricTagGuard.md), [ObservedWorkflowObserver](ObservedWorkflowObserver.md) and 1 more.

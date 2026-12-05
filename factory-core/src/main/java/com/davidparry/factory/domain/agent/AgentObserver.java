@@ -44,6 +44,13 @@ public interface AgentObserver {
     default void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
     }
 
+    /**
+     * {@code agent}'s output passed its guard, as the guard kept or corrected it, and the board took
+     * it. {@code model} gave the answer.
+     */
+    default void outputVerified(AgentId agent, String model, Object output) {
+    }
+
     /** The model's output failed the schema and was asked for again {@code repairs} times. */
     default void schemaRepaired(AgentId agent, int repairs) {
     }
@@ -114,6 +121,11 @@ public interface AgentObserver {
             @Override
             public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
                 copy.forEach(observer -> observer.toolRefused(agent, model, tool, rule));
+            }
+
+            @Override
+            public void outputVerified(AgentId agent, String model, Object output) {
+                copy.forEach(observer -> observer.outputVerified(agent, model, output));
             }
 
             @Override

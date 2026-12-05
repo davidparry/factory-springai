@@ -25,9 +25,9 @@ import com.davidparry.factory.domain.memory.WorkId;
 /**
  * The {@link Agent} an agent pack describes, on Spring AI's {@code ChatClient}: it reads the board's
  * head, has the agent's models answer, verifies the answer, writes the gated memories and then
- * reports each rule of the output guard that corrected the answer. {@link AgentRequests}
- * builds each call, {@link ModelFailover} moves it between the agent's models, {@link ReplyParser}
- * reads the reply and {@link BoardWriter} records it.
+ * reports each rule of the output guard that corrected the answer, and the output it kept.
+ * {@link AgentRequests} builds each call, {@link ModelFailover} moves it between the agent's models,
+ * {@link ReplyParser} reads the reply and {@link BoardWriter} records it.
  *
  * <p>The board's head is read before the memories are drawn and the write is made at that head, so
  * if anyone writes to the work while the model is thinking, the whole write is refused with a
@@ -98,6 +98,7 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                     new BoardView(this.memory, this.codec, work));
             this.board.write(checked.output(), work, head, session.attempt());
             checked.corrections().forEach(rule -> this.observer.outputCorrected(this.spec.id(), answer.model(), rule));
+            this.observer.outputVerified(this.spec.id(), answer.model(), checked.output());
             return checked.output();
         }
         finally {

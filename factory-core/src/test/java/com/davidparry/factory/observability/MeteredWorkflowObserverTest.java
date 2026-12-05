@@ -16,6 +16,8 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ModelRole;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.model.PromptUsage;
+import com.davidparry.factory.domain.readiness.ReadinessStatus;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.RunStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -131,6 +133,33 @@ class MeteredWorkflowObserverTest {
     }
 
     @Test
+    void eachVerifiedVerdictIsCountedByItsStatusAndNoOtherOutputIs() {
+        this.observer.outputVerified(AgentId.READINESS, "qwen3:8b", verdict(ReadinessStatus.READY));
+        this.observer.outputVerified(AgentId.READINESS, "qwen3:8b", verdict(ReadinessStatus.READY));
+        this.observer.outputVerified(AgentId.READINESS, "qwen3:8b", verdict(ReadinessStatus.NEEDS_CLARIFICATION));
+        this.observer.outputVerified(AgentId.READINESS, "qwen3:8b", verdict(null));
+        this.observer.outputVerified(AgentId.DESIGN_COMPONENTS, "qwen3:8b", "a component draft");
+
+        assertThat(this.registry.get(AppMeters.VERDICT).tag("status", "READY").counter().count()).isEqualTo(2);
+        assertThat(this.registry.get(AppMeters.VERDICT).tag("status", "NEEDS_CLARIFICATION").counter().count())
+                .isEqualTo(1);
+        assertThat(this.registry.get(AppMeters.VERDICT).tag("status", "none").counter().count()).isEqualTo(1);
+        assertThat(this.registry.find(AppMeters.VERDICT).counters()).hasSize(3);
+    }
+
+    @Test
+    void eachClarificationRoundIsCounted() {
+        this.observer.clarificationRound();
+        this.observer.clarificationRound();
+
+        assertThat(this.registry.get(AppMeters.CLARIFICATION_ROUND).counter().count()).isEqualTo(2);
+    }
+
+    private static ReadinessVerdict verdict(ReadinessStatus status) {
+        return new ReadinessVerdict(status, 0.8, List.of(), List.of("AC-1"), "judged");
+    }
+
+    @Test
     void eachModelsPartInACallIsCountedByStepModelAndOutcome() {
         this.observer.modelRouted(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", "failed-rate-limited");
         this.observer.modelRouted(AgentId.DESIGN_COMPONENTS, "qwen3.6:35b-a3b-coding-mtp-q4_K_M", "served");
@@ -202,14 +231,17 @@ class MeteredWorkflowObserverTest {
         this.observer.modelSpent(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", 0.25);
         this.observer.modelTokens(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", new PromptUsage(10, 20, 30, 40), 50);
         this.observer.mcpCalled(AgentId.DESIGN_COMPONENTS, "lookup", "traced");
+        this.observer.outputVerified(AgentId.READINESS, "claude-sonnet-5-5", verdict(ReadinessStatus.READY));
+        this.observer.clarificationRound();
 
-        assertThat(this.registry.getMeters()).hasSize(12).allSatisfy(meter -> assertThat(
+        assertThat(this.registry.getMeters()).hasSize(14).allSatisfy(meter -> assertThat(
                 MetricTagGuard.disallowedTagKeys(meter.getId().getName(), Tags.of(meter.getId().getTags())))
                 .as(meter.getId().getName()).isEmpty());
         assertThat(this.registry.getMeters()).extracting(Meter::getId).extracting(Meter.Id::getName)
                 .as("one token series per type").containsExactlyInAnyOrder(AppMeters.GUARDRAIL_VIOLATION,
                         AppMeters.SCHEMA_RETRY, AppMeters.CONTEXT_TOKENS, AppMeters.STEP_ATTEMPT, AppMeters.RUN_STATUS,
                         AppMeters.MODEL_ROUTE, AppMeters.MODEL_COST, AppMeters.MODEL_TOKENS, AppMeters.MODEL_TOKENS,
-                        AppMeters.MODEL_TOKENS, AppMeters.MODEL_TOKENS, AppMeters.MCP_CALL);
+                        AppMeters.MODEL_TOKENS, AppMeters.MODEL_TOKENS, AppMeters.MCP_CALL, AppMeters.VERDICT,
+                        AppMeters.CLARIFICATION_ROUND);
     }
 }

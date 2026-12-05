@@ -51,6 +51,8 @@ final class RunPass {
 
     private final boolean firstStart;
 
+    private final boolean awaitedAnswers;
+
     private final List<ContextId> contexts;
 
     private final long started;
@@ -67,6 +69,7 @@ final class RunPass {
         this.wiring = Objects.requireNonNull(wiring, "wiring");
         this.board = Objects.requireNonNull(board, "board");
         this.firstStart = previous.isEmpty();
+        this.awaitedAnswers = previous.filter(RunState::awaitingAnswers).isPresent();
         this.contexts = previous.map(state -> state.contexts().stream().map(ContextId::new).toList())
                 .orElse(request.contexts());
         this.started = previous.map(RunState::startedAtMillis).orElseGet(wiring.clock()::millis);
@@ -194,7 +197,14 @@ final class RunPass {
         };
     }
 
+    /**
+     * The run waits for answers. That starts a clarification round unless the run already waited for
+     * them when this pass took it up and the pass ran no step, so nothing new asked.
+     */
     String awaitAnswers(String work, ExecutionContext context) {
+        if (this.stepsRun > 0 || !this.awaitedAnswers) {
+            this.wiring.observer().clarificationRound();
+        }
         throw stop(stopped(RunStatus.WAITING, route().reason(), null), FactoryRoute.AWAIT_ANSWERS, context);
     }
 

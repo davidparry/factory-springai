@@ -21,6 +21,17 @@ class RunStateTest {
         assertThat(state(0, 0, 0, 0).contexts()).isEmpty();
     }
 
+    @Test
+    void onlyARunWaitingForItsVerdictsAnswersAwaitsAnswers() {
+        assertThat(waiting(RunState.AWAITING_ANSWERS).awaitingAnswers()).isTrue();
+        assertThat(waiting("awaiting-review").awaitingAnswers()).isFalse();
+        assertThat(state(0, 0, 0, 0).awaitingAnswers()).isFalse();
+    }
+
+    private static RunState waiting(String reason) {
+        return new RunState(RunStatus.WAITING, reason, null, null, 0, 0, 0, 1);
+    }
+
     private static RunState state(long started, long updated, long tokens, int steps) {
         return new RunState(RunStatus.RUNNING, null, null, null, started, updated, tokens, steps);
     }

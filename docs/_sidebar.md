@@ -537,6 +537,7 @@
     - [MetricTagGuard](/docs/chapters/observability/MetricTagGuard.md)
     - [ObservabilityConfig](/docs/chapters/observability/ObservabilityConfig.md)
     - [ObservedWorkflowObserver](/docs/chapters/observability/ObservedWorkflowObserver.md)
+    - [PendingEvaluations](/docs/chapters/observability/PendingEvaluations.md)
   - Test contracts
     - [BoardEventsContract](/docs/chapters/contract/BoardEventsContract.md)
     - [CheckpointStoreContract](/docs/chapters/contract/CheckpointStoreContract.md)

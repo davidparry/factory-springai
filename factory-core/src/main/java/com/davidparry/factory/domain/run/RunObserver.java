@@ -54,6 +54,13 @@ public interface RunObserver {
     }
 
     /**
+     * A readiness verdict asked questions and the run started waiting for their answers: one
+     * clarification round. A pass that finds the run still waiting, with no new answer, is not one.
+     */
+    default void clarificationRound() {
+    }
+
+    /**
      * A pass screened the run's text. Text the screen's model judged in this process on an earlier
      * pass takes no time while it is among the 1,024 texts screened most recently.
      *
@@ -124,6 +131,11 @@ public interface RunObserver {
             @Override
             public void guardrailViolated(ReasonCode rule) {
                 copy.forEach(observer -> observer.guardrailViolated(rule));
+            }
+
+            @Override
+            public void clarificationRound() {
+                copy.forEach(RunObserver::clarificationRound);
             }
 
             @Override

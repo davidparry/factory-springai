@@ -10,8 +10,8 @@ Tags: `@phase6`.
 
 Scenarios:
 
-- a READY run counts a verdict `@wip`
-- a clarification round is counted `@wip`
+- a READY run counts a verdict
+- a clarification round is counted
 - no meter carries a session identifier
 
 ## Training
@@ -24,4 +24,4 @@ Scenarios:
 
 1. Each workflow outcome has to be visible in metrics, with low-cardinality labels only.
 2. "a READY run counts a verdict", "a clarification round is counted" and "no meter carries a session identifier".
-3. [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) and [SkeletonSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/SkeletonSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. Its filter `not @wip` leaves out the scenarios tagged `@wip`. 5 steps match no step definition yet.
+3. [ObservabilitySteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ObservabilitySteps.java), [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) and [SkeletonSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/SkeletonSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it.

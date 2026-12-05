@@ -15,11 +15,19 @@ import java.util.Objects;
 public record RunState(RunStatus status, String reason, String step, List<String> contexts, long startedAtMillis,
         long updatedAtMillis, long tokensSpent, int stepsRun) {
 
+    /** The reason of a run waiting for answers to its readiness verdict's questions. */
+    public static final String AWAITING_ANSWERS = "awaiting-answers";
+
     public RunState {
         Objects.requireNonNull(status, "status");
         contexts = contexts == null ? List.of() : List.copyOf(contexts);
         if (startedAtMillis < 0 || updatedAtMillis < startedAtMillis || tokensSpent < 0 || stepsRun < 0) {
             throw new IllegalArgumentException("A run state needs ordered times and non-negative counts");
         }
+    }
+
+    /** Whether the run waits for answers to its readiness verdict's questions. */
+    public boolean awaitingAnswers() {
+        return this.status == RunStatus.WAITING && AWAITING_ANSWERS.equals(this.reason);
     }
 }

@@ -12,6 +12,7 @@ Public surface:
 - `void guardrailViolated(AgentId agent, String model, ReasonCode rule)`
 - `void outputCorrected(AgentId agent, String model, ReasonCode rule)`
 - `void toolRefused(AgentId agent, String model, String tool, ReasonCode rule)`
+- `void outputVerified(AgentId agent, String model, Object output)`: A readiness verdict is counted by its status; any other output is not a verdict.
 - `void schemaRepaired(AgentId agent, int repairs)`
 - `void contextPlanned(AgentId agent, String model, int tokens, String outcome)`
 - `void modelRouted(AgentId agent, String model, String outcome)`
@@ -21,6 +22,7 @@ Public surface:
 - `void stepAttempted(AgentId agent, String outcome)`
 - `void runStatusChanged(RunStatus status)`
 - `void guardrailViolated(ReasonCode rule)`
+- `void clarificationRound()`
 - `void screened(String outcome, Duration took)`
 - `void humanRequested(AgentId agent, String kind, String rule)`
 - `void humanDecided(String kind, String outcome, Duration waited)`
@@ -40,5 +42,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Turns agent and run events into meters.
-2. `guardrailViolated`, `outputCorrected`, `toolRefused`, `schemaRepaired`, `contextPlanned`, `modelRouted`, `mcpCalled`, `modelSpent`, `modelTokens`, `stepAttempted`, `runStatusChanged`, `screened`, `humanRequested`, `humanDecided`.
-3. `contextBudgetAndTruncationAreGuardrailViolationsOfTheStepAndModel` in [factory-core/src/test/java/com/davidparry/factory/observability/MeteredWorkflowObserverTest.java](../../../factory-core/src/test/java/com/davidparry/factory/observability/MeteredWorkflowObserverTest.java) is the first test of `MeteredWorkflowObserver`. It exercises the behavior named by that method: context budget and truncation are guardrail violations of the step and model. Other tests in that file: `aViolationOnACallWithoutAProfiledModelTagsTheModelAsNone`, `aCorrectedReplyIsAViolationOfItsRuleWithTheCorrectedOutcome`, `eachScreenIsTimedByItsOutcome`, `workflowAndModelLimitViolationsCarryTheSameTagKeys`, `aRefusedToolCallIsAViolationTaggedWithTheTool`, `schemaRepairsAreCountedOnlyWhenThereWereAny`, `contextTokensAreADistributionByStepModelAndOutcome`, `stepAttemptsAndRunStatusesAreCounted`, `eachModelsPartInACallIsCountedByStepModelAndOutcome`, `mcpCallsAreCountedByStepToolAndOutcome`, `eachCallsCostIsAddedUpInDollarsByStepAndModel`, `eachCallsTokensAreAddedUpByTypeSoTheCacheHitRateCanBeRead`, `everyMeterItWritesPassesTheTagGuard`.
+2. `guardrailViolated`, `outputCorrected`, `toolRefused`, `outputVerified`, `schemaRepaired`, `contextPlanned`, `modelRouted`, `mcpCalled`, `modelSpent`, `modelTokens`, `stepAttempted`, `runStatusChanged`, `clarificationRound`, `screened`, `humanRequested`, `humanDecided`.
+3. `contextBudgetAndTruncationAreGuardrailViolationsOfTheStepAndModel` in [factory-core/src/test/java/com/davidparry/factory/observability/MeteredWorkflowObserverTest.java](../../../factory-core/src/test/java/com/davidparry/factory/observability/MeteredWorkflowObserverTest.java) is the first test of `MeteredWorkflowObserver`. It exercises the behavior named by that method: context budget and truncation are guardrail violations of the step and model. Other tests in that file: `aViolationOnACallWithoutAProfiledModelTagsTheModelAsNone`, `aCorrectedReplyIsAViolationOfItsRuleWithTheCorrectedOutcome`, `eachScreenIsTimedByItsOutcome`, `workflowAndModelLimitViolationsCarryTheSameTagKeys`, `aRefusedToolCallIsAViolationTaggedWithTheTool`, `schemaRepairsAreCountedOnlyWhenThereWereAny`, `contextTokensAreADistributionByStepModelAndOutcome`, `stepAttemptsAndRunStatusesAreCounted`, `eachVerifiedVerdictIsCountedByItsStatusAndNoOtherOutputIs`, `eachClarificationRoundIsCounted`, `eachModelsPartInACallIsCountedByStepModelAndOutcome`, `mcpCallsAreCountedByStepToolAndOutcome`, `eachCallsCostIsAddedUpInDollarsByStepAndModel`, `eachCallsTokensAreAddedUpByTypeSoTheCacheHitRateCanBeRead`, `everyMeterItWritesPassesTheTagGuard`.

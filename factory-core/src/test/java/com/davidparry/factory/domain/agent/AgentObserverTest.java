@@ -37,6 +37,7 @@ class AgentObserverTest {
         all.guardrailViolated(PROBE, "model-a", ReasonCode.SCHEMA);
         all.outputCorrected(PROBE, "model-a", ReasonCode.READY_WITHOUT_CITATION);
         all.toolRefused(PROBE, "model-a", "board", ReasonCode.TOOL_MAX);
+        all.outputVerified(PROBE, "model-a", "pong");
         all.schemaRepaired(PROBE, 2);
         all.contextPlanned(PROBE, "model-a", 120, "fit");
         all.modelRouted(PROBE, "model-a", "served");
@@ -48,6 +49,7 @@ class AgentObserverTest {
                 "first guardrail schema", "second guardrail schema",
                 "first corrected ready-without-citation", "second corrected ready-without-citation",
                 "first refused board tool-max", "second refused board tool-max",
+                "first verified pong", "second verified pong",
                 "first repaired 2", "second repaired 2",
                 "first planned 120 fit", "second planned 120 fit",
                 "first routed served", "second routed served",
@@ -59,6 +61,25 @@ class AgentObserverTest {
     @Test
     void withoutObserversTheCallStillRuns() {
         assertThat(AgentObserver.all(List.of()).observeCall(PROBE, null, () -> "reply")).isEqualTo("reply");
+    }
+
+    @Test
+    void anObserverIgnoresTheHooksItDoesNotOverride() {
+        AgentObserver bare = new AgentObserver() {
+        };
+
+        bare.guardrailViolated(PROBE, "model-a", ReasonCode.SCHEMA);
+        bare.outputCorrected(PROBE, "model-a", ReasonCode.READY_WITHOUT_CITATION);
+        bare.toolRefused(PROBE, "model-a", "board", ReasonCode.TOOL_MAX);
+        bare.outputVerified(PROBE, "model-a", "pong");
+        bare.schemaRepaired(PROBE, 2);
+        bare.contextPlanned(PROBE, "model-a", 120, "fit");
+        bare.modelRouted(PROBE, "model-a", "served");
+        bare.modelSpent(PROBE, "model-a", 0.25);
+        bare.modelTokens(PROBE, "model-a", new PromptUsage(1, 2, 3, 4), 5);
+        bare.mcpCalled(PROBE, "lookup", "traced");
+
+        assertThat(bare.observeCall(PROBE, "model-a", () -> "reply")).isEqualTo("reply");
     }
 
     private AgentObserver recording(String name) {
@@ -84,6 +105,11 @@ class AgentObserverTest {
             @Override
             public void toolRefused(AgentId agent, String model, String tool, ReasonCode rule) {
                 AgentObserverTest.this.heard.add(name + " refused " + tool + " " + rule.code());
+            }
+
+            @Override
+            public void outputVerified(AgentId agent, String model, Object output) {
+                AgentObserverTest.this.heard.add(name + " verified " + output);
             }
 
             @Override

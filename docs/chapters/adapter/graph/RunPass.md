@@ -18,7 +18,7 @@ Package-private and protected members:
 - `Optional<String> limitReached()`: The limit the route's step would cross by starting now: the deadline, less the time spent waiting for people, the token budget, or, for a step not tried yet, the step limit.
 - `FactoryRoute.Step<?, ?> routedStep()`
 - `String step(String work, ExecutionContext context)`: Runs the route's step through the step runner.
-- `String awaitAnswers(String work, ExecutionContext context)`
+- `String awaitAnswers(String work, ExecutionContext context)`: The run waits for answers.
 - `String roundsExhausted(String work, ExecutionContext context)`: Readiness ran out of clarification rounds: its pack's `failed` rule asks a person, or the run escalates.
 - `String escalate(String work, ExecutionContext context)`
 - `String complete(String work, ExecutionContext context)`: Adds the run to its memory contexts.
