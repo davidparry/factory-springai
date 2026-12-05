@@ -18,7 +18,6 @@ import java.util.TreeMap;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Reads every series and alert a Prometheus server has stored. {@code factory.prometheus.url} names
@@ -85,7 +84,7 @@ public class PrometheusClient {
     }
 
     private static String normalize(String url) {
-        if (url == null || url.isBlank()) {
+        if (url.isBlank()) {
             return "";
         }
         String trimmed = url.trim();
@@ -100,9 +99,6 @@ public class PrometheusClient {
     }
 
     private static Window window(String name) {
-        if (name == null) {
-            throw new IllegalArgumentException("A Prometheus window is 5m, 15m, 1h or 6h");
-        }
         return switch (name) {
             case "5m" -> new Window(name, Duration.ofMinutes(5), "5s");
             case "15m" -> new Window(name, Duration.ofMinutes(15), "15s");
@@ -117,11 +113,9 @@ public class PrometheusClient {
         for (JsonNode alert : root.path("data").path("alerts")) {
             JsonNode labels = alert.path("labels");
             Map<String, String> extra = new TreeMap<>();
-            if (labels instanceof ObjectNode object) {
-                for (String field : object.propertyNames()) {
-                    if (!"alertname".equals(field) && !"severity".equals(field)) {
-                        extra.put(field, object.path(field).asString());
-                    }
+            for (String field : labels.propertyNames()) {
+                if (!"alertname".equals(field) && !"severity".equals(field)) {
+                    extra.put(field, labels.path(field).asString());
                 }
             }
             String summary = alert.path("annotations").path("summary").asString("");
@@ -144,11 +138,9 @@ public class PrometheusClient {
                 continue;
             }
             Map<String, String> labels = new TreeMap<>();
-            if (metric instanceof ObjectNode object) {
-                for (String field : object.propertyNames()) {
-                    if (!"__name__".equals(field)) {
-                        labels.put(field, object.path(field).asString());
-                    }
+            for (String field : metric.propertyNames()) {
+                if (!"__name__".equals(field)) {
+                    labels.put(field, metric.path(field).asString());
                 }
             }
             List<PointView> points = new ArrayList<>();
@@ -171,9 +163,6 @@ public class PrometheusClient {
     }
 
     private static Double number(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
         try {
             double value = Double.parseDouble(raw);
             return Double.isFinite(value) ? value : null;

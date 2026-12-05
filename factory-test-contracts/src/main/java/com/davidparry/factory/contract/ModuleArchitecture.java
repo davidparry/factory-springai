@@ -213,7 +213,7 @@ public final class ModuleArchitecture {
         };
     }
 
-    private static boolean inCore(String className) {
+    static boolean inCore(String className) {
         try {
             Class<?> type = Class.forName(className, false, ModuleArchitecture.class.getClassLoader());
             return Objects.equals(CORE, type.getProtectionDomain().getCodeSource().getLocation());

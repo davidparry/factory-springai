@@ -34,7 +34,6 @@ import com.davidparry.factory.domain.run.HumanRequestStatus;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunRequest;
 import jakarta.servlet.http.HttpServletRequest;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -176,24 +175,19 @@ public class HitlController {
         if (decision != null) {
             Map<String, Object> recorded = new LinkedHashMap<>();
             recorded.put("outcome", decision.outcome());
-            recorded.put("answer", answer(decision));
+            recorded.put("answer", this.json.readTree(decision.answer()));
             recorded.put("decidedAt", Instant.ofEpochMilli(decision.decidedAtMillis()).toString());
             view.put("decision", recorded);
         }
         return view;
     }
 
-    private JsonNode answer(HumanDecision decision) {
-        return this.json.readTree(decision.answer() == null || decision.answer().isBlank() ? "{}" : decision.answer());
-    }
-
-    /** The reply for a request that is no longer open. */
+    /** The reply for a request that is no longer open: it expired, its run moved on, or it was answered. */
     private static ResponseEntity<ProblemDetail> state(HumanDesk.Found found) {
-        return switch (found.decision().isPresent() ? HumanRequestStatus.ANSWERED : found.status()) {
-            case ANSWERED -> problem(HttpStatus.CONFLICT, "answered", "This request has been answered");
+        return switch (found.status()) {
             case EXPIRED -> problem(HttpStatus.GONE, "expired", "This request has expired");
             case CLOSED -> problem(HttpStatus.CONFLICT, "closed", "The run has moved on from this request");
-            case OPEN -> problem(HttpStatus.CONFLICT, "in-flight", "Read the request again");
+            default -> problem(HttpStatus.CONFLICT, "answered", "This request has been answered");
         };
     }
 

@@ -36,7 +36,7 @@ public abstract class ContextLocksContract {
     void aSecondWriterOnAContextWaitsForTheFirst() throws Exception {
         ContextLocks locks = newLocks();
         CountDownLatch held = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
+        CompletableFuture<Void> release = new CompletableFuture<>();
         AtomicBoolean secondRan = new AtomicBoolean();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -50,13 +50,13 @@ public abstract class ContextLocksContract {
             assertThatThrownBy(() -> second.get(300, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
             assertThat(secondRan).as("the second writer waits while the first holds the lock").isFalse();
 
-            release.countDown();
+            release.complete(null);
             first.get(10, TimeUnit.SECONDS);
             second.get(10, TimeUnit.SECONDS);
             assertThat(secondRan).isTrue();
         }
         finally {
-            release.countDown();
+            release.complete(null);
             pool.shutdownNow();
         }
     }
@@ -81,7 +81,7 @@ public abstract class ContextLocksContract {
      */
     protected static void waitsForTheHolder(ContextLocks first, ContextLocks second, Duration held) throws Exception {
         CountDownLatch holding = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
+        CompletableFuture<Void> release = new CompletableFuture<>();
         AtomicBoolean secondRan = new AtomicBoolean();
         CompletableFuture<Void> holder = CompletableFuture.runAsync(() -> first.withLock(BILLING, () -> {
             holding.countDown();
@@ -95,22 +95,15 @@ public abstract class ContextLocksContract {
             assertThat(secondRan).as("the other instance waits while the first holds the lock").isFalse();
         }
         finally {
-            release.countDown();
+            release.complete(null);
         }
         holder.get(10, TimeUnit.SECONDS);
         waiter.get(10, TimeUnit.SECONDS);
         assertThat(secondRan).isTrue();
     }
 
-    private static void await(CountDownLatch latch) {
-        try {
-            if (!latch.await(10, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("never released");
-            }
-        }
-        catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(ex);
-        }
+    /** Holds the lock until the test lets go, and fails the holder if it never does. */
+    private static void await(CompletableFuture<Void> release) {
+        release.orTimeout(10, TimeUnit.SECONDS).join();
     }
 }

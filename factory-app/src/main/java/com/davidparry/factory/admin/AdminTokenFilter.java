@@ -28,7 +28,7 @@ public class AdminTokenFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path == null || !path.startsWith("/api/admin");
+        return !path.startsWith("/api/admin");
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.davidparry.factory.admin;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
@@ -157,12 +158,82 @@ class AdminControllerTest {
     }
 
     @Test
+    void anOpenPassHasNoStatusOrEventsAndAPendingOneShowsOnlyItsDossier() throws Exception {
+        UUID open = this.store.open(new WorkId("open"), Instant.parse("2026-11-23T12:00:00Z"));
+        UUID pending = this.store.open(new WorkId("pending"), Instant.parse("2026-11-23T12:01:00Z"));
+        this.store.finish(pending, RunStatus.FAILED, "tokens=1");
+        MockMvc mvc = mvc(this.store, "", new SimpleMeterRegistry());
+
+        JsonNode runs = body(mvc.perform(get("/api/admin/runs")).andExpect(status().isOk()));
+        JsonNode events = body(mvc.perform(get("/api/admin/events")).andExpect(status().isOk()));
+        JsonNode work = body(mvc.perform(get("/api/admin/works/open")).andExpect(status().isOk()));
+
+        assertThat(runs).extracting(node -> node.get("state").asString()).containsExactly("OPEN", "PENDING");
+        assertThat(runs.get(0).get("status").isNull()).isTrue();
+        assertThat(events).extracting(node -> node.get("work").asString() + ": " + node.get("detail").asString())
+                .containsExactly("pending: dossier stored");
+        assertThat(work.get("runs").get(0).get("id").asString()).isEqualTo(open.toString());
+        assertThat(work.get("runs").get(0).get("status").isNull()).isTrue();
+    }
+
+    @Test
+    void unknownWorkAnUnknownContextAndAMissingSuggestionAreNotFound() throws Exception {
+        UUID pass = this.store.open(new WorkId("billing"), Instant.parse("2026-11-23T12:00:00Z"));
+        this.store.finish(pass, RunStatus.COMPLETED, "tokens=1");
+        MockMvc mvc = mvc(this.store, "", new SimpleMeterRegistry());
+
+        mvc.perform(get("/api/admin/works/nothing")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/admin/contexts/product:nothing")).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/admin/improvements/" + pass + "/readiness")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aContextIsFoundThroughTheRunsThatUsedItOrThroughItsPropositionsAlone() throws Exception {
+        WorkId work = new WorkId("billing");
+        UUID pass = this.store.open(work, Instant.parse("2026-11-23T12:00:00Z"));
+        this.boards.append(work, 0, Producer.source("coordinator"), List.of(this.codec.entry(MemoryId.RUN_STATUS,
+                new RunState(RunStatus.COMPLETED, null, null, List.of("product:used"), 1, 2, 0, 1))));
+        this.propositions.save(Proposition.stated(new ContextId("product:kept"), "retention", "Keep it 90 days",
+                KnowledgeType.SEMANTIC, 0.9, 0.5, 0, false, null, "agent:readiness",
+                Instant.parse("2026-11-23T12:00:00Z")));
+        MockMvc mvc = mvc(this.store, "", new SimpleMeterRegistry());
+
+        JsonNode used = body(mvc.perform(get("/api/admin/contexts/product:used")).andExpect(status().isOk()));
+        JsonNode kept = body(mvc.perform(get("/api/admin/contexts/product:kept")).andExpect(status().isOk()));
+
+        assertThat(used.get("runs").get(0).get("id").asString()).isEqualTo(pass.toString());
+        assertThat(used.get("entries")).isEmpty();
+        assertThat(kept.get("runs")).isEmpty();
+        assertThat(kept.get("longTerm").get(0).get("level").asInt()).isEqualTo(0);
+    }
+
+    @Test
+    void theSessionTakesInEachContextItsBoardEntriesCameFromOnce() throws Exception {
+        WorkId work = new WorkId("billing");
+        this.store.open(work, Instant.parse("2026-11-23T12:00:00Z"));
+        this.boards.append(work, 0, Producer.source("coordinator"), List.of(this.codec.entry(MemoryId.RUN_STATUS,
+                new RunState(RunStatus.RUNNING, null, null, List.of("product:billing"), 1, 2, 7, 1))));
+        this.boards.append(work, this.boards.head(work), Producer.source("context:product:billing"),
+                List.of(this.codec.entry(MemoryId.PRIOR_QA, "90 days")));
+        this.boards.append(work, this.boards.head(work), Producer.source("context:product:tax"),
+                List.of(this.codec.entry(MemoryId.PRIOR_QA, "VAT included"), this.codec.entry(MemoryId.PRIOR_QA, "EUR")));
+        MockMvc mvc = mvc(this.store, "", new SimpleMeterRegistry());
+
+        JsonNode memory = body(mvc.perform(get("/api/admin/runs")).andExpect(status().isOk())).get(0).get("memory");
+
+        assertThat(memory.get("tokensSpent").asLong()).isEqualTo(7);
+        assertThat(memory.get("contexts")).extracting(node -> node.get("id").asString())
+                .containsExactly("product:billing", "product:tax");
+    }
+
+    @Test
     void aTokenIsRequiredWhenOneIsSet() throws Exception {
         MockMvc open = mvc(this.store, "", new SimpleMeterRegistry());
         MockMvc gated = mvc(this.store, "secret", new SimpleMeterRegistry());
 
         open.perform(get("/api/admin/runs")).andExpect(status().isOk());
         gated.perform(get("/api/admin/runs")).andExpect(status().isUnauthorized());
+        gated.perform(get("/api/admin/runs").header("Authorization", "Basic secret")).andExpect(status().isUnauthorized());
         gated.perform(get("/api/admin/runs").header("Authorization", "Bearer secret")).andExpect(status().isOk());
     }
 

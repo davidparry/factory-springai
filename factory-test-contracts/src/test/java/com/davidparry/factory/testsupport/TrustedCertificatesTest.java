@@ -1,10 +1,13 @@
 package com.davidparry.factory.testsupport;
 
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
+import java.security.cert.CertificateException;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
@@ -16,6 +19,8 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class TrustedCertificatesTest {
 
@@ -43,8 +48,7 @@ class TrustedCertificatesTest {
 
     @Test
     void aTrustedCertificateJoinsTheJdkAuthoritiesInTheDefaultTrustStore() throws Exception {
-        KeyStore jdk = KeyStore.getInstance(Path.of(System.getProperty("java.home"), "lib", "security", "cacerts")
-                .toFile(), "changeit".toCharArray());
+        KeyStore jdk = jdkAuthorities();
         String authority = jdk.aliases().nextElement();
         Certificate certificate = jdk.getCertificate(authority);
 
@@ -61,6 +65,38 @@ class TrustedCertificatesTest {
     void textWithoutACertificateIsRefused() {
         assertThatIllegalArgumentException().isThrownBy(() -> TrustedCertificates.trust("nothing", ""))
                 .withMessage("No certificate in the PEM text for nothing");
+    }
+
+    @Test
+    void aCertificateThatDoesNotParseIsRefused() {
+        String broken = "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n";
+
+        assertThatIllegalStateException().isThrownBy(() -> TrustedCertificates.trust("broken", broken))
+                .withMessage("Could not trust the certificate of broken")
+                .withCauseInstanceOf(CertificateException.class);
+    }
+
+    @Test
+    void aTrustStoreThatCannotBeWrittenIsReported() throws Exception {
+        KeyStore jdk = jdkAuthorities();
+        String certificate = pem(jdk.getCertificate(jdk.aliases().nextElement()));
+        TrustedCertificates.trust("first", certificate);
+        Path file = Path.of(System.getProperty("javax.net.ssl.trustStore"));
+        Files.delete(file);
+        Files.createDirectory(file);
+        try {
+            assertThatThrownBy(() -> TrustedCertificates.trust("blocked", certificate))
+                    .isInstanceOf(UncheckedIOException.class)
+                    .hasMessage("Could not write the trust store for blocked");
+        }
+        finally {
+            Files.delete(file);
+        }
+    }
+
+    private static KeyStore jdkAuthorities() throws Exception {
+        return KeyStore.getInstance(Path.of(System.getProperty("java.home"), "lib", "security", "cacerts").toFile(),
+                "changeit".toCharArray());
     }
 
     private static String pem(Certificate certificate) throws CertificateEncodingException {

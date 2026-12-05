@@ -1,7 +1,6 @@
 package com.davidparry.factory.contract;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -50,13 +49,11 @@ public abstract class MessageQueueContract {
         List<String> sent = IntStream.rangeClosed(1, 4).mapToObj(i -> "body-" + i).toList();
         sent.forEach(queue::send);
 
-        List<String> received = new ArrayList<>();
-        long deadline = System.nanoTime() + WAIT.toNanos();
-        while (received.size() < sent.size() && System.nanoTime() < deadline) {
+        List<String> received = Arrivals.collect(sent.size(), WAIT, missing -> {
             List<String> batch = queue.receive(2);
             assertThat(batch).hasSizeLessThanOrEqualTo(2);
-            received.addAll(batch);
-        }
+            return batch;
+        });
         assertThat(received).containsExactlyInAnyOrderElementsOf(sent);
     }
 
@@ -76,11 +73,6 @@ public abstract class MessageQueueContract {
 
     /** Receives until {@code count} bodies have arrived or {@link #WAIT} has passed. */
     protected static List<String> receive(MessageQueue queue, int count) {
-        List<String> received = new ArrayList<>();
-        long deadline = System.nanoTime() + WAIT.toNanos();
-        while (received.size() < count && System.nanoTime() < deadline) {
-            received.addAll(queue.receive(count - received.size()));
-        }
-        return received;
+        return Arrivals.collect(count, WAIT, queue::receive);
     }
 }

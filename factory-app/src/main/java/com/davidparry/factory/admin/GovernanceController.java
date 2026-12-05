@@ -32,9 +32,6 @@ public class GovernanceController {
     /** Engages or releases the switch until this process stops. */
     @PostMapping
     public KillView killSwitch(@RequestBody KillView request) {
-        if (request == null) {
-            throw new IllegalArgumentException("Say whether the kill switch is engaged");
-        }
         if (request.engaged()) {
             this.killSwitch.engage();
         }

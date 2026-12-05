@@ -1,6 +1,117 @@
 # Test report
 
-The latest validation is [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), the eighth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), the ninth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 5 Dec 2026, factory-app and the contracts at full coverage
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes `factory-app`'s own classes and `factory-test-contracts` to 100% of their lines and branches, and raises the coverage floors to 100%. It is the last of three coverage changes, after [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage) and [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage). Until now the aggregate report the gate reads left out `factory-app`'s own classes, so the gate never printed them, and its floors were 95% of each module's lines, 85% of its branches and 90% of each class's lines.
+
+The floors:
+
+- In `factory-app/pom.xml`, the gate's `coverage.module.line`, `coverage.module.branch` and `coverage.class.line` are 1.00. The `report-aggregate` execution sets `includeCurrentProject`, so the report now holds `factory-app`'s 77 classes. `FactoryApplication`, which only starts Spring Boot, stays excluded.
+- The aggregate does not read `factory-test-contracts`, which `factory-app` takes in test scope. That module's own JaCoCo check now holds it to 1.00 of lines and branches. The branch floor is a new `jacoco.branch.coverage` property in the root `pom.xml`, beside `jacoco.line.coverage`. It defaults to 0, so every other module's own check stays at 90% of lines with no branch floor. The gate, which reads every module's unit and integration tests together, is what holds them to 100%.
+
+Tests came first, and nothing new is excluded. Where no test could reach a branch, or a branch repeated one elsewhere, the code lost it:
+
+- Spring answers a request that lacks its required `@RequestBody` with a 400 before the method runs, so `RunController`, `ScreenOverrideController` and `GovernanceController` no longer check for a null request. An answer with no text still reaches the intake as empty, because `IntakeMessage` reads a missing text as empty.
+- A servlet request always has a URI, so `RunTokenFilter`, `AdminTokenFilter` and `HitlHeaders` no longer check for a null path.
+- `PrometheusClient` no longer checks for a null URL or window: `PrometheusReadConfig` passes an empty URL when none is set, and the controller's window defaults to `15m`. Nor does it check that labels are an object, since Jackson lists no property names for a missing node, or that a sample's value is blank, which `Double.parseDouble` refuses like any other text that is not a number.
+- `HitlController` reads a decision's answer as stored, because `HumanDecision` stores `{}` for a missing answer and the answer page stores canonical JSON. For a request that is no longer open, the reply follows the request's status alone. A decision already makes that status `answered`, and `HumanDesk` hands back no open request there, so the separate check for a decision is gone, and so is the `in-flight` reply for an open request. `in-flight` stays the reply when another answer to the request is being recorded.
+- `A2aServer` checks a stored task's state against a set of the two states a pass is under way in. `AdminController` reads a run's state through `RunBoard`, as `RunController` does, and `RunController.RunView.of` builds the view that `ScreenOverrideController` built by hand.
+- The queue, topic and board-event contracts each had a loop that collects what a backend hands out until enough has arrived or the wait is over. Only a backend that loses a message reaches the loop's timeout. The three now share `Arrivals`, whose own tests reach both ends.
+- `ContextLocksContract` holds a lock until the test completes a future, which fails the holder after 10 s. The latch it replaces had a timeout branch and an interrupt catch that no passing backend reaches.
+- `ModuleArchitecture.inCore` is package-private, so its test can ask about a class that cannot be loaded.
+
+`factory-app` has 21 more unit tests, 265 in all:
+
+- `A2aServerTest`, 4: a run still unclear after an answer asks the newest round's questions; only a data part holding an object names a start's options; a run waiting for a person to decide on a failure says so; and a reply drives on a run whose person decided with no pass since, while finished work answers with its design.
+- `AdminControllerTest`, 4: an open pass has no status or events, and a pending one shows only its dossier; unknown work, an unknown context and a missing suggestion are not found; a context is found through the runs that used it or through its propositions alone; and a session takes in each context its board entries came from once.
+- `RunControllerTest`, 3: a blank tier starts low, and a tier this factory does not name is refused; a board written before owners and tiers were recorded shows neither; and the kill switch reads as set and can be released.
+- `HitlControllerTest`, 3: a recorded answer stands when the run fails to go on; an answer the desk refuses, loses or cannot record yet is a problem; and an answer sent without its length is still cut at the limit.
+- `PrometheusClientTest`, 3: series without a name or a usable point are left out, and an alert needs no labels; a failed query is named by its status when Prometheus gives no error, and a long error is cut; and an interrupted read keeps the interrupt, and a failure without a message is named by its kind.
+- 1 each in `ContextAdminControllerTest`, `HumanRequestControllerTest` and the new `WorkAgentTest` and `AdminConfigTest`: a rewrite without a body or without entries clears the entries; a decided request shows its outcome and when it was decided; a run that ended names its work, its status and any reason, without a stack trace; and outside the `local` profile the admin token is required.
+
+`factory-test-contracts` has 9 more, 127 in all: `ArrivalsTest`'s 2; `TrustedCertificatesTest`'s 2, in which a certificate that does not parse is refused and a trust store that cannot be written is reported; 1 in `ModuleArchitectureTest`, in which a class that cannot be loaded is not core's; 1 in `InMemoryContextRepositoryTest`, in which an adapter that names no window is held to keeping every context; and the unreachable-backend contract's 3, run for a backend that keeps none of the three parts, so they skip. Two of the architecture rules' fixtures gain the case each rule lets through: `KeepsTheTestRules` reads an image's version without naming an image, and `WiresByTheRules` builds one of its own module's classes.
+
+Each module's tests ran on their own:
+
+```bash
+mvn -B -Pall-modules -pl factory-app -am verify "-Dtest=<factory-app's 28 unit test classes>" "-Dit.test=<its 5 integration test classes>" -Dsurefire.failIfNoSpecifiedTests=false -Dfailsafe.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true -Dcoverage.gate.skip=true
+mvn -B -Pall-modules -pl factory-test-contracts -am test -Dchapters.skip=true
+```
+
+| Module | Unit tests | Integration tests | Lines | Branches |
+| --- | ---: | ---: | ---: | ---: |
+| `factory-app` | 265 | 33 | 873 of 875 | 309 of 309 |
+| `factory-test-contracts` | 127 | 0 | 1,004 of 1,004 | 68 of 68 |
+
+None failed. The `factory-app` run took 65 s and finished at 11:51:56, with its execution data cleared first. Its two missed lines are `FactoryApplication.main`'s, which the gate excludes. The lines are those of the module's own report, which counts a source line once. The aggregate's CSV, which the gate sums, counts a line once per class, and holds 874 of 874 for `factory-app`'s 77 classes. `factory-test-contracts` skipped the unreachable-backend contract's 3, and its check with the new floors printed `All coverage checks have been met.`
+
+### The changed contracts on each backend
+
+The queue, topic, board-event and context-lock contracts changed, so each backend's implementations of them ran on their own, one backend at a time, against its own containers:
+
+```bash
+mvn -B -Pall-modules -pl backends/factory-<name> -am verify -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false "-Dit.test=<its contract tests>" -Dfailsafe.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true
+```
+
+| Backend | Contract tests | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `factory-aws` | `SqsMessageQueueIT`, `SnsMessageTopicIT`, `DynamoContextLocksIT` | 14 | 0 | 0 | 0 |
+| `factory-azure` | `CosmosContextLocksIT` | 6 | 0 | 0 | 0 |
+| `factory-gcp` | `PubSubMessageQueueIT`, `PubSubMessageTopicIT` | 8 | 0 | 0 | 0 |
+| `factory-jdbc` | `JdbcContextLocksIT` | 3 | 0 | 0 | 0 |
+| `factory-kafka` | `KafkaMessageQueueIT`, `KafkaMessageTopicIT`, `KafkaBoardEventsIT` | 15 | 0 | 0 | 0 |
+| `factory-mongodb` | `MongoContextLocksIT` | 5 | 0 | 0 | 0 |
+| `factory-redis` | `RedisContextLocksIT` | 6 | 0 | 0 | 0 |
+
+The seven runs took 67 s together and finished at 11:47:49. `factory-test-contracts`'s in-memory implementations of the four contracts ran in its run above.
+
+### Collateral files
+
+Two kinds of file outside `factory-app/` and `factory-test-contracts/` changed:
+
+- The root `pom.xml`, whose JaCoCo check every module inherits. It gains the branch limit beside the line limit, with `jacoco.branch.coverage` at 0 unless a module raises it.
+- 19 of the book's generated pages: 18 under `docs/chapters`, one of them the new page for `Arrivals`, and `docs/_sidebar.md`.
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `pom.xml`, in `factory-core` | `mvn -B -Pall-modules -pl factory-test-contracts -am test -Dchapters.skip=true` | 1,276 | 0 | 0 | 1 |
+| `pom.xml`, in `factory-test-contracts` | the same run | 127 | 0 | 0 | 3 |
+
+It passed in 23 s, finished at 11:45:11, and both checks printed `All coverage checks have been met.`: `factory-core`'s at 90% of lines and the default branch floor of 0, `factory-test-contracts`'s at 1.00 of each. `factory-core` skipped `DomainModulesTest`'s check of the domain-modules page, which `chapters.skip` turns off. The reactor below ran that check, and it passed. No JUnit test runs the generated pages. `java factory-app/src/docs/Chapters.java write .` wrote the 19, and `check .`, run on its own with JDK 25, passed with all 599 generated pages matching the code.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 4 min 6 s, finished at 11:44:16. It ran 2,136 unit tests and 472 integration tests, with none failed. That is 30 more unit tests than for the backends' change, 21 in `factory-app` and 9 in `factory-test-contracts`, and the same integration tests. It skipped 5: `factory-test-contracts`'s 3 unreachable-backend tests and `factory-obsidian`'s 2. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed. The book check passed with all 599 pages matching. With the floors at 100%, the coverage gate printed `factory-app` for the first time:
+
+```text
+coverage gate: factory-app        line 100.0%  branch 100.0%
+coverage gate: factory-aws        line 100.0%  branch 100.0%
+coverage gate: factory-azure      line 100.0%  branch 100.0%
+coverage gate: factory-core       line 100.0%  branch 100.0%
+coverage gate: factory-gcp        line 100.0%  branch 100.0%
+coverage gate: factory-jdbc       line 100.0%  branch 100.0%
+coverage gate: factory-kafka      line 100.0%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 100.0%
+coverage gate: factory-mongodb    line 100.0%  branch 100.0%
+coverage gate: factory-obsidian   line 100.0%  branch 100.0%
+coverage gate: factory-redis      line 100.0%  branch 100.0%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 34 s, finished at 11:46:00, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 5 Dec 2026, the backends at full coverage
 

@@ -1,5 +1,6 @@
 package com.davidparry.factory.admin;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -104,6 +105,22 @@ class HumanRequestControllerTest {
         assertThat(request.has("contentHtml")).isFalse();
         assertThat(request.path("deliveries").get(0).path("error").asString()).isEqualTo("http-429");
         assertThat(request.path("deliveries").get(0).path("attempts").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void aDecidedRequestShowsItsOutcomeAndWhenItWasDecided() throws Exception {
+        HumanGate.Stop stop = waiting();
+        this.clock.advance(Duration.ofMinutes(5));
+        assertThat(this.desk.decide(stop.issued().token(),
+                new HumanDesk.Submission("decide-1", "proceed-once", "proceed", "", "{}")))
+            .isInstanceOf(HumanDesk.Decided.Recorded.class);
+
+        JsonNode request = body(mvc("").perform(get("/api/admin/works/REQ-1/human-requests"))
+                .andExpect(status().isOk())).get(0);
+
+        assertThat(request.path("status").asString()).isEqualTo("answered");
+        assertThat(request.path("outcome").asString()).isEqualTo("proceed");
+        assertThat(request.path("decidedAt").asString()).isEqualTo("2026-11-30T09:05:00Z");
     }
 
     @Test

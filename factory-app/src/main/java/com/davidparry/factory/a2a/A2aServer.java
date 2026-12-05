@@ -1,9 +1,11 @@
 package com.davidparry.factory.a2a;
 
 import java.time.Duration;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
@@ -74,6 +76,10 @@ import com.google.protobuf.MessageOrBuilder;
 final class A2aServer implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(A2aServer.class);
+
+    /** The states of a task whose pass is under way. */
+    private static final Set<TaskState> PASSING = EnumSet.of(TaskState.TASK_STATE_SUBMITTED,
+            TaskState.TASK_STATE_WORKING);
 
     private final AgentCard card;
 
@@ -210,8 +216,7 @@ final class A2aServer implements AutoCloseable {
      */
     private boolean passing(@Nullable String task) {
         Task stored = task == null ? null : this.tasks.get(task);
-        return stored != null && (stored.status().state() == TaskState.TASK_STATE_SUBMITTED
-                || stored.status().state() == TaskState.TASK_STATE_WORKING);
+        return stored != null && PASSING.contains(stored.status().state());
     }
 
     private static <T> String result(A2AResponse<T> response, Function<T, ? extends MessageOrBuilder> proto) {

@@ -548,6 +548,7 @@
     - [ObservedWorkflowObserver](/docs/chapters/observability/ObservedWorkflowObserver.md)
     - [PendingEvaluations](/docs/chapters/observability/PendingEvaluations.md)
   - Test contracts
+    - [Arrivals](/docs/chapters/contract/Arrivals.md)
     - [BoardEventsContract](/docs/chapters/contract/BoardEventsContract.md)
     - [CheckpointStoreContract](/docs/chapters/contract/CheckpointStoreContract.md)
     - [ContextLocksContract](/docs/chapters/contract/ContextLocksContract.md)

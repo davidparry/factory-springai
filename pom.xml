@@ -68,10 +68,12 @@
         <maven-failsafe.version>3.6.1</maven-failsafe.version>
 
         <!--
-            Line coverage floor for each module's bundle, from that module's own tests. factory-app's
-            coverage gate then holds every module and class to stricter floors on the aggregate report.
+            Line and branch coverage floors for each module's bundle, from that module's own tests.
+            factory-app's coverage gate then holds every module and class to stricter floors on the
+            aggregate report; a module the aggregate leaves out raises its own floors instead.
         -->
         <jacoco.line.coverage>0.90</jacoco.line.coverage>
+        <jacoco.branch.coverage>0</jacoco.branch.coverage>
         <!--
             When and from which data each module checks its floor. Core checks its unit tests at test;
             backends/pom.xml moves the check to verify, over unit and integration data merged.
@@ -541,6 +543,11 @@
                                             <counter>LINE</counter>
                                             <value>COVEREDRATIO</value>
                                             <minimum>${jacoco.line.coverage}</minimum>
+                                        </limit>
+                                        <limit>
+                                            <counter>BRANCH</counter>
+                                            <value>COVEREDRATIO</value>
+                                            <minimum>${jacoco.branch.coverage}</minimum>
                                         </limit>
                                     </limits>
                                 </rule>

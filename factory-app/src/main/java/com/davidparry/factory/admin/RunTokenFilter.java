@@ -28,7 +28,7 @@ public class RunTokenFilter extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path == null || !(path.startsWith("/api/runs") || path.startsWith("/api/intake") || path.equals("/a2a")
+        return !(path.startsWith("/api/runs") || path.startsWith("/api/intake") || path.equals("/a2a")
                 || path.startsWith("/a2a/"));
     }
 

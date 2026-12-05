@@ -46,9 +46,6 @@ public class RunController {
     /** Starts {@code request.work()} with its requirements, owner and risk tier. */
     @PostMapping
     public RunView start(@RequestBody StartRequest request) {
-        if (request == null) {
-            throw new IllegalArgumentException("A start needs a work id");
-        }
         WorkId work = new WorkId(request.work());
         RiskTier tier = tier(request.riskTier());
         RunResult result = this.intake.accept(new IntakeMessage(work, IntakeMessage.Kind.START, request.text(),
@@ -60,8 +57,8 @@ public class RunController {
     @PostMapping("/{work}/answers")
     public RunView answer(@PathVariable String work, @RequestBody AnswerRequest request) {
         WorkId id = new WorkId(work);
-        String text = request == null ? "" : request.text();
-        RunResult result = this.intake.accept(new IntakeMessage(id, IntakeMessage.Kind.ANSWER, text, List.of()));
+        RunResult result = this.intake.accept(new IntakeMessage(id, IntakeMessage.Kind.ANSWER, request.text(),
+                List.of()));
         return view(id, result);
     }
 
@@ -71,21 +68,12 @@ public class RunController {
         WorkId id = new WorkId(work);
         RunBoard board = new RunBoard(this.boards, this.codec, id);
         RunState state = board.state().orElseThrow(() -> new AdminController.NotFound("No work " + work));
-        return view(id, state, board.governance().orElse(null));
+        return RunView.of(id, state, board.governance().orElse(null));
     }
 
     private RunView view(WorkId work, RunResult result) {
-        return view(work, result.state(), governance(work));
-    }
-
-    private RunGovernance governance(WorkId work) {
-        return new RunBoard(this.boards, this.codec, work).governance().orElse(null);
-    }
-
-    private static RunView view(WorkId work, RunState state, RunGovernance governance) {
-        String owner = governance == null || governance.owner().isBlank() ? null : governance.owner();
-        String tier = governance == null ? null : governance.tier().code();
-        return new RunView(work.value(), state.status().code(), state.reason(), owner, tier, state.contexts());
+        return RunView.of(work, result.state(),
+                new RunBoard(this.boards, this.codec, work).governance().orElse(null));
     }
 
     private static RiskTier tier(String raw) {
@@ -110,5 +98,12 @@ public class RunController {
      */
     public record RunView(String work, String status, String reason, String owner, String riskTier,
             List<String> contexts) {
+
+        /** Where {@code state} left the work, with the owner and tier when {@code governance} has them. */
+        static RunView of(WorkId work, RunState state, RunGovernance governance) {
+            String owner = governance == null || governance.owner().isBlank() ? null : governance.owner();
+            String tier = governance == null ? null : governance.tier().code();
+            return new RunView(work.value(), state.status().code(), state.reason(), owner, tier, state.contexts());
+        }
     }
 }

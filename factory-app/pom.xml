@@ -36,9 +36,9 @@
           The coverage gate's floors on the aggregate report: line and branch for each module, line for
           each class. A run that skips the backends' contract tests skips the gate, as it skips their floors.
         -->
-        <coverage.module.line>0.95</coverage.module.line>
-        <coverage.module.branch>0.85</coverage.module.branch>
-        <coverage.class.line>0.90</coverage.class.line>
+        <coverage.module.line>1.00</coverage.module.line>
+        <coverage.module.branch>1.00</coverage.module.branch>
+        <coverage.class.line>1.00</coverage.class.line>
         <coverage.gate.skip>${backends.coverage.skip}</coverage.gate.skip>
     </properties>
 
@@ -243,8 +243,9 @@
                 </configuration>
                 <executions>
                     <!--
-                        Every module's coverage in one report, with the app's own tests counted against core.
-                        E2E data left in target by an earlier run must not count toward the gate.
+                        Every module's coverage in one report, factory-app's own classes included, with the
+                        app's own tests counted against core. E2E data left in target by an earlier run must
+                        not count toward the gate.
                     -->
                     <execution>
                         <id>report-aggregate</id>
@@ -253,6 +254,7 @@
                             <goal>report-aggregate</goal>
                         </goals>
                         <configuration>
+                            <includeCurrentProject>true</includeCurrentProject>
                             <dataFileExcludes>
                                 <dataFileExclude>target/jacoco-e2e.exec</dataFileExclude>
                             </dataFileExcludes>

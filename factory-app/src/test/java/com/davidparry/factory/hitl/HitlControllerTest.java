@@ -1,5 +1,6 @@
 package com.davidparry.factory.hitl;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -50,7 +52,13 @@ import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.testsupport.MutableClock;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
+
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.spy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -82,6 +90,8 @@ class HitlControllerTest {
             RunObserver.none(), this.clock, LINK_BASE);
 
     private Executor executor = Runnable::run;
+
+    private boolean driveFails;
 
     @Test
     void openingARequestShowsItsPageAndFormAndWritesNothing() throws Exception {
@@ -229,6 +239,57 @@ class HitlControllerTest {
     }
 
     @Test
+    void aRecordedAnswerStandsWhenTheRunFailsToGoOn() throws Exception {
+        String token = waiting();
+        this.driveFails = true;
+
+        mvc().perform(answer(token, "key-1", PROCEED)).andExpect(status().isAccepted());
+
+        assertThat(this.desk.find(token).orElseThrow().decision()).isPresent();
+        assertThat(this.ran).containsExactly("REQ-1");
+    }
+
+    @Test
+    void anAnswerTheDeskRefusesLosesOrCannotRecordYetIsAProblem() throws Exception {
+        String token = waiting();
+        HumanDesk.Found found = this.desk.find(token).orElseThrow();
+        HumanDesk racing = spy(this.desk);
+        doReturn(new HumanDesk.Decided.Refused(found, "outcome"), new HumanDesk.Decided.NotFound(),
+                new HumanDesk.Decided.Busy()).when(racing).decide(any(), any());
+        MockMvc mvc = mvc(racing);
+
+        JsonNode refused = body(mvc.perform(answer(token, "key-1", PROCEED))
+                .andExpect(status().isUnprocessableContent()));
+        JsonNode lost = body(mvc.perform(answer(token, "key-2", PROCEED)).andExpect(status().isNotFound()));
+        JsonNode busy = body(mvc.perform(answer(token, "key-3", PROCEED)).andExpect(status().isConflict()));
+
+        assertThat(refused.path("errors").get(0).path("pointer").asString()).isEqualTo("/outcome");
+        assertThat(lost.path("code").asString()).isEqualTo("not-found");
+        assertThat(busy.path("code").asString()).isEqualTo("in-flight");
+        assertThat(this.ran).isEmpty();
+    }
+
+    @Test
+    void anAnswerSentWithoutItsLengthIsStillCutAtTheLimit() throws Exception {
+        String token = waiting();
+        MockHttpServletRequest sent = new MockHttpServletRequest("POST", "/api/hitl/request/answer");
+        sent.setContent(("{\"outcome\":\"proceed\",\"comment\":\"" + "x".repeat(HitlController.MAX_BODY) + "\"}")
+                .getBytes(StandardCharsets.UTF_8));
+        HttpServletRequest unsized = new HttpServletRequestWrapper(sent) {
+
+            @Override
+            public long getContentLengthLong() {
+                return -1;
+            }
+        };
+
+        ResponseEntity<?> reply = controller(this.desk).answer("Bearer " + token, "key-1", unsized);
+
+        assertThat(reply.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
+        assertThat(this.desk.find(token).orElseThrow().decision()).isEmpty();
+    }
+
+    @Test
     void aMalformedRequestIsAProblemWithoutItsCause() {
         ResponseEntity<ProblemDetail> rejected = new HitlApiConfig.Problems()
                 .rejected(new IllegalArgumentException("secret detail"));
@@ -261,19 +322,30 @@ class HitlControllerTest {
     }
 
     private MockMvc mvc() {
+        return mvc(this.desk);
+    }
+
+    private MockMvc mvc(HumanDesk desk) {
         return MockMvcBuilders
-                .standaloneSetup(new HitlController(this.desk, new AnswerReader(), driver(),
-                        command -> this.executor.execute(command), this.json))
+                .standaloneSetup(controller(desk))
                 .setControllerAdvice(new HitlApiConfig.Problems())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder()))
                 .addFilters(new HitlHeaders())
                 .build();
     }
 
+    private HitlController controller(HumanDesk desk) {
+        return new HitlController(desk, new AnswerReader(), driver(), command -> this.executor.execute(command),
+                this.json);
+    }
+
     /** Completes every pass at once: the controller only hands a decided run back to its driver. */
     private RunDriver driver() {
         return request -> {
             this.ran.add(request.work().value());
+            if (this.driveFails) {
+                throw new IllegalStateException("the run could not go on");
+            }
             return new RunResult(new RunState(RunStatus.COMPLETED, null, null, List.of(), this.clock.millis(),
                     this.clock.millis(), 0, 0), 0);
         };

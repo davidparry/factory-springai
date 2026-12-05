@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.admin.PrometheusClient.PrometheusView;
@@ -20,7 +22,11 @@ import com.sun.net.httpserver.HttpServer;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /** The Prometheus tab reads every stored series and alert, and stays up when the server does not. */
 class PrometheusClientTest {
@@ -63,6 +69,82 @@ class PrometheusClientTest {
     }
 
     @Test
+    void seriesWithoutANameOrAUsablePointAreLeftOutAndAnAlertNeedsNoLabels() throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/v1/query_range", exchange -> respond(exchange, 200, """
+                {"status":"success","data":{"resultType":"matrix","result":[
+                  {"metric":{"job":"factory"},"values":[[1764432000,"1"]]},
+                  {"values":[[1764432000,"1"]]},
+                  {"metric":{"__name__":"app_ai_calls_total","model":"b"},"values":[[1764432000,"4"]]},
+                  {"metric":{"__name__":"app_ai_calls_total","model":"a"},"values":["x",[1764432000],[1764432000,""],[1764432000,"5"]]},
+                  {"metric":{"__name__":"app_ai_cost","model":"a"},"values":[[1764432000,"NaN"]]}
+                ]}}"""));
+        server.createContext("/api/v1/alerts", exchange -> respond(exchange, 200, """
+                {"status":"success","data":{"alerts":[{
+                  "annotations":{"description":"Runs are stuck"},
+                  "state":"pending","activeAt":"2026-11-29T19:30:00Z","value":"2"}]}}"""));
+        server.start();
+        try {
+            PrometheusView view = client("http://127.0.0.1:" + server.getAddress().getPort()).read("5m");
+            assertThat(view.series()).extracting(series -> series.name() + series.labels())
+                    .containsExactly("app_ai_calls_total{model=a}", "app_ai_calls_total{model=b}");
+            assertThat(view.series().get(0).points())
+                    .containsExactly(new PrometheusClient.PointView(1_764_432_000_000L, 5));
+            assertThat(view.alerts()).singleElement().satisfies(alert -> {
+                assertThat(alert.name()).isEmpty();
+                assertThat(alert.severity()).isEmpty();
+                assertThat(alert.labels()).isEmpty();
+                assertThat(alert.summary()).isEqualTo("Runs are stuck");
+            });
+        }
+        finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void aFailedQueryIsNamedByItsStatusWhenPrometheusGivesNoErrorAndALongErrorIsCut() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            if (calls.getAndIncrement() == 0) {
+                respond(exchange, 200, "{\"status\":\"error\"}");
+            }
+            else {
+                respond(exchange, 422, "{\"status\":\"error\",\"error\":\"" + "x".repeat(200) + "\"}");
+            }
+        });
+        server.start();
+        try {
+            PrometheusClient client = client("http://127.0.0.1:" + server.getAddress().getPort());
+
+            assertThat(client.read("5m").message()).endsWith("did not answer: Prometheus answered 200");
+            assertThat(client.read("5m").message()).endsWith(": " + "x".repeat(180));
+        }
+        finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void anInterruptedReadKeepsTheInterruptAndAFailureWithoutAMessageIsNamedByItsKind() throws Exception {
+        HttpClient interrupted = mock(HttpClient.class);
+        when(interrupted.send(any(), any())).thenThrow(new InterruptedException());
+        HttpClient silent = mock(HttpClient.class);
+        when(silent.send(any(), any())).thenThrow(new IOException(), new IOException("  "));
+        PrometheusClient quiet = new PrometheusClient("http://prometheus.example.test", silent, clock(), this.json);
+
+        PrometheusView stopped = new PrometheusClient("http://prometheus.example.test", interrupted, clock(), this.json)
+                .read("5m");
+        boolean flagged = Thread.interrupted();
+
+        assertThat(stopped.message()).isEqualTo("Prometheus at http://prometheus.example.test did not answer.");
+        assertThat(flagged).as("the interrupt is kept for the caller").isTrue();
+        assertThat(quiet.read("5m").message()).endsWith("did not answer: IOException");
+        assertThat(quiet.read("5m").message()).endsWith("did not answer: IOException");
+    }
+
+    @Test
     void aBlankUrlDoesNotCallPrometheus() {
         PrometheusView view = new PrometheusClient("  ", HttpClient.newHttpClient(), this.clock(), this.json).read("5m");
         assertThat(view.available()).isFalse();
@@ -98,6 +180,9 @@ class PrometheusClientTest {
                 .hasMessage("A Prometheus window is 5m, 15m, 1h or 6h");
         assertThatThrownBy(() -> client("ftp://files.example/prometheus")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("factory.prometheus.url is not an http URL");
+        assertThatThrownBy(() -> client("http:prometheus")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("factory.prometheus.url is not an http URL");
+        assertThatCode(() -> client("https://prometheus.example.test/")).doesNotThrowAnyException();
     }
 
     private PrometheusClient client(String url) {

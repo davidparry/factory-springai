@@ -37,18 +37,24 @@ import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.PromptScreen;
+import com.davidparry.factory.domain.run.RiskTier;
 import com.davidparry.factory.domain.run.RunArchive;
+import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
+import com.davidparry.factory.domain.run.RunGovernance;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.ScreenOverride;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -108,7 +114,7 @@ class RunControllerTest {
         mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"work\":\"REQ-2\",\"text\":\"Charge the card.\"}")).andExpect(status().isBadRequest());
 
-        assertThat(this.memory.history(new com.davidparry.factory.domain.memory.WorkId("REQ-2"))).isEmpty();
+        assertThat(this.memory.history(new WorkId("REQ-2"))).isEmpty();
     }
 
     @Test
@@ -119,7 +125,59 @@ class RunControllerTest {
         gated.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isUnauthorized());
         gated.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header("Authorization", "Basic secret")).andExpect(status().isUnauthorized());
+        gated.perform(get("/a2a/tasks")).andExpect(status().isUnauthorized());
+        gated.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content(body)
                 .header("Authorization", "Bearer secret")).andExpect(status().isOk());
+    }
+
+    @Test
+    void aBlankTierStartsLowAndATierThisFactoryDoesNotNameIsRefused() throws Exception {
+        MockMvc mvc = mvc("");
+
+        JsonNode started = body(mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"REQ-6\",\"text\":\"Charge.\",\"owner\":\"Ada Lovelace\",\"riskTier\":\" \"}"))
+                .andExpect(status().isOk()));
+        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"REQ-7\",\"text\":\"Charge.\",\"owner\":\"Ada Lovelace\",\"riskTier\":\"extreme\"}"))
+                .andExpect(status().isBadRequest());
+
+        assertThat(started.get("riskTier").asString()).isEqualTo("low");
+        assertThat(this.memory.history(new WorkId("REQ-7"))).isEmpty();
+    }
+
+    @Test
+    void aBoardWrittenBeforeOwnersAndTiersWereRecordedShowsNeither() throws Exception {
+        MockMvc mvc = mvc("");
+        RunState waiting = new RunState(RunStatus.WAITING, RunState.AWAITING_ANSWERS, null, List.of(), 1, 2, 0, 1);
+        new RunBoard(this.memory, this.codec, new WorkId("REQ-8")).record(waiting);
+        RunBoard ownerless = new RunBoard(this.memory, this.codec, new WorkId("REQ-9"));
+        ownerless.record(waiting);
+        ownerless.record(new RunGovernance(null, RiskTier.HIGH));
+
+        JsonNode before = body(mvc.perform(get("/api/runs/REQ-8")).andExpect(status().isOk()));
+        JsonNode unowned = body(mvc.perform(get("/api/runs/REQ-9")).andExpect(status().isOk()));
+
+        assertThat(before.get("status").asString()).isEqualTo("waiting");
+        assertThat(before.get("owner").isNull()).isTrue();
+        assertThat(before.get("riskTier").isNull()).isTrue();
+        assertThat(unowned.get("owner").isNull()).isTrue();
+        assertThat(unowned.get("riskTier").asString()).isEqualTo("high");
+    }
+
+    @Test
+    void theKillSwitchReadsAsSetAndCanBeReleased() throws Exception {
+        MockMvc mvc = mvc("");
+        JsonNode untouched = body(mvc.perform(get("/api/admin/governance/kill-switch")).andExpect(status().isOk()));
+        mvc.perform(post("/api/admin/governance/kill-switch").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"engaged\":true}")).andExpect(status().isOk());
+
+        JsonNode released = body(mvc.perform(post("/api/admin/governance/kill-switch")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"engaged\":false}")).andExpect(status().isOk()));
+
+        assertThat(untouched.get("engaged").asBoolean()).isFalse();
+        assertThat(released.get("engaged").asBoolean()).isFalse();
+        assertThat(this.killSwitch.engaged()).isFalse();
     }
 
     @Test
@@ -147,6 +205,8 @@ class RunControllerTest {
 
         mvc.perform(post("/api/admin/screen-overrides").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"work\":\"REQ-5\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/admin/screen-overrides").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"work\":\"REQ-5\",\"reviewer\":\" \"}")).andExpect(status().isBadRequest());
         JsonNode resumed = body(mvc.perform(post("/api/admin/screen-overrides").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"work\":\"REQ-5\",\"reviewer\":\"Ada Lovelace\"}")).andExpect(status().isOk()));
 

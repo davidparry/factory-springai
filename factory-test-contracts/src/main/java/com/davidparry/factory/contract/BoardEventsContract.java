@@ -2,7 +2,6 @@ package com.davidparry.factory.contract;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -137,12 +136,9 @@ public abstract class BoardEventsContract {
 
     /** Reads until {@code count} events of {@code work} have arrived or {@link #WAIT} has passed. */
     private static List<String> read(EventReader reader, WorkId work, int count) {
-        List<String> bodies = new ArrayList<>();
-        long deadline = System.nanoTime() + WAIT.toNanos();
-        while (bodies.size() < count && System.nanoTime() < deadline) {
-            reader.poll().stream().filter(body -> CODEC.decode(body).work().equals(work.value())).forEach(bodies::add);
-        }
-        return bodies;
+        return Arrivals.collect(count, WAIT, missing -> reader.poll().stream()
+            .filter(body -> CODEC.decode(body).work().equals(work.value()))
+            .toList());
     }
 
     private static double sent(MeterRegistry registry, String outcome) {

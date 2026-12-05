@@ -1,7 +1,6 @@
 package com.davidparry.factory.contract;
 
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -70,11 +69,6 @@ public abstract class MessageTopicContract {
     }
 
     private static List<String> receive(Subscription subscription, int count) {
-        List<String> received = new ArrayList<>();
-        long deadline = System.nanoTime() + WAIT.toNanos();
-        while (received.size() < count && System.nanoTime() < deadline) {
-            received.addAll(subscription.receive(count - received.size()));
-        }
-        return received;
+        return Arrivals.collect(count, WAIT, subscription::receive);
     }
 }

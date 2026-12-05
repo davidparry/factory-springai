@@ -135,6 +135,12 @@ class ModuleArchitectureTest {
     }
 
     @Test
+    void aClassThatCannotBeLoadedIsNotCores() {
+        assertThat(ModuleArchitecture.inCore("com.davidparry.factory.NoSuchClass")).isFalse();
+        assertThat(ModuleArchitecture.inCore(CoreModule.class.getName())).isTrue();
+    }
+
+    @Test
     void onlyTheModulesOwnCompiledClassesAreImported() {
         ModuleArchitecture.ThisModuleOnly option = new ModuleArchitecture.ThisModuleOnly();
 

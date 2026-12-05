@@ -41,6 +41,7 @@ import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunState;
 
 import io.micrometer.core.instrument.Meter;
@@ -261,18 +262,9 @@ public class AdminController {
      */
     private MemoryAreas memory(WorkId work) {
         List<MemoryEntry> history = this.boards.history(work);
-        Long tokensSpent = null;
-        List<String> sessionContexts = new ArrayList<>();
-        String stateType = this.codec.typeOf(RunState.class);
-        List<MemoryEntry> states = history.stream()
-                .filter(entry -> !entry.hidden() && entry.slice().equals(MemoryId.RUN_STATUS)
-                        && entry.type().equals(stateType))
-                .toList();
-        if (!states.isEmpty()) {
-            RunState state = this.codec.decode(states.getLast(), RunState.class);
-            tokensSpent = state.tokensSpent();
-            sessionContexts.addAll(state.contexts());
-        }
+        Optional<RunState> state = new RunBoard(this.boards, this.codec, work).state();
+        Long tokensSpent = state.map(RunState::tokensSpent).orElse(null);
+        List<String> sessionContexts = new ArrayList<>(state.map(RunState::contexts).orElse(List.of()));
         for (MemoryEntry entry : history) {
             String producer = entry.producer().toString();
             if (producer.startsWith("source:context:")) {

@@ -46,6 +46,7 @@ import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AskCondition;
 import com.davidparry.factory.domain.agent.AskKind;
 import com.davidparry.factory.domain.agent.AskRule;
+import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.HumanPage;
 import com.davidparry.factory.domain.agent.HumanRulebook;
 import com.davidparry.factory.domain.agent.HumanRules;
@@ -61,12 +62,15 @@ import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotifier;
+import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.PromptScreen;
@@ -110,9 +114,11 @@ class A2aServerTest {
 
     private final List<A2aServer> servers = new ArrayList<>();
 
-    private List<String> missing = List.of("currency");
+    private List<List<String>> asks = List.of(List.of("currency"));
 
     private boolean ready;
+
+    private boolean designFails;
 
     private Duration wait = Duration.ofMinutes(1);
 
@@ -164,7 +170,7 @@ class A2aServerTest {
 
     @Test
     void aRunWaitingWithoutQuestionsStillAsksForAnswers() throws Exception {
-        this.missing = List.of();
+        this.asks = List.of(List.of());
         MockMvc mvc = mvc("", "");
 
         JsonNode asked = task(call(mvc, "SendMessage", send("REQ-2", null, text(REQUIREMENTS), data(OWNER))));
@@ -252,6 +258,72 @@ class A2aServerTest {
 
         assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
         assertThat(answers("REQ-8")).containsExactly("EUR is required.");
+    }
+
+    @Test
+    void aRunStillUnclearAfterAnAnswerAsksTheNewestRoundsQuestions() throws Exception {
+        this.asks = List.of(List.of("currency"), List.of("tax"));
+        MockMvc mvc = mvc("", "");
+        String task = task(call(mvc, "SendMessage", send("REQ-11", null, text(REQUIREMENTS), data(OWNER))))
+            .get("id").asString();
+
+        JsonNode again = task(call(mvc, "SendMessage", send("REQ-11", task, text("EUR is required."))));
+
+        assertThat(state(again)).isEqualTo("TASK_STATE_INPUT_REQUIRED");
+        assertThat(again.get("status").get("message").get("parts").get(0).get("text").asString())
+            .isEqualTo("The requirements need answers before design: tax");
+        JsonNode done = task(call(mvc, "SendMessage", send("REQ-11", task, text("Prices include VAT."))));
+        assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
+        assertThat(answers("REQ-11")).containsExactly("EUR is required.", "Prices include VAT.");
+    }
+
+    @Test
+    void onlyADataPartHoldingAnObjectNamesTheStartsOptions() throws Exception {
+        MockMvc mvc = mvc("", "");
+
+        JsonNode asked = task(call(mvc, "SendMessage", send("REQ-12", null, text(REQUIREMENTS),
+                data("[\"billing\"]"), data(OWNER))));
+
+        assertThat(state(asked)).isEqualTo("TASK_STATE_INPUT_REQUIRED");
+        assertThat(board("REQ-12").governance().orElseThrow().owner()).isEqualTo("Ada Lovelace");
+        assertThat(board("REQ-12").state().orElseThrow().contexts()).isEmpty();
+    }
+
+    @Test
+    void aRunWaitingForAPersonToDecideOnAFailureSaysSo() throws Exception {
+        this.ready = true;
+        this.designFails = true;
+        this.rules.put(AgentId.DESIGN_COMPONENTS, failed());
+        MockMvc mvc = mvc("", "");
+
+        JsonNode asked = task(call(mvc, "SendMessage", send("REQ-13", null, text(REQUIREMENTS), data(OWNER))));
+
+        assertThat(state(asked)).isEqualTo("TASK_STATE_INPUT_REQUIRED");
+        JsonNode parts = asked.get("status").get("message").get("parts");
+        assertThat(parts.get(0).get("text").asString())
+            .isEqualTo("Waiting for a person to decide on the failure of design.components#1, on the request's page.");
+        assertThat(parts.get(1).get("data").get("reason").asString()).isEqualTo("awaiting-decision");
+        assertThat(parts.get(1).get("data").get("request").get("kind").asString()).isEqualTo("failure");
+    }
+
+    @Test
+    void aReplyDrivesOnARunWhosePersonDecidedWithNoPassSinceAndFinishedWorkAnswersWithItsDesign() throws Exception {
+        this.ready = true;
+        this.rules.put(AgentId.DESIGN_COMPONENTS, review());
+        MockMvc mvc = mvc("", "");
+        String task = task(call(mvc, "SendMessage", send("REQ-14", null, text(REQUIREMENTS), data(OWNER))))
+            .get("id").asString();
+        approve("REQ-14");
+
+        JsonNode done = task(call(mvc, "SendMessage", send("REQ-14", task, text("Approved on the page."))));
+
+        assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
+        assertThat(ids(done.get("artifacts"))).hasSize(4);
+        List<String> answered = answers("REQ-14");
+        JsonNode later = task(call(mvc, "SendMessage", send("REQ-14", null, text("Is there anything new?"))));
+        assertThat(state(later)).isEqualTo("TASK_STATE_COMPLETED");
+        assertThat(ids(later.get("artifacts"))).hasSize(4);
+        assertThat(answers("REQ-14")).as("a message to finished work is no answer").isEqualTo(answered);
     }
 
     @Test
@@ -438,10 +510,28 @@ class A2aServerTest {
     }
 
     private static HumanRules review() {
-        HumanPage page = new HumanPage("{{step}}", values -> "<p>" + values.step() + "</p>", AskKind.REVIEW.outcomes(),
+        return rules(new AskCondition.Always());
+    }
+
+    private static HumanRules failed() {
+        return rules(new AskCondition.Failed());
+    }
+
+    private static HumanRules rules(AskCondition when) {
+        HumanPage page = new HumanPage("{{step}}", values -> "<p>" + values.step() + "</p>", when.kind().outcomes(),
                 "{\"type\":\"object\"}", "{}");
-        return new HumanRules(List.of(new AskRule(1, new AskCondition.Always(), page, List.of())), List.of("team"),
-                null, HumanRules.DEFAULT_MAX_RERUNS);
+        return new HumanRules(List.of(new AskRule(1, when, page, List.of())), List.of("team"), null,
+                HumanRules.DEFAULT_MAX_RERUNS);
+    }
+
+    /** Records a person's approval of the work's newest request, as the request's page does, with no pass after it. */
+    private void approve(String work) {
+        WorkId id = new WorkId(work);
+        HumanRequest request = board(work).humanRequests().getLast();
+        HumanDecision decision = new HumanDecision(request.id(), request.step(), HumanOutcome.APPROVE.code(), "", "{}",
+                System.currentTimeMillis(), "approve-" + work, "approve");
+        this.memory.append(id, this.memory.head(id), Producer.human(),
+                List.of(this.codec.entry(MemoryId.HUMAN_DECISIONS, decision)));
     }
 
     private RunDriver driver() {
@@ -458,12 +548,18 @@ class A2aServerTest {
                     catch (InterruptedException ex) {
                         Thread.currentThread().interrupt();
                     }
-                    return this.ready || !this.memory.visible(session.workId(), MemoryId.PRIOR_QA).isEmpty()
+                    int answered = this.memory.visible(session.workId(), MemoryId.PRIOR_QA).size();
+                    return this.ready || answered >= this.asks.size()
                             ? new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "cited")
-                            : new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4, this.missing,
+                            : new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4, this.asks.get(answered),
                                     List.of(), "unclear");
                 },
-                AgentId.DESIGN_COMPONENTS, session -> ComponentDraft.named("one", "Billing"),
+                AgentId.DESIGN_COMPONENTS, session -> {
+                    if (this.designFails) {
+                        throw new IllegalStateException("the design failed");
+                    }
+                    return ComponentDraft.named("one", "Billing");
+                },
                 AgentId.DESIGN_RISKS, session -> new RiskList(List.of("scope")),
                 AgentId.DESIGN_TASK_PLAN, session -> new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "charge"))),
                 AgentId.TRACEABILITY, session -> new TraceabilityReport(List.of("AC-1")));

@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 495. Agent packs: 9. Project files, suites and build tools: 77.
+Modules: 14. Project types: 496. Agent packs: 9. Project files, suites and build tools: 77.
 
 ## Modules
 
@@ -690,6 +690,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.contract` in `factory-test-contracts`
 
+- [Arrivals](contract/Arrivals.md)
 - [BoardEventsContract](contract/BoardEventsContract.md)
 - [CheckpointStoreContract](contract/CheckpointStoreContract.md)
 - [ContextLocksContract](contract/ContextLocksContract.md)

@@ -17,6 +17,12 @@
         them; this module's own tests run them against core's in-memory adapters.
     </description>
 
+    <properties>
+        <!-- factory-app's coverage gate does not read this module, so its own tests hold it to every line and branch. -->
+        <jacoco.line.coverage>1.00</jacoco.line.coverage>
+        <jacoco.branch.coverage>1.00</jacoco.branch.coverage>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.davidparry</groupId>

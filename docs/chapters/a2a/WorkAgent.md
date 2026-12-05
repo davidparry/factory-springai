@@ -30,10 +30,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `WorkAgent` responsible for?
 2. Which package-private or protected methods does `WorkAgent` declare?
-3. Which project types use `WorkAgent`?
+3. What does the test `aRunThatEndedNamesItsWorkStatusAndAnyReasonWithoutAStackTrace` cover?
 
 ### Answers
 
 1. The factory as an agent an A2A task drives.
 2. `of`, `intake`, `drive`.
-3. [A2aConfig](A2aConfig.md).
+3. `aRunThatEndedNamesItsWorkStatusAndAnyReasonWithoutAStackTrace` in [factory-app/src/test/java/com/davidparry/factory/a2a/WorkAgentTest.java](../../../factory-app/src/test/java/com/davidparry/factory/a2a/WorkAgentTest.java) is the first test of `WorkAgent`. It exercises the behavior named by that method: a run that ended names its work status and any reason without a stack trace.

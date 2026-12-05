@@ -59,6 +59,24 @@ class ContextAdminControllerTest {
     }
 
     @Test
+    void aRewriteWithoutABodyOrWithoutEntriesClearsTheEntries() throws Exception {
+        ContextId id = new ContextId("billing");
+        MemoryContext context = this.contexts.createWithId(id);
+        context.add(new ContextEntry(MemoryId.PRIOR_QA, "String", "old answer", "human:ada", 1));
+        this.contexts.save(context);
+
+        this.mvc.perform(put("/api/admin/contexts/billing")).andExpect(status().isOk());
+        assertThat(this.contexts.findById(id).orElseThrow().entries()).isEmpty();
+
+        context = this.contexts.findById(id).orElseThrow();
+        context.add(new ContextEntry(MemoryId.PRIOR_QA, "String", "another answer", "human:ada", 2));
+        this.contexts.save(context);
+        this.mvc.perform(put("/api/admin/contexts/billing").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isOk());
+        assertThat(this.contexts.findById(id).orElseThrow().entries()).isEmpty();
+    }
+
+    @Test
     void deletingRemovesTheContextAndAMissingOneIsLeftAlone() throws Exception {
         ContextId id = new ContextId("billing");
         this.contexts.save(this.contexts.createWithId(id));

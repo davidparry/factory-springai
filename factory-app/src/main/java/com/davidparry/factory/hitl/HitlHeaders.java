@@ -18,7 +18,7 @@ public class HitlHeaders extends OncePerRequestFilter {
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
         String path = request.getRequestURI();
-        return path == null || !path.startsWith("/api/hitl/");
+        return !path.startsWith("/api/hitl/");
     }
 
     @Override

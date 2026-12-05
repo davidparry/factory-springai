@@ -25,10 +25,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `AdminConfig` responsible for?
 2. Which beans does `AdminConfig` define?
-3. Which tests use `AdminConfig`?
+3. What does the test `outsideTheLocalProfileTheAdminTokenIsRequired` cover?
 
 ### Answers
 
 1. The admin API's token gate.
 2. `adminTokenFilter`, `runTokenFilter`, `adminTokenRequired`.
-3. [AdminControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java), [ContextAdminControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/ContextAdminControllerTest.java), [HumanRequestControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/HumanRequestControllerTest.java), [PrometheusControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/PrometheusControllerTest.java) and [RunControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/RunControllerTest.java).
+3. `outsideTheLocalProfileTheAdminTokenIsRequired` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java) is the first test of `AdminConfig`. It exercises the behavior named by that method: outside the local profile the admin token is required.
