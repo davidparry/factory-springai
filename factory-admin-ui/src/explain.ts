@@ -35,6 +35,22 @@ export const fields = {
     text: "Every recorded pass, oldest first, with the work it belongs to and where it stopped.",
     chapter: admin,
   },
+  client: {
+    text: "The conversation with the requirements agent. Open a session by the id the poster chose or by the work id on this server. Either id shows the same postings and the same replies, and either id takes the next posting.",
+    chapter: "admin/SessionController",
+  },
+  sessions: {
+    text: "Every requirements session on this server, oldest first. A session with no client id opens by its server session id, which is the work the agent is iterating.",
+    chapter: "admin/SessionController",
+  },
+  sessionId: {
+    text: "A client id is the poster's name for the session. A server session id is the work id on this server. Typing either one opens the same conversation.",
+    chapter: "domain/run/SessionIndex",
+  },
+  interaction: {
+    text: "A posting is requirements or an answer. An agent turn is the readiness verdict: its call, its rationale, and the questions it still asks.",
+    chapter: "admin/SessionController",
+  },
   improvements: {
     text: "Every judgment, with the pull request when one was opened and the suggestion otherwise.",
     chapter: admin,

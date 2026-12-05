@@ -404,3 +404,50 @@ test("the work page lists its requests for a person and makes a new link for an 
   await expect(open.getByLabel("New link")).toHaveValue(link);
   expect(posted).toEqual(["Bearer factory-token"]);
 });
+
+test("the client opens a session by either id and posts the next message", async ({ page }) => {
+  let interactions = [
+    { sequence: 1, side: "posting", kind: "requirements", text: "Charge the card.", questions: [] },
+    { sequence: 2, side: "agent", kind: "verdict", text: "NEEDS_CLARIFICATION\nunclear", questions: ["currency"] },
+  ];
+  const session = () => ({
+    clientId: "web-1",
+    serverSessionId: "REQ-1",
+    status: interactions.length > 2 ? "completed" : "waiting",
+    reason: interactions.length > 2 ? null : "awaiting-answers",
+    owner: "Ada Lovelace",
+    riskTier: "low",
+    interactions,
+  });
+  await api(page, (path, method) => {
+    if (path === "/api/admin/sessions" && method === "GET") {
+      return {
+        status: 200,
+        json: [{ clientId: "web-1", serverSessionId: "REQ-1", status: "waiting", reason: "awaiting-answers" }],
+      };
+    }
+    if ((path === "/api/admin/sessions/REQ-1" || path === "/api/admin/sessions/web-1") && method === "GET") {
+      return { status: 200, json: session() };
+    }
+    if (path === "/api/admin/sessions/web-1/interactions" && method === "POST") {
+      interactions = [
+        ...interactions,
+        { sequence: 3, side: "posting", kind: "answer", text: "EUR is required.", questions: [] },
+      ];
+      return { status: 200, json: session() };
+    }
+    return { status: 404 };
+  });
+
+  await page.goto("/client");
+  await expect(page.getByRole("heading", { name: "Client" })).toBeVisible();
+  await page.getByRole("button", { name: /REQ-1/ }).click();
+  await expect(page.getByText("Charge the card.")).toBeVisible();
+  await expect(page.getByText("currency")).toBeVisible();
+  await page.getByLabel("Client or server session id").fill("web-1");
+  await page.getByRole("button", { name: "Open" }).click();
+  await expect(page.getByText("unclear")).toBeVisible();
+  await page.getByLabel("New interaction").fill("EUR is required.");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("EUR is required.")).toBeVisible();
+});

@@ -131,6 +131,7 @@
     - [ScreenQuestion](/docs/chapters/domain/run/ScreenQuestion.md)
     - [SecretSource](/docs/chapters/domain/run/SecretSource.md)
     - [SeenDeliveries](/docs/chapters/domain/run/SeenDeliveries.md)
+    - [SessionIndex](/docs/chapters/domain/run/SessionIndex.md)
     - [StatusNotice](/docs/chapters/domain/run/StatusNotice.md)
     - [UnownedStart](/docs/chapters/domain/run/UnownedStart.md)
     - [package-info](/docs/chapters/domain/run/package-info.md)
@@ -519,6 +520,7 @@
     - [RunController](/docs/chapters/admin/RunController.md)
     - [RunTokenFilter](/docs/chapters/admin/RunTokenFilter.md)
     - [ScreenOverrideController](/docs/chapters/admin/ScreenOverrideController.md)
+    - [SessionController](/docs/chapters/admin/SessionController.md)
   - The request page's API
     - [HitlApiConfig](/docs/chapters/hitl/HitlApiConfig.md)
     - [HitlController](/docs/chapters/hitl/HitlController.md)

@@ -48,6 +48,7 @@ Types in this package:
 - [ScreenQuestion](ScreenQuestion.md)
 - [SecretSource](SecretSource.md)
 - [SeenDeliveries](SeenDeliveries.md)
+- [SessionIndex](SessionIndex.md)
 - [StatusNotice](StatusNotice.md)
 - [UnownedStart](UnownedStart.md)
 
@@ -59,4 +60,4 @@ Types in this package:
 ### Answers
 
 1. A work's run, from intake to completion.
-2. `ContextRunMemory`, `HumanDecision`, `HumanDelivery`, `HumanDesk`, `HumanGate`, `HumanLink`, `HumanLinks`, `HumanNotice`, `HumanNotifier`, `HumanRequest`, `HumanRequestStatus`, `IntakeMessage`, `IntakePump`, `KillSwitch`, `LinkTarget`, `LongTermRunMemory`, `PromptScreen`, `RecordedAttempt`, `RequestTokens`, `RiskTier`, `RunArchive`, `RunBoard`, `RunDriver`, `RunGovernance`, `RunIntake`, `RunLimits`, `RunMemory`, `RunNotice`, `RunObserver`, `RunRequest`, `RunResult`, `RunState`, `RunStatus`, `ScreenDecision`, `ScreenListener`, `ScreenModel`, `ScreenOverride`, `ScreenQuestion`, `SecretSource`, `SeenDeliveries`, `StatusNotice`, `UnownedStart`.
+2. `ContextRunMemory`, `HumanDecision`, `HumanDelivery`, `HumanDesk`, `HumanGate`, `HumanLink`, `HumanLinks`, `HumanNotice`, `HumanNotifier`, `HumanRequest`, `HumanRequestStatus`, `IntakeMessage`, `IntakePump`, `KillSwitch`, `LinkTarget`, `LongTermRunMemory`, `PromptScreen`, `RecordedAttempt`, `RequestTokens`, `RiskTier`, `RunArchive`, `RunBoard`, `RunDriver`, `RunGovernance`, `RunIntake`, `RunLimits`, `RunMemory`, `RunNotice`, `RunObserver`, `RunRequest`, `RunResult`, `RunState`, `RunStatus`, `ScreenDecision`, `ScreenListener`, `ScreenModel`, `ScreenOverride`, `ScreenQuestion`, `SecretSource`, `SeenDeliveries`, `SessionIndex`, `StatusNotice`, `UnownedStart`.

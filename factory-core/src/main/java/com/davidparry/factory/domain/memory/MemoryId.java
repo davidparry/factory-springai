@@ -41,6 +41,13 @@ public record MemoryId(String value) {
      */
     public static final MemoryId PENDING_EVALUATION = new MemoryId("pending-evaluation");
 
+    /**
+     * One entry per requirements session, on the factory's own sessions work: the work id and the
+     * poster's client id when one is bound. Written by the factory rather than by a pack, and kept
+     * out of board events and compaction.
+     */
+    public static final MemoryId SESSIONS = new MemoryId("sessions");
+
     public MemoryId {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("A memory slice needs an id");

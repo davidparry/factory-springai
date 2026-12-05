@@ -16,9 +16,9 @@ import com.davidparry.factory.observability.AppMeters;
  * Publishes every board change to one backend, keyed by work so a backend that orders by key keeps
  * each work's events in order. A send that fails or times out is logged and counted, never thrown:
  * the store has already accepted the write, and a publisher must not make it look refused. The run
- * engine's {@link MemoryId#CHECKPOINTS checkpoints} and the factory's index of
- * {@link MemoryId#PENDING_EVALUATION pending evaluations} are its own bookkeeping and are not
- * published.
+ * engine's {@link MemoryId#CHECKPOINTS checkpoints}, the factory's index of
+ * {@link MemoryId#PENDING_EVALUATION pending evaluations}, and the
+ * {@link MemoryId#SESSIONS session directory} are its own bookkeeping and are not published.
  */
 public abstract class BoardEventPublisher implements MemoryListener {
 
@@ -54,7 +54,8 @@ public abstract class BoardEventPublisher implements MemoryListener {
     }
 
     private static boolean published(MemoryEntry entry) {
-        return !entry.slice().equals(MemoryId.CHECKPOINTS) && !entry.slice().equals(MemoryId.PENDING_EVALUATION);
+        return !entry.slice().equals(MemoryId.CHECKPOINTS) && !entry.slice().equals(MemoryId.PENDING_EVALUATION)
+                && !entry.slice().equals(MemoryId.SESSIONS);
     }
 
     /**

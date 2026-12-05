@@ -322,6 +322,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ScreenQuestion**. One closed question a `ScreenModel` answers about a text: the question, the labels it may answer with, in order, and what some or all of them mean. Library: none.
 - **SecretSource**. Resolves a named secret to its value. Library: none.
 - **SeenDeliveries**. The deliveries the intake has taken, so one that arrives again is not queued twice. Library: none.
+- **SessionIndex**. The requirements sessions on this server. Library: none.
 - **StatusNotice**. The status change a `RunNotice` publishes when a run waits for answers, completes or escalates. Library: none.
 - **UnownedStart**. A start named no owner, and the deployment named none either. Library: none.
 - **package-info**. A work's run, from intake to completion. Library: Spring Modulith.
@@ -826,6 +827,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunController**. Starts a run and sends the answer that resumes a waiting one. Library: Spring Framework.
 - **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs`, on the intake's `/api/intake` and on the A2A server's `/a2a`. Library: Spring Boot, Spring Framework.
 - **ScreenOverrideController**. A person overrules the texts on one work that the screen still refuses, and the run is driven again. Library: Spring Framework.
+- **SessionController**. The requirements conversation on this server. Library: Spring Framework.
 
 ### The request page's API
 
@@ -885,4 +887,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 476.
+Project types cataloged: 478.

@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState, type FormEvent } from "react";
 import { Link, Route, Routes } from "react-router-dom";
-import { deleteJson, getJson, postJson, saveToken, token, type ContextView, type HumanRequestView, type Improvement, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type TurnView, type WorkView, type FactoryEvent } from "./api";
+import { deleteJson, getJson, postJson, postJsonBody, saveToken, token, type ContextView, type HumanRequestView, type Improvement, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type WorkView, type FactoryEvent } from "./api";
 import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
 import { harnessPrompt } from "./harness";
 import { ChapterPage, Tip } from "./help";
@@ -15,6 +15,7 @@ export function App() {
         <strong>Factory</strong>
         <Tip help={fields.overview}><Link to="/">Overview</Link></Tip>
         <Tip help={fields.runs}><Link to="/runs">Runs</Link></Tip>
+        <Tip help={fields.client}><Link to="/client">Client</Link></Tip>
         <Tip help={fields.improvements}><Link to="/improvements">Improvements</Link></Tip>
         <Tip help={fields.events}><Link to="/events">Events</Link></Tip>
         <Tip help={fields.prometheus}><Link to="/prometheus">Prometheus</Link></Tip>
@@ -34,6 +35,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/runs" element={<RunsPage />} />
+          <Route path="/client" element={<ClientPage />} />
           <Route path="/runs/:id" element={<RunPage />} />
           <Route path="/works/*" element={<WorkPage />} />
           <Route path="/contexts/*" element={<ContextPage />} />
@@ -983,6 +985,133 @@ function ContextPage() {
         ))}
       </section>
     </>
+  );
+}
+
+const refreshMs = 15000;
+
+function ClientPage() {
+  const list = useLoad<SessionSummary[]>("/api/admin/sessions", refreshMs);
+  const [openId, setOpenId] = useState("");
+  const [lookup, setLookup] = useState("");
+  const [clientId, setClientId] = useState("");
+  const [owner, setOwner] = useState("");
+  const [requirements, setRequirements] = useState("");
+  const [starting, setStarting] = useState("");
+  async function start(event: FormEvent) {
+    event.preventDefault();
+    setStarting("");
+    try {
+      const session = await postJsonBody<SessionView>("/api/admin/sessions", {
+        clientId,
+        text: requirements,
+        owner,
+      });
+      setOpenId(session.serverSessionId);
+      setRequirements("");
+      list.reload();
+    }
+    catch (reason: unknown) {
+      setStarting(reason instanceof Error ? reason.message : "request failed");
+    }
+  }
+  return (
+    <>
+      <h1><Tip help={fields.client}>Client</Tip></h1>
+      <form className="opener" onSubmit={(event) => {
+        event.preventDefault();
+        setOpenId(lookup.trim());
+      }}>
+        <input
+          aria-label="Client or server session id"
+          placeholder="Client id or server session id"
+          value={lookup}
+          onChange={(event) => setLookup(event.target.value)}
+        />
+        <button type="submit">Open</button>
+      </form>
+      <form className="opener" onSubmit={start}>
+        <input aria-label="Client id" placeholder="Client id" value={clientId} onChange={(event) => setClientId(event.target.value)} />
+        <input aria-label="Owner" placeholder="Owner" value={owner} onChange={(event) => setOwner(event.target.value)} />
+        <textarea aria-label="Requirements" placeholder="Requirements" value={requirements} onChange={(event) => setRequirements(event.target.value)} />
+        <button type="submit">Start</button>
+      </form>
+      {starting === "" ? null : <p className="error">{starting}</p>}
+      <div className="client">
+        <section className="session-list" aria-label="Sessions">
+          <h2><Tip help={fields.sessions}>Sessions</Tip></h2>
+          {list.error !== "" ? <p className="error">{list.error}</p> : null}
+          {list.data === null ? (list.error === "" ? <p>Loading sessions.</p> : null) : list.data.length === 0 ? <p>No sessions yet.</p> : list.data.map((session) => (
+            <button
+              type="button"
+              key={session.serverSessionId}
+              aria-current={openId === session.serverSessionId}
+              onClick={() => setOpenId(session.serverSessionId)}
+            >
+              {session.serverSessionId}
+              <span>{session.clientId ?? "no client id"} · {session.status ?? "no status"}</span>
+            </button>
+          ))}
+        </section>
+        {openId === "" ? <p>Open a session or start one.</p> : <SessionThread id={openId} />}
+      </div>
+    </>
+  );
+}
+
+function SessionThread({ id }: { id: string }) {
+  const { data, error, reload } = useLoad<SessionView>(`/api/admin/sessions/${encodeURIComponent(id)}`, refreshMs);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState("");
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (draft.trim() === "") {
+      return;
+    }
+    setSending("");
+    try {
+      await postJsonBody<SessionView>(`/api/admin/sessions/${encodeURIComponent(id)}/interactions`, { text: draft });
+      setDraft("");
+      reload();
+    }
+    catch (reason: unknown) {
+      setSending(reason instanceof Error ? reason.message : "request failed");
+    }
+  }
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the session.</p>;
+  }
+  return (
+    <section className="conversation" aria-label="Conversation">
+      <h2><Tip help={fields.sessionId}>{data.serverSessionId}</Tip></h2>
+      <p>
+        {data.clientId ?? "no client id"}
+        {" · "}
+        <Tip help={statusHelp(data.status)}>{data.status ?? "no status"}</Tip>
+        {data.owner === null ? "" : ` · ${data.owner}`}
+      </p>
+      <div className="thread">
+        {data.interactions.map((interaction) => (
+          <article className={interaction.side === "agent" ? "bubble agent" : "bubble posting"} key={interaction.sequence}>
+            <p className="who">{interaction.side === "agent" ? "Agent" : "Posted"} · {interaction.kind}</p>
+            <p>{interaction.text}</p>
+            {interaction.questions.length === 0 ? null : (
+              <ul>
+                {interaction.questions.map((question) => <li key={question}>{question}</li>)}
+              </ul>
+            )}
+          </article>
+        ))}
+      </div>
+      <form className="composer" onSubmit={send}>
+        <textarea aria-label="New interaction" placeholder="Write a posting" value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <button type="submit">Send</button>
+      </form>
+      {sending === "" ? null : <p className="error">{sending}</p>}
+    </section>
   );
 }
 

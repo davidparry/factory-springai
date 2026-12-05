@@ -19,6 +19,7 @@ Public surface:
 - `MemoryId HUMAN_DECISIONS = new MemoryId("human-decisions")`: What a person decided on each request, written by the person's answer.
 - `MemoryId CHECKPOINTS = new MemoryId("checkpoints")`: Where the run's engine stopped, so it resumes there; the newest entry wins.
 - `MemoryId PENDING_EVALUATION = new MemoryId("pending-evaluation")`: One entry per work whose run waits for answers, on the factory's own pending-evaluation work, hidden when the run moves on.
+- `MemoryId SESSIONS = new MemoryId("sessions")`: One entry per requirements session, on the factory's own sessions work: the work id and the poster's client id when one is bound.
 - `String toString()`
 
 ## Training

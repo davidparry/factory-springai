@@ -194,6 +194,31 @@ export type HumanRequestView = {
   deliveries: HumanDelivery[];
 };
 
+export type SessionSummary = {
+  clientId: string | null;
+  serverSessionId: string;
+  status: string | null;
+  reason: string | null;
+};
+
+export type SessionInteraction = {
+  sequence: number;
+  side: string;
+  kind: string;
+  text: string;
+  questions: string[];
+};
+
+export type SessionView = {
+  clientId: string | null;
+  serverSessionId: string;
+  status: string | null;
+  reason: string | null;
+  owner: string | null;
+  riskTier: string | null;
+  interactions: SessionInteraction[];
+};
+
 export type NewLink = {
   id: string;
   status: string;
@@ -225,6 +250,18 @@ export async function getJson<T>(path: string): Promise<T> {
 
 export async function postJson<T>(path: string): Promise<T> {
   const response = await fetch(path, { method: "POST", headers: headers() });
+  if (!response.ok) {
+    throw new Error(`${response.status} ${response.statusText}`);
+  }
+  return (await response.json()) as T;
+}
+
+export async function postJsonBody<T>(path: string, body: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!response.ok) {
     throw new Error(`${response.status} ${response.statusText}`);
   }

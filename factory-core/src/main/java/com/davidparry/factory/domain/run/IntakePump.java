@@ -15,8 +15,10 @@ import com.davidparry.factory.domain.memory.Producer;
  * the pass still runs. A start with no owner, and no deployment owner, is refused before that
  * write. A start that omits its risk tier uses {@code low}. It does not choose the next step. A
  * work id with the prefix of a link's index work, {@code human-link-}, or of a delivery's,
- * {@code intake-seen-}, is refused before anything is written. {@link #check} refuses a message the
- * same way without accepting it, for an intake that queues it first.
+ * {@code intake-seen-}, or the session directory's own work, is refused before anything is written.
+ * {@link #check} refuses a message the same way without accepting it, for an intake that queues it
+ * first. A start that is accepted is recorded in the {@link SessionIndex}, with no client id, so
+ * the session can be listed and opened by its work id.
  */
 public final class IntakePump {
 
@@ -29,6 +31,8 @@ public final class IntakePump {
     private final RunDriver runs;
 
     private final String deploymentOwner;
+
+    private final SessionIndex sessions;
 
     /** Uses no deployment owner, so a start must name its own. */
     public IntakePump(RunIntake intake, MemoryStore memory, RunDriver runs) {
@@ -44,6 +48,7 @@ public final class IntakePump {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.runs = Objects.requireNonNull(runs, "runs");
         this.deploymentOwner = deploymentOwner == null ? "" : deploymentOwner.trim();
+        this.sessions = new SessionIndex(memory);
     }
 
     /** Handles up to {@code max} waiting messages. Returns how many were handled. */
@@ -68,6 +73,9 @@ public final class IntakePump {
         if (SeenDeliveries.reserved(message.work())) {
             throw new IllegalArgumentException("Work ids starting with " + SeenDeliveries.PREFIX + " are reserved");
         }
+        if (SessionIndex.reserved(message.work())) {
+            throw new IllegalArgumentException("The work id factory-sessions is reserved");
+        }
         if (message.kind() == IntakeMessage.Kind.START && owner(message).isBlank()) {
             throw new UnownedStart();
         }
@@ -87,7 +95,11 @@ public final class IntakePump {
         if (message.kind() == IntakeMessage.Kind.START && tier == null) {
             tier = RiskTier.LOW;
         }
-        return this.runs.run(new RunRequest(message.work(), contexts, owner, tier));
+        RunResult result = this.runs.run(new RunRequest(message.work(), contexts, owner, tier));
+        if (message.kind() == IntakeMessage.Kind.START) {
+            this.sessions.record(message.work());
+        }
+        return result;
     }
 
     private String owner(IntakeMessage message) {

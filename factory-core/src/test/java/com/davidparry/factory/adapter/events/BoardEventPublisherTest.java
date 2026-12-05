@@ -79,6 +79,19 @@ class BoardEventPublisherTest {
     }
 
     @Test
+    void theSessionDirectoryIsNotSent() {
+        MemoryEntry session = new MemoryEntry(new WorkId("factory-sessions"), 1, MemoryId.SESSIONS, "String",
+                "5 0 REQ-1", Producer.source("session-index"), Instant.parse("2026-12-05T12:00:00Z"), false);
+
+        BoardEventPublisher publisher = publisher(true);
+        publisher.onAppended(List.of(session, entry("REQ-1", 1)));
+        publisher.onHidden(session.asHidden());
+
+        assertThat(this.sent).extracting(sent -> CODEC.decode(sent.getValue()).sequence()).containsExactly(1L);
+        assertThat(count("sent")).isEqualTo(1);
+    }
+
+    @Test
     void aFailedSendIsCountedAndTheRestStillGo() {
         BoardEventPublisher flaky = new BoardEventPublisher("kafka", CODEC, false, this.registry) {
 

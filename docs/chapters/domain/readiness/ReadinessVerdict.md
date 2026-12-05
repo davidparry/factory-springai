@@ -20,4 +20,4 @@ Public surface:
 
 1. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why.
 2. `ReadinessVerdict(ReadinessStatus status, double confidence, List<String> missing, List<String> criteriaChecklist, String rationale)`
-3. [AgentConfig](../../config/AgentConfig.md), [DecisionProposer](DecisionProposer.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GoldenCase](GoldenCase.md), [MeteredWorkflowObserver](../../observability/MeteredWorkflowObserver.md), [OpenQuestions](OpenQuestions.md), [ReadinessGuard](ReadinessGuard.md), [RunPass](../../adapter/graph/RunPass.md) and 1 more.
+3. [AgentConfig](../../config/AgentConfig.md), [DecisionProposer](DecisionProposer.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GoldenCase](GoldenCase.md), [MeteredWorkflowObserver](../../observability/MeteredWorkflowObserver.md), [OpenQuestions](OpenQuestions.md), [ReadinessGuard](ReadinessGuard.md), [RunPass](../../adapter/graph/RunPass.md) and 2 more.

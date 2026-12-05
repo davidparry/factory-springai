@@ -37,4 +37,11 @@ class CompactSettingsTest {
                 .isThrownBy(() -> new CompactSettings(List.of(MemoryId.PRIOR_QA, MemoryId.CHECKPOINTS), 20, 10))
                 .withMessage("The checkpoints slice cannot be compacted");
     }
+
+    @Test
+    void theSessionDirectoryIsNeverCompacted() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(MemoryId.SESSIONS), 20, 10))
+                .withMessage("The sessions slice cannot be compacted");
+    }
 }

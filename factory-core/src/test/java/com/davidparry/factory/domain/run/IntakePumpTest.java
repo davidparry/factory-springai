@@ -44,6 +44,8 @@ class IntakePumpTest {
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(result.state().contexts()).containsExactly("billing");
         assertThat(this.ran).containsExactly(WORK);
+        assertThat(new SessionIndex(this.memory).find(WORK.value()))
+                .contains(new SessionIndex.SessionRef(WORK.value(), null));
     }
 
     @Test
@@ -55,6 +57,7 @@ class IntakePumpTest {
         assertThat(entry.producer()).isEqualTo(Producer.human());
         assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).isEmpty();
         assertThat(this.ran).containsExactly(WORK);
+        assertThat(new SessionIndex(this.memory).list()).isEmpty();
     }
 
     @Test
@@ -63,6 +66,7 @@ class IntakePumpTest {
 
         assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).isEmpty();
         assertThat(this.memory.visible(WORK, MemoryId.PRIOR_QA)).isEmpty();
+        assertThat(new SessionIndex(this.memory).find(WORK.value())).isPresent();
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(this.ran).containsExactly(WORK);
     }
@@ -89,6 +93,10 @@ class IntakePumpTest {
                 "Work ids starting with intake-seen- are reserved");
         assertThatThrownBy(() -> this.pump.check(start(HumanLinks.work("abc"))))
                 .hasMessage("Work ids starting with human-link- are reserved");
+        assertThatThrownBy(() -> this.pump.check(start(SessionIndex.WORK)))
+                .hasMessage("The work id factory-sessions is reserved");
+        assertThatThrownBy(() -> this.pump.accept(start(SessionIndex.WORK)))
+                .hasMessage("The work id factory-sessions is reserved");
         assertThatThrownBy(() -> unowned.check(start(WORK))).isInstanceOf(UnownedStart.class);
         unowned.check(new IntakeMessage(WORK, IntakeMessage.Kind.ANSWER, "EUR.", List.of()));
         this.pump.check(start(WORK));

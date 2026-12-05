@@ -317,3 +317,122 @@ pre {
 .alerts li.firing {
   border-left-color: #9f1239;
 }
+
+.client {
+  display: grid;
+  grid-template-columns: 16rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+  min-height: 32rem;
+}
+
+.session-list,
+.conversation {
+  background: white;
+  border: 1px solid #e7e5e4;
+  min-height: 32rem;
+}
+
+.session-list {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem;
+}
+
+.session-list button {
+  font: inherit;
+  text-align: left;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-bottom: 1px solid #e7e5e4;
+  background: white;
+  color: inherit;
+  cursor: pointer;
+}
+
+.session-list button[aria-current="true"] {
+  background: #ffedd5;
+}
+
+.session-list button span {
+  display: block;
+  color: #78716c;
+  font-family: ui-monospace, monospace;
+  font-size: 0.8rem;
+}
+
+.conversation {
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1rem 1rem;
+}
+
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  flex: 1;
+}
+
+.bubble {
+  max-width: 36rem;
+  padding: 0.55rem 0.75rem;
+  white-space: pre-wrap;
+}
+
+.bubble.posting {
+  margin-left: auto;
+  background: #ffedd5;
+}
+
+.bubble.agent {
+  margin-right: auto;
+  background: #faf8f5;
+  border: 1px solid #e7e5e4;
+}
+
+.bubble .who {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  color: #78716c;
+}
+
+.bubble p,
+.bubble ul {
+  margin: 0.2rem 0 0;
+}
+
+.composer,
+.opener {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: end;
+  margin-top: 0.8rem;
+}
+
+.composer textarea,
+.opener textarea,
+.composer input,
+.opener input {
+  font: inherit;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #e7e5e4;
+  background: white;
+  color: inherit;
+}
+
+.composer textarea {
+  flex: 1 1 16rem;
+  min-height: 4.5rem;
+}
+
+.composer button,
+.opener button {
+  font: inherit;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid #1c1917;
+  background: #1c1917;
+  color: #f6f3ee;
+  cursor: pointer;
+}
