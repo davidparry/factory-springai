@@ -24,5 +24,11 @@ class PromptUsageTest {
     void refusesANegativePart() {
         assertThatIllegalArgumentException().isThrownBy(() -> new PromptUsage(0, -1, 0, 0))
                 .withMessageContaining("cacheRead=-1");
+        assertThatIllegalArgumentException().isThrownBy(() -> new PromptUsage(-1, 0, 0, 0))
+                .withMessageContaining("uncached=-1");
+        assertThatIllegalArgumentException().isThrownBy(() -> new PromptUsage(0, 0, -1, 0))
+                .withMessageContaining("cacheWrite=-1");
+        assertThatIllegalArgumentException().isThrownBy(() -> new PromptUsage(0, 0, 0, -1))
+                .withMessageContaining("cacheWriteLong=-1");
     }
 }

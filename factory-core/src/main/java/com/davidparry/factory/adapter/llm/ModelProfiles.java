@@ -94,15 +94,14 @@ public final class ModelProfiles {
         return parsed;
     }
 
+    /** A profile holds only scalars, so what fails to bind is a key it does not read or a value of the wrong kind. */
     private static IllegalStateException refused(String model, YamlBinding.Problem problem) {
-        return new IllegalStateException(switch (problem) {
-            case YamlBinding.Unknown(String block, List<String> keys, List<String> allowed) ->
-                    "The profile for model '%s' has unknown keys %s; use %s".formatted(model, keys,
-                            YamlBinding.either(allowed));
-            case YamlBinding.NotAMapping(String key) ->
-                    "The profile for model '%s' needs a mapping under %s".formatted(model, key);
-            case YamlBinding.Invalid(String key, Object value, String expected) ->
-                    "The profile for model '%s' needs %s for %s, not '%s'".formatted(model, expected, key, value);
-        });
+        if (problem instanceof YamlBinding.Unknown unknown) {
+            return new IllegalStateException("The profile for model '%s' has unknown keys %s; use %s".formatted(model,
+                    unknown.keys(), YamlBinding.either(unknown.allowed())));
+        }
+        YamlBinding.Invalid invalid = (YamlBinding.Invalid) problem;
+        return new IllegalStateException("The profile for model '%s' needs %s for %s, not '%s'".formatted(model,
+                invalid.expected(), invalid.key(), invalid.value()));
     }
 }

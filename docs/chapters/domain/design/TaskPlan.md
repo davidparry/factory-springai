@@ -18,10 +18,10 @@ Nested record `TaskPlan.Task`: One task: its id, the requirement id it cites and
 
 1. What is `TaskPlan` responsible for?
 2. How is a `TaskPlan` constructed?
-3. Which project types use `TaskPlan`?
+3. What does the test `whatAPlanLeavesOutIsEmpty` cover?
 
 ### Answers
 
 1. Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id.
 2. `TaskPlan(List<Task> tasks)`
-3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [TaskPlanGuard](TaskPlanGuard.md), [TraceabilityGuard](TraceabilityGuard.md) and [WorkAgent](../../a2a/WorkAgent.md).
+3. `whatAPlanLeavesOutIsEmpty` in [factory-core/src/test/java/com/davidparry/factory/domain/design/TaskPlanTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/TaskPlanTest.java) is the first test of `TaskPlan`. It exercises the behavior named by that method: what a plan leaves out is empty.

@@ -11,6 +11,7 @@ import com.davidparry.factory.domain.model.PromptCache;
 import com.davidparry.factory.testsupport.Models;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class ModelSettingsTest {
@@ -87,6 +88,24 @@ class ModelSettingsTest {
                 .isThrownBy(() -> ModelSettings.merge(ModelRole.DESIGN,
                         List.of(ModelSettings.Layer.category(ModelRole.DESIGN, Models.keys().maxTokens(10).settings()))))
                 .withMessageContaining("factory.models.design needs both a provider and a model");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ModelSettings.merge(ModelRole.DESIGN, List.of(ModelSettings.Layer.category(
+                        ModelRole.DESIGN, Models.keys().provider(ModelProvider.OLLAMA).settings()))))
+                .as("a provider alone").withMessageContaining("factory.models.design needs both a provider and a model");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ModelSettings.merge(ModelRole.DESIGN, List.of(ModelSettings.Layer.category(
+                        ModelRole.DESIGN, Models.keys().model("qwen3:4b-thinking-2507-q4_K_M").settings()))))
+                .as("a model alone").withMessageContaining("factory.models.design needs both a provider and a model");
+        assertThatIllegalArgumentException().isThrownBy(() -> ModelSettings.merge(ModelRole.DESIGN, List.of()))
+                .withMessage("Model settings need at least one layer");
+    }
+
+    @Test
+    void aLayerWithoutSettingsSetsNothing() {
+        ModelSettings.Layer empty = ModelSettings.Layer.yaml("factory.models.design.fallbacks[2]", null);
+
+        assertThat(empty.settings().values()).isEmpty();
+        assertThat(empty.settings().get("model")).isNull();
     }
 
     @Test
@@ -171,6 +190,10 @@ class ModelSettingsTest {
                 .isThrownBy(() -> own.fallbackTo(ModelSettings.Layer.yaml("factory.models.design.fallbacks[0]",
                         Models.keys().maxTokens(100).settings())))
                 .withMessageContaining("factory.models.design.fallbacks[0] needs both a provider and a model");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> own.fallbackTo(ModelSettings.Layer.yaml("factory.models.design.fallbacks[2]",
+                        Models.keys().provider(ModelProvider.OLLAMA).settings())))
+                .withMessageContaining("factory.models.design.fallbacks[2] needs both a provider and a model");
     }
 
     @Test

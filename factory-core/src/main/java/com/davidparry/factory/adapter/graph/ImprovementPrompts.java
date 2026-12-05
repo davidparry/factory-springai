@@ -122,6 +122,11 @@ final class ImprovementPrompts {
         return reason.isEmpty() ? "The draft was rejected." : reason;
     }
 
+    /**
+     * Whether every file is allowed and in the part of the repository {@code kind} changes. The
+     * allowlist already holds each path to a pack {@code .md}, a {@code .java} or an application
+     * {@code .yml} file, so the kind only has to name which.
+     */
     private boolean pathsMatch(String agent, ChangeKind kind, List<FileEdit> edits) {
         if (!GitHubChangePublisher.allowed(edits)) {
             return false;
@@ -130,11 +135,9 @@ final class ImprovementPrompts {
         for (FileEdit edit : edits) {
             String path = edit.path();
             boolean ok = switch (kind) {
-                case PACK -> path.endsWith(".md")
-                        && (path.startsWith("agents/" + agent + "/") || path.startsWith(directory));
-                case CODE -> path.startsWith("factory-core/src/main/java/") && path.endsWith(".java");
-                case CONFIGURATION -> path.startsWith("factory-app/src/main/resources/application")
-                        && path.endsWith(".yml");
+                case PACK -> path.startsWith("agents/" + agent + "/") || path.startsWith(directory);
+                case CODE -> path.startsWith("factory-core/src/main/java/");
+                case CONFIGURATION -> path.startsWith("factory-app/src/main/resources/application");
                 case INSTRUCTION, NONE -> false;
             };
             if (!ok) {

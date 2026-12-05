@@ -17,7 +17,15 @@ class StepHistoryTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new StepHistory(1, 2, Map.of(), null, null))
                 .withMessageContaining("failures <= attempts");
         assertThatIllegalArgumentException().isThrownBy(() -> new StepHistory(-1, 0, Map.of(), null, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new StepHistory(1, -1, Map.of(), null, null));
         assertThat(new StepHistory(0, 0, null, null, null).retriesUsed()).isEmpty();
+    }
+
+    @Test
+    void attemptsBeforeASendBackCannotBeNegative() {
+        assertThatIllegalArgumentException().isThrownBy(() -> StepHistory.since(List.of(), -1))
+                .withMessage("Earlier attempts cannot be negative");
+        assertThat(StepHistory.since(List.of(), 2).attempts()).isEqualTo(2);
     }
 
     @Test

@@ -24,7 +24,8 @@ import com.davidparry.factory.testsupport.OfflineProviders;
 
 /**
  * The model layers {@code factory.models} would bind, named the way it names them, for tests that
- * build a {@link GuardedChatClientFactory} by hand. Every model is allowed.
+ * build a {@link GuardedChatClientFactory} by hand. Every model is allowed unless {@link #allowOnly}
+ * names the ones that are.
  */
 final class StubCatalog implements ModelRoleCatalog {
 
@@ -36,6 +37,8 @@ final class StubCatalog implements ModelRoleCatalog {
     private final Map<ModelRole, List<ModelSettings>> fallbacks = new EnumMap<>(ModelRole.class);
 
     private final Map<String, ModelSettings> agents = new LinkedHashMap<>();
+
+    private Set<String> allowed;
 
     private StubCatalog(ModelSettings design, ModelSettings decision) {
         this.categories.put(ModelRole.DESIGN, design);
@@ -53,6 +56,11 @@ final class StubCatalog implements ModelRoleCatalog {
 
     StubCatalog agent(AgentId agent, ModelSettings settings) {
         this.agents.put(agent.value(), settings);
+        return this;
+    }
+
+    StubCatalog allowOnly(String... models) {
+        this.allowed = Set.of(models);
         return this;
     }
 
@@ -85,6 +93,10 @@ final class StubCatalog implements ModelRoleCatalog {
 
     @Override
     public void requireAllowed(String model) {
+        if (this.allowed != null && !this.allowed.contains(model)) {
+            throw new IllegalStateException("Model '%s' is not allowed; allowed models are %s".formatted(model,
+                    this.allowed));
+        }
     }
 
     /** A factory over this catalog, the seeded profiles and {@code models}. */
@@ -94,8 +106,14 @@ final class StubCatalog implements ModelRoleCatalog {
 
     /** A factory over this catalog, {@code profiles} instead of the seeded ones, and {@code models}. */
     GuardedChatClientFactory factory(Map<ModelProvider, ChatModel> models, ModelProfiles profiles) {
+        return factory(models, profiles, OfflineProviders.all());
+    }
+
+    /** As {@link #factory(Map, ModelProfiles)}, with {@code providers} instead of the vendors' own. */
+    GuardedChatClientFactory factory(Map<ModelProvider, ChatModel> models, ModelProfiles profiles,
+            Providers providers) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        return new GuardedChatClientFactory(new ChatModelRegistry(models), OfflineProviders.all(), this, profiles,
+        return new GuardedChatClientFactory(new ChatModelRegistry(models), providers, this, profiles,
                 new ChatClientBuilderConfigurer(), beans.getBeanProvider(ObservationRegistry.class),
                 beans.getBeanProvider(ChatClientObservationConvention.class),
                 beans.getBeanProvider(AdvisorObservationConvention.class),

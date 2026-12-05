@@ -53,9 +53,9 @@ public final class Inboxes {
         catch (IllegalArgumentException ex) {
             throw new IllegalStateException(where + " is not a URL");
         }
-        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-        boolean loopback = uri.getHost() != null && LOOPBACK.contains(uri.getHost().toLowerCase(Locale.ROOT));
-        if (uri.getHost() == null || !("https".equals(scheme) || "http".equals(scheme) && loopback)) {
+        String scheme = uri.getScheme();
+        if (uri.getHost() == null
+                || !("https".equalsIgnoreCase(scheme) || "http".equalsIgnoreCase(scheme) && loopback(uri))) {
             throw new IllegalStateException(where + " must be an https URL");
         }
         return uri;
@@ -95,8 +95,7 @@ public final class Inboxes {
         if (settings.from() == null || settings.from().isBlank()) {
             throw new IllegalStateException(where + ".from is required");
         }
-        if (settings.to().isEmpty() || settings.to().stream().anyMatch(address -> address == null
-                || address.isBlank())) {
+        if (settings.to().isEmpty() || settings.to().stream().anyMatch(String::isBlank)) {
             throw new IllegalStateException(where + ".to lists at least one address");
         }
         String transport = settings.transport() == null ? "smtp"
@@ -139,7 +138,7 @@ public final class Inboxes {
         }
         Set<String> heard = new LinkedHashSet<>();
         for (String event : events) {
-            String name = event == null ? "" : event.strip().toLowerCase(Locale.ROOT);
+            String name = event.strip().toLowerCase(Locale.ROOT);
             if (!EVENTS.contains(name)) {
                 throw new IllegalStateException(where + ".events has '" + event + "'; use opened or decided");
             }
@@ -164,8 +163,9 @@ public final class Inboxes {
         }
     }
 
+    /** Whether {@code url}, which has a host, names this machine. */
     private static boolean loopback(URI url) {
-        return url.getHost() != null && LOOPBACK.contains(url.getHost().toLowerCase(Locale.ROOT));
+        return LOOPBACK.contains(url.getHost().toLowerCase(Locale.ROOT));
     }
 
     private static boolean blank(String value) {

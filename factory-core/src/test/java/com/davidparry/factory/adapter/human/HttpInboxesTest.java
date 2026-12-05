@@ -56,6 +56,7 @@ class HttpInboxesTest {
 
         JsonNode message = json(this.stub.received().getFirst().body());
         assertThat(attempt).isInstanceOf(Inbox.Attempt.Sent.class);
+        assertThat(slack.name()).isEqualTo("design-review");
         assertThat(slack.type()).isEqualTo("slack");
         assertThat(slack.interval()).isEqualTo(Duration.ofSeconds(1));
         assertThat(slack.hears("opened")).isTrue();
@@ -126,6 +127,7 @@ class HttpInboxesTest {
         StubHttp.Received post = this.stub.received().getFirst();
         JsonNode attachment = json(post.body()).path("attachments").get(0);
         JsonNode card = attachment.path("content");
+        assertThat(teams.name()).isEqualTo("design-review");
         assertThat(teams.type()).isEqualTo("teams");
         assertThat(teams.interval()).isEqualTo(Duration.ofSeconds(12));
         assertThat(teams.hears("decided")).isFalse();
@@ -200,6 +202,7 @@ class HttpInboxesTest {
         StubHttp.Received first = this.stub.received().get(0);
         StubHttp.Received second = this.stub.received().get(1);
         JsonNode event = json(second.body());
+        assertThat(webhook.name()).isEqualTo("bus");
         assertThat(webhook.type()).isEqualTo("webhook");
         assertThat(webhook.hears("decided")).isTrue();
         assertThat(first.headers().get("webhook-id")).isEqualTo("msg_delivery-1").isEqualTo(second.headers()
@@ -231,6 +234,7 @@ class HttpInboxesTest {
 
         StubHttp.Received send = this.stub.received().get(1);
         JsonNode request = json(send.body());
+        assertThat(email.name()).isEqualTo("approvers");
         assertThat(email.type()).isEqualTo("email");
         assertThat(email.hears("opened")).isTrue();
         assertThat(this.stub.received().getFirst().body()).contains("scope=https%3A%2F%2Fgraph.microsoft.com%2F.default");

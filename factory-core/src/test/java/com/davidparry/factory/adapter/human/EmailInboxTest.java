@@ -85,6 +85,8 @@ class EmailInboxTest {
                 .isEqualTo(new Inbox.Attempt.Retry("smtp-421", null));
         assertThat(EmailInbox.smtpFailure(new MailSendException("refused"))).isEqualTo(new Inbox.Attempt.Retry("smtp",
                 null));
+        assertThat(EmailInbox.smtpFailure(new MailSendException("down", new Worded())))
+                .isEqualTo(new Inbox.Attempt.Retry("smtp", null));
     }
 
     @Test
@@ -139,6 +141,18 @@ class EmailInboxTest {
 
         public int getReturnCode() {
             return this.code;
+        }
+    }
+
+    /** A provider exception whose reply code is not a number. */
+    static final class Worded extends MessagingException {
+
+        Worded() {
+            super("smtp refused");
+        }
+
+        public String getReturnCode() {
+            return "550";
         }
     }
 }

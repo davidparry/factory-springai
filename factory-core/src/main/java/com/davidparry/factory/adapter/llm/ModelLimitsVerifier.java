@@ -155,13 +155,10 @@ public class ModelLimitsVerifier implements ModelGate {
         }
         String key = checkKey(model);
         while (true) {
-            CompletableFuture<Checked> current = this.checked.get(key);
+            CompletableFuture<Checked> mine = new CompletableFuture<>();
+            CompletableFuture<Checked> current = this.checked.putIfAbsent(key, mine);
             if (current == null) {
-                CompletableFuture<Checked> mine = new CompletableFuture<>();
-                if (this.checked.putIfAbsent(key, mine) == null) {
-                    return ask(key, model, mine);
-                }
-                continue;
+                return ask(key, model, mine);
             }
             Checked previous;
             try {
@@ -174,7 +171,6 @@ public class ModelLimitsVerifier implements ModelGate {
                     || this.clock.instant().isBefore(previous.at().plus(this.recheckAfter))) {
                 return previous.limits();
             }
-            CompletableFuture<Checked> mine = new CompletableFuture<>();
             if (this.checked.replace(key, current, mine)) {
                 return ask(key, model, mine);
             }

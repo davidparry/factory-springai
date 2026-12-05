@@ -36,6 +36,13 @@ class CappedToolCallbackTest {
     }
 
     @Test
+    void aResultNoPrefixOfWhichFitsIsCutToNothing() {
+        CappedToolCallback capped = new CappedToolCallback(tool("a result of any length"), text -> 100, 10);
+
+        assertThat(capped.call("{}")).isEqualTo("\n[Tool result cut to 10 of about 100 tokens.]");
+    }
+
+    @Test
     void aNullResultStaysNull() {
         assertThat(new CappedToolCallback(tool(null), this.estimator, 10).call("{}")).isNull();
     }

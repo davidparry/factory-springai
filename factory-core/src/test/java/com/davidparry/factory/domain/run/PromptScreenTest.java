@@ -236,6 +236,29 @@ class PromptScreenTest {
     }
 
     @Test
+    void onlyTheLatestVerdictsAreRememberedSoTheOldestTextIsAskedAgain() {
+        PromptScreen screen = new PromptScreen(this.model, SCOPE);
+        for (int i = 0; i <= PromptScreen.REMEMBERED; i++) {
+            screen.inspect("Must charge invoice " + i + " in EUR.");
+        }
+
+        screen.inspect("Must charge invoice " + PromptScreen.REMEMBERED + " in EUR.");
+        screen.inspect("Must charge invoice 0 in EUR.");
+
+        assertThat(this.model.asked()).hasSize(PromptScreen.REMEMBERED + 2);
+    }
+
+    @Test
+    void noListenerHearsNothingAndBlankTextNeedsNoAllowance() {
+        PromptScreen screen = new PromptScreen(this.model, SCOPE).listening(null);
+        screen.allow(null);
+        screen.allow("  ");
+
+        assertThat(screen.inspect("Must charge in EUR.")).isEmpty();
+        assertThat(this.model.asked()).hasSize(1);
+    }
+
+    @Test
     void aFailureIsNotRememberedSoTheNextPassAsksAgain() {
         this.model.when("EUR", Kind.FAILING);
         PromptScreen screen = new PromptScreen(this.model, SCOPE);

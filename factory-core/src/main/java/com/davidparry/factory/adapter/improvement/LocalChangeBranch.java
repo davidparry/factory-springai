@@ -5,6 +5,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +30,20 @@ public final class LocalChangeBranch implements LocalChanges {
     /** Stored when the branch ref could not be written. The diff is still returned. */
     static final String LOCAL_FAILED = "A local branch was not created.";
 
+    private static final Duration GIT_TIMEOUT = Duration.ofSeconds(20);
+
     private final Path repository;
 
+    private final Duration timeout;
+
     public LocalChangeBranch(Path repository) {
+        this(repository, GIT_TIMEOUT);
+    }
+
+    /** {@code timeout} is how long one git command may run before it is killed. */
+    LocalChangeBranch(Path repository, Duration timeout) {
         this.repository = repository.toAbsolutePath().normalize();
+        this.timeout = timeout;
     }
 
     /**
@@ -60,9 +71,10 @@ public final class LocalChangeBranch implements LocalChanges {
             return commit(work, agent, edits);
         }
         catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
             log.warn("local improvement branch was not created ({})", ex.toString());
-            return failed(edits);
+            Prepared failed = failed(edits);
+            Thread.currentThread().interrupt();
+            return failed;
         }
         catch (IOException | RuntimeException ex) {
             log.warn("local improvement branch was not created ({})", ex.toString());
@@ -93,9 +105,6 @@ public final class LocalChangeBranch implements LocalChanges {
         for (FileEdit edit : edits) {
             String sha = git(edit.content().getBytes(StandardCharsets.UTF_8), Set.of(0), "hash-object", "-w", "--stdin")
                     .strip();
-            if (sha.isBlank()) {
-                throw new IllegalStateException("git hash-object returned no blob");
-            }
             entries.put(edit.path(), "100644 blob " + sha);
         }
         String tree = writeTree(root(entries));
@@ -114,6 +123,7 @@ public final class LocalChangeBranch implements LocalChanges {
         return new Prepared(null, preview(edits), LOCAL_FAILED);
     }
 
+    /** {@code ls-tree} prints each entry as its mode, type and object, then a tab and the path. */
     private static Map<String, String> entries(String listing) {
         Map<String, String> entries = new TreeMap<>();
         for (String line : listing.split("\n", -1)) {
@@ -121,9 +131,6 @@ public final class LocalChangeBranch implements LocalChanges {
                 continue;
             }
             int tab = line.indexOf('\t');
-            if (tab < 1) {
-                continue;
-            }
             entries.put(line.substring(tab + 1), line.substring(0, tab));
         }
         return entries;
@@ -176,10 +183,11 @@ public final class LocalChangeBranch implements LocalChanges {
         private final Map<String, String> files = new TreeMap<>();
     }
 
+    /** Only paths {@link GitHubChangePublisher#allowed} passes are read, and those stay inside the repository. */
     private String read(String path) {
         try {
             Path file = this.repository.resolve(path).normalize();
-            if (!file.startsWith(this.repository) || !Files.isRegularFile(file) || Files.size(file) > 100_000) {
+            if (!Files.isRegularFile(file) || Files.size(file) > 100_000) {
                 return "";
             }
             return Files.readString(file);
@@ -249,30 +257,20 @@ public final class LocalChangeBranch implements LocalChanges {
         builder.redirectError(err.toFile());
         try {
             Process process = builder.start();
-            Thread writer = new Thread(() -> {
-                try (OutputStream stream = process.getOutputStream()) {
-                    if (input != null && input.length > 0) {
-                        stream.write(input);
-                    }
+            // git writes to files, never to a pipe this thread reads, so it cannot stall while its input is written.
+            try (OutputStream stdin = process.getOutputStream()) {
+                if (input != null) {
+                    stdin.write(input);
                 }
-                catch (IOException ignored) {
-                    // git closed the pipe
-                }
-            }, "git-stdin");
-            writer.setDaemon(true);
-            writer.start();
-            boolean finished = process.waitFor(20, TimeUnit.SECONDS);
-            writer.join(5_000);
-            if (!finished) {
+            }
+            if (!process.waitFor(this.timeout.toNanos(), TimeUnit.NANOSECONDS)) {
                 process.destroyForcibly();
-                throw new IllegalStateException("git timed out");
+                throw new IllegalStateException("git " + args[0] + " timed out");
             }
             if (!ok.contains(process.exitValue())) {
                 String message = Files.readString(err).strip();
-                if (message.length() > 180) {
-                    message = message.substring(0, 180);
-                }
-                throw new IllegalStateException(message.isBlank() ? "git exited " + process.exitValue() : message);
+                throw new IllegalStateException("git %s exited %d %s".formatted(args[0], process.exitValue(),
+                        message.substring(0, Math.min(message.length(), 180))).strip());
             }
             return Files.readString(out);
         }

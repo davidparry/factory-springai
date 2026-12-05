@@ -245,6 +245,7 @@ class HumanBlockTest {
         refused("ask: [{ when: { output: {}, kinds: [semantic] } }]", "has kinds in human.ask[1].when");
         refused("ask: [{ when: { tries: 0 } }]", "has '0' in human.ask[1].when.tries; use a whole number of at least 1");
         refused("ask: [{ when: { tries: two } }]", "has 'two' in human.ask[1].when.tries");
+        refused("ask: [{ when: { tries: ~ } }]", "has 'null' in human.ask[1].when.tries; use a whole number of at least 1");
         refused("ask: [{ when: { tries: 2, kinds: [fatal] } }]", "has [fatal] in human.ask[1].when.kinds; use");
         refused("human: x", "has unknown keys [human] in human");
     }
@@ -258,6 +259,27 @@ class HumanBlockTest {
         refused("ask: [{ when: always, outcomes: [] }]", "has no outcomes in human.ask[1].outcomes");
         refused("ask: [{ when: always, outcomes: [reject] }]", "has an invalid human.ask[1]");
         refused("ask: [{ when: always, outcomes: [{ a: b }] }]", "in human.ask[1].outcomes; use a name");
+        refused("ask: [{ when: always, outcomes: [maybe] }]",
+                "has 'maybe' in human.ask[1].outcomes; a review rule offers approve, needs-info or reject");
+        refused("ask: [{ when: always, outcomes: [~] }]", "has 'null' in human.ask[1].outcomes; use a name");
+        refused("ask: [{ when: always, outcomes: [[approve]] }]", "has '[approve]' in human.ask[1].outcomes; use a name");
+    }
+
+    @Test
+    void aBlankHintIsLeftOff() {
+        AskRule rule = parse("""
+                ask:
+                  - when: always
+                    answer:
+                      properties:
+                        reviewer: { type: string }
+                    ui:
+                      reviewer: { widget: text, help: ' ' }
+                """).ask().getFirst();
+
+        JsonNode ui = JSON.readTree(rule.page().ui());
+        assertThat(ui.path("reviewer").path("ui:widget").asString()).isEqualTo("text");
+        assertThat(ui.path("reviewer").has("ui:help")).isFalse();
     }
 
     @Test
@@ -309,6 +331,7 @@ class HumanBlockTest {
     void expiryAndRerunsAreChecked() {
         refused("ask: [{ when: always }]\nexpires: soon", "has 'soon' in human.expires; use a positive duration");
         refused("ask: [{ when: always }]\nexpires: 0s", "has '0s' in human.expires");
+        refused("ask: [{ when: always }]\nexpires: -1h", "has '-1h' in human.expires");
         refused("ask: [{ when: always }]\nmax-reruns: -1", "has '-1' in human.max-reruns");
         refused("ask: [{ when: always }]\nnotify: [{ a: b }]", "in human.notify; use a name");
         assertThat(parse("ask: [{ when: always }]\nexpires: PT2H\nmax-reruns: 0\nnotify: solo").expires())

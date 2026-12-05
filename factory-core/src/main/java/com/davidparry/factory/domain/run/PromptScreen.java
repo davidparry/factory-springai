@@ -1,11 +1,7 @@
 package com.davidparry.factory.domain.run;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.memory.TextDigest;
 
 /**
  * Screens text sent to the factory before any agent reads it. First it looks for an instruction
@@ -155,7 +152,7 @@ public final class PromptScreen {
         if (text == null || text.isBlank()) {
             return;
         }
-        String key = digest(text);
+        String key = TextDigest.sha256(text);
         synchronized (this.verdicts) {
             this.allowances.add(key);
             this.verdicts.remove(key);
@@ -167,7 +164,7 @@ public final class PromptScreen {
         if (text == null || text.isBlank()) {
             return Optional.empty();
         }
-        String key = digest(text);
+        String key = TextDigest.sha256(text);
         synchronized (this.verdicts) {
             if (this.allowances.contains(key)) {
                 this.verdicts.remove(key);
@@ -336,13 +333,4 @@ public final class PromptScreen {
                 ScreenQuestion.yesOrNo(HARM_QUESTION));
     }
 
-    private static String digest(String text) {
-        try {
-            return HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("This JVM has no SHA-256", ex);
-        }
-    }
 }

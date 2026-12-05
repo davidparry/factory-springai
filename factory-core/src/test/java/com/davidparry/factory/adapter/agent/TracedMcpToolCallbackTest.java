@@ -120,8 +120,23 @@ class TracedMcpToolCallbackTest {
         StubTool tool = new StubTool();
 
         assertThatThrownBy(() -> callback(tool).call("{}", null)).isInstanceOf(StepFailureException.class);
+        assertThatThrownBy(() -> callback(tool).call("{}")).isInstanceOfSatisfying(StepFailureException.class,
+                refused -> assertThat(refused.failure().is(ReasonCode.MCP_UNVERIFIED)).isTrue());
 
         assertThat(tool.calls).isZero();
+        assertThat(this.report.mcpCalls()).isZero();
+    }
+
+    @Test
+    void aCallOutsideAStepIsTracedWithNoAttemptToCount() {
+        StubTool tool = new StubTool();
+        Map<String, Object> context = new HashMap<>();
+        context.put(FactoryMcpMetaConverter.AGENT, this.agent.value());
+        context.put(McpCallLedger.KEY, new McpCallLedger(this.agent, null, this.observer));
+
+        assertThat(callback(tool).call("{}", new ToolContext(context))).isEqualTo("ok");
+
+        assertThat(this.observer.mcpCalls()).containsExactly("readiness/lookup/traced");
         assertThat(this.report.mcpCalls()).isZero();
     }
 

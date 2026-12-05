@@ -498,6 +498,10 @@ public class Chapters {
                             + " provider refuses, and AnthropicSupport reads the reset times from a refused call's"
                             + " headers to say how long to wait.",
                     "org.springframework.ai.chat.metadata.RateLimit"),
+            library("Spring AI `ChatResponseMetadata`", "Spring AI",
+                    "A reply's metadata. Every ChatResponse has one, though a provider may leave out its usage or its"
+                            + " rate limits. CallTrace reads both from it after each call.",
+                    "org.springframework.ai.chat.metadata.ChatResponseMetadata"),
             library("Spring AI `Usage`", "Spring AI",
                     "Prompt and completion tokens the provider reported for a call. The factory records these on the"
                             + " attempt and in the token ledger.",

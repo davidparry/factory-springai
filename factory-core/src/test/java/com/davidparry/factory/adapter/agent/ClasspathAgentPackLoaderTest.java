@@ -3,6 +3,7 @@ package com.davidparry.factory.adapter.agent;
 import java.io.IOException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -12,7 +13,12 @@ import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.core.io.support.ResourcePatternResolver;
 
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
@@ -34,6 +40,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class ClasspathAgentPackLoaderTest {
+
+    private static final String MANIFESTS = "classpath*:agents/*/agent.md";
 
     @TempDir
     Path classpath;
@@ -397,6 +405,93 @@ class ClasspathAgentPackLoaderTest {
                 .withMessageContaining("has unused skill file 'extra.md'");
     }
 
+    @Test
+    void aPacksDirectoryIsFoundByItsIdAndAManifestWithoutOneIsPassedOver() throws IOException {
+        assertThat(loaderOver(this.classpath).packDirectory(new AgentId("judge"))).isEmpty();
+
+        write("agents/anonymous/agent.md", "---\nmodel-role: decision\n---\n");
+        write("agents/judge-pack/agent.md", "---\nid: judge\nmodel-role: decision\n---\n");
+
+        assertThat(loaderOver(this.classpath).packDirectory(new AgentId("judge"))).contains("agents/judge-pack/");
+        assertThat(loaderOver(this.classpath).packDirectory(new AgentId("absent"))).isEmpty();
+    }
+
+    @Test
+    void aManifestWithoutAnIdIsNamedByItsDirectory() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        for (String manifest : List.of("No front matter at all.", "---\nmodel-role: decision\n---\n",
+                "---\nid: \" \"\nmodel-role: decision\n---\n")) {
+            write("agents/judge/agent.md", manifest);
+
+            assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                    .withMessage("Agent pack at classpath:agents/judge/ is missing 'id' in agent.md");
+        }
+    }
+
+    @Test
+    void anUnknownKeyAtTheTopOfTheFrontMatterIsRefused() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\ncolour: blue\n---\n");
+
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessageStartingWith("Agent pack 'judge' has unknown keys [colour] in its front matter; use ");
+    }
+
+    @Test
+    void aSearchToolTheLongTermBlockAsksForIsListedOnceAndBlankNamesAreDropped() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\ntools: [memory, \" \"]\n"
+                + "long-term:\n  topic: conventions\n  search-tool: true\n---\n");
+
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.tools()).containsExactly(MemorySearchTools.ID));
+    }
+
+    @Test
+    void withoutAMemoriesBlockAPackReadsNothing() {
+        assertThat(ClasspathAgentPackLoader.parseReads(AgentId.READINESS, null)).isEmpty();
+    }
+
+    @Test
+    void aClasspathThatCannotBeScannedOrAManifestThatCannotBeLocatedOrReadIsRefused() throws IOException {
+        UrlResource outside = new UrlResource("file:/packs/judge/agent.md");
+        UrlResource missing = new UrlResource(this.classpath.resolve("agents/judge/agent.md").toUri());
+
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(Map.of()).load())
+                .withMessage("Failed to scan " + MANIFESTS);
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(Map.of(MANIFESTS, resources(outside))).load())
+                .withMessage("Agent manifest is not under /agents/: file:/packs/judge/agent.md");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> loaderOver(Map.of(MANIFESTS, resources(new ByteArrayResource(new byte[0])))).load())
+                .withMessageStartingWith("Could not resolve directory for Byte array resource");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(Map.of(MANIFESTS, resources(missing))).load())
+                .withMessage("Failed to read " + missing);
+    }
+
+    @Test
+    void skillsThatCannotBeListedOrNamedAreRefusedAndOnesThatCannotBeReadArePassedOver() throws IOException {
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\n---\n");
+        Files.createDirectories(this.classpath.resolve("agents/judge/skills/notes.md"));
+        Resource[] manifest = resources(new FileSystemResource(this.classpath.resolve("agents/judge/agent.md")));
+        String skills = "classpath*:agents/judge/skills/*.md";
+
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(Map.of(MANIFESTS, manifest)).load())
+                .withMessage("Failed to list skills in classpath:agents/judge/");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> loaderOver(Map.of(MANIFESTS, manifest, skills,
+                        resources(new ByteArrayResource("Be brief.".getBytes(StandardCharsets.UTF_8))))).load())
+                .withMessageStartingWith("Skill resource has no .md filename: Byte array resource");
+        write("agents/judge/skills/notes.txt", "Not a skill.");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> loaderOver(Map.of(MANIFESTS, manifest, skills, resources(
+                        new FileSystemResource(this.classpath.resolve("agents/judge/skills/notes.txt"))))).load())
+                .withMessageStartingWith("Skill resource has no .md filename: file [");
+        assertThat(loaderOver(Map.of(MANIFESTS, manifest, skills, resources(
+                new FileSystemResource(this.classpath.resolve("agents/judge/skills/gone.md")),
+                new FileSystemResource(this.classpath.resolve("agents/judge/skills/notes.md"))))).load())
+                .singleElement().satisfies(pack -> assertThat(pack.skills()).isEmpty());
+    }
+
     private void write(String path, String text) throws IOException {
         Path file = this.classpath.resolve(path);
         Files.createDirectories(file.getParent());
@@ -406,5 +501,39 @@ class ClasspathAgentPackLoaderTest {
     private static ClasspathAgentPackLoader loaderOver(Path root) throws IOException {
         ClassLoader onlyRoot = new URLClassLoader(new URL[] { root.toUri().toURL() }, null);
         return new ClasspathAgentPackLoader(new DefaultResourceLoader(onlyRoot));
+    }
+
+    private static ClasspathAgentPackLoader loaderOver(Map<String, Resource[]> patterns) {
+        return new ClasspathAgentPackLoader(new Found(patterns));
+    }
+
+    private static Resource[] resources(Resource... resources) {
+        return resources;
+    }
+
+    /**
+     * Finds what each of {@code patterns} maps to and fails to scan any other pattern. Every single
+     * resource it is asked for, such as a pack's system.md, holds a prompt.
+     */
+    private record Found(Map<String, Resource[]> patterns) implements ResourcePatternResolver {
+
+        @Override
+        public Resource[] getResources(String pattern) throws IOException {
+            Resource[] found = this.patterns.get(pattern);
+            if (found == null) {
+                throw new IOException("cannot scan " + pattern);
+            }
+            return found;
+        }
+
+        @Override
+        public Resource getResource(String location) {
+            return new ByteArrayResource("You judge.".getBytes(StandardCharsets.UTF_8));
+        }
+
+        @Override
+        public ClassLoader getClassLoader() {
+            return null;
+        }
     }
 }

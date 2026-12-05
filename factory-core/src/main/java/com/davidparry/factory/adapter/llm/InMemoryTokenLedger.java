@@ -69,7 +69,7 @@ public final class InMemoryTokenLedger implements TokenLedger {
     private static void keep(Deque<Entry> spends, Entry spend) {
         spends.addLast(spend);
         Instant horizon = spend.at().minus(KEPT);
-        while (!spends.isEmpty() && spends.peekFirst().at().isBefore(horizon)) {
+        while (spends.peekFirst().at().isBefore(horizon)) {
             spends.removeFirst();
         }
     }

@@ -43,6 +43,7 @@ class LongTermMemoryTest {
         assertThat(this.longTerm.eager(ANSWERS, List.of(BILLING, SEARCH))).extracting(Proposition::id)
                 .containsExactly(answer.id(), other.id());
         assertThat(this.longTerm.eager(ANSWERS, List.of())).isEmpty();
+        assertThat(this.longTerm.eager(null, List.of(BILLING))).isEmpty();
         assertThat(this.longTerm.eager(new LongTermReference("search only", null, 0, PropositionQuery.Order.RECENCY,
                 0, true), List.of(BILLING))).isEmpty();
     }

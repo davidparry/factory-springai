@@ -48,10 +48,10 @@ Public surface:
 
 1. What is `RunBoard` responsible for?
 2. Which methods does `RunBoard` expose?
-3. Which project types use `RunBoard`?
+3. What does the test `blankRequirementsAreNone` cover?
 
 ### Answers
 
 1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
 2. `work`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordFailure`, `recordSuccess`, `appendAtHead`.
-3. [ContextRunMemory](ContextRunMemory.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [HumanDesk](HumanDesk.md), [HumanGate](HumanGate.md), [HumanLinks](HumanLinks.md), [LongTermRunMemory](LongTermRunMemory.md), [RunController](../../admin/RunController.md) and 6 more.
+3. `blankRequirementsAreNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java) is the first test of `RunBoard`. It exercises the behavior named by that method: blank requirements are none. Other tests in that file: `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.

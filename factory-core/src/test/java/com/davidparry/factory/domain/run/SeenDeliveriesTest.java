@@ -134,11 +134,4 @@ class SeenDeliveriesTest {
         assertThat(SeenDeliveries.reserved(TARGET)).isFalse();
         assertThat(SeenDeliveries.work("abd")).isNotEqualTo(SeenDeliveries.work("abc"));
     }
-
-    @Test
-    void aDigestThisJvmLacksIsAnIllegalState() {
-        assertThatThrownBy(() -> SeenDeliveries.digest("no-such-digest", "abc"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("This JVM has no no-such-digest");
-    }
 }

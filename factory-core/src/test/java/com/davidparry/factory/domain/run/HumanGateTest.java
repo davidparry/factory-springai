@@ -480,6 +480,16 @@ class HumanGateTest {
     }
 
     @Test
+    void aStopThatOpenedNoRequestNotifiesNobody() {
+        HumanGate gate = new HumanGate(HumanRulebook.of(this.rules), this.tokens,
+                new HumanLinks(this.memory, this.codec), this.notifier, this.clock, LINK_BASE);
+
+        gate.notifyOpened(WORK, new HumanGate.Stop(RunStatus.COMPLETED, "", null, null, null));
+
+        assertThat(this.notifier.opened).isEmpty();
+    }
+
+    @Test
     void theDeskFindsARequestOnlyByItsCurrentLink() {
         ready();
         this.design.add(session -> ComponentDraft.named("one component", "ledger"));
@@ -493,10 +503,32 @@ class HumanGateTest {
         assertThat(desk().find("token-1")).isEmpty();
         assertThat(desk().find("token-2").orElseThrow().status()).isEqualTo(HumanRequestStatus.OPEN);
         assertThat(desk().find("not-a-token")).isEmpty();
+        new HumanLinks(this.memory, this.codec).create("hash-7", WORK, "no-such-request");
+        assertThat(desk().find("token-7")).as("a link to a request the board does not hold").isEmpty();
         assertThat(this.notifier.opened).hasSize(2);
         assertThat(this.notifier.opened.getLast().linkWork()).isEqualTo(new WorkId("human-link-hash-2"));
         assertThat(board().links(id)).containsExactly("hash-1", "hash-2");
         assertThat(desk().reissue(WORK, "no-such-request")).isEmpty();
+    }
+
+    @Test
+    void anUnansweredRequestANewerOneReplacedOrOneOnARunThatNeverStartedIsClosed() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
+        driver().run(RunRequest.of(WORK));
+        HumanRequest first = board().humanRequests().getFirst();
+        HumanLinks links = new HumanLinks(this.memory, this.codec);
+        board().record(copy(first, "request-9"), new HumanLink("request-9", "hash-9", this.clock.millis()));
+        links.create("hash-9", WORK, "request-9");
+        WorkId unstarted = new WorkId("REQ-unstarted");
+        new RunBoard(this.memory, this.codec, unstarted).record(copy(first, "request-8"),
+                new HumanLink("request-8", "hash-8", this.clock.millis()));
+        links.create("hash-8", unstarted, "request-8");
+
+        assertThat(desk().find("token-1").orElseThrow().status()).isEqualTo(HumanRequestStatus.CLOSED);
+        assertThat(desk().find("token-9").orElseThrow().status()).isEqualTo(HumanRequestStatus.OPEN);
+        assertThat(desk().find("token-8").orElseThrow().status()).isEqualTo(HumanRequestStatus.CLOSED);
     }
 
     @Test
@@ -666,6 +698,13 @@ class HumanGateTest {
         assertThatThrownBy(() -> links.delivered(linkWork, new HumanDelivery("team", "slack", "opened", "delivered",
                 1, "", this.clock.millis()))).isInstanceOf(MemoryConflictException.class);
         assertThat(this.memory.head(linkWork)).isZero();
+    }
+
+    private static HumanRequest copy(HumanRequest request, String id) {
+        return new HumanRequest(id, request.agent(), request.step(), request.kind(), request.rule(), request.position(),
+                request.reason(), request.tries(), request.attempt(), request.title(), request.contentHtml(),
+                request.schema(), request.ui(), request.outcomes(), request.inboxes(), request.openedAtMillis(),
+                request.expiresAtMillis());
     }
 
     private void ready() {

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.run.RequestTokens;
 import com.networknt.schema.Schema;
 
@@ -67,7 +68,7 @@ class SchemaOutputCheckTest {
 
         assertThat(first.request()).matches("[0-9a-f-]{36}").isEqualTo(again.request());
         assertThat(first.token()).isNotEqualTo(again.token()).isNotEqualTo(first.request());
-        assertThat(first.hash()).isEqualTo(AnswerReader.sha256(first.token())).doesNotContain(first.token());
+        assertThat(first.hash()).isEqualTo(TextDigest.sha256(first.token())).doesNotContain(first.token());
         assertThat(tokens.hash(first.token())).contains(first.hash());
         assertThat(tokens.hash(" " + first.token().toUpperCase() + " ")).contains(first.hash());
         assertThat(tokens.hash("00000000-0000-1000-8000-000000000000")).isEmpty();

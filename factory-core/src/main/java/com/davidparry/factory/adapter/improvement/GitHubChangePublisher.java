@@ -71,14 +71,6 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
         this.json = Objects.requireNonNull(json, "json");
     }
 
-    /** A publisher that never opens a pull request. */
-    public static GitHubChangePublisher disabled() {
-        return new GitHubChangePublisher(false, "davidparry/factory-springai", "main", "factory-github-token",
-                name -> {
-                    throw new IllegalStateException(name);
-                }, (method, path, body, token) -> "", JsonMapper.builder().build());
-    }
-
     @Override
     public PublishResult open(String work, Judgment judgment) {
         if (!this.enabled) {

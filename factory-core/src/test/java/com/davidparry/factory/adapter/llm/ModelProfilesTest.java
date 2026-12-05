@@ -1,8 +1,11 @@
 package com.davidparry.factory.adapter.llm;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.AbstractResource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.DefaultResourceLoader;
 
@@ -205,6 +208,9 @@ class ModelProfilesTest {
         assertThat(relaxed.thinking()).isEqualTo(Thinking.ADAPTIVE);
         assertThatIllegalStateException().isThrownBy(() -> ModelProfiles.load(yaml("m: {}\n"), Map.of()))
                 .withMessageContaining("needs context-window and max-output-tokens");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> ModelProfiles.load(yaml("m:\n  context-window: 10\n"), Map.of()))
+                .as("a window without an output limit").withMessageContaining("needs context-window and max-output-tokens");
     }
 
     @Test
@@ -214,6 +220,32 @@ class ModelProfilesTest {
                 .isThrownBy(() -> ModelProfiles.load(new DefaultResourceLoader().getResource("classpath:nope.yml"),
                         Map.of()))
                 .withMessageContaining("missing");
+    }
+
+    @Test
+    void seedsThatCannotBeReadFailAndNoOverridesKeepsTheSeeds() {
+        AbstractResource unreadable = new AbstractResource() {
+            @Override
+            public String getDescription() {
+                return "unreadable seeds";
+            }
+
+            @Override
+            public boolean exists() {
+                return true;
+            }
+
+            @Override
+            public InputStream getInputStream() throws IOException {
+                throw new IOException("disk gone");
+            }
+        };
+
+        assertThatIllegalStateException().isThrownBy(() -> ModelProfiles.load(unreadable, Map.of()))
+                .withMessage("Failed to read model profile seeds unreadable seeds")
+                .withCauseInstanceOf(IOException.class);
+        assertThat(ModelProfiles.load(yaml("m:\n  context-window: 10\n  max-output-tokens: 5\n"), null).models())
+                .containsExactly("m");
     }
 
     private static ByteArrayResource yaml(String text) {

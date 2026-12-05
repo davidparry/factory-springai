@@ -26,10 +26,10 @@ Public surface:
 
 1. What is `Replay` responsible for?
 2. Which methods does `Replay` expose?
-3. Which project types use `Replay`?
+3. What does the test `aThreadWithNoOpenPassRecordsNothing` cover?
 
 ### Answers
 
 1. The pass the current thread is recording, and the store those rows go to.
 2. `use`, `open`, `close`, `nest`, `unnest`, `attempt`, `model`, `tool`, `screen`, `context`, `pack`, `metrics`, `improvementAgent`.
-3. [CallGuardAdvisor](../agent/CallGuardAdvisor.md), [CappedToolCallback](../agent/CappedToolCallback.md), [ImprovementConfig](../../config/ImprovementConfig.md), [ImprovementPrompts](../graph/ImprovementPrompts.md), [ImprovementRunObserver](ImprovementRunObserver.md), [ModelFailover](../agent/ModelFailover.md) and [PackAgent](../agent/PackAgent.md).
+3. `aThreadWithNoOpenPassRecordsNothing` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ReplayTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ReplayTest.java) is the first test of `Replay`. It exercises the behavior named by that method: a thread with no open pass records nothing. Other tests in that file: `aNullStoreRecordsNothingAndANestWithoutAnAgentPushesNoFrame`.

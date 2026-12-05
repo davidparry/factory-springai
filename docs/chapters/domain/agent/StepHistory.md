@@ -23,4 +23,4 @@ Public surface:
 
 1. What earlier attempts at a step left behind, so a resumed step keeps its counts instead of starting its retries over.
 2. `empty`, `of`, `since`.
-3. `failuresCannotOutnumberAttempts` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepHistoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepHistoryTest.java) is the first test of `StepHistory`. It exercises the behavior named by that method: failures cannot outnumber attempts. Other tests in that file: `aSuccessClearsTheFailuresBeforeIt`.
+3. `failuresCannotOutnumberAttempts` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepHistoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepHistoryTest.java) is the first test of `StepHistory`. It exercises the behavior named by that method: failures cannot outnumber attempts. Other tests in that file: `attemptsBeforeASendBackCannotBeNegative`, `aSuccessClearsTheFailuresBeforeIt`.

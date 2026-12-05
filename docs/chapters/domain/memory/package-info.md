@@ -29,6 +29,7 @@ Types in this package:
 - [ReadMode](ReadMode.md)
 - [ReadOrder](ReadOrder.md)
 - [ReadPriority](ReadPriority.md)
+- [TextDigest](TextDigest.md)
 - [WorkId](WorkId.md)
 
 ## Training
@@ -39,4 +40,4 @@ Types in this package:
 ### Answers
 
 1. The board agents share for one piece of work, and the memory contexts that outlive it.
-2. `BoardCompactor`, `BoardView`, `CompactSettings`, `Compactor`, `ContextEntry`, `ContextId`, `ContextLocks`, `ContextRepository`, `MemoryCodec`, `MemoryConflictException`, `MemoryContext`, `MemoryEntry`, `MemoryId`, `MemoryListener`, `MemoryRead`, `MemoryStore`, `NewEntry`, `Producer`, `ReadMode`, `ReadOrder`, `ReadPriority`, `WorkId`.
+2. `BoardCompactor`, `BoardView`, `CompactSettings`, `Compactor`, `ContextEntry`, `ContextId`, `ContextLocks`, `ContextRepository`, `MemoryCodec`, `MemoryConflictException`, `MemoryContext`, `MemoryEntry`, `MemoryId`, `MemoryListener`, `MemoryRead`, `MemoryStore`, `NewEntry`, `Producer`, `ReadMode`, `ReadOrder`, `ReadPriority`, `TextDigest`, `WorkId`.

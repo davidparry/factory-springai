@@ -23,4 +23,4 @@ Public surface:
 
 1. One thing a `MemoryContext` holds: a board entry's slice, type and payload, and who first wrote it.
 2. `from`, `sameContentAs`, `toString`.
-3. `anEntryNeedsATypeAProducerAndATimeAfterTheEpoch` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/ContextEntryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/ContextEntryTest.java): Refuses an entry with a blank type or producer, or one added before the epoch. Other tests in that file: `anEntryNeverPrintsItsPayload`.
+3. `anEntryNeedsATypeAProducerAndATimeAfterTheEpoch` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/ContextEntryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/ContextEntryTest.java): Refuses an entry with a missing or blank type or producer, or one added before the epoch. Other tests in that file: `theSameContentIsTheSameSliceTypeAndPayloadWhoeverWroteItAndWhen`, `anEntryNeverPrintsItsPayload`.

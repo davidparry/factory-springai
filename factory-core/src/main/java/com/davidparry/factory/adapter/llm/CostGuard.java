@@ -3,6 +3,7 @@ package com.davidparry.factory.adapter.llm;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -19,7 +20,7 @@ import com.davidparry.factory.domain.model.PromptUsage;
  */
 public final class CostGuard {
 
-    private static final CostGuard NONE = new CostGuard(null, null, null, null);
+    private static final CostGuard NONE = new CostGuard(null, null, null, List::of);
 
     private final AgentId agent;
 
@@ -30,14 +31,14 @@ public final class CostGuard {
     private final Supplier<List<ModelRouter.Limit>> windows;
 
     /**
-     * {@code perCallMicros} is {@code null} for no per-call limit, and {@code windows}, which reads the
-     * ledger each time it is asked, {@code null} for no window limits.
+     * {@code perCallMicros} is {@code null} for no per-call limit, and {@code windows} reads the
+     * ledger each time it is asked, giving no limits when none is set.
      */
     CostGuard(AgentId agent, ResolvedModel model, Long perCallMicros, Supplier<List<ModelRouter.Limit>> windows) {
         this.agent = agent;
         this.model = model;
         this.perCallMicros = perCallMicros;
-        this.windows = windows;
+        this.windows = Objects.requireNonNull(windows, "windows");
     }
 
     /** No limits and no prices, for a call on a model without a profile. */
@@ -50,7 +51,7 @@ public final class CostGuard {
      * {@code spentMicros}; empty when every limit still holds the most the request can cost.
      */
     public Optional<String> refusal(long spentMicros, long promptTokens) {
-        if (this.model == null || (this.perCallMicros == null && this.windows == null)) {
+        if (this.model == null) {
             return Optional.empty();
         }
         long worst = this.model.worstCostMicros(promptTokens, this.model.maxTokens());
@@ -58,14 +59,12 @@ public final class CostGuard {
             return Optional.of("%s may spend %s per call on '%s'; this call has spent %s and its next request may cost %s"
                     .formatted(this.agent, usd(this.perCallMicros), this.model.model(), usd(spentMicros), usd(worst)));
         }
-        if (this.windows != null) {
-            for (ModelRouter.Limit limit : this.windows.get()) {
-                long spent = limit.spent() + spentMicros;
-                if (spent + worst > limit.most()) {
-                    return Optional.of("%s may spend %s per %s; %s is spent and the next request may cost %s".formatted(
-                            limit.holder(), usd(limit.most()), limit.window().name().toLowerCase(Locale.ROOT),
-                            usd(spent), usd(worst)));
-                }
+        for (ModelRouter.Limit limit : this.windows.get()) {
+            long spent = limit.spent() + spentMicros;
+            if (spent + worst > limit.most()) {
+                return Optional.of("%s may spend %s per %s; %s is spent and the next request may cost %s".formatted(
+                        limit.holder(), usd(limit.most()), limit.window().name().toLowerCase(Locale.ROOT),
+                        usd(spent), usd(worst)));
             }
         }
         return Optional.empty();

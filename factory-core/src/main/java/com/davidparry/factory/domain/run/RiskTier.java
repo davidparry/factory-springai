@@ -33,7 +33,7 @@ public enum RiskTier {
         }
         String folded = raw.trim().toLowerCase(Locale.ROOT);
         for (RiskTier tier : values()) {
-            if (tier.code.equals(folded) || tier.name().toLowerCase(Locale.ROOT).equals(folded)) {
+            if (tier.code.equals(folded)) {
                 return Optional.of(tier);
             }
         }

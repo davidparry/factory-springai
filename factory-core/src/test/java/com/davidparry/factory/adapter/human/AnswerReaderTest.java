@@ -1,10 +1,12 @@
 package com.davidparry.factory.adapter.human;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.run.HumanRequest;
 import tools.jackson.databind.JsonNode;
 
@@ -25,7 +27,7 @@ class AnswerReaderTest {
         AnswerReader.Read note = this.reader.read(request, "{\"comment\":\"  Split the ledger  \",\"outcome\":\"reject\"}");
 
         assertThat(approve).isEqualTo(new AnswerReader.Read.Valid("approve", "", "{\"outcome\":\"approve\"}",
-                AnswerReader.sha256("{\"outcome\":\"approve\"}")));
+                TextDigest.sha256("{\"outcome\":\"approve\"}")));
         assertThat(note).isInstanceOfSatisfying(AnswerReader.Read.Valid.class, valid -> {
             assertThat(valid.outcome()).isEqualTo("reject");
             assertThat(valid.note()).isEqualTo("Split the ledger");
@@ -84,6 +86,30 @@ class AnswerReaderTest {
         assertThat(problems(this.reader.read(request, "{\"outcome\":\"reject\",\"why\":\"x\",\"severity\":9}")))
                 .containsExactly("/severity maximum");
         assertThat(this.reader.read(request, "{\"outcome\":\"approve\"}")).isInstanceOf(AnswerReader.Read.Valid.class);
+    }
+
+    @Test
+    void anOutcomeRequiredForNothingIsRefusedAndAHintNeedNotNameAWidget() {
+        Map<String, List<String>> requiredFor = new HashMap<>();
+        requiredFor.put("reject", null);
+        JsonNode properties = JsonSchemas.JSON.readTree("{\"why\": {\"type\": \"string\"}}");
+
+        assertThatIllegalArgumentException().isThrownBy(() -> AnswerForm.of(REVIEW, properties, requiredFor, null))
+                .withMessage("answer.required-for.reject lists at least one field");
+        JsonNode ui = JsonSchemas.JSON.readTree(AnswerForm.of(REVIEW, properties, null,
+                Map.of("why", new AnswerForm.Hint(null, "Say why", null))).ui());
+        assertThat(ui.path("why").has("ui:widget")).isFalse();
+        assertThat(ui.path("why").path("ui:placeholder").asString()).isEqualTo("Say why");
+    }
+
+    @Test
+    void aBlankTextFieldIsLeftOutOfTheNote() {
+        JsonNode properties = JsonSchemas.JSON.readTree("{\"why\": {\"type\": \"string\"}, \"who\": {\"type\": \"string\"}}");
+        HumanRequest request = request(AnswerForm.of(REVIEW, properties, null, null));
+
+        assertThat(this.reader.read(request, "{\"outcome\":\"reject\",\"why\":\"  \",\"who\":\"Ada\"}"))
+                .isInstanceOfSatisfying(AnswerReader.Read.Valid.class,
+                        read -> assertThat(read.note()).isEqualTo("Ada"));
     }
 
     @Test

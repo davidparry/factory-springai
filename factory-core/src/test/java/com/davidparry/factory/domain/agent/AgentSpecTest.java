@@ -58,6 +58,38 @@ class AgentSpecTest {
     }
 
     @Test
+    void aPackCannotBeBoundToAnotherAgent() {
+        AgentPack pack = new AgentPack(AgentId.READINESS, ModelRole.DECISION, "You are the judge.", List.of(), List.of(),
+                List.of(), List.of());
+
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> AgentSpec.compose(pack,
+                        AgentBinding.of(AgentId.CLARIFICATION, String.class, String.class, in -> in)))
+                .withMessage("Pack 'readiness' cannot be bound to 'clarification'");
+    }
+
+    @Test
+    void aSpecThatListsNothingHasNoSkillsToolsReadsWritesOrToolContract() {
+        AgentSpec<String, String> spec = new AgentSpec<>(AgentId.READINESS, ModelRole.DECISION, "You are the judge.",
+                null, null, null, null, String.class, String.class, in -> in, OutputGuard.none(), null, null, null);
+
+        assertThat(spec.skills()).isEmpty();
+        assertThat(spec.tools()).isEmpty();
+        assertThat(spec.reads()).isEmpty();
+        assertThat(spec.writeMemories()).isEmpty();
+        assertThat(spec.llm()).isEqualTo(LlmOptions.none());
+        assertThat(spec.toolContract()).isEqualTo(ToolContract.none());
+    }
+
+    @Test
+    void theBuilderCarriesTheModelSettingsItIsGiven() {
+        LlmOptions llm = new LlmOptions("ollama", "qwen3:8b-q4_K_M", null, null, null, null, 2048, null, null, null,
+                null, null);
+
+        assertThat(probe().llm(llm).build().llm()).isEqualTo(llm);
+    }
+
+    @Test
     void latestReadsComeBeforeAllReadsAndASliceIsReadOnlyOnce() {
         AgentSpec<String, String> spec = probe().readAllMemories(MemoryId.PRIOR_QA)
                 .readMemories(MemoryId.REQUIREMENTS)

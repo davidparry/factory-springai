@@ -129,32 +129,25 @@ public record ModelSettings(ModelProvider provider, String model, Double tempera
     /** The keys this layer sets, by configuration name, in a fixed order. */
     Map<String, Object> values() {
         Map<String, Object> values = new LinkedHashMap<>();
-        for (String key : List.of("provider", "model", "temperature", "top-p", "top-k", "seed", "max-tokens",
-                "effort", "num-ctx", "think", "prompt-cache", "prompt-cache-ttl")) {
-            Object value = get(key);
-            if (value != null) {
-                values.put(key, value);
-            }
-        }
+        values.put("provider", this.provider);
+        values.put("model", this.model);
+        values.put("temperature", this.temperature);
+        values.put("top-p", this.topP);
+        values.put("top-k", this.topK);
+        values.put("seed", this.seed);
+        values.put("max-tokens", this.maxTokens);
+        values.put("effort", this.effort);
+        values.put("num-ctx", this.numCtx);
+        values.put("think", this.think);
+        values.put("prompt-cache", this.promptCache);
+        values.put("prompt-cache-ttl", this.promptCacheTtl);
+        values.values().removeIf(Objects::isNull);
         return values;
     }
 
+    /** What this layer sets for {@code key}, or {@code null} when it leaves the key to the layers below. */
     Object get(String key) {
-        return switch (key) {
-            case "provider" -> this.provider;
-            case "model" -> this.model;
-            case "temperature" -> this.temperature;
-            case "top-p" -> this.topP;
-            case "top-k" -> this.topK;
-            case "seed" -> this.seed;
-            case "max-tokens" -> this.maxTokens;
-            case "effort" -> this.effort;
-            case "num-ctx" -> this.numCtx;
-            case "think" -> this.think;
-            case "prompt-cache" -> this.promptCache;
-            case "prompt-cache-ttl" -> this.promptCacheTtl;
-            default -> throw new IllegalArgumentException("Unknown model key " + key);
-        };
+        return values().get(key);
     }
 
     private static ModelSettings fromValues(Map<String, Object> values) {
@@ -169,8 +162,7 @@ public record ModelSettings(ModelProvider provider, String model, Double tempera
     private static String providerNames() {
         List<String> names = Arrays.stream(ModelProvider.values()).map(provider -> provider.name().toLowerCase(Locale.ROOT))
                 .sorted().toList();
-        return names.size() == 1 ? names.getFirst()
-                : String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
+        return String.join(", ", names.subList(0, names.size() - 1)) + " or " + names.getLast();
     }
 
     /**

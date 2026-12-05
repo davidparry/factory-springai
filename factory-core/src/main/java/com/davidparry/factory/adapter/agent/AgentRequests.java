@@ -127,7 +127,6 @@ final class AgentRequests<O> {
     /** The tool loop answers a spent call limit itself, so that reply never passes the call guard. */
     private static Optional<String> finishReason(ChatResponse response) {
         Generation result = response == null ? null : response.getResult();
-        return result == null || result.getMetadata() == null ? Optional.empty()
-                : Optional.ofNullable(result.getMetadata().getFinishReason());
+        return result == null ? Optional.empty() : Optional.ofNullable(result.getMetadata().getFinishReason());
     }
 }

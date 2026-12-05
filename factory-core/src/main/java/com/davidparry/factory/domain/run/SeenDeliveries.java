@@ -1,9 +1,5 @@
 package com.davidparry.factory.domain.run;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -14,6 +10,7 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
@@ -43,7 +40,7 @@ public final class SeenDeliveries {
 
     /** The index work of the delivery with {@code key}. */
     public static WorkId work(String key) {
-        return new WorkId(PREFIX + digest("SHA-256", Objects.requireNonNull(key, "key")));
+        return new WorkId(PREFIX + TextDigest.sha256(Objects.requireNonNull(key, "key")));
     }
 
     /** Whether {@code work} is a delivery's index work rather than a run's. */
@@ -94,16 +91,5 @@ public final class SeenDeliveries {
             }
         }
         throw last;
-    }
-
-    /** {@code text} hashed with {@code algorithm}, in lowercase hex. */
-    static String digest(String algorithm, String text) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance(algorithm)
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("This JVM has no " + algorithm, ex);
-        }
     }
 }

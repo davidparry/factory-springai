@@ -1,5 +1,7 @@
 package com.davidparry.factory.adapter.improvement;
 
+import java.util.Objects;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -53,14 +55,11 @@ public final class LocalChangeBackfill {
         if (diff == null && !judgment.edits().isEmpty()) {
             diff = this.local.preview(judgment.edits());
         }
-        if (same(note, judgment.publishNote()) && same(branch, judgment.branch()) && same(diff, judgment.diff())) {
+        if (Objects.equals(note, judgment.publishNote()) && Objects.equals(branch, judgment.branch())
+                && Objects.equals(diff, judgment.diff())) {
             return;
         }
         this.store.replaceJudgment(pass.id(),
                 judgment.withPublish(judgment.pullRequest(), note).withLocal(branch, diff));
-    }
-
-    private static boolean same(String left, String right) {
-        return left == null ? right == null : left.equals(right);
     }
 }

@@ -135,9 +135,12 @@ final class RunPass {
         return blocked;
     }
 
-    /** The route the board called for when the run last left a node. */
+    /**
+     * The route the board called for when the run last left a node. The first edge out of every node
+     * rereads it, and the walker tries a node's edges in order, so a route is read before any is asked for.
+     */
     FactoryRoute.Route route() {
-        return this.route != null ? this.route : reroute();
+        return this.route;
     }
 
     /** Reads the board for the route out of the node the run is leaving. */

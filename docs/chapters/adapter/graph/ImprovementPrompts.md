@@ -21,10 +21,10 @@ Package-private and protected members:
 
 1. What is `ImprovementPrompts` responsible for?
 2. Which package-private or protected methods does `ImprovementPrompts` declare?
-3. Which project types use `ImprovementPrompts`?
+3. What does the test `metricsAreAddedOnceAndOnlyWhenThePassHasThem` cover?
 
 ### Answers
 
 1. What the improvement agents are asked, and the paths a draft may change.
 2. `system`, `transcript`, `fallback`, `triage`, `draft`, `review`, `accepted`, `rejection`.
-3. [GraphImprovementWorkflow](GraphImprovementWorkflow.md).
+3. `metricsAreAddedOnceAndOnlyWhenThePassHasThem` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/ImprovementPromptsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/ImprovementPromptsTest.java) is the first test of `ImprovementPrompts`. It exercises the behavior named by that method: metrics are added once and only when the pass has them. Other tests in that file: `theFallbackIsTheFirstTurnOfAnAgentThatRan`, `aChangeThatIsNotAFileChangeMayEditNoFile`.

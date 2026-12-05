@@ -37,10 +37,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `ChatModelConfig` responsible for?
 2. Which beans does `ChatModelConfig` define?
-3. What does the `modelLimitsVerifier` bean of `ChatModelConfig` take?
+3. What does the test `anInjectedChatClientBuilderTalksToTheDesignModel` cover?
 
 ### Answers
 
 1. The models and the bookkeeping around them: the provider models that auto-configured, their profiles and the checks against them, the router with its health and spend ledger, the token estimators and the context settings.
 2. `chatClientBuilder`, `chatModelRegistry`, `modelProfiles`, `modelStartupCheck`, `modelLimitsVerifier`, `modelLimitsHealthIndicator`, `modelHealth`, `tokenLedger`, `sharedTokenLedger`, `modelRouter`, `tokenEstimator`, `tokenEstimators`, `contextSettings`.
-3. `modelLimitsVerifier` takes `factory` (`GuardedChatClientFactory`), `providers` (`Providers`), `declared` (`ObjectProvider<ModelLimitsSource>`), `clock` (`Clock`), `listener` (`ObjectProvider<ModelLimitsListener>`), `classifier` (`FailureClassifier`) and `properties` (`ModelsProperties`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/ChatModelConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/ChatModelConfig.java).
+3. `anInjectedChatClientBuilderTalksToTheDesignModel` in [factory-core/src/test/java/com/davidparry/factory/config/ChatModelConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/ChatModelConfigTest.java) is the first test of `ChatModelConfig`. It exercises the behavior named by that method: an injected chat client builder talks to the design model. Other tests in that file: `aSharedSpendBackendKeepsTheLedgerInItsStore`.

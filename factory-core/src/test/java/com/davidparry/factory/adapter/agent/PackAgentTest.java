@@ -99,6 +99,22 @@ class PackAgentTest {
     }
 
     @Test
+    void aModelThatReturnsNoResponseFailsTheAttempt() {
+        AgentSpec<String, String> echo = AgentSpec.of(new AgentId("echo"), String.class, String.class)
+                .modelRole(ModelRole.DESIGN)
+                .systemPrompt("Echo.")
+                .userMessage(input -> input)
+                .build();
+
+        assertThatThrownBy(() -> agent(echo, silent()).run("ping", new AgentSession(WORK)))
+                .isInstanceOfSatisfying(StepFailureException.class, failed -> assertThat(failed.failure())
+                        .isEqualTo(new StepFailure.Semantic(ReasonCode.EMPTY_OUTPUT, "the model returned no text")));
+        assertThatThrownBy(() -> agent(probe().build(), silent()).run("are we ready?", Sessions.fresh()))
+                .isInstanceOfSatisfying(StepFailureException.class,
+                        failed -> assertThat(failed.failure().is(ReasonCode.SCHEMA_INVALID)).isTrue());
+    }
+
+    @Test
     void drawsNamedMemoriesIntoTheUserMessageAndWritesTheGuardedOutput() {
         AgentSpec<String, Answer> spec = probe().readMemories(MemoryId.REQUIREMENTS)
                 .writeMemories(MemoryId.DECISIONS)
@@ -226,6 +242,16 @@ class PackAgentTest {
         return new PackAgent<>(spec,
                 TestAgents.unprofiled(ChatClient.builder(model).defaultSystem(spec.composedSystemPrompt()).build()),
                 this.memory, this.codec, JsonFixtures.MAPPER, TestAgents.runtime(observer));
+    }
+
+    private static ScriptedChatModel silent() {
+        return new ScriptedChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                super.call(prompt);
+                return null;
+            }
+        }.respondsWith("unused").respondsWith("unused").respondsWith("unused").respondsWith("unused");
     }
 
     private static AgentSpec.Builder<String, Answer> probe() {

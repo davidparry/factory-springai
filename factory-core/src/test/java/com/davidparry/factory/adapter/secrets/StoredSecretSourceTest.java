@@ -29,5 +29,7 @@ class StoredSecretSourceTest {
     void aSecretNeedsAName() {
         assertThatThrownBy(() -> this.secrets.resolve(" ")).isInstanceOf(IllegalArgumentException.class)
             .hasMessage("A secret needs a name");
+        assertThatThrownBy(() -> this.secrets.resolve(null)).isInstanceOf(IllegalArgumentException.class)
+            .hasMessage("A secret needs a name");
     }
 }

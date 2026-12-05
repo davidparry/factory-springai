@@ -15,6 +15,9 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 
 /** A pass is pending when it stops or throws, and dropped when it recorded nothing. */
 class ImprovementRunObserverTest {
@@ -82,6 +85,24 @@ class ImprovementRunObserverTest {
                 .startsWith("status: " + RunStatus.COMPLETED.code() + "\n")
                 .contains("app.ai.calls")
                 .doesNotContain("jvm.gc.pause"));
+    }
+
+    @Test
+    void aPassTheStoreCannotFinishStillReturnsTheRun() {
+        InMemoryImprovementStore failing = spy(this.store);
+        doThrow(new IllegalStateException("database down")).when(failing).finish(any(), any(), any());
+        Replay.use(failing);
+
+        RunResult result = new ImprovementRunObserver(failing, new ImprovementSignal(), null)
+                .observeRun(new WorkId("billing"), () -> {
+                    Replay.nest("readiness");
+                    Replay.model("decision", "the requirements", "ready");
+                    Replay.unnest(true);
+                    return result(RunStatus.COMPLETED);
+                });
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.store.list()).singleElement().satisfies(pass -> assertThat(pass.state()).isEqualTo("OPEN"));
     }
 
     private static RunResult result(RunStatus status) {

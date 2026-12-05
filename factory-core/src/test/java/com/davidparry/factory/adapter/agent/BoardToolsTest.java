@@ -69,6 +69,20 @@ class BoardToolsTest {
     }
 
     @Test
+    void aSliceNamedBadlyOrAContextThatReadsNoSliceReadsNothing() {
+        post(MemoryId.REQUIREMENTS, "Must do X.");
+        String refused = "Slice 'requirements' is not readable here; readable slices are [].";
+
+        assertThat(this.tools.boardLast(null, this.context)).startsWith("Slice 'null' is not readable here");
+        assertThat(this.tools.boardLast("x".repeat(60), this.context))
+                .startsWith("Slice '" + "x".repeat(40) + "' is not readable here");
+        assertThat(this.tools.boardLast("requirements", new ToolContext(BoardTools.context(WORK, List.of()))))
+                .isEqualTo(refused);
+        assertThat(this.tools.boardLast("requirements", new ToolContext(Map.of(BoardTools.WORK_KEY, WORK.value()))))
+                .isEqualTo(refused);
+    }
+
+    @Test
     void withoutAWorkInTheContextNothingIsRead() {
         post(MemoryId.REQUIREMENTS, "Must do X.");
 

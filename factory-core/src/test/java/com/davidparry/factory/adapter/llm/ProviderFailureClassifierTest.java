@@ -14,6 +14,7 @@ import java.util.concurrent.TimeoutException;
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.http.Headers;
 import com.anthropic.errors.AnthropicIoException;
+import com.anthropic.errors.AnthropicRetryableException;
 import com.anthropic.errors.BadRequestException;
 import com.anthropic.errors.RateLimitException;
 import com.anthropic.errors.UnauthorizedException;
@@ -31,8 +32,10 @@ import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClientResponseException;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.domain.agent.ModelRole;
@@ -70,6 +73,16 @@ class ProviderFailureClassifierTest {
         assertThat(refused).isEqualTo(new StepFailure.Fatal("unauthorized", "HTTP 401 from Anthropic"));
         assertThat(this.classifier.classify(new AnthropicIoException("socket closed")))
                 .isEqualTo(new StepFailure.Transient("provider-unreachable", "Anthropic could not be reached"));
+        assertThat(this.classifier.classify(new AnthropicRetryableException("retries spent")))
+                .isEqualTo(new StepFailure.Transient("provider-unreachable", "Anthropic could not be reached"));
+    }
+
+    @Test
+    void anAnthropicErrorWhoseBodyCannotBeReadIsNoSpendLimit() {
+        RateLimitException unreadable = mock(RateLimitException.class);
+        when(unreadable.errorType()).thenThrow(new IllegalStateException("'type' is invalid"));
+
+        assertThat(AnthropicSupport.spendLimited(unreadable)).isFalse();
     }
 
     @ParameterizedTest
@@ -190,8 +203,11 @@ class ProviderFailureClassifierTest {
         OpenAIServiceException unreadable = mock(OpenAIServiceException.class);
         when(unreadable.statusCode()).thenReturn(429);
         when(unreadable.code()).thenThrow(new IllegalStateException("'code' is invalid"));
+        OpenAIServiceException refused = mock(OpenAIServiceException.class);
+        when(refused.statusCode()).thenReturn(400);
 
         assertThat(OpenAiSupport.spendLimited(unreadable)).isFalse();
+        assertThat(OpenAiSupport.spendLimited(refused)).as("only a 429 is a spend limit").isFalse();
     }
 
     @Test
@@ -212,6 +228,8 @@ class ProviderFailureClassifierTest {
                 .satisfies(wait -> assertThat(wait).isBetween(Duration.ofSeconds(20), Duration.ofSeconds(31)));
         assertThat(this.classifier.retryAfter(openAiRateLimit("rate_limit_exceeded",
                 Map.of("retry-after-ms", "1500", "retry-after", "9")))).contains(Duration.ofMillis(1500));
+        assertThat(this.classifier.retryAfter(openAiRateLimit("rate_limit_exceeded", Map.of("retry-after", "9"))))
+                .as("seconds when no milliseconds are given").contains(Duration.ofSeconds(9));
         assertThat(this.classifier.retryAfter(HttpClientErrorException.create(HttpStatus.TOO_MANY_REQUESTS,
                 "Too Many Requests", ollama, new byte[0], null))).contains(Duration.ofSeconds(3));
         assertThat(this.classifier.retryAfter(new RateLimitException.Builder()
@@ -274,6 +292,26 @@ class ProviderFailureClassifierTest {
                 .isEqualTo(new StepFailure.Transient(ReasonCode.TIMEOUT, "HTTP 504 from Ollama"));
         assertThat(ProviderFailureClassifier.byStatus(418, "Ollama", false))
                 .isEqualTo(new StepFailure.Fatal("http-418", "HTTP 418 from Ollama"));
+        assertThat(ProviderFailureClassifier.byStatus(409, "Ollama", false))
+                .isEqualTo(new StepFailure.Transient(ReasonCode.PROVIDER_UNAVAILABLE, "HTTP 409 from Ollama"));
+        assertThat(ProviderFailureClassifier.byStatus(425, "Ollama", false))
+                .isEqualTo(new StepFailure.Transient(ReasonCode.PROVIDER_UNAVAILABLE, "HTTP 425 from Ollama"));
+    }
+
+    @Test
+    void aCauseChainIsReadOnlyToItsDepthLimitAndAResponseMayHaveNoHeaders() {
+        Throwable deep = HttpClientErrorException.create(HttpStatus.TOO_MANY_REQUESTS, "Too Many Requests",
+                new HttpHeaders(), new byte[0], null);
+        for (int i = 0; i < ProviderFailureClassifier.MAX_DEPTH; i++) {
+            deep = new IllegalStateException("wrapped", deep);
+        }
+        RestClientResponseException headless = new RestClientResponseException("unavailable",
+                HttpStatusCode.valueOf(503), "Service Unavailable", null, null, null);
+
+        assertThat(this.classifier.classify(deep).is(ReasonCode.UNEXPECTED)).isTrue();
+        assertThat(this.classifier.retryAfter(deep)).isEmpty();
+        assertThat(this.classifier.retryAfter(headless)).isEmpty();
+        assertThat(this.classifier.classify(headless).is(ReasonCode.PROVIDER_UNAVAILABLE)).isTrue();
     }
 
     private static JsonValue anthropicError(String type, String message) {

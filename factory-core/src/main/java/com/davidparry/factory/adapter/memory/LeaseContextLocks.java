@@ -109,7 +109,7 @@ public final class LeaseContextLocks implements ContextLocks, AutoCloseable {
             throw new IllegalStateException("Interrupted waiting for the lock on context " + context, ex);
         }
         finally {
-            this.held.compute(context.value(), (id, current) -> current == null || current.release() ? null : current);
+            this.held.compute(context.value(), (id, current) -> current.release() ? null : current);
         }
     }
 
@@ -145,11 +145,8 @@ public final class LeaseContextLocks implements ContextLocks, AutoCloseable {
     }
 
     private void release(ContextId context, Held lock) {
-        Renewal renewal = lock.renewal;
-        if (renewal != null) {
-            renewal.stop();
-            lock.renewal = null;
-        }
+        lock.renewal.stop();
+        lock.renewal = null;
         try {
             this.leases.release(context, this.owner);
         }

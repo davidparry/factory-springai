@@ -87,6 +87,23 @@ class InboxesTest {
                 .withMessage("where must be an https URL");
         assertThatIllegalStateException().isThrownBy(() -> Inboxes.secure("where", "file:///etc/passwd"))
                 .withMessage("where must be an https URL");
+        assertThatIllegalStateException().isThrownBy(() -> Inboxes.secure("where", "ftp://files.example.test/r"))
+                .withMessage("where must be an https URL");
+        assertThatIllegalStateException().isThrownBy(() -> Inboxes.secure("where", "//bus.example.test/events"))
+                .withMessage("where must be an https URL");
+        assertThat(Inboxes.secure("where", "HTTPS://bus.example.test/events").getHost()).isEqualTo("bus.example.test");
+    }
+
+    @Test
+    void theStatusTopicMayNameOpened() {
+        assertThat(build(Map.of("x", new InboxSettings("status-topic", null, null, null, null, null, null,
+                List.of("opened"), null))).get("x").hears("opened")).isTrue();
+    }
+
+    @Test
+    void aTeamsInboxWithoutAnEntraBlockPostsWithoutAToken() {
+        assertThat(build(Map.of("x", settings("teams", "teams-url", null, null, List.of()))).get("x").type())
+                .isEqualTo("teams");
     }
 
     @Test
@@ -104,6 +121,10 @@ class InboxesTest {
     void anEntraBlockIsCompleteAndGraphNeedsOne() {
         refused(settings("teams", "teams-url", null, new InboxSettings.Entra("tenant", null, "entra-secret", null),
                 List.of()), "factory.hitl.inboxes.x.entra needs tenant-id, client-id and client-secret");
+        refused(settings("teams", "teams-url", null, new InboxSettings.Entra(" ", "client", "entra-secret", null),
+                List.of()), "factory.hitl.inboxes.x.entra needs tenant-id, client-id and client-secret");
+        refused(settings("teams", "teams-url", null, new InboxSettings.Entra("tenant", "client", null, null),
+                List.of()), "factory.hitl.inboxes.x.entra needs tenant-id, client-id and client-secret");
         refused(settings("teams", "teams-url", null, new InboxSettings.Entra("tenant", "client", "missing", null),
                 List.of()), "factory.hitl.inboxes.x.entra.client-secret names secret missing, which does not resolve");
         refused(settings("teams", "teams-url", null, new InboxSettings.Entra("tenant", "client", "entra-secret",
@@ -117,6 +138,8 @@ class InboxesTest {
     @Test
     void anEmailInboxNeedsAFromAToAndATransport() {
         refused(new InboxSettings("email", null, null, null, null, " ", List.of("a@b.test"), null, null),
+                "factory.hitl.inboxes.x.from is required");
+        refused(new InboxSettings("email", null, null, null, null, null, List.of("a@b.test"), null, null),
                 "factory.hitl.inboxes.x.from is required");
         refused(new InboxSettings("email", null, null, null, null, "f@b.test", List.of(), null, null),
                 "factory.hitl.inboxes.x.to lists at least one address");

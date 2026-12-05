@@ -48,10 +48,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `AppMeters` responsible for?
 2. Which methods does `AppMeters` expose?
-3. Which project types use `AppMeters`?
+3. What does the test `aGuardrailTagLeftBlankOrOutReadsNone` cover?
 
 ### Answers
 
 1. Names of the meters this application owns, and the only tag keys they may carry.
 2. `guardrailTags`.
-3. [BoardEventPublisher](../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../contract/BoardEventsContract.md), [MeteredMemoryListener](MeteredMemoryListener.md), [MeteredModelLimitsListener](MeteredModelLimitsListener.md), [MeteredNoticeListener](MeteredNoticeListener.md), [MeteredWorkflowObserver](MeteredWorkflowObserver.md), [MetricTagGuard](MetricTagGuard.md), [ObservedWorkflowObserver](ObservedWorkflowObserver.md) and 1 more.
+3. `aGuardrailTagLeftBlankOrOutReadsNone` in [factory-core/src/test/java/com/davidparry/factory/observability/AppMetersTest.java](../../../factory-core/src/test/java/com/davidparry/factory/observability/AppMetersTest.java) is the first test of `AppMeters`. It exercises the behavior named by that method: a guardrail tag left blank or out reads none.

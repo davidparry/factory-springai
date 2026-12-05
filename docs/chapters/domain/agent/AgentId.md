@@ -26,10 +26,10 @@ Public surface:
 
 1. What is `AgentId` responsible for?
 2. Which methods does `AgentId` expose?
-3. What does the test `agentIdsAreTrimmedValueObjects` cover?
+3. What does the test `anAgentNeedsAnId` cover?
 
 ### Answers
 
 1. Stable name of one task-specific agent.
 2. `improvement`, `toString`.
-3. `agentIdsAreTrimmedValueObjects` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentSpecTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentSpecTest.java): An `AgentId` is trimmed and equals the constant it spells; `AgentId`, `SkillId` and `ToolId` refuse a blank value, and a `Skill` refuses a blank title or body.
+3. `anAgentNeedsAnId` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentIdTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentIdTest.java) is the first test of `AgentId`. It exercises the behavior named by that method: an agent needs an id.

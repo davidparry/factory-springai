@@ -11,6 +11,7 @@ class StepKeyTest {
     void aKeyIsTrimmedNeverBlankAndAtMost120Characters() {
         assertThat(new StepKey(" readiness#1 ")).hasToString("readiness#1");
         assertThatIllegalArgumentException().isThrownBy(() -> new StepKey(" ")).withMessageContaining("needs a key");
+        assertThatIllegalArgumentException().isThrownBy(() -> new StepKey(null)).withMessageContaining("needs a key");
         assertThatIllegalArgumentException().isThrownBy(() -> new StepKey("x".repeat(121)))
                 .withMessageContaining("at most 120 characters");
     }

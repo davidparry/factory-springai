@@ -61,6 +61,15 @@ class ConsolidationPassTest {
                 .extracting(Proposition::text)
                 .asString()
                 .contains("Q: d? A: 4");
+
+        this.repository.save(answer("qa:e", "Q: e? A: 5"));
+        this.pass.consolidate(BILLING, NOW);
+
+        assertThat(this.repository.findBySubject(BILLING, "summary:procedural"))
+                .as("a summary already superseded stays as it was")
+                .extracting(Proposition::status)
+                .containsExactlyInAnyOrder(PropositionStatus.SUPERSEDED, PropositionStatus.SUPERSEDED,
+                        PropositionStatus.ACTIVE);
     }
 
     private Proposition answer(String subject, String text) {

@@ -177,6 +177,7 @@
     - [ReadMode](/docs/chapters/domain/memory/ReadMode.md)
     - [ReadOrder](/docs/chapters/domain/memory/ReadOrder.md)
     - [ReadPriority](/docs/chapters/domain/memory/ReadPriority.md)
+    - [TextDigest](/docs/chapters/domain/memory/TextDigest.md)
     - [WorkId](/docs/chapters/domain/memory/WorkId.md)
     - [package-info](/docs/chapters/domain/memory/package-info.md)
   - Domain: models

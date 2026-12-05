@@ -77,6 +77,88 @@ class GitHubChangePublisherTest {
         assertThat(this.calls).anyMatch(call -> call.contains("agents/design.components/system.md"));
     }
 
+    @Test
+    void aJudgmentWithoutFilesOrABaseBranchToReadOpensNothing() {
+        assertThat(publisher(true, "token", false).open("billing", new Judgment("readiness", Verdict.MISSED,
+                ChangeKind.CODE, "narrow the pack", List.of(), null)).note())
+                .isEqualTo("the judgment has no file to publish");
+        assertThat(publisher((method, path, body, token) -> {
+            this.calls.add(method + " " + path);
+            return null;
+        }).open("billing", code("agents/readiness/system.md", "narrower")).note())
+                .isEqualTo("the base branch could not be read");
+        assertThat(this.calls).containsExactly("GET /repos/davidparry/factory-springai/git/ref/heads/main");
+    }
+
+    @Test
+    void aPullRequestGitHubDescribesWithoutAUrlIsNotLinked() {
+        assertThat(publisher(github("[{\"number\":4}]", "{}")).open("billing",
+                code("agents/readiness/system.md", "narrower")).note())
+                .as("the open one").isEqualTo("GitHub did not return a pull request url");
+        assertThat(publisher(github("", "{\"number\":9}")).open("billing",
+                code("agents/readiness/system.md", "narrower")).note())
+                .as("the new one").isEqualTo("GitHub did not return a pull request url");
+    }
+
+    @Test
+    void aFileAlreadyOnTheBranchIsUpdatedFromItsSha() {
+        publisher(github("[]", "{\"html_url\":\"https://github.com/davidparry/factory-springai/pull/9\"}"))
+                .open("billing", code("agents/readiness/system.md", "narrower"));
+
+        assertThat(this.calls).anyMatch(call -> call.startsWith("PUT /repos/davidparry/factory-springai/contents/")
+                && call.contains("\"sha\":\"def\""));
+    }
+
+    @Test
+    void onlyFactoryCodeApplicationYamlAndPackPagesUnderTheCapAreAllowed() {
+        assertThat(GitHubChangePublisher.allowed(List.of(
+                new FileEdit("factory-core/src/main/java/com/davidparry/factory/Gate.java", "class Gate {}"),
+                new FileEdit("factory-app/src/main/resources/application.yml", "factory: {}")))).isTrue();
+        for (String refused : List.of("/agents/readiness/system.md", "agents\\readiness\\system.md",
+                "agents//readiness/system.md", "factory-core/src/main/java/notes.txt",
+                "factory-app/src/main/resources/application.properties", "agents/readiness/notes.txt")) {
+            assertThat(GitHubChangePublisher.allowed(List.of(new FileEdit(refused, "x")))).as(refused).isFalse();
+        }
+        assertThat(GitHubChangePublisher.allowed(List.of(new FileEdit("agents/readiness/system.md",
+                "x".repeat(GitHubChangePublisher.MAX_FILE_CHARS + 1))))).as("over the cap").isFalse();
+    }
+
+    @Test
+    void aLongBranchIsCutAndAnOlderRowsShortNoteGetsTheWholeWarning() {
+        assertThat(GitHubChangePublisher.branch("w".repeat(100), "readiness")).hasSize(80).startsWith("improve/www");
+        assertThat(GitHubChangePublisher.branch("billing", "design.components"))
+                .isEqualTo("improve/billing/design-components");
+        assertThat(GitHubChangePublisher.remoteWarning("the GitHub token is missing"))
+                .isEqualTo(GitHubChangePublisher.TOKEN_MISSING);
+        assertThat(GitHubChangePublisher.remoteWarning("git publishing is off")).isEqualTo(GitHubChangePublisher.GIT_OFF);
+        assertThat(GitHubChangePublisher.remoteWarning("GitHub down")).isEqualTo("GitHub down");
+    }
+
+    /** GitHub with base sha {@code abc}, the file at sha {@code def}, and these answers for the pull requests. */
+    private GitHubChangePublisher.GitHubClient github(String openPulls, String created) {
+        return (method, path, body, token) -> {
+            this.calls.add(method + " " + path + (body == null ? "" : " " + body));
+            if (path.contains("/git/ref/heads/")) {
+                return "{\"object\":{\"sha\":\"abc\"}}";
+            }
+            if (path.contains("/pulls?")) {
+                return openPulls;
+            }
+            if (path.endsWith("/pulls")) {
+                return created;
+            }
+            if ("GET".equals(method) && path.contains("/contents/")) {
+                return "{\"sha\":\"def\"}";
+            }
+            return "";
+        };
+    }
+
+    private GitHubChangePublisher publisher(GitHubChangePublisher.GitHubClient client) {
+        return new GitHubChangePublisher(true, "davidparry/factory-springai", "main", "factory-github-token",
+                name -> "token", client, this.json);
+    }
+
     private GitHubChangePublisher publisher(boolean enabled, String token, boolean existing) {
         return new GitHubChangePublisher(enabled, "davidparry/factory-springai", "main", "factory-github-token",
                 name -> {

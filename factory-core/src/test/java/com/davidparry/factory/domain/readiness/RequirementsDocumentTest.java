@@ -10,5 +10,7 @@ class RequirementsDocumentTest {
     void refusesBlankText() {
         assertThatIllegalArgumentException().isThrownBy(() -> new RequirementsDocument(" "))
                 .withMessageContaining("text");
+        assertThatIllegalArgumentException().isThrownBy(() -> new RequirementsDocument(null))
+                .withMessage("A requirements document needs text");
     }
 }

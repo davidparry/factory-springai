@@ -1,5 +1,6 @@
 package com.davidparry.factory.config;
 
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,15 +14,27 @@ import org.springframework.core.io.DefaultResourceLoader;
 
 import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
 import com.davidparry.factory.adapter.archive.ObjectStore;
+import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
+import com.davidparry.factory.adapter.messages.IntakeCodec;
+import com.davidparry.factory.adapter.messages.IntakePoller;
+import com.davidparry.factory.adapter.messages.MessageQueue;
+import com.davidparry.factory.adapter.messages.NoticeCodec;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.ModelRole;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.IntakeMessage;
+import com.davidparry.factory.domain.run.IntakePump;
 import com.davidparry.factory.domain.run.PromptScreen;
 import com.davidparry.factory.domain.run.RunArchive;
+import com.davidparry.factory.domain.run.RunIntake;
+import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.ScreenModel;
 import com.davidparry.factory.domain.run.ScreenQuestion;
+import com.davidparry.factory.domain.run.StatusNotice;
+import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.ScriptedScreenModel;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -61,6 +74,49 @@ class CloudConfigTest {
     void aStoredSecretSourceReadsThroughTheBackendsReader() {
         assertThat(this.config.storedSecrets(name -> "value-of-" + name).resolve("factory-model-key"))
                 .isEqualTo("value-of-factory-model-key");
+    }
+
+    @Test
+    void aCloudQueueCarriesTheIntakeAndACloudTopicTheNotices() {
+        List<String> queued = new ArrayList<>();
+        MessageQueue queue = new MessageQueue() {
+
+            @Override
+            public void send(String body) {
+                queued.add(body);
+            }
+
+            @Override
+            public List<String> receive(int max) {
+                List<String> taken = List.copyOf(queued);
+                queued.clear();
+                return taken;
+            }
+        };
+        List<String> published = new ArrayList<>();
+        IntakeMessage start = new IntakeMessage(new WorkId("REQ-1"), IntakeMessage.Kind.START, "Charge the card.",
+                List.of("payments"));
+
+        RunIntake intake = this.config.queueIntake(queue, new IntakeCodec(JsonFixtures.MAPPER));
+        intake.send(start);
+        this.config.topicNotice(published::add, new NoticeCodec(JsonFixtures.MAPPER))
+                .publish(new StatusNotice(new WorkId("REQ-1"), RunStatus.WAITING, "clarification"));
+
+        assertThat(intake.poll(10)).containsExactly(start);
+        assertThat(published).singleElement().asString().contains("\"REQ-1\"").contains("clarification");
+    }
+
+    @Test
+    void aCloudIntakeIsDrainedByAPollerThatStartsStopped() {
+        IntakePump pump = new IntakePump(new InMemoryRunIntake(), new InMemoryMemoryStore(Clock.systemUTC()),
+                request -> {
+                    throw new AssertionError("nothing was sent");
+                });
+
+        IntakePoller poller = this.config.intakePoller(pump, pause -> {
+        });
+
+        assertThat(poller.isRunning()).isFalse();
     }
 
     @Test

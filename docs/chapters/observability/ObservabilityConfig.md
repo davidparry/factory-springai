@@ -31,10 +31,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `ObservabilityConfig` responsible for?
 2. Which beans does `ObservabilityConfig` define?
-3. What does the `pendingEvaluations` bean of `ObservabilityConfig` take?
+3. What does the test `aContextWithoutAnObservationRegistryObservesOnANoOpOne` cover?
 
 ### Answers
 
 1. The factory's meters and observations: the listeners that meter the board, model limits, agent calls, runs and notices to people, the index of works waiting for answers that a gauge counts, the observer that traces each pass of a run, its steps and its model calls on the context's `ObservationRegistry` or a no-op one, a registry filter that drops any application meter with a tag key outside `AppMeters.ALLOWED_TAG_KEYS`, and the `application` and `cloud` tags on every meter.
 2. `denyHighCardinalityAppTags`, `meteredMemoryListener`, `meteredModelLimitsListener`, `meteredWorkflowObserver`, `meteredNoticeListener`, `pendingEvaluations`, `observedWorkflowObserver`, `commonTags`.
-3. `pendingEvaluations` takes `memory` (`MemoryStore`) and `clock` (`Clock`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/observability/ObservabilityConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/observability/ObservabilityConfig.java).
+3. `aContextWithoutAnObservationRegistryObservesOnANoOpOne` in [factory-core/src/test/java/com/davidparry/factory/observability/ObservabilityConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/observability/ObservabilityConfigTest.java) is the first test of `ObservabilityConfig`. It exercises the behavior named by that method: a context without an observation registry observes on a no op one.

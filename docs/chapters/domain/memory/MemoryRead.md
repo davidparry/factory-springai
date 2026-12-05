@@ -19,10 +19,10 @@ Public surface:
 
 1. What is `MemoryRead` responsible for?
 2. Which methods does `MemoryRead` expose?
-3. Which project types use `MemoryRead`?
+3. What does the test `aReadThatNamesNoPriorityOrOrderIsPreferredAndNewestFirst` cover?
 
 ### Answers
 
 1. One slice an agent draws into its prompt before the call, how much of it, how much it matters when memory overflows the budget, and which of its entries are kept first.
 2. `latest`, `all`, `withPriority`, `withOrder`.
-3. [AgentPack](../agent/AgentPack.md), [AgentRequests](../../adapter/agent/AgentRequests.md), [AgentSpec](../agent/AgentSpec.md), [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md), [ContextPlanner](../agent/ContextPlanner.md) and [ContextRequest](../agent/ContextRequest.md).
+3. `aReadThatNamesNoPriorityOrOrderIsPreferredAndNewestFirst` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryReadTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryReadTest.java) is the first test of `MemoryRead`. It exercises the behavior named by that method: a read that names no priority or order is preferred and newest first. Other tests in that file: `aPriorityOrAnOrderChangesOnlyItself`.

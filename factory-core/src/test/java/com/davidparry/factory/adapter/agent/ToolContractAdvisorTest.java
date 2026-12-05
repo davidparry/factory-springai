@@ -106,6 +106,29 @@ class ToolContractAdvisorTest {
                 .hasMessageContaining("tool ledger");
     }
 
+    @Test
+    void aReplyWithoutAChatResponseIsJudgedOnTheLedger() {
+        ToolCallLedger ledger = new ToolCallLedger();
+        ledger.record(this.board);
+        ChatClientResponse empty = new ChatClientResponse(null, Map.of());
+        ToolContractAdvisor advisor = new ToolContractAdvisor(this.contract);
+
+        assertThat(advisor.adviseCall(request(ledger, trace(null)), chain(empty))).isSameAs(empty);
+        assertThat(advisor.adviseCall(request(ledger, trace(null)), chain(null))).isNull();
+        assertThatThrownBy(() -> advisor.adviseCall(request(new ToolCallLedger(), trace(null)), chain(null)))
+                .isInstanceOf(StepFailureException.class);
+    }
+
+    @Test
+    void aShortLedgerWithoutTheCallTraceIsAWiringBug() {
+        ChatClientRequest request = new ChatClientRequest(new Prompt(SECRET),
+                Map.of(ToolCallLedger.KEY, new ToolCallLedger()));
+
+        assertThatThrownBy(() -> new ToolContractAdvisor(this.contract).adviseCall(request, chain(reply("done"))))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("call trace");
+    }
+
     private ChatClientRequest request(ToolCallLedger ledger, CallTrace trace) {
         return new ChatClientRequest(new Prompt(SECRET), Map.of(ToolCallLedger.KEY, ledger, CallTrace.KEY, trace));
     }

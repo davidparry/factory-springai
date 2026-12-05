@@ -44,14 +44,12 @@ public final class StoreTokenLedger implements TokenLedger {
         return sum(this.store.since(agent.value() + "|" + model, since));
     }
 
-    static Spend sum(List<SpendStore.Entry> rows) {
+    private static Spend sum(List<SpendStore.Entry> rows) {
         long tokens = 0;
         long cost = 0;
-        if (rows != null) {
-            for (SpendStore.Entry row : rows) {
-                tokens += row.tokens();
-                cost += row.costMicros();
-            }
+        for (SpendStore.Entry row : rows) {
+            tokens += row.tokens();
+            cost += row.costMicros();
         }
         return new Spend(tokens, cost);
     }

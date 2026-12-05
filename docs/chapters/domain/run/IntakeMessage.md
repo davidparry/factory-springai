@@ -20,10 +20,10 @@ Nested enum `IntakeMessage.Kind`:
 
 1. What is `IntakeMessage` responsible for?
 2. How is a `IntakeMessage` constructed?
-3. Which project types use `IntakeMessage`?
+3. What does the test `anOwnerIsTrimmedAndABlankOneIsNone` cover?
 
 ### Answers
 
 1. A start or a clarification answer delivered to one work.
 2. `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier)`
-3. [AlertmanagerPayload](../../intake/AlertmanagerPayload.md), [CloudEvent](../../intake/CloudEvent.md), [Delivery](../../intake/Delivery.md), [InMemoryRunIntake](../../adapter/messages/InMemoryRunIntake.md), [IntakeCodec](../../adapter/messages/IntakeCodec.md), [IntakePump](IntakePump.md), [QueueRunIntake](../../adapter/messages/QueueRunIntake.md), [RunController](../../admin/RunController.md) and 2 more.
+3. `anOwnerIsTrimmedAndABlankOneIsNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/IntakeMessageTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/IntakeMessageTest.java) is the first test of `IntakeMessage`. It exercises the behavior named by that method: an owner is trimmed and a blank one is none. Other tests in that file: `missingTextAndContextsAreEmpty`.

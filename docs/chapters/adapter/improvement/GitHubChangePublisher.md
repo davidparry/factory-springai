@@ -9,7 +9,6 @@ Opens a pull request on GitHub for an allowlisted edit. It never merges. A disab
 Public surface:
 
 - `GitHubChangePublisher(boolean enabled, String repository, String base, String tokenSecret, SecretSource secrets, GitHubClient client, JsonMapper json)`
-- `static GitHubChangePublisher disabled()`: A publisher that never opens a pull request.
 - `PublishResult open(String work, Judgment judgment)`
 - `static boolean allowed(List<FileEdit> edits)`: A code or configuration path the factory itself may change.
 
@@ -32,5 +31,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Opens a pull request on GitHub for an allowlisted edit.
-2. `disabled`, `open`, `allowed`.
-3. `anAllowlistedEditOpensAPullRequest` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java) is the first test of `GitHubChangePublisher`. It exercises the behavior named by that method: an allowlisted edit opens a pull request. Other tests in that file: `anOpenPullRequestForTheSameBranchIsLinked`, `publishingOffAMissingTokenOrAForbiddenPathStoresNothing`, `aPacksAgentMdIsRefusedSoNoModelChangesWhenAPersonIsAsked`, `aPackEditOpensAPullRequestWhenPublishingIsOn`.
+2. `open`, `allowed`.
+3. `anAllowlistedEditOpensAPullRequest` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java) is the first test of `GitHubChangePublisher`. It exercises the behavior named by that method: an allowlisted edit opens a pull request. Other tests in that file: `anOpenPullRequestForTheSameBranchIsLinked`, `publishingOffAMissingTokenOrAForbiddenPathStoresNothing`, `aPacksAgentMdIsRefusedSoNoModelChangesWhenAPersonIsAsked`, `aPackEditOpensAPullRequestWhenPublishingIsOn`, `aJudgmentWithoutFilesOrABaseBranchToReadOpensNothing`, `aPullRequestGitHubDescribesWithoutAUrlIsNotLinked`, `aFileAlreadyOnTheBranchIsUpdatedFromItsSha`, `onlyFactoryCodeApplicationYamlAndPackPagesUnderTheCapAreAllowed`, `aLongBranchIsCutAndAnOlderRowsShortNoteGetsTheWholeWarning`.

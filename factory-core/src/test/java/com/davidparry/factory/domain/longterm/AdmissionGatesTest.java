@@ -45,6 +45,13 @@ class AdmissionGatesTest {
         assertThat(this.repository.findBySubject(BILLING, "qa:scope"))
                 .extracting(Proposition::status)
                 .containsExactlyInAnyOrder(PropositionStatus.SUPERSEDED, PropositionStatus.ACTIVE);
+
+        assertThat(this.gates.admit(proposal("Q: scope? A: billing only", 0.9, "w4", 2), NOW))
+                .as("only the active statement is superseded again").isEqualTo(Admission.SUPERSEDED);
+        assertThat(this.repository.findBySubject(BILLING, "qa:scope"))
+                .extracting(Proposition::status)
+                .containsExactlyInAnyOrder(PropositionStatus.SUPERSEDED, PropositionStatus.SUPERSEDED,
+                        PropositionStatus.ACTIVE);
     }
 
     @Test
@@ -73,6 +80,16 @@ class AdmissionGatesTest {
         assertThat(this.repository.findBySubject(BILLING, "qa:retention period"))
                 .extracting(Proposition::status)
                 .containsExactly(PropositionStatus.ACTIVE);
+    }
+
+    @Test
+    void anAnswerToAnUnrelatedQuestionIsAddedAlongside() {
+        assertThat(this.gates.admit(proposal("qa:the retention period",
+                "Q: the retention period? A: 30 days", 0.9, "w1", 1), NOW)).isEqualTo(Admission.ADDED);
+        assertThat(this.gates.admit(proposal("qa:invoice currency", "Q: invoice currency? A: EUR", 0.9, "w2", 1), NOW))
+                .isEqualTo(Admission.ADDED);
+
+        assertThat(this.repository.query(PropositionQuery.forContext(BILLING), NOW)).hasSize(2);
     }
 
     @Test

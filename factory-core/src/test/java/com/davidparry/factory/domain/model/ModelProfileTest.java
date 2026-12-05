@@ -93,6 +93,14 @@ class ModelProfileTest {
                 .withMessageContaining("prices its prompt cache")
                 .withMessageContaining("input-usd-per-mtok");
         assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1)
+                        .cachePrices(null, 0.1, null).build())
+                .withMessageContaining("prices its prompt cache");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1)
+                        .cachePrices(null, null, 0.1).build())
+                .withMessageContaining("prices its prompt cache");
+        assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1).prices(1.0, 1.0)
                         .cachePrices(null, -1.0, null).build())
                 .withMessageContaining("cache-write-usd-per-mtok");
@@ -166,5 +174,22 @@ class ModelProfileTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> ModelProfile.builder(" ").contextWindow(10).maxOutputTokens(1).build())
                 .withMessageContaining("model id");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelProfile.builder(null).contextWindow(10).maxOutputTokens(1).build())
+                .withMessageContaining("model id");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1).fillRatio(0.0).build())
+                .withMessageContaining("fill-ratio");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1)
+                        .tokenMultiplier(Double.POSITIVE_INFINITY).build())
+                .withMessageContaining("token-multiplier");
+    }
+
+    @Test
+    void aProfileCanSayItsProviderHasDeprecatedTheModel() {
+        assertThat(ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1).deprecated(true).build().deprecated())
+                .isTrue();
+        assertThat(ModelProfile.builder("m").contextWindow(10).maxOutputTokens(1).build().deprecated()).isFalse();
     }
 }

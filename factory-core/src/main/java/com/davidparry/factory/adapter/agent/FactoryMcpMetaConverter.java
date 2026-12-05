@@ -26,7 +26,7 @@ public final class FactoryMcpMetaConverter implements ToolContextToMcpMetaConver
 
     @Override
     public Map<String, Object> convert(ToolContext toolContext) {
-        if (toolContext == null || toolContext.getContext() == null) {
+        if (toolContext == null) {
             throw unverified("MCP tool call has no tool context");
         }
         Map<String, Object> context = toolContext.getContext();
@@ -54,7 +54,7 @@ public final class FactoryMcpMetaConverter implements ToolContextToMcpMetaConver
         return null;
     }
 
-    private static StepFailureException unverified(String detail) {
+    static StepFailureException unverified(String detail) {
         return new StepFailureException(new StepFailure.Fatal(ReasonCode.MCP_UNVERIFIED, detail));
     }
 }

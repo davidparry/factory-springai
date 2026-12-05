@@ -189,13 +189,9 @@ public final class HumanGate {
         return Optional.empty();
     }
 
+    /** A review rule is {@code always}, which holds for every success, or {@code output}. */
     private static boolean holds(AskRule rule, StepAttempt attempt) {
-        return switch (rule.when()) {
-            case AskCondition.Always always -> true;
-            case AskCondition.Output output -> output.check().matches(attempt.output());
-            case AskCondition.Failed failed -> false;
-            case AskCondition.Tries tries -> false;
-        };
+        return !(rule.when() instanceof AskCondition.Output output) || output.check().matches(attempt.output());
     }
 
     private Stop open(RunBoard board, AgentId agent, StepKey step, AskRule rule, String reason, int tries,

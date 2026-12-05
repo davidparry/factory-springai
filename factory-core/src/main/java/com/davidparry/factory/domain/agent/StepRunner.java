@@ -41,10 +41,6 @@ public final class StepRunner {
         this.sleeper = Objects.requireNonNull(sleeper, "sleeper");
     }
 
-    public RetryPolicy policy() {
-        return this.policy;
-    }
-
     /**
      * Runs attempts at {@code step}, carrying on from {@code history}, until one returns a value or
      * the policy stops the step.

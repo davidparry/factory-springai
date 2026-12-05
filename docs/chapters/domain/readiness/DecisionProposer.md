@@ -15,10 +15,10 @@ Public surface:
 
 1. What is `DecisionProposer` responsible for?
 2. Which methods does `DecisionProposer` expose?
-3. What does the test `theNewestVerdictBecomesAFadingEpisodicPropositionThatTheSweepMarksStaleButKeeps` cover?
+3. What does the test `aVerdictNoAgentWroteIsNotADecision` cover?
 
 ### Answers
 
 1. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on.
 2. `propose`.
-3. `theNewestVerdictBecomesAFadingEpisodicPropositionThatTheSweepMarksStaleButKeeps` in [factory-core/src/test/java/com/davidparry/factory/domain/run/LongTermRunMemoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/LongTermRunMemoryTest.java): `DecisionProposer` turns only the newest readiness verdict into an episodic proposition that fades; twenty days later the sweep marks it stale and keeps it.
+3. `aVerdictNoAgentWroteIsNotADecision` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/DecisionProposerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/DecisionProposerTest.java) is the first test of `DecisionProposer`. It exercises the behavior named by that method: a verdict no agent wrote is not a decision. Other tests in that file: `theAgentsNewestVerdictIsProposedPastOneSomeoneElseWrote`.

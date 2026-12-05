@@ -43,6 +43,10 @@ class FrontMatterTest {
     @Test
     void frontMatterIsAMappingOrNothingAndTheDocumentMustExist() {
         assertThat(FrontMatter.parse("---\n~\n---\nBody.").attributes()).isEmpty();
+        assertThat(FrontMatter.parse("---\n---\nBody.")).satisfies(parsed -> {
+            assertThat(parsed.attributes()).isEmpty();
+            assertThat(parsed.body()).isEqualTo("Body.");
+        });
         assertThatIllegalArgumentException().isThrownBy(() -> FrontMatter.parse("---\n- one\n- two\n---\nBody."))
                 .withMessageContaining("must be a YAML mapping");
         assertThatIllegalArgumentException().isThrownBy(() -> FrontMatter.parse(null))

@@ -374,6 +374,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ReadMode**. How much of a slice an agent draws: only the newest visible entry, or every visible entry, oldest first. Library: none.
 - **ReadOrder**. Which entries of a read are kept first when the read does not fit. Library: none.
 - **ReadPriority**. How much a read matters when memory does not all fit the prompt. Library: none.
+- **TextDigest**. The SHA-256 of a text or of bytes, in lowercase hex: how the factory keys what it has seen, such as a screened prompt, a request's token, a context entry's content or an intake delivery, without keeping the text itself. Library: none.
 - **WorkId**. Identifies one piece of work whose memories an agent may read and write. Library: none.
 - **package-info**. The board agents share for one piece of work, and the memory contexts that outlive it. Library: Spring Modulith.
 
@@ -878,4 +879,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 475.
+Project types cataloged: 476.

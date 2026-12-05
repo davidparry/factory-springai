@@ -118,6 +118,20 @@ class PackAgentLongTermTest {
                 .as("a blank search looks for the topic").startsWith("Nothing in long-term memory");
     }
 
+    @Test
+    void theSearchToolNeedsAContextToSearchAndCutsALongSearch() {
+        MemorySearchTools tools = new MemorySearchTools(this.longTerm);
+        ToolContext scoped = new ToolContext(MemorySearchTools.context(List.of(BILLING), ANSWERS));
+
+        assertThat(tools.memorySearch("retention", null)).isEqualTo("Long-term memory is not available to this call.");
+        assertThat(tools.memorySearch("retention", new ToolContext(MemorySearchTools.context(List.of(), ANSWERS))))
+                .isEqualTo("Long-term memory is not available to this call.");
+        assertThat(tools.memorySearch(null, scoped)).isEqualTo(
+                "Nothing in long-term memory on this product's conventions matches 'this product's conventions'.");
+        assertThat(tools.memorySearch("r".repeat(MemorySearchTools.TEXT_LIMIT + 50), scoped))
+                .endsWith("matches '" + "r".repeat(MemorySearchTools.TEXT_LIMIT) + "'.");
+    }
+
     private Proposition save(KnowledgeType type, String text) {
         return this.propositions.save(Proposition.stated(BILLING, "s:" + text, text, type, 1.0, 0.8, 0, false, null,
                 "human:human", this.clock.instant()));

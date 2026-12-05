@@ -1,11 +1,7 @@
 package com.davidparry.factory.domain.agent;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,13 +9,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryRead;
 import com.davidparry.factory.domain.memory.ReadOrder;
 import com.davidparry.factory.domain.memory.ReadPriority;
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.model.TokenEstimator;
 
 /**
@@ -89,8 +85,8 @@ public final class ContextPlanner {
             return render(request, candidates, candidates, taskTokens, ContextPlan.Outcome.FIT, fingerprint, null);
         }
         int room = Math.max(0, available - NOTE_RESERVE - requiredTokens);
-        Map<String, ContextCandidate> offered = eligible.stream()
-                .collect(Collectors.toMap(ContextCandidate::id, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+        Map<String, ContextCandidate> offered = new LinkedHashMap<>();
+        eligible.forEach(candidate -> offered.putIfAbsent(candidate.id(), candidate));
         Optional<ContextSelection> chosen = reusable(request, fingerprint, offered, room)
                 .or(() -> this.selector.select(request.agent(), request.task(), eligible, room)
                         .filter(selection -> selection.acceptableFor(offered, room)));
@@ -223,13 +219,7 @@ public final class ContextPlanner {
             key.append('|').append(candidate.id()).append(':').append(candidate.priority()).append(':')
                     .append(candidate.tokens());
         }
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(key.toString().getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest, 0, 8);
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is unavailable", ex);
-        }
+        return TextDigest.sha256(key.toString()).substring(0, 16);
     }
 
     private static StepFailureException refused(String detail) {

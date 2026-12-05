@@ -1,8 +1,11 @@
 package com.davidparry.factory.adapter.yaml;
 
+import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.ApplicationConversionService;
@@ -18,6 +21,19 @@ class YamlBindingTest {
     }
 
     record Item(String slice, ReadPriority priority) {
+    }
+
+    record Limits(int count, long size, Long cap, double ratio, float weight, boolean on, Boolean off,
+            Duration timeout, AtomicBoolean latch, Range range) {
+    }
+
+    record Range(Integer min, Integer max) {
+
+        Range {
+            if (max == null) {
+                throw new IllegalArgumentException("a range needs a max");
+            }
+        }
     }
 
     @Test
@@ -91,6 +107,45 @@ class YamlBindingTest {
     }
 
     @Test
+    void eachKindOfValueSaysWhatItExpects() {
+        assertThat(limits("count", "x")).isEqualTo(new YamlBinding.Invalid("limits.count", "x", "a whole number"));
+        assertThat(limits("size", "x")).isEqualTo(new YamlBinding.Invalid("limits.size", "x", "a whole number"));
+        assertThat(limits("cap", "x")).isEqualTo(new YamlBinding.Invalid("limits.cap", "x", "a whole number"));
+        assertThat(limits("ratio", "x")).isEqualTo(new YamlBinding.Invalid("limits.ratio", "x", "a number"));
+        assertThat(limits("weight", "x")).isEqualTo(new YamlBinding.Invalid("limits.weight", "x", "a number"));
+        assertThat(limits("on", "x")).isEqualTo(new YamlBinding.Invalid("limits.on", "x", "true or false"));
+        assertThat(limits("off", "x")).isEqualTo(new YamlBinding.Invalid("limits.off", "x", "true or false"));
+        assertThat(limits("timeout", "soon")).isEqualTo(new YamlBinding.Invalid("limits.timeout", "soon", "a Duration"));
+        assertThat(limits("latch", "set")).as("a type nothing converts text to")
+                .isEqualTo(new YamlBinding.Invalid("limits.latch", "set", "a AtomicBoolean"));
+    }
+
+    @Test
+    void aMappingItsRecordRefusesIsNamedWithoutAValue() {
+        assertThat(problem(Map.of("limits", Map.of("range", Map.of("min", 1))), "limits", Limits.class))
+                .isEqualTo(new YamlBinding.Invalid("limits.range", null, "a mapping"));
+    }
+
+    @Test
+    void aKeyWithNoValueIsLeftUnset() {
+        Map<String, Object> block = new HashMap<>();
+        block.put("name", null);
+        block.put("max-tokens", 4);
+
+        assertThat(bind(Map.of("block", block))).contains(new Block(null, 4, null, null, null, null));
+    }
+
+    @Test
+    void keysUnderAValueThatHoldsNoneAreReportedAtThatValue() {
+        assertThat(problem(Map.of("block", Map.of("name", List.of("a", "b")))))
+                .isEqualTo(new YamlBinding.Unknown("block.name", List.of("0", "1"), List.of()));
+        assertThat(problem(Map.of("block", Map.of("name", List.of(Map.of("x", 1))))))
+                .isEqualTo(new YamlBinding.Unknown("block.name", List.of("0"), List.of()));
+        assertThat(problem(Map.of("block", Map.of("name", Map.of("x", Map.of("y", 1))))))
+                .isEqualTo(new YamlBinding.Unknown("block.name", List.of("x"), List.of()));
+    }
+
+    @Test
     void eitherJoinsWithOr() {
         assertThat(YamlBinding.either(List.of("a"))).isEqualTo("a");
         assertThat(YamlBinding.either(List.of("a", "b", "c"))).isEqualTo("a, b or c");
@@ -101,8 +156,16 @@ class YamlBindingTest {
     }
 
     private static YamlBinding.Problem problem(Map<String, ?> yaml) {
+        return problem(yaml, "block", Block.class);
+    }
+
+    private static YamlBinding.Problem limits(String key, String value) {
+        return problem(Map.of("limits", Map.of(key, value)), "limits", Limits.class);
+    }
+
+    private static YamlBinding.Problem problem(Map<String, ?> yaml, String root, Class<?> type) {
         try {
-            YamlBinding.bind(yaml, "block", Block.class, Refused::new);
+            YamlBinding.bind(yaml, root, type, Refused::new);
         }
         catch (Refused refused) {
             return refused.problem;

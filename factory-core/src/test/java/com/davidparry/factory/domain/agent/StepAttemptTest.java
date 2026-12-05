@@ -13,6 +13,7 @@ import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StepAttemptTest {
@@ -69,5 +70,52 @@ class StepAttemptTest {
 
         assertThat(older).as("the field is really gone").doesNotContain("costUsd");
         assertThat(read.costUsd()).isZero();
+    }
+
+    @Test
+    void anAttemptIsNumberedFromOneAndCarriesWhatItsResultNeeds() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> record(0, StepAttempt.Result.SUCCEEDED, null, null, null, null, "x"))
+                .withMessage("Attempts are numbered from 1, not 0");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> record(1, StepAttempt.Result.FAILED, null, "refused", null, null, null))
+                .withMessage("A failed attempt needs its failure");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> record(1, StepAttempt.Result.FAILED, "fatal", null, null, null, null))
+                .withMessage("A failed attempt needs its failure");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> record(1, StepAttempt.Result.SUCCEEDED, null, null, null, null, null))
+                .withMessage("A successful attempt needs its output");
+    }
+
+    @Test
+    void aRecordWithoutAChoiceOrRoutingHasNoneAndAChoiceWithoutConfidenceIsNotReused() {
+        StepAttempt bare = record(1, StepAttempt.Result.SUCCEEDED, null, null, null, null, "x");
+        StepAttempt unsure = record(1, StepAttempt.Result.SUCCEEDED, null, null, List.of("e3"), null, "x");
+
+        assertThat(bare.selectedIds()).isEmpty();
+        assertThat(bare.routing()).isEmpty();
+        assertThat(unsure.report().selection()).isNull();
+    }
+
+    @Test
+    void aFailedAttemptKeepsTheChoiceItMadeAndNamesItsFailure() {
+        AttemptContext attempt = AttemptContext.first(new StepKey("readiness#1"));
+        attempt.report().context(new ContextSelection(List.of("e3"), 0.8, "the latest answer"), "fp");
+
+        StepAttempt failed = StepAttempt.failed(attempt, AgentId.READINESS,
+                new StepFailure.Semantic("schema-invalid", "no id"));
+
+        assertThat(failed.selectedIds()).containsExactly("e3");
+        assertThat(failed.selectionConfidence()).isEqualTo(0.8);
+        assertThat(failed.selectionReason()).isEqualTo("the latest answer");
+        assertThat(failed.report().selection().ids()).containsExactly("e3");
+        assertThat(failed.toString()).contains("failure=semantic:schema-invalid").contains("selected=[e3]");
+    }
+
+    private static StepAttempt record(int number, StepAttempt.Result result, String failureKind, String reason,
+            List<String> selected, Double confidence, String output) {
+        return new StepAttempt("readiness#1", "readiness", number, result, failureKind, reason, null, 0, 0, 0, 0, 0.0,
+                selected, confidence, null, null, "String", output, null, null);
     }
 }

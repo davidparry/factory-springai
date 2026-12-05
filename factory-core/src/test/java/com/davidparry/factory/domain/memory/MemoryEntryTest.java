@@ -36,7 +36,14 @@ class MemoryEntryTest {
                 .isThrownBy(() -> new NewEntry(MemoryId.DECISIONS, " ", "x"))
                 .withMessageContaining("type");
         assertThatIllegalArgumentException()
+                .isThrownBy(() -> new NewEntry(MemoryId.DECISIONS, null, "x"))
+                .withMessageContaining("type");
+        assertThatIllegalArgumentException()
                 .isThrownBy(() -> new MemoryEntry(WORK, 1, MemoryId.DECISIONS, "", "x", Producer.human(),
+                        Instant.EPOCH, false))
+                .withMessageContaining("type");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new MemoryEntry(WORK, 1, MemoryId.DECISIONS, null, "x", Producer.human(),
                         Instant.EPOCH, false))
                 .withMessageContaining("type");
     }
@@ -48,6 +55,7 @@ class MemoryEntryTest {
                 .isThrownBy(() -> new Producer(Producer.Kind.HUMAN, "jane.doe@example.com"))
                 .withMessageContaining("no identifier");
         assertThatIllegalArgumentException().isThrownBy(() -> Producer.source(" ")).withMessageContaining("name");
+        assertThatIllegalArgumentException().isThrownBy(() -> Producer.source(null)).withMessageContaining("name");
         assertThat(Producer.agent(" readiness ")).hasToString("agent:readiness");
     }
 

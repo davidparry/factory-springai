@@ -137,16 +137,11 @@ public final class AnthropicSupport implements ProviderSupport {
         if (asked.isPresent()) {
             return asked;
         }
-        try {
-            RateLimit limits = AnthropicRateLimit.from(headers);
-            return Stream.of(limits.getRequestsReset(), limits.getTokensReset())
-                    .filter(Objects::nonNull)
-                    .filter(Duration::isPositive)
-                    .max(Comparator.naturalOrder());
-        }
-        catch (RuntimeException unreadable) {
-            return Optional.empty();
-        }
+        RateLimit limits = AnthropicRateLimit.from(headers);
+        return Stream.of(limits.getRequestsReset(), limits.getTokensReset())
+                .filter(Objects::nonNull)
+                .filter(Duration::isPositive)
+                .max(Comparator.naturalOrder());
     }
 
     @Override

@@ -25,10 +25,10 @@ Public surface:
 
 1. What is `MemoryId` responsible for?
 2. Which methods does `MemoryId` expose?
-3. Which project types use `MemoryId`?
+3. What does the test `aSliceIdIsTrimmedAndNeverMissingOrBlank` cover?
 
 ### Answers
 
 1. Named slice of memory an agent pack may draw from or write to.
 2. `toString`.
-3. [AdminController](../../admin/AdminController.md), [AgentPack](../agent/AgentPack.md), [AgentSpec](../agent/AgentSpec.md), [AnswerProposer](../longterm/AnswerProposer.md), [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardEventPublisher](../../adapter/events/BoardEventPublisher.md), [BoardEventsContract](../../contract/BoardEventsContract.md) and 37 more.
+3. `aSliceIdIsTrimmedAndNeverMissingOrBlank` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryIdTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryIdTest.java) is the first test of `MemoryId`. It exercises the behavior named by that method: a slice id is trimmed and never missing or blank.

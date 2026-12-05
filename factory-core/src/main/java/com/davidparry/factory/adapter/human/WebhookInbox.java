@@ -106,14 +106,18 @@ final class WebhookInbox implements Inbox {
 
     /** Standard Webhooks: base64 of HMAC-SHA256 over {@code id.timestamp.body}. */
     static String sign(byte[] key, String id, String timestamp, String body) {
+        return sign("HmacSHA256", key, id, timestamp, body);
+    }
+
+    static String sign(String algorithm, byte[] key, String id, String timestamp, String body) {
         try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(key, "HmacSHA256"));
+            Mac mac = Mac.getInstance(algorithm);
+            mac.init(new SecretKeySpec(key, algorithm));
             return Base64.getEncoder().encodeToString(mac.doFinal((id + "." + timestamp + "." + body)
                     .getBytes(StandardCharsets.UTF_8)));
         }
         catch (NoSuchAlgorithmException | InvalidKeyException ex) {
-            throw new IllegalStateException("HmacSHA256 is required of every JDK", ex);
+            throw new IllegalStateException("This JVM cannot sign with " + algorithm, ex);
         }
     }
 

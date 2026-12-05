@@ -40,10 +40,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `ImprovementProperties` responsible for?
 2. Which methods does `ImprovementProperties` expose?
-3. Which project types use `ImprovementProperties`?
+3. What does the test `aReplayIsKeptNinetyDaysUnlessSetOtherwise` cover?
 
 ### Answers
 
 1. How long a finished pass's replay is kept, and whether a code or configuration judgment opens a remote pull request.
 2. `getRetentionDays`, `setRetentionDays`, `isEnabled`, `setEnabled`, `getGit`, `retention`.
-3. [ImprovementConfig](ImprovementConfig.md).
+3. `aReplayIsKeptNinetyDaysUnlessSetOtherwise` in [factory-core/src/test/java/com/davidparry/factory/config/ImprovementPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/ImprovementPropertiesTest.java) is the first test of `ImprovementProperties`. It exercises the behavior named by that method: a replay is kept ninety days unless set otherwise.

@@ -34,10 +34,10 @@ Nested class `InMemoryImprovementStore.State`: The passes one or more stores sha
 
 1. What is `InMemoryImprovementStore` responsible for?
 2. Which methods does `InMemoryImprovementStore` expose?
-3. Which suite tests `InMemoryImprovementStore`?
+3. What does the test `anUnknownPassHasNoTurnsAndNothingHappensToIt` cover?
 
 ### Answers
 
 1. The improvement store kept in this process.
 2. `state`, `open`, `append`, `turns`, `finish`, `discard`, `lease`, `release`, `saveJudgment`, `replaceJudgment`, `judgments`, `deleteSuggestion`, `recent`, `markJudged`, `list`, `get`, `sweep`.
-3. [factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryImprovementStoreTest.java](../../../../factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryImprovementStoreTest.java) runs the 12 tests of [ImprovementStoreContract](../../contract/ImprovementStoreContract.md) against `InMemoryImprovementStore`.
+3. `anUnknownPassHasNoTurnsAndNothingHappensToIt` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/InMemoryImprovementStoreTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/InMemoryImprovementStoreTest.java) is the first test of `InMemoryImprovementStore`. It exercises the behavior named by that method: an unknown pass has no turns and nothing happens to it. Other tests in that file: `theOldestPendingPassIsLeasedFirstAndAJudgedPassIsNotReleasedBack`, `aJudgmentIsReplacedOnlyWhereItsAgentJudged`, `recentJudgmentsAreTheAgentsOwn`.

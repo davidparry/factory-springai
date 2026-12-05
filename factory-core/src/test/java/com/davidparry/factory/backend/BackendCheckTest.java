@@ -2,6 +2,7 @@ package com.davidparry.factory.backend;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.diagnostics.FailureAnalysis;
+import org.springframework.core.Ordered;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -74,6 +75,11 @@ class BackendCheckTest {
         assertThat(failure.action()).isEqualTo("""
                 Build factory-app with -Dwith-redis, or set factory.memory.backend to memory or jdbc.
                 Build factory-app with -Dwith-azure, or set factory.cloud to local or aws.""");
+    }
+
+    @Test
+    void theCheckRunsBeforeEveryOtherPostProcessor() {
+        assertThat(new BackendCheck().getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE);
     }
 
     @Test

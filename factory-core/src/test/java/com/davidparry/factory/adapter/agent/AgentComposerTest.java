@@ -27,6 +27,7 @@ import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -58,6 +59,18 @@ class AgentComposerTest {
         assertThat(agents).extracting(Agent::id).as("the catalog keeps the workflow packs' order")
                 .containsExactlyElementsOf(this.packs.load().stream().map(AgentPack::id)
                         .filter(id -> !id.improvement()).toList());
+    }
+
+    @Test
+    void aBindingGivenTwiceOrAPackWithoutItsBindingStopsComposition() {
+        List<AgentBinding<?, ?>> twice = new ArrayList<>(bindings());
+        twice.add(bindings().getFirst());
+        List<AgentBinding<?, ?>> missing = bindings().subList(0, bindings().size() - 1);
+
+        assertThatIllegalStateException().isThrownBy(() -> new AgentComposer(this.packs, this.factory).compose(twice))
+                .withMessage("Duplicate agent binding for 'readiness'");
+        assertThatIllegalStateException().isThrownBy(() -> new AgentComposer(this.packs, this.factory).compose(missing))
+                .withMessageStartingWith("Agent packs and Java bindings must match.");
     }
 
     private static List<AgentBinding<?, ?>> bindings() {

@@ -16,10 +16,10 @@ Public surface:
 
 1. What is `ContextCandidate` responsible for?
 2. Which methods does `ContextCandidate` expose?
-3. What does the test `aCandidateSummaryIsItsFirstLineCutShortAndItsStringFormHidesTheText` cover?
+3. What does the test `aCandidateCostsNoTokensOrMoreButNeverFewer` cover?
 
 ### Answers
 
 1. One piece of memory the planner may put in a prompt.
 2. `summary`, `toString`.
-3. `aCandidateSummaryIsItsFirstLineCutShortAndItsStringFormHidesTheText` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextPlannerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextPlannerTest.java): A `ContextCandidate`'s summary is its first non-blank line cut to `SUMMARY_LENGTH` characters, and its string form leaves the text out.
+3. `aCandidateCostsNoTokensOrMoreButNeverFewer` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextCandidateTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextCandidateTest.java) is the first test of `ContextCandidate`. It exercises the behavior named by that method: a candidate costs no tokens or more but never fewer.

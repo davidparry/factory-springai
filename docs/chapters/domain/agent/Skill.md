@@ -14,10 +14,10 @@ Public surface:
 
 1. What is `Skill` responsible for?
 2. How is a `Skill` constructed?
-3. What does the test `agentIdsAreTrimmedValueObjects` cover?
+3. What does the test `aSkillNeedsATitleAndABody` cover?
 
 ### Answers
 
 1. A titled block of instructions from a pack's `skills/` folder, appended to the agent's system prompt under `## Skill: <title>`.
 2. `Skill(SkillId id, String title, String body)`
-3. `agentIdsAreTrimmedValueObjects` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentSpecTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentSpecTest.java): An `AgentId` is trimmed and equals the constant it spells; `AgentId`, `SkillId` and `ToolId` refuse a blank value, and a `Skill` refuses a blank title or body.
+3. `aSkillNeedsATitleAndABody` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/SkillTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/SkillTest.java) is the first test of `Skill`. It exercises the behavior named by that method: a skill needs a title and a body.

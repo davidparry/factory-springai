@@ -20,10 +20,10 @@ Public surface:
 
 1. What is `ContextRequest` responsible for?
 2. Which methods does `ContextRequest` expose?
-3. What does the test `aRetryNoteClosesThePromptCountsAgainstTheBudgetAndKeepsTheFingerprint` cover?
+3. What does the test `aRequestWithoutReadsOrExtraCandidatesHasNone` cover?
 
 ### Answers
 
 1. Everything the `ContextPlanner` needs to build one prompt: the task, the memory reads and the board they draw on, extra candidates, the model's context budget, and what an earlier attempt chose and why it failed.
 2. `of`, `withExtra`, `withBoardTools`, `withPrior`, `withRetryNote`, `closing`.
-3. `aRetryNoteClosesThePromptCountsAgainstTheBudgetAndKeepsTheFingerprint` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextPlannerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextPlannerTest.java): The note from `ContextRequest.withRetryNote` follows the task under `## Previous attempt`, counts as task tokens, and leaves the fingerprint unchanged.
+3. `aRequestWithoutReadsOrExtraCandidatesHasNone` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextRequestTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextRequestTest.java) is the first test of `ContextRequest`. It exercises the behavior named by that method: a request without reads or extra candidates has none. Other tests in that file: `aBlankRetryNoteIsNoneAndANoteClosesThePromptTrimmed`.

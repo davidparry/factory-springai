@@ -49,8 +49,8 @@ final class JsonSchemas {
         List<AnswerProblem> broken = problems(META, schema);
         if (!broken.isEmpty()) {
             AnswerProblem first = broken.getFirst();
-            throw new IllegalArgumentException("the schema breaks JSON Schema 2020-12 at "
-                    + (first.pointer().isEmpty() ? "/" : first.pointer()) + ": " + first.message());
+            throw new IllegalArgumentException("the schema breaks JSON Schema 2020-12 at " + first.pointer() + ": "
+                    + first.message());
         }
         try {
             Schema compiled = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12).getSchema(schema);
@@ -71,10 +71,10 @@ final class JsonSchemas {
             }
             StringBuilder pointer = new StringBuilder();
             NodePath location = error.getInstanceLocation();
-            for (int i = 0; location != null && i < location.getNameCount(); i++) {
+            for (int i = 0; i < location.getNameCount(); i++) {
                 pointer.append('/').append(token(String.valueOf(location.getElement(i))));
             }
-            if ("required".equals(error.getKeyword()) && error.getProperty() != null) {
+            if ("required".equals(error.getKeyword())) {
                 pointer.append('/').append(token(error.getProperty()));
             }
             problems.add(new AnswerProblem(pointer.toString(), error.getKeyword(), error.getMessage()));

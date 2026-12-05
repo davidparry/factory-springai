@@ -93,6 +93,8 @@ class ModelStartupCheckTest {
     void budgetAwareRoutingWithABudgetIsQuiet(CapturedOutput output) {
         check(properties(new RoutingSettings(null, null, null, true, null),
                 Map.of("priced", new TokenBudget(null, 1_000_000L, null)), Map.of())).afterSingletonsInstantiated();
+        check(properties(new RoutingSettings(null, null, null, true, null), Map.of(),
+                Map.of("priced", new CostBudget(null, new BigDecimal("50.00"), null)))).afterSingletonsInstantiated();
 
         assertThat(output).doesNotContain("budget-aware is on");
     }

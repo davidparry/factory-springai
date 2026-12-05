@@ -17,6 +17,8 @@ class LongTermReferenceTest {
                 .withMessageContaining("cannot be negative");
         assertThatIllegalArgumentException().isThrownBy(() -> reference("conventions", 1.5, 3))
                 .withMessageContaining("[0, 1]");
+        assertThatIllegalArgumentException().isThrownBy(() -> reference("conventions", -0.1, 3))
+                .withMessage("min-confidence lies in [0, 1], not -0.1");
     }
 
     @Test

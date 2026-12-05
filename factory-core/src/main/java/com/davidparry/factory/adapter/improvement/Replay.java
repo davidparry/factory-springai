@@ -93,9 +93,9 @@ public final class Replay {
         if (current == null) {
             return;
         }
-        write(new TurnDraft(null, null, null, null, TurnKind.SCREEN, "cached: " + decision.cached() + "\noutcome: "
-                + decision.outcome() + "\nquestions:\n" + nullToEmpty(decision.questions()) + "\nscores:\n"
-                + nullToEmpty(decision.scores()) + "\ntext:\n" + nullToEmpty(decision.text())));
+        write(current, new TurnDraft(null, null, null, null, TurnKind.SCREEN, "cached: " + decision.cached()
+                + "\noutcome: " + decision.outcome() + "\nquestions:\n" + nullToEmpty(decision.questions())
+                + "\nscores:\n" + nullToEmpty(decision.scores()) + "\ntext:\n" + nullToEmpty(decision.text())));
     }
 
     /** The context entries a call kept and the ones it left out. */
@@ -114,7 +114,7 @@ public final class Replay {
         if (current == null) {
             return;
         }
-        write(new TurnDraft(null, null, null, null, TurnKind.METRICS, nullToEmpty(text)));
+        write(current, new TurnDraft(null, null, null, null, TurnKind.METRICS, nullToEmpty(text)));
     }
 
     private static void append(TurnKind kind, String model, String payload) {
@@ -122,14 +122,10 @@ public final class Replay {
         if (current == null || improvementAgent(current.agent)) {
             return;
         }
-        write(new TurnDraft(current.agent, current.attempt, current.parent, model, kind, payload));
+        write(current, new TurnDraft(current.agent, current.attempt, current.parent, model, kind, payload));
     }
 
-    private static void write(TurnDraft turn) {
-        Frame current = current();
-        if (current == null) {
-            return;
-        }
+    private static void write(Frame current, TurnDraft turn) {
         store.append(current.passId, turn);
     }
 

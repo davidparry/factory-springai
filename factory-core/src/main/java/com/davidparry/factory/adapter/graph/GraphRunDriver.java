@@ -109,7 +109,8 @@ public final class GraphRunDriver implements RunDriver {
         }
         catch (RunException failed) {
             if (!(failed.getCause() instanceof RunStop stop)) {
-                throw failed.getCause() instanceof RuntimeException cause ? cause : failed;
+                // Spring AI Agent wraps only a RuntimeException a node or hook threw.
+                throw (RuntimeException) failed.getCause();
             }
             pass.finish(stop.stop());
         }

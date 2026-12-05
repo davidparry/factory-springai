@@ -287,9 +287,6 @@ final class ModelFailover<O> {
             this.outcomes.put(candidate, SERVED);
             routed(candidate, SERVED);
             for (ModelCandidate later : this.order.subList(this.order.indexOf(candidate) + 1, this.order.size())) {
-                if (this.outcomes.containsKey(later)) {
-                    continue;
-                }
                 if (this.cooling.containsKey(later)) {
                     passedOver(later, ReasonCode.COOLING);
                 }

@@ -44,6 +44,15 @@ class DesignGuardTest {
     }
 
     @Test
+    void aDraftCheckedAloneIsNotComparedWithAnyRequirements() {
+        this.memory.append(WORK, 0, Producer.human(),
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS, "AC-1: invoices are in EUR.")));
+        ComponentDraft draft = citing("AC-2");
+
+        assertThat(this.guard.verify(draft)).isSameAs(draft);
+    }
+
+    @Test
     void everyCitedIdMustAppearInTheRequirements() {
         this.memory.append(WORK, 0, Producer.human(),
                 List.of(this.codec.entry(MemoryId.REQUIREMENTS, "AC-1: invoices are in EUR.")));

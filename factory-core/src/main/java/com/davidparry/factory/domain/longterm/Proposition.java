@@ -124,7 +124,7 @@ public record Proposition(UUID id, ContextId context, String subject, String tex
 
     @Override
     public String toString() {
-        return "Proposition[id=%d, context=%s, type=%s, status=%s, confidence=%.2f, pinned=%s, reinforced=%d]"
+        return "Proposition[id=%s, context=%s, type=%s, status=%s, confidence=%.2f, pinned=%s, reinforced=%d]"
                 .formatted(this.id, this.context, this.type, this.status, this.confidence, this.pinned,
                         this.reinforceCount);
     }

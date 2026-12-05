@@ -58,6 +58,8 @@ public class ClasspathAgentPackLoader {
 
     private static final String AGENT_PATTERN = "classpath*:agents/*/agent.md";
 
+    private static final String CLASSPATH = "classpath:";
+
     /** The block {@link HumanBlock} reads, kept away from the binder so its schemas keep their keys. */
     private static final String HUMAN = "human";
 
@@ -125,10 +127,7 @@ public class ClasspathAgentPackLoader {
             FrontMatter.Parsed parsed = FrontMatter.parse(read(manifest));
             Object named = parsed.attributes().get("id");
             if (named != null && id.value().equals(named.toString().strip())) {
-                String directory = directoryOf(manifest);
-                String prefix = directory.startsWith("classpath:") ? directory.substring("classpath:".length())
-                        : directory;
-                return Optional.of(prefix);
+                return Optional.of(directoryOf(manifest).substring(CLASSPATH.length()));
             }
         }
         return Optional.empty();
@@ -328,7 +327,7 @@ public class ClasspathAgentPackLoader {
         }
         List<MemoryRead> reads = new ArrayList<>();
         for (ReadItem item : items) {
-            String slice = item == null ? null : text(item.slice());
+            String slice = text(item.slice());
             if (slice == null) {
                 throw new IllegalStateException(
                         "Agent pack '%s' has an item without a slice in memories.%s".formatted(id, key));
@@ -437,7 +436,7 @@ public class ClasspathAgentPackLoader {
             if (agents < 0) {
                 throw new IllegalStateException("Agent manifest is not under /agents/: " + url);
             }
-            return "classpath:" + directory.substring(agents + 1);
+            return CLASSPATH + directory.substring(agents + 1);
         }
         catch (IOException ex) {
             throw new IllegalStateException("Could not resolve directory for " + manifest, ex);

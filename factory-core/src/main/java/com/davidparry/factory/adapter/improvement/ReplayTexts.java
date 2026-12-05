@@ -15,7 +15,7 @@ public final class ReplayTexts {
     }
 
     public static String prompt(Prompt prompt) {
-        if (prompt == null || prompt.getInstructions() == null) {
+        if (prompt == null) {
             return "";
         }
         StringBuilder out = new StringBuilder();
@@ -24,10 +24,8 @@ public final class ReplayTexts {
             if (message.getText() != null) {
                 out.append(message.getText()).append('\n');
             }
-            if (message instanceof AssistantMessage assistant && assistant.getToolCalls() != null) {
-                for (AssistantMessage.ToolCall call : assistant.getToolCalls()) {
-                    out.append("tool-call ").append(call.name()).append(' ').append(call.arguments()).append('\n');
-                }
+            if (message instanceof AssistantMessage assistant) {
+                toolCalls(out, assistant);
             }
             out.append('\n');
         }
@@ -41,17 +39,21 @@ public final class ReplayTexts {
         Generation generation = response.getResult();
         StringBuilder out = new StringBuilder();
         AssistantMessage output = generation.getOutput();
-        if (output != null && output.getText() != null) {
-            out.append(output.getText()).append('\n');
-        }
-        if (output != null && output.getToolCalls() != null) {
-            for (AssistantMessage.ToolCall call : output.getToolCalls()) {
-                out.append("tool-call ").append(call.name()).append(' ').append(call.arguments()).append('\n');
+        if (output != null) {
+            if (output.getText() != null) {
+                out.append(output.getText()).append('\n');
             }
+            toolCalls(out, output);
         }
-        if (generation.getMetadata() != null && generation.getMetadata().getFinishReason() != null) {
+        if (generation.getMetadata().getFinishReason() != null) {
             out.append("finish: ").append(generation.getMetadata().getFinishReason()).append('\n');
         }
         return out.toString();
+    }
+
+    private static void toolCalls(StringBuilder out, AssistantMessage message) {
+        for (AssistantMessage.ToolCall call : message.getToolCalls()) {
+            out.append("tool-call ").append(call.name()).append(' ').append(call.arguments()).append('\n');
+        }
     }
 }

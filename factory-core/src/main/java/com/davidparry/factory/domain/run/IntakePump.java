@@ -91,9 +91,6 @@ public final class IntakePump {
     }
 
     private String owner(IntakeMessage message) {
-        if (message.owner() != null && !message.owner().isBlank()) {
-            return message.owner().trim();
-        }
-        return this.deploymentOwner;
+        return message.owner() != null ? message.owner() : this.deploymentOwner;
     }
 }

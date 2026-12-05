@@ -21,4 +21,4 @@ Package-private and protected members:
 
 1. The one line a semantic retry adds to the task, so the model knows what to change.
 2. `forFailure`.
-3. `eachSemanticReasonTellsTheModelWhatToChange` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/RetryNotesTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/RetryNotesTest.java) is the first test of `RetryNotes`. It exercises the behavior named by that method: each semantic reason tells the model what to change. Other tests in that file: `aReasonWithoutItsOwnNoteIsNamed`, `onlyASemanticFailureGetsANote`.
+3. `eachSemanticReasonTellsTheModelWhatToChange` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/RetryNotesTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/RetryNotesTest.java) is the first test of `RetryNotes`. It exercises the behavior named by that method: each semantic reason tells the model what to change. Other tests in that file: `aLongDetailIsCutToItsLimit`, `aReasonWithoutItsOwnNoteIsNamed`, `onlyASemanticFailureGetsANote`.

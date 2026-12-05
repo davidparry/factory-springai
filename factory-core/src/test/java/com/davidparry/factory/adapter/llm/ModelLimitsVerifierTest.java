@@ -10,17 +10,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.models.models.ModelInfo;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
+import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.retry.NonTransientAiException;
@@ -305,6 +310,112 @@ class ModelLimitsVerifierTest {
     }
 
     @Test
+    void aCallerWaitingOnAQuestionThatBlowsUpAsksAgainItself() throws Exception {
+        CountDownLatch asking = new CountDownLatch(1);
+        CountDownLatch blowUp = new CountDownLatch(1);
+        AtomicInteger asked = new AtomicInteger();
+        ModelLimitsSource failsFirst = new ModelLimitsSource() {
+            @Override
+            public ModelProvider provider() {
+                return ModelProvider.OLLAMA;
+            }
+
+            @Override
+            public Optional<DiscoveredLimits> discover(String model) {
+                if (asked.incrementAndGet() == 1) {
+                    asking.countDown();
+                    try {
+                        blowUp.await();
+                    }
+                    catch (InterruptedException ex) {
+                        Thread.currentThread().interrupt();
+                    }
+                    throw new AssertionError("a bug in the source");
+                }
+                return Optional.of(served(model, QWEN_LIMITS));
+            }
+        };
+        ModelLimitsVerifier verifier = verifier(true, failsFirst);
+        AtomicReference<Thread> waiter = new AtomicReference<>();
+
+        try (ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<ModelLimitsVerifier.RoleLimits> first = callers.submit(() -> verifier.check(ModelRole.DECISION));
+            assertThat(asking.await(5, TimeUnit.SECONDS)).isTrue();
+            Future<ModelLimitsVerifier.RoleLimits> second = callers.submit(() -> {
+                waiter.set(Thread.currentThread());
+                return verifier.check(ModelRole.DECISION);
+            });
+            awaitParked(waiter);
+            blowUp.countDown();
+
+            assertThatThrownBy(() -> first.get(5, TimeUnit.SECONDS)).hasCauseInstanceOf(AssertionError.class);
+            assertThat(second.get(5, TimeUnit.SECONDS).status()).isEqualTo(ModelLimitsVerifier.Status.VERIFIED);
+            assertThat(asked).hasValue(2);
+        }
+        finally {
+            blowUp.countDown();
+        }
+    }
+
+    @Test
+    void twoCallersRecheckingAtOnceShareOneQuestion() throws Exception {
+        AtomicInteger asked = new AtomicInteger();
+        ModelLimitsSource downOnce = new ModelLimitsSource() {
+            @Override
+            public ModelProvider provider() {
+                return ModelProvider.OLLAMA;
+            }
+
+            @Override
+            public Optional<DiscoveredLimits> discover(String model) {
+                if (asked.incrementAndGet() == 1) {
+                    throw new IllegalStateException("connection refused");
+                }
+                return Optional.of(served(model, QWEN_LIMITS));
+            }
+        };
+        MeetingClock meeting = new MeetingClock(this.clock);
+        ModelLimitsVerifier verifier = new ModelLimitsVerifier(StubCatalog.of(CLAUDE, JUDGE).factory(models()),
+                OfflineProviders.all(), List.of(downOnce), true, meeting, Duration.ofMinutes(1),
+                (role, model, disabled) -> {
+                }, OfflineProviders.classifier());
+        assertThat(verifier.check(ModelRole.DECISION).status()).isEqualTo(ModelLimitsVerifier.Status.UNVERIFIED);
+        this.clock.advance(Duration.ofMinutes(2));
+        meeting.meet(2);
+
+        try (ExecutorService callers = Executors.newVirtualThreadPerTaskExecutor()) {
+            Future<ModelLimitsVerifier.RoleLimits> first = callers.submit(() -> verifier.check(ModelRole.DECISION));
+            Future<ModelLimitsVerifier.RoleLimits> second = callers.submit(() -> verifier.check(ModelRole.DECISION));
+
+            assertThat(first.get(5, TimeUnit.SECONDS).status()).isEqualTo(ModelLimitsVerifier.Status.VERIFIED);
+            assertThat(second.get(5, TimeUnit.SECONDS).status()).isEqualTo(ModelLimitsVerifier.Status.VERIFIED);
+        }
+        assertThat(asked).as("both rechecks wait on one question").hasValue(2);
+    }
+
+    @Test
+    void aProviderThatPublishesNothingForTheModelLeavesTheProfile() {
+        ModelLimitsVerifier.RoleLimits limits = verifier(true, byModel(ModelProvider.OLLAMA, Map.of()))
+                .check(ModelRole.DECISION);
+
+        assertThat(limits.status()).isEqualTo(ModelLimitsVerifier.Status.PROFILE_ONLY);
+        assertThat(limits.detail()).isEqualTo("the provider publishes no limits");
+    }
+
+    @Test
+    void aLargerOutputLimitIsNotedAndAModelProfiledWithoutThinkingNeedsNoThinkingCapability() {
+        ModelProfile plain = ModelProfile.builder("plain:1b").contextWindow(8192).maxOutputTokens(1024).build();
+        ResolvedModel model = new ResolvedModel(ModelRole.DESIGN, ModelProvider.OLLAMA, "plain:1b", plain, 512, null,
+                null);
+
+        ModelLimitsVerifier.RoleLimits limits = ModelLimitsVerifier.compare(ModelRole.DESIGN, model,
+                new DiscoveredLimits(null, 4096, Set.of("completion", "tools")), OfflineProviders.of(ModelProvider.OLLAMA));
+
+        assertThat(limits.status()).isEqualTo(ModelLimitsVerifier.Status.MISMATCH);
+        assertThat(limits.detail()).isEqualTo("is profiled with max-output-tokens 1024 but reports 4096");
+    }
+
+    @Test
     void theLaterOfTwoSourcesForOneProviderIsAsked() {
         ModelLimitsVerifier verifier = verifier(true,
                 source(ModelProvider.OLLAMA, new DiscoveredLimits(8192, null, Set.of("tools", "thinking"))),
@@ -426,12 +537,64 @@ class ModelLimitsVerifierTest {
         assertThat(OllamaLimitsSource.contextLength(null)).isNull();
     }
 
+    @Test
+    void ollamaWithoutCapabilitiesOrAUsableDigestReportsNone() {
+        OllamaApi api = mock(OllamaApi.class);
+        when(api.showModel(any())).thenReturn(new OllamaApi.ShowModelResponse(null, null, null, null, null, null,
+                null, null, null, null, null));
+        when(api.listModels()).thenReturn(null, new OllamaApi.ListModelResponse(null),
+                new OllamaApi.ListModelResponse(List.of(
+                        new OllamaApi.Model("judge", "judge:8b", Instant.parse("2026-10-30T12:00:00Z"), 1L,
+                                "sha256:abc", null),
+                        pulled("blank:1b", " "), pulled("unset:1b", null))));
+        OllamaLimitsSource source = new OllamaLimitsSource(api);
+
+        DiscoveredLimits bare = source.discover("judge:8b").orElseThrow();
+
+        assertThat(bare.contextWindow()).isNull();
+        assertThat(bare.capabilities()).isEmpty();
+        assertThat(bare.digest()).as("no list").isNull();
+        assertThat(source.discover("judge:8b").orElseThrow().digest()).as("a list without models").isNull();
+        assertThat(source.discover("judge:8b").orElseThrow().digest()).as("listed under its model, already prefixed")
+                .isEqualTo("sha256:abc");
+        assertThat(source.discover("blank:1b").orElseThrow().digest()).isNull();
+        assertThat(source.discover("unset:1b").orElseThrow().digest()).isNull();
+        assertThat(new DiscoveredLimits(1, 2, null).capabilities()).isEmpty();
+    }
+
     private static OllamaApi.Model pulled(String name, String digest) {
         return new OllamaApi.Model(name, name, Instant.parse("2026-10-30T12:00:00Z"), 1L, digest, null);
     }
 
     @Test
     void anthropicReadsTheModelsApi() {
+        DiscoveredLimits limits = new AnthropicLimitsSource(claudeModelsApi()).discover("claude-sonnet-5-5")
+                .orElseThrow();
+
+        assertThat(limits.contextWindow()).isEqualTo(1_000_000);
+        assertThat(limits.maxOutputTokens()).isEqualTo(128_000);
+        assertThat(limits.capabilities()).isEmpty();
+        assertThat(limits.id()).isEqualTo("claude-sonnet-5-5");
+        assertThat(limits.digest()).isNull();
+    }
+
+    @Test
+    void aProviderThatCanAskItsApiIsTheSourceNobodyHadToDeclare() {
+        AnthropicChatModel chat = mock(AnthropicChatModel.class);
+        AnthropicClient client = claudeModelsApi();
+        when(chat.getAnthropicClient()).thenReturn(client);
+        Providers providers = new Providers(List.of(new AnthropicSupport(chat), new OpenAiSupport(null),
+                new OllamaSupport(null, null)));
+        ModelLimitsVerifier verifier = new ModelLimitsVerifier(StubCatalog.of(CLAUDE, JUDGE).factory(models()),
+                providers, List.of(), true, this.clock, Duration.ofMinutes(1), (role, model, disabled) -> {
+                }, OfflineProviders.classifier());
+
+        assertThat(verifier.check(ModelRole.DESIGN).status()).as("no capabilities listed, so none are missing")
+                .isEqualTo(ModelLimitsVerifier.Status.VERIFIED);
+    }
+
+    /** Anthropic's models API, describing claude-sonnet-5-5 without its capabilities. */
+    private static AnthropicClient claudeModelsApi() {
         AnthropicClient client = mock(AnthropicClient.class, Answers.RETURNS_DEEP_STUBS);
         ModelInfo info = mock(ModelInfo.class, Answers.RETURNS_DEEP_STUBS);
         when(info.maxInputTokens()).thenReturn(Optional.of(1_000_000L));
@@ -439,14 +602,7 @@ class ModelLimitsVerifierTest {
         when(info.capabilities()).thenReturn(Optional.empty());
         when(info.id()).thenReturn("claude-sonnet-5-5");
         when(client.models().retrieve("claude-sonnet-5-5")).thenReturn(info);
-
-        DiscoveredLimits limits = new AnthropicLimitsSource(client).discover("claude-sonnet-5-5").orElseThrow();
-
-        assertThat(limits.contextWindow()).isEqualTo(1_000_000);
-        assertThat(limits.maxOutputTokens()).isEqualTo(128_000);
-        assertThat(limits.capabilities()).isEmpty();
-        assertThat(limits.id()).isEqualTo("claude-sonnet-5-5");
-        assertThat(limits.digest()).isNull();
+        return client;
     }
 
     private ModelLimitsVerifier verifier(boolean enabled, ModelLimitsSource... sources) {
@@ -501,6 +657,15 @@ class ModelLimitsVerifierTest {
                 limits.id(), StubCatalog.PROFILES.find(model).map(ModelProfile::digest).orElse(null));
     }
 
+    /** Waits until {@code thread} parks, as a caller on a question still being asked does. */
+    private static void awaitParked(AtomicReference<Thread> thread) throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (thread.get() == null || thread.get().getState() != Thread.State.WAITING) {
+            assertThat(System.nanoTime()).as("the second caller never waited").isLessThan(deadline);
+            Thread.sleep(1);
+        }
+    }
+
     private static Map<ModelProvider, ChatModel> models() {
         Map<ModelProvider, ChatModel> models = new EnumMap<>(ModelProvider.class);
         models.put(ModelProvider.ANTHROPIC, ScriptedChatModel.scripted());
@@ -533,6 +698,48 @@ class ModelLimitsVerifierTest {
         @Override
         public Instant instant() {
             return this.now;
+        }
+    }
+
+    /** Reads {@code time}, except that the next {@link #meet} readers wait until all of them have read. */
+    static final class MeetingClock extends Clock {
+
+        private final Clock time;
+
+        private final AtomicInteger toMeet = new AtomicInteger();
+
+        private volatile CyclicBarrier meeting;
+
+        MeetingClock(Clock time) {
+            this.time = time;
+        }
+
+        void meet(int readers) {
+            this.meeting = new CyclicBarrier(readers);
+            this.toMeet.set(readers);
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            if (this.toMeet.getAndDecrement() > 0) {
+                try {
+                    this.meeting.await(5, TimeUnit.SECONDS);
+                }
+                catch (InterruptedException | BrokenBarrierException | TimeoutException ex) {
+                    throw new IllegalStateException("the readers never met", ex);
+                }
+            }
+            return this.time.instant();
         }
     }
 }

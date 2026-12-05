@@ -23,10 +23,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `WebhookInbox` responsible for?
 2. Which methods does `WebhookInbox` expose?
-3. Which project types use `WebhookInbox`?
+3. What does the test `aSignatureIsTheBase64HmacSha256OfIdTimestampAndBody` cover?
 
 ### Answers
 
 1. Any bus, relay or notification service that takes a webhook: a CloudEvents 1.0 JSON event, `com.davidparry.factory.human.request.opened` or `.decided`, signed per Standard Webhooks with `webhook-id`, the same on every attempt, `webhook-timestamp` and `webhook-signature`.
 2. `name`, `type`, `hears`, `send`.
-3. [Inboxes](Inboxes.md).
+3. `aSignatureIsTheBase64HmacSha256OfIdTimestampAndBody` in [factory-core/src/test/java/com/davidparry/factory/adapter/human/WebhookInboxTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/human/WebhookInboxTest.java) is the first test of `WebhookInbox`. It exercises the behavior named by that method: a signature is the base 64 hmac sha 256 of id timestamp and body. Other tests in that file: `anAlgorithmThisJvmLacksIsAnIllegalState`.

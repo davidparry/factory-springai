@@ -39,6 +39,14 @@ class StepFailureTest {
     }
 
     @Test
+    void aFailureWithoutDetailHasAnEmptyOne() {
+        assertThat(new StepFailure.Transient("rate-limited", null).detail()).isEmpty();
+        assertThat(new StepFailure.Conflict("board-moved", null).detail()).isEmpty();
+        assertThat(new StepFailure.Semantic("schema-invalid", null).detail()).isEmpty();
+        assertThat(new StepFailure.Fatal("refused", null).detail()).isEmpty();
+    }
+
+    @Test
     void aStoredKindIsReadBackAsItsClassAndAnUnknownOneAsFatal() {
         for (StepFailure failure : new StepFailure[] { new StepFailure.Transient("rate-limited", "429"),
                 new StepFailure.Conflict("board-moved", ""), new StepFailure.Semantic("schema-invalid", "no id"),

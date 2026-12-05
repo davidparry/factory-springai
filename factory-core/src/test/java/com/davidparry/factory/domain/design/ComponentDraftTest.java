@@ -13,6 +13,10 @@ class ComponentDraftTest {
                 .withMessageContaining("needs an id");
         assertThatIllegalArgumentException().isThrownBy(() -> new ComponentDraft.Component("billing", null, null, null))
                 .withMessageContaining("needs a name");
+        assertThatIllegalArgumentException().isThrownBy(() -> new ComponentDraft.Component(null, "Billing", null, null))
+                .withMessage("A component needs an id");
+        assertThatIllegalArgumentException().isThrownBy(() -> new ComponentDraft.Component("billing", " ", null, null))
+                .withMessage("A component needs a name");
     }
 
     @Test

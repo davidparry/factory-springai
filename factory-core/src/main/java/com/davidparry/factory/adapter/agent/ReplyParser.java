@@ -73,10 +73,6 @@ final class ReplyParser<O> {
                     "after %d repairs the reply still fails its schema: %s".formatted(trace.repairs(),
                             problems.get())));
         }
-        if (answer.entity() == null) {
-            throw new StepFailureException(new StepFailure.Semantic(ReasonCode.EMPTY_OUTPUT,
-                    "the model returned no " + this.type.getSimpleName()));
-        }
         return answer.entity();
     }
 

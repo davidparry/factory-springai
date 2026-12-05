@@ -46,4 +46,4 @@ Implemented by [StepFailure.Conflict](StepFailure.md), [StepFailure.Fatal](StepF
 
 1. Why one attempt at a step failed, classified by what a retry can do about it.
 2. `reason`, `detail`, `is`, `kind`, `of`.
-3. `eachClassNamesItsKind` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepFailureTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepFailureTest.java): Each `StepFailure` class reports its own kind: `transient`, `conflict`, `semantic` or `fatal`. Other tests in that file: `theExceptionMessageIsTheKindReasonAndDetail`, `aFailureNeedsAReason`, `aStoredKindIsReadBackAsItsClassAndAnUnknownOneAsFatal`.
+3. `eachClassNamesItsKind` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepFailureTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepFailureTest.java): Each `StepFailure` class reports its own kind: `transient`, `conflict`, `semantic` or `fatal`. Other tests in that file: `theExceptionMessageIsTheKindReasonAndDetail`, `aFailureNeedsAReason`, `aFailureWithoutDetailHasAnEmptyOne`, `aStoredKindIsReadBackAsItsClassAndAnUnknownOneAsFatal`.

@@ -45,4 +45,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. `factory.memory`: the memory-context window, the long-term proposition settings, when board slices are compacted, and whether board events carry payloads.
 2. `includeEventPayload`.
-3. `eventPayloadsAreLeftOutUnlessTurnedOn` in [factory-core/src/test/java/com/davidparry/factory/config/MemoryPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/MemoryPropertiesTest.java) is the first test of `MemoryProperties`. It exercises the behavior named by that method: event payloads are left out unless turned on.
+3. `eventPayloadsAreLeftOutUnlessTurnedOn` in [factory-core/src/test/java/com/davidparry/factory/config/MemoryPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/MemoryPropertiesTest.java) is the first test of `MemoryProperties`. It exercises the behavior named by that method: event payloads are left out unless turned on. Other tests in that file: `unsetBlocksAndUnsetKeysTakeTheDefaults`, `setKeysAreKept`.

@@ -125,7 +125,7 @@ public final class ProviderFailureClassifier implements FailureClassifier {
     }
 
     private boolean contextFull(String body) {
-        return body != null && this.providers.all().stream().anyMatch(provider -> provider.contextFull(body));
+        return this.providers.all().stream().anyMatch(provider -> provider.contextFull(body));
     }
 
     private Optional<Duration> waitOf(Throwable error) {

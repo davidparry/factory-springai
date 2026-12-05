@@ -147,8 +147,8 @@ public final class YamlBinding {
             ResolvableType collection = type.asCollection();
             return collection == ResolvableType.NONE ? null : collection.getGeneric(0);
         }
-        Class<?> raw = type.resolve();
-        if (raw == null || !raw.isRecord()) {
+        Class<?> raw = type.toClass();
+        if (!raw.isRecord()) {
             return null;
         }
         String element = relaxed(name.getElement(index, ConfigurationPropertyName.Form.ORIGINAL));
@@ -160,8 +160,8 @@ public final class YamlBinding {
     }
 
     private static List<String> components(ResolvableType type) {
-        Class<?> raw = type.resolve();
-        if (raw == null || !raw.isRecord()) {
+        Class<?> raw = type.toClass();
+        if (!raw.isRecord()) {
             return List.of();
         }
         return Arrays.stream(raw.getRecordComponents()).map(RecordComponent::getName)

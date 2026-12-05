@@ -9,6 +9,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -228,6 +229,43 @@ class GraphImprovementWorkflowTest {
         assertThat(decision.judgment().edits()).extracting(FileEdit::path).containsExactly("agents/readiness/agent.md");
         assertThat(this.prompts.get(3))
                 .contains("The previous draft was rejected: The files are not an allowlisted pack change for readiness.");
+    }
+
+    @ParameterizedTest
+    @CsvSource({ "pack, factory-app/src/main/resources/application.yml",
+            "code, agents/readiness/system.md",
+            "configuration, factory-core/src/main/java/com/davidparry/factory/domain/readiness/Gate.java" })
+    void anAllowedFileOfAnotherKindOfChangeIsRefused(String kind, String path) {
+        String draft = "{\"suggestion\":\"name one default\",\"files\":[{\"path\":\"" + path
+                + "\",\"content\":\"one default\"}]}";
+
+        Decision decision = workflow(triage("readiness", kind, "the step ran out of tokens"), draft,
+                "{\"accepted\":true}", draft, "{\"accepted\":true}").decide(PASS, TURNS);
+
+        assertThat(decision.accepted()).isFalse();
+        assertThat(decision.judgment().changeKind()).isEqualTo(ChangeKind.INSTRUCTION);
+        assertThat(this.prompts.get(3)).contains("The previous draft was rejected: The files are not an allowlisted "
+                + kind + " change for readiness.");
+    }
+
+    @Test
+    void aPackChangeMayEditTheDirectoryThePackShipsInWhenItIsNotNamedForTheAgent() {
+        String draft = "{\"suggestion\":\"only real ids\",\"files\":[{\"path\":\"agents/design-components/system.md\","
+                + "\"content\":\"Use only the ids the requirements give.\"}]}";
+
+        Decision decision = workflow(triage("design.components", "pack", "invented requirement ids"), draft,
+                "{\"accepted\":true}").decide(PASS, TURNS);
+
+        assertThat(decision.accepted()).isTrue();
+        assertThat(decision.judgment().edits()).extracting(FileEdit::path)
+                .containsExactly("agents/design-components/system.md");
+    }
+
+    @Test
+    void aBlankSuggestionIsReplacedLikeAMissingOne() {
+        Decision decision = workflow(triage("readiness", "none", " ")).decide(PASS, TURNS);
+
+        assertThat(decision.judgment().suggestion()).isEqualTo("Triage gave no suggestion.");
     }
 
     @Test

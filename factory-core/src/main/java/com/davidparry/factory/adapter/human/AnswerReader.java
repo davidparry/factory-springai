@@ -1,15 +1,12 @@
 package com.davidparry.factory.adapter.human;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.run.HumanRequest;
 import com.networknt.schema.Schema;
 import tools.jackson.core.JacksonException;
@@ -39,7 +36,7 @@ public final class AnswerReader {
         catch (JacksonException ex) {
             return invalid("json", "the answer is not JSON");
         }
-        if (answer == null || !answer.isObject()) {
+        if (!answer.isObject()) {
             return invalid("type", "the answer is a JSON object");
         }
         Schema schema = this.schemas.computeIfAbsent(request.schema(),
@@ -50,7 +47,7 @@ public final class AnswerReader {
         }
         String canonical = SORTED.writeValueAsString(answer);
         return new Read.Valid(answer.path(AnswerForm.OUTCOME).asString(), note(answer, request), canonical,
-                sha256(canonical));
+                TextDigest.sha256(canonical));
     }
 
     private static Read invalid(String keyword, String message) {
@@ -74,16 +71,6 @@ public final class AnswerReader {
         List<String> lines = new ArrayList<>();
         texts.forEach(text -> lines.add(text[0] + ": " + text[1]));
         return String.join("\n", lines);
-    }
-
-    static String sha256(String text) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(text.getBytes(StandardCharsets.UTF_8)));
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is required of every JDK", ex);
-        }
     }
 
     /** What a submitted answer turned out to be. */

@@ -1,12 +1,11 @@
 package com.davidparry.factory.adapter.agent;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,8 +47,8 @@ public final class AgentMemorySelector implements MemorySelector {
                     ex.getClass().getSimpleName());
             return Optional.empty();
         }
-        Map<String, ContextCandidate> offered = candidates.stream()
-                .collect(Collectors.toMap(ContextCandidate::id, Function.identity(), (a, b) -> a));
+        Map<String, ContextCandidate> offered = new HashMap<>();
+        candidates.forEach(candidate -> offered.putIfAbsent(candidate.id(), candidate));
         if (selection == null || !selection.acceptableFor(offered, room)) {
             log.info("Memory selection for agent {} was not used: it named unknown entries, did not fit or was not confident enough",
                     agent);

@@ -19,10 +19,10 @@ Public surface:
 
 1. What is `Judgment` responsible for?
 2. Which methods does `Judgment` expose?
-3. Which project types use `Judgment`?
+3. What does the test `aJudgmentNamesTheAgentItJudgesAndWhatShouldChange` cover?
 
 ### Answers
 
 1. How one agent did on one pass, and what should change.
 2. `instruction`, `withPublish`, `withLocal`.
-3. [AdminController](../../admin/AdminController.md), [GitHubChangePublisher](../../adapter/improvement/GitHubChangePublisher.md), [GraphImprovementWorkflow](../../adapter/graph/GraphImprovementWorkflow.md), [ImprovementPrompts](../../adapter/graph/ImprovementPrompts.md), [ImprovementStore](ImprovementStore.md), [ImprovementStoreContract](../../contract/ImprovementStoreContract.md), [ImprovementWorker](../../adapter/improvement/ImprovementWorker.md), [ImprovementWorkflow](ImprovementWorkflow.md) and 3 more.
+3. `aJudgmentNamesTheAgentItJudgesAndWhatShouldChange` in [factory-core/src/test/java/com/davidparry/factory/domain/improvement/JudgmentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/improvement/JudgmentTest.java) is the first test of `Judgment`. It exercises the behavior named by that method: a judgment names the agent it judges and what should change. Other tests in that file: `aBlankNoteBranchOrDiffIsNoneAndAFilledOneIsKept`.

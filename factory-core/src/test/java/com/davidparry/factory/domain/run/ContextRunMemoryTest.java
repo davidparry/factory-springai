@@ -94,6 +94,23 @@ class ContextRunMemoryTest {
         assertThat(this.contexts.findById(BILLING)).isEmpty();
     }
 
+    @Test
+    void withNoSlicesToPromoteACompletedRunTeachesItsContextsNothing() {
+        RunBoard board = board("REQ-1");
+        board.appendAtHead(Producer.human(), List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "Q: a? A: b")));
+
+        new ContextRunMemory(this.contexts, this.clock, List.of()).completed(board, List.of(BILLING));
+
+        assertThat(this.contexts.findById(BILLING)).isEmpty();
+    }
+
+    @Test
+    void onlyAContextsOwnProducerMarksACopy() {
+        assertThat(ContextRunMemory.isCopy(ContextRunMemory.producerFor(BILLING))).isTrue();
+        assertThat(ContextRunMemory.isCopy(Producer.source("requirements-fetcher"))).isFalse();
+        assertThat(ContextRunMemory.isCopy(Producer.human())).isFalse();
+    }
+
     private RunBoard board(String work) {
         return new RunBoard(this.memory, JsonFixtures.codec(), new WorkId(work));
     }

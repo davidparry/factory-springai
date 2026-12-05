@@ -101,7 +101,7 @@ public final class BackendCheck implements BeanFactoryPostProcessor, Environment
         private String alternatives(FactoryModules modules) {
             Set<String> common = new LinkedHashSet<>(modules.backends(this.components.getFirst()));
             this.components.forEach(component -> common.retainAll(modules.backends(component)));
-            return common.isEmpty() ? "a packaged backend" : join(common, "or");
+            return join(common, "or");
         }
 
         private static List<String> ids(Collection<BackendComponent> components) {

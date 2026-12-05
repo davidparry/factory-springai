@@ -31,10 +31,10 @@ Public surface:
 
 1. What is `AttemptReport` responsible for?
 2. Which methods does `AttemptReport` expose?
-3. What does the test `aSuccessKeepsItsCostItsChoiceAndItsOutputThroughTheBoardCodec` cover?
+3. What does the test `aModelThatAnsweredWithoutRoutingLeavesNoRoute` cover?
 
 ### Answers
 
 1. What one attempt cost and chose, filled in by the agent while it runs so the attempt record can keep it whether the attempt succeeds or fails.
 2. `usage`, `context`, `routing`, `promptTokens`, `completionTokens`, `tokens`, `modelCalls`, `repairs`, `costMicros`, `costUsd`, `selection`, `fingerprint`, `model`, `mcpCall`, `mcpCalls`, `mcpMatched`, `mcpVerified`.
-3. `aSuccessKeepsItsCostItsChoiceAndItsOutputThroughTheBoardCodec` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepAttemptTest.java): A success keeps its `AttemptReport`'s usage, cost and memory choice, and its output, through a round trip in the board codec.
+3. `aModelThatAnsweredWithoutRoutingLeavesNoRoute` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AttemptReportTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AttemptReportTest.java) is the first test of `AttemptReport`. It exercises the behavior named by that method: a model that answered without routing leaves no route. Other tests in that file: `theRouteIsCopied`, `theTokensArePromptAndCompletionTogether`.

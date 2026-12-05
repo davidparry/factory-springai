@@ -38,10 +38,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `ImprovementConfig` responsible for?
 2. Which beans does `ImprovementConfig` define?
-3. What does the `improvementWorker` bean of `ImprovementConfig` take?
+3. What does the test `aWorkspaceInsideTheRepositoryAndAnEmptyOrMissingOneAllReadTheRepository` cover?
 
 ### Answers
 
 1. The replay of finished passes and the worker that judges them off the factory's thread.
 2. `improvementStore`, `replayBinding`, `improvementSignal`, `improvementRunObserver`, `improvementScreen`, `improvementWorkflow`, `changePublisher`, `localChanges`, `localChangeBackfill`, `improvementWorker`.
-3. `improvementWorker` takes `store` (`ImprovementStore`), `workflow` (`ImprovementWorkflow`), `publisher` (`ImprovementWorker.ChangePublisher`), `local` (`LocalChanges`), `signal` (`ImprovementSignal`), `clock` (`Clock`) and `properties` (`ImprovementProperties`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/ImprovementConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/ImprovementConfig.java).
+3. `aWorkspaceInsideTheRepositoryAndAnEmptyOrMissingOneAllReadTheRepository` in [factory-core/src/test/java/com/davidparry/factory/config/ImprovementConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/ImprovementConfigTest.java) is the first test of `ImprovementConfig`. It exercises the behavior named by that method: a workspace inside the repository and an empty or missing one all read the repository.

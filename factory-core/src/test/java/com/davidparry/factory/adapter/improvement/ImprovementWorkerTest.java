@@ -10,7 +10,10 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -345,6 +348,66 @@ class ImprovementWorkerTest {
             assertThat(judgment.branch()).isNull();
             assertThat(judgment.diff()).contains("only real ids");
         });
+    }
+
+    @Test
+    void aRunningWorkerPollsAgainAfterAFailureAndJudgesThePass() throws Exception {
+        var pass = failedDesignPass();
+        AtomicInteger asked = new AtomicInteger();
+        ImprovementSignal signal = new ImprovementSignal();
+        ImprovementWorker worker = new ImprovementWorker(this.store, (leased, turns) -> {
+            if (asked.incrementAndGet() == 1) {
+                throw new IllegalStateException("model down");
+            }
+            return new ImprovementWorkflow.Decision(
+                    Judgment.instruction("readiness", Verdict.PARTIAL, "ask one question"), true);
+        }, (work, judgment) -> PublishResult.skipped(GitHubChangePublisher.GIT_OFF), LocalChanges.none(), signal,
+                Clock.fixed(NOON, ZoneOffset.UTC), Duration.ofDays(90));
+
+        worker.start();
+        try {
+            assertThat(worker.isRunning()).isTrue();
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+            while (!this.store.get(pass).map(view -> "JUDGED".equals(view.state())).orElse(false)) {
+                assertThat(System.nanoTime()).as("the pass was never judged").isLessThan(deadline);
+                signal.wake();
+                Thread.sleep(5);
+            }
+        }
+        finally {
+            worker.stop();
+        }
+
+        assertThat(asked).hasValue(2);
+        assertThat(this.store.judgments(pass)).extracting(Judgment::suggestion).containsExactly("ask one question");
+    }
+
+    @Test
+    void aWorkerStoppedMidPassLeavesItToBeLeasedAgain() throws Exception {
+        var pass = failedDesignPass();
+        CountDownLatch judging = new CountDownLatch(1);
+        ImprovementWorker worker = worker((leased, turns) -> {
+            judging.countDown();
+            try {
+                new CountDownLatch(1).await();
+            }
+            catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            throw new IllegalStateException("stopped while judging");
+        }, (work, judgment) -> PublishResult.skipped(GitHubChangePublisher.GIT_OFF));
+
+        worker.start();
+        assertThat(judging.await(5, TimeUnit.SECONDS)).isTrue();
+        worker.stop();
+
+        assertThat(worker.isRunning()).isFalse();
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (this.store.lease(NOON, ImprovementWorker.LEASE).isEmpty()) {
+            assertThat(System.nanoTime()).as("the pass was never released").isLessThan(deadline);
+            Thread.sleep(5);
+        }
+        assertThat(this.store.get(pass)).hasValueSatisfying(view -> assertThat(view.state()).isEqualTo("PENDING"));
     }
 
     @Test

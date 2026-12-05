@@ -1,0 +1,149 @@
+package com.davidparry.factory.domain.run;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.memory.MemoryConflictException;
+import com.davidparry.factory.domain.memory.MemoryEntry;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.NewEntry;
+import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.testsupport.JsonFixtures;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class RunBoardTest {
+
+    private static final WorkId WORK = new WorkId("REQ-1");
+
+    private static final StepKey DESIGN = new StepKey("design.components");
+
+    private static final StepKey READINESS = new StepKey("readiness");
+
+    private final InMemoryMemoryStore memory = new InMemoryMemoryStore(
+            Clock.fixed(Instant.parse("2026-11-30T09:00:00Z"), ZoneOffset.UTC));
+
+    private final JsonMemoryCodec codec = JsonFixtures.codec();
+
+    private final RunBoard board = new RunBoard(this.memory, this.codec, WORK);
+
+    @Test
+    void blankRequirementsAreNone() {
+        post(MemoryId.REQUIREMENTS, "  ");
+        assertThat(this.board.requirements()).isEmpty();
+
+        post(MemoryId.REQUIREMENTS, "Must charge in EUR.");
+        assertThat(this.board.requirements()).contains("Must charge in EUR.");
+    }
+
+    @Test
+    void entriesOfAnotherTypeInARecordSliceAreLeftOut() {
+        post(MemoryId.ATTEMPTS, "not an attempt");
+        post(MemoryId.HUMAN_DECISIONS, "not a decision");
+        this.board.recordFailure(AttemptContext.first(DESIGN), AgentId.DESIGN_COMPONENTS,
+                new StepFailure.Fatal("step-deadline", "the deadline passed"));
+
+        assertThat(this.board.attempts()).singleElement()
+                .satisfies(recorded -> assertThat(recorded.attempt().step()).isEqualTo(DESIGN.value()));
+        assertThat(this.board.decisionNotes()).isEmpty();
+        assertThat(this.board.reruns(DESIGN)).isZero();
+    }
+
+    @Test
+    void theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns() {
+        decide("request-1", DESIGN, "needs-info", Producer.human());
+        decide("request-1", DESIGN, "approve", Producer.human());
+        decide("request-2", READINESS, "needs-info", Producer.human());
+        decide("request-3", DESIGN, "reject", Producer.human());
+        decide("request-4", DESIGN, "proceed", Producer.human());
+
+        assertThat(this.board.decision("request-1")).map(HumanDecision::outcome).contains("needs-info");
+        assertThat(this.board.reruns(DESIGN)).isEqualTo(2);
+        assertThat(this.board.lastRerun(DESIGN)).map(HumanDecision::request).contains("request-4");
+    }
+
+    @Test
+    void onlyNotesAPersonWroteAreTheirs() {
+        decide("request-1", DESIGN, "needs-info", Producer.human());
+        decide("request-2", READINESS, "reject", RunBoard.COORDINATOR);
+
+        assertThat(this.board.decisionNotes()).containsExactly("note on request-1");
+    }
+
+    @Test
+    void aFailedAttemptHasNoOutputToRead() {
+        this.board.recordFailure(AttemptContext.first(DESIGN), AgentId.DESIGN_COMPONENTS,
+                new StepFailure.Fatal("step-deadline", "the deadline passed"));
+        RecordedAttempt failed = this.board.attempts().getFirst();
+
+        assertThatIllegalArgumentException().isThrownBy(() -> this.board.output(failed, String.class))
+                .withMessage("Attempt 1 at design.components failed");
+    }
+
+    @Test
+    void theNewestGovernanceRecordCounts() {
+        assertThat(this.board.governance()).isEmpty();
+
+        this.board.record(new RunGovernance("Ada Lovelace", RiskTier.LOW));
+        this.board.record(new RunGovernance("Grace Hopper", RiskTier.HIGH));
+
+        assertThat(this.board.governance()).contains(new RunGovernance("Grace Hopper", RiskTier.HIGH));
+    }
+
+    @Test
+    void anAppendThatKeepsConflictingFailsWithTheLastConflict() {
+        RunBoard contended = new RunBoard(new AlwaysConflicting(this.memory), this.codec, WORK);
+
+        assertThatThrownBy(() -> contended.record(new RunGovernance("Ada Lovelace", RiskTier.LOW)))
+                .isInstanceOf(MemoryConflictException.class);
+        assertThat(this.memory.head(WORK)).isZero();
+    }
+
+    private void post(MemoryId slice, String text) {
+        this.memory.append(WORK, this.memory.head(WORK), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(slice, "String", text)));
+    }
+
+    private void decide(String request, StepKey step, String outcome, Producer producer) {
+        this.memory.append(WORK, this.memory.head(WORK), producer, List.of(this.codec.entry(MemoryId.HUMAN_DECISIONS,
+                new HumanDecision(request, step.value(), outcome, "note on " + request, "{}", 0L, "", ""))));
+    }
+
+    /** Reads through to {@code store}, but every write conflicts, as if another writer always won. */
+    private record AlwaysConflicting(MemoryStore store) implements MemoryStore {
+
+        @Override
+        public long head(WorkId work) {
+            return this.store.head(work);
+        }
+
+        @Override
+        public List<MemoryEntry> append(WorkId work, long expectedHead, Producer producer, List<NewEntry> entries) {
+            throw new MemoryConflictException(work, expectedHead, expectedHead + 1, producer);
+        }
+
+        @Override
+        public MemoryEntry hide(WorkId work, long expectedHead, long sequence) {
+            return this.store.hide(work, expectedHead, sequence);
+        }
+
+        @Override
+        public List<MemoryEntry> history(WorkId work) {
+            return this.store.history(work);
+        }
+    }
+}

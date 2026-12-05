@@ -99,8 +99,7 @@ public final class AdmissionGates {
                 return Optional.empty();
             }
             List<Proposition> similar = review.sameType().stream()
-                    .filter(existing -> similarQuestion(existing, review.proposal(), threshold)
-                            && !existing.sameStatementAs(review.proposal()))
+                    .filter(existing -> similarQuestion(existing, review.proposal(), threshold))
                     .toList();
             return replace(review, similar, PropositionStatus.CONTRADICTED, Admission.CONTRADICTED);
         };

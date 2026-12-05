@@ -1,13 +1,11 @@
 package com.davidparry.factory.adapter.memory;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.util.UUID;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +19,7 @@ import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
@@ -75,19 +74,13 @@ public final class MemoryDocuments {
      * can refuse a second copy natively: as a set member, a unique index or a document id.
      */
     public static String contentKey(ContextEntry entry) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (String part : List.of(entry.slice().value(), entry.type(), entry.payload())) {
-                byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
-                digest.update(Integer.toString(bytes.length).getBytes(StandardCharsets.UTF_8));
-                digest.update((byte) ':');
-                digest.update(bytes);
-            }
-            return HexFormat.of().formatHex(digest.digest());
+        ByteArrayOutputStream content = new ByteArrayOutputStream();
+        for (String part : List.of(entry.slice().value(), entry.type(), entry.payload())) {
+            byte[] bytes = part.getBytes(StandardCharsets.UTF_8);
+            content.writeBytes((bytes.length + ":").getBytes(StandardCharsets.UTF_8));
+            content.writeBytes(bytes);
         }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is missing from this JVM", ex);
-        }
+        return TextDigest.sha256(content.toByteArray());
     }
 
     public static Map<String, Object> proposition(Proposition proposition) {

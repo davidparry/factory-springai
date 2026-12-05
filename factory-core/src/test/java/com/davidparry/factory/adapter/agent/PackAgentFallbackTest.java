@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import com.anthropic.core.JsonValue;
 import com.anthropic.core.http.Headers;
@@ -16,6 +18,7 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.retry.TransientAiException;
 
 import com.davidparry.factory.adapter.llm.AgentCostBudget;
+import com.davidparry.factory.adapter.llm.CalibratedTokenEstimator;
 import com.davidparry.factory.adapter.llm.InMemoryTokenLedger;
 import com.davidparry.factory.adapter.llm.ModelGate;
 import com.davidparry.factory.adapter.llm.ModelHealth;
@@ -32,7 +35,11 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.ContextPlanner;
+import com.davidparry.factory.domain.agent.ContextSelection;
+import com.davidparry.factory.domain.agent.MemorySelector;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
@@ -53,6 +60,7 @@ import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.TestAgents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** An agent with more than one model: which one answers, and what the attempt records. */
@@ -341,6 +349,133 @@ class PackAgentFallbackTest {
                 });
         assertThat(this.ollama.callCount()).isZero();
         assertThat(this.observer.violations()).containsExactly("probe/context-budget");
+    }
+
+    @Test
+    void theFallbackPlansAgainstTheMemoryThePrimaryChose() {
+        List<NewEntry> answers = new ArrayList<>();
+        for (int i = 1; i <= 6; i++) {
+            answers.add(new NewEntry(MemoryId.PRIOR_QA, "String", "\"answer " + i + ": " + "decided ".repeat(150) + "\""));
+        }
+        this.memory.append(this.session.workId(), this.memory.head(this.session.workId()), Producer.source("seed"),
+                answers);
+        List<String> asked = new ArrayList<>();
+        MemorySelector selector = (agent, task, candidates, room) -> {
+            asked.add(agent.value());
+            return Optional.of(new ContextSelection(List.of(candidates.getFirst().id()), 0.9, "the latest answer"));
+        };
+        this.anthropic.fails(overloaded());
+        this.ollama.respondsWith(VALID);
+        AgentSpec<String, Verdict> spec = AgentSpec.of(PROBE, String.class, Verdict.class)
+                .modelRole(ModelRole.DESIGN)
+                .systemPrompt("You are a probe.")
+                .userMessage(input -> input)
+                .readAllMemories(MemoryId.PRIOR_QA)
+                .build();
+        PackAgent<String, Verdict> agent = new PackAgent<>(spec,
+                List.of(selecting(model(ModelProvider.ANTHROPIC, CLAUDE), this.anthropic, selector),
+                        selecting(model(ModelProvider.OLLAMA, CODER), this.ollama, selector)),
+                this.memory, this.codec, JsonFixtures.MAPPER, runtime(router(ModelGate.open(), Map.of())));
+
+        assertThat(agent.run("are we ready?", this.session).status()).isEqualTo("READY");
+        assertThat(this.observer.contexts()).containsExactly("probe/selected", "probe/selected");
+        assertThat(asked).as("the fallback reuses the primary's choice").containsExactly("probe");
+        assertThat(this.ollama.lastPrompt().getUserMessage().getText()).contains("answer 6:")
+                .doesNotContain("answer 5:");
+    }
+
+    @Test
+    void anAgentNeedsAModelToRunOn() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new PackAgent<>(spec(), List.of(), this.memory,
+                this.codec, JsonFixtures.MAPPER, runtime(router(ModelGate.open(), Map.of()))))
+                .withMessage("Agent 'probe' has no model to run on");
+    }
+
+    @Test
+    void aModelWithoutAProfileKeepsTheConfiguredOrder() {
+        this.anthropic.fails(overloaded());
+        this.ollama.respondsWith(VALID);
+        ModelCandidate unprofiled = TestAgents.unprofiled(client(this.ollama, ModelProvider.OLLAMA)).getFirst();
+        PackAgent<String, Verdict> agent = new PackAgent<>(spec(),
+                List.of(candidate(model(ModelProvider.ANTHROPIC, CLAUDE), budget(200_000), this.anthropic), unprofiled),
+                this.memory, this.codec, JsonFixtures.MAPPER, runtime(router(ModelGate.open(), Map.of())));
+
+        assertThat(agent.run("are we ready?", this.session).status()).isEqualTo("READY");
+        assertThat(this.observer.routes()).containsExactly(CLAUDE + "/failed-provider-unavailable");
+    }
+
+    @Test
+    void whenEveryModelIsSkippedTheStepSeesNoModelAvailableTransientOnlyForABudget() {
+        TokenBudget spent = new TokenBudget(10L, null, null);
+        ModelCandidate tiny = candidate(model(ModelProvider.OLLAMA, CODER), new ContextBudget(1300, 100, 1100),
+                this.ollama);
+        PackAgent<String, Verdict> disabledThenTooSmall = new PackAgent<>(spec(),
+                List.of(candidate(model(ModelProvider.ANTHROPIC, CLAUDE), budget(200_000), this.anthropic), tiny),
+                this.memory, this.codec, JsonFixtures.MAPPER, runtime(router(disabled(CLAUDE), Map.of())));
+
+        assertThatThrownBy(() -> agent(router(ModelGate.open(), Map.of(CLAUDE, spent, CODER, spent)))
+                .run("are we ready?", this.session))
+                .isInstanceOfSatisfying(StepFailureException.class, ex -> {
+                    assertThat(ex.failure()).isInstanceOf(StepFailure.Transient.class);
+                    assertThat(ex.failure().detail())
+                            .isEqualTo("no model could take the call: " + CLAUDE + ":budget, " + CODER + ":budget");
+                });
+        assertThatThrownBy(() -> disabledThenTooSmall.run("requirement ".repeat(400), this.session))
+                .isInstanceOfSatisfying(StepFailureException.class, ex -> {
+                    assertThat(ex.failure()).isInstanceOf(StepFailure.Fatal.class);
+                    assertThat(ex.failure().detail()).isEqualTo(
+                            "no model could take the call: " + CLAUDE + ":disabled, " + CODER + ":context-budget");
+                });
+        assertThat(this.anthropic.callCount()).isZero();
+        assertThat(this.ollama.callCount()).isZero();
+    }
+
+    @Test
+    void whenEveryModelIsDisabledTheFirstRefusalIsRethrown() {
+        ModelGate bothDisabled = resolved -> {
+            throw new ModelLimitsException(resolved.role(), resolved.model(), "is profiled with more than it serves");
+        };
+
+        assertThatThrownBy(() -> agent(router(bothDisabled, Map.of())).run("are we ready?", this.session))
+                .isInstanceOf(ModelLimitsException.class)
+                .hasMessageStartingWith("Model '" + CLAUDE + "'");
+    }
+
+    @Test
+    void modelsThatFailForGoodGiveTheFirstFailureUnlessABudgetCouldFreeUp() {
+        this.anthropic.fails(unauthorized()).fails(unauthorized());
+        this.ollama.fails(unauthorized());
+
+        assertThatThrownBy(() -> agent(router(ModelGate.open(), Map.of())).run("are we ready?", this.session))
+                .isInstanceOfSatisfying(StepFailureException.class, ex -> {
+                    assertThat(ex.failure()).isInstanceOf(StepFailure.Fatal.class);
+                    assertThat(ex.failure().is(ReasonCode.UNAUTHORIZED)).isTrue();
+                });
+        assertThatThrownBy(() -> agent(router(ModelGate.open(), Map.of(CODER, new TokenBudget(10L, null, null))))
+                .run("are we ready?", this.session))
+                .isInstanceOfSatisfying(StepFailureException.class, ex -> {
+                    assertThat(ex.failure()).isInstanceOf(StepFailure.Transient.class);
+                    assertThat(ex.failure().detail()).isEqualTo(
+                            "no model could take the call: " + CLAUDE + ":unauthorized, " + CODER + ":budget");
+                });
+    }
+
+    private static ModelCandidate selecting(ResolvedModel model, ScriptedChatModel chat, MemorySelector selector) {
+        CalibratedTokenEstimator estimator = TestAgents.estimator();
+        return new ModelCandidate(model, client(chat, model.provider()), budget(2000), estimator,
+                new ContextPlanner(estimator, selector));
+    }
+
+    private static ModelGate disabled(String name) {
+        return resolved -> {
+            if (resolved.model().equals(name)) {
+                throw new ModelLimitsException(resolved.role(), resolved.model(), "is profiled with more than it serves");
+            }
+        };
+    }
+
+    private static UnauthorizedException unauthorized() {
+        return new UnauthorizedException.Builder().headers(Headers.builder().build()).body(BODY).build();
     }
 
     private PackAgent<String, Verdict> agent(ModelRouter router) {

@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
@@ -113,6 +114,42 @@ class StepRunnerTest {
         assertThat(outcome).isInstanceOf(StepOutcome.Terminated.class);
         assertThat(((StepOutcome.Terminated<String>) outcome).failure().reason()).isEqualTo("step-deadline");
         assertThat(outcome.attempts()).isEqualTo(2);
+    }
+
+    @Test
+    void aPauseThatOverrunsTheDeadlineEndsTheStepBeforeItsNextAttempt() {
+        StepRunner oversleeping = new StepRunner(StepRunnerTest::classify, RetryPolicy.defaults(), this.clock,
+                pause -> this.clock.advance(Duration.ofMinutes(6)));
+
+        StepOutcome<String> outcome = oversleeping.run(STEP, StepHistory.empty(),
+                failingThen(List.of(transientFailure())), this.listener);
+
+        assertThat(outcome).isInstanceOf(StepOutcome.Terminated.class);
+        assertThat(((StepOutcome.Terminated<String>) outcome).failure().reason()).isEqualTo("step-deadline");
+        assertThat(outcome.attempts()).isEqualTo(1);
+    }
+
+    @Test
+    void aTryLimitPausesTheStepOnlyForTheFailuresItCounts() {
+        StepOptions options = new StepOptions(
+                List.of(new TryLimit(1, 3, Set.of("transient")), new TryLimit(2, 1, Set.of("semantic"))), null);
+
+        StepOutcome<String> outcome = this.runner.run(STEP, StepHistory.empty(), failingThen(List.of(truncated())),
+                this.listener, options);
+
+        assertThat(outcome).isEqualTo(new StepOutcome.Paused<>(truncatedFailure(), 1, 2));
+    }
+
+    @Test
+    void aFailureNoTryLimitCountsIsHeldToTheRetryPolicy() {
+        StepOptions options = new StepOptions(List.of(new TryLimit(1, 1, Set.of("semantic"))), null);
+
+        StepOutcome<String> outcome = this.runner.run(STEP, StepHistory.empty(),
+                failingThen(List.of(transientFailure(), transientFailure(), transientFailure())), this.listener,
+                options);
+
+        assertThat(outcome).isInstanceOf(StepOutcome.Escalated.class);
+        assertThat(outcome.attempts()).isEqualTo(3);
     }
 
     @Test

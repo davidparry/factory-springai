@@ -2,8 +2,10 @@ package com.davidparry.factory.adapter.agent;
 
 import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.RateLimit;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
@@ -61,8 +63,6 @@ final class CallTrace {
 
     private long costMicros;
 
-    private int largestEstimate;
-
     private RateLimit rateLimit;
 
     CallTrace(AgentId agent, String model, CalibratedTokenEstimator estimator, int promptCeiling, RunBudget run,
@@ -91,29 +91,35 @@ final class CallTrace {
      * the call or the spend on its model over a dollar limit.
      */
     void beforeCall(int estimate) {
-        this.largestEstimate = Math.max(this.largestEstimate, estimate);
         if (estimate > this.promptCeiling) {
-            refuse(ReasonCode.CONTEXT_BUDGET, "the request holds about %d tokens; calls on '%s' may use %d"
+            throw refused(ReasonCode.CONTEXT_BUDGET, "the request holds about %d tokens; calls on '%s' may use %d"
                     .formatted(estimate, this.model, this.promptCeiling));
         }
         if (this.run.limited() && !this.run.allows(spent() + estimate)) {
-            refuse(ReasonCode.TOKEN_BUDGET, "the run has %d of %d tokens left and this call needs about %d"
+            throw refused(ReasonCode.TOKEN_BUDGET, "the run has %d of %d tokens left and this call needs about %d"
                     .formatted(Math.max(0, this.run.remaining() - spent()), this.run.maxTokens(), estimate));
         }
-        this.costs.refusal(this.costMicros, estimate).ifPresent(detail -> refuse(ReasonCode.COST_BUDGET, detail));
+        Optional<String> overspend = this.costs.refusal(this.costMicros, estimate);
+        if (overspend.isPresent()) {
+            throw refused(ReasonCode.COST_BUDGET, overspend.get());
+        }
     }
 
-    /** Records usage as {@code provider} bills it, then refuses a reply that read a cut prompt or ended abnormally. */
+    /**
+     * Records usage as {@code provider} bills it, then refuses a reply that read a cut prompt or ended
+     * abnormally. A response always has metadata, though a provider may leave its usage or rate limits out.
+     */
     void afterCall(int rawEstimate, ChatResponse response, ProviderSupport provider) {
         this.modelCalls++;
         if (response == null) {
             return;
         }
         int reportedPrompt = 0;
-        Usage usage = response.getMetadata() == null ? null : response.getMetadata().getUsage();
-        if (response.getMetadata() != null && response.getMetadata().getRateLimit() != null) {
-            this.rateLimit = response.getMetadata().getRateLimit();
+        ChatResponseMetadata metadata = response.getMetadata();
+        if (metadata.getRateLimit() != null) {
+            this.rateLimit = metadata.getRateLimit();
         }
+        Usage usage = metadata.getUsage();
         if (usage != null) {
             PromptUsage read = provider.promptUsage(usage);
             long completion = usage.getCompletionTokens() == null ? 0 : usage.getCompletionTokens();
@@ -124,7 +130,7 @@ final class CallTrace {
         }
         if (provider.cutsLongPrompts() && rawEstimate >= this.settings.truncationMinTokens()
                 && reportedPrompt > 0 && reportedPrompt < this.settings.truncationRatio() * rawEstimate) {
-            refuse(ReasonCode.CONTEXT_TRUNCATED,
+            throw refused(ReasonCode.CONTEXT_TRUNCATED,
                     "'%s' read %d of about %d prompt tokens, so the start of the prompt was dropped".formatted(
                             this.model, reportedPrompt, rawEstimate));
         }
@@ -145,9 +151,9 @@ final class CallTrace {
         return new StepFailureException(failure);
     }
 
-    private void refuse(ReasonCode rule, String detail) {
+    private StepFailureException refused(ReasonCode rule, String detail) {
         this.observer.guardrailViolated(this.agent, this.model, rule);
-        throw new StepFailureException(new StepFailure.Fatal(rule, detail));
+        return new StepFailureException(new StepFailure.Fatal(rule, detail));
     }
 
     int modelCalls() {
@@ -180,10 +186,6 @@ final class CallTrace {
     /** What the calls cost at the model's prices, in micro-dollars: 0 when it has none. */
     long costMicros() {
         return this.costMicros;
-    }
-
-    int largestEstimate() {
-        return this.largestEstimate;
     }
 
     /** The provider's rate limits as of the latest reply, or {@code null} before any. */

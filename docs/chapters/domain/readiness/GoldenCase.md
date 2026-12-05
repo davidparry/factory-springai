@@ -15,10 +15,10 @@ Public surface:
 
 1. What is `GoldenCase` responsible for?
 2. Which methods does `GoldenCase` expose?
-3. What does the test `aReadyReplyThatDropsARequiredCitationFailsTheCase` cover?
+3. What does the test `aCaseNeedsANameAndCitesNothingUnlessToldTo` cover?
 
 ### Answers
 
 1. One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite.
 2. `satisfiedBy`.
-3. `aReadyReplyThatDropsARequiredCitationFailsTheCase` in [factory-core/src/test/java/com/davidparry/factory/golden/GoldenSetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenSetTest.java): `GoldenCase.satisfiedBy` needs both the case's status and every acceptance criterion the case requires, so a READY verdict that cites none of them fails the case.
+3. `aCaseNeedsANameAndCitesNothingUnlessToldTo` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/GoldenCaseTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/GoldenCaseTest.java) is the first test of `GoldenCase`. It exercises the behavior named by that method: a case needs a name and cites nothing unless told to. Other tests in that file: `onlyAVerdictWithTheCasesStatusAndEveryCitationSatisfiesIt`.

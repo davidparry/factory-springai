@@ -29,6 +29,22 @@ class RetryPolicyTest {
     }
 
     @Test
+    void eachRetryCountTheLongestBackoffAndTheDeadlineAreCheckedOnTheirOwn() {
+        Duration eight = Duration.ofSeconds(8);
+
+        assertThatIllegalArgumentException().isThrownBy(() -> new RetryPolicy(1, -1, 1, 1, SECOND, 2.0, eight, SECOND))
+                .withMessageContaining("Retry counts");
+        assertThatIllegalArgumentException().isThrownBy(() -> new RetryPolicy(1, 1, -1, 1, SECOND, 2.0, eight, SECOND))
+                .withMessageContaining("Retry counts");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RetryPolicy(1, 1, 1, 1, SECOND, 2.0, eight.negated(), SECOND))
+                .withMessageContaining("Backoff");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RetryPolicy(1, 1, 1, 1, SECOND, 2.0, eight, SECOND.negated()))
+                .withMessageContaining("deadline");
+    }
+
+    @Test
     void aFatalFailureIsNeverRetriedOrWaitedFor() {
         StepFailure fatal = new StepFailure.Fatal(ReasonCode.REJECTED, "the provider refused the call");
 

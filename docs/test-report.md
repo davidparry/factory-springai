@@ -1,6 +1,69 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the intake](#4-dec-2026-the-intake), the sixth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), the seventh of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 5 Dec 2026, factory-core at full coverage
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes `factory-core` to 100% of its lines and branches, from the 98.2% of lines and 89.4% of branches the gate printed for the intake. It is the first of three coverage changes. The nine backends come next, then `factory-app`'s own classes with `factory-test-contracts`, and the gate's floors rise to 100% after them.
+
+Tests came first, class by class, and nothing is excluded. Where no test could reach a branch, the code lost the branch:
+
+- Checks for values the libraries never return are gone. Every `ChatResponse` has metadata, so `CallTrace` reads its usage and rate limits without a null check, and every `Generation` has metadata too, which `ReplayTexts` now relies on. The checks `ReplayTexts` keeps have tests: an `AssistantMessage` with no parts has no text, and a `Generation` may carry no message.
+- Checks that an invariant rules out are gone, with a comment naming the invariant. `ImprovementWorker` joins notes that `PublishResult` and `LocalChanges.Prepared` have already cleared of blanks, and its loop ends on `running`, which `stop` clears before it interrupts the thread. `HumanGate` checks a step's review rules after a successful try, and a review rule is either `always` or an output check, so `holds` no longer lists `failed` and `tries`, which apply to failures.
+- Five SHA-256 helpers, each with its own unreachable `NoSuchAlgorithmException` catch, are now one class, `TextDigest` in `domain.memory`, whose catch has a test. Six classes use it. `EnvSecretSource` resolves through `StoredSecretSource` over the environment instead of repeating its checks. `ModelSettings` lists its keys once, so `get` has no branch for an unknown key.
+- Three members nothing called are gone: `GitHubChangePublisher.disabled()`, `StepRunner.policy()` and `CallTrace.largestEstimate()`.
+
+Two changes in `LocalChangeBranch` came out of its new tests:
+
+- A `prepare` interrupted while git runs now builds its fallback diff before it restores the interrupt. It used to restore the interrupt first, and NIO file reads fail on an interrupted thread, so every file in that diff showed as new.
+- git's input is written from the calling thread, not from a thread of its own; git's output goes to files, so writing the input cannot stall. A failed command's message names the command and its exit code. The 20-second limit on each command is now a constructor argument, which the tests set.
+
+In the reactor `factory-core` ran 1,276 tests, 197 more than for the intake. Its report covers 8,916 of 8,916 lines and 4,231 of 4,231 branches. Its own tests cover 8,687 of those lines and 4,182 of those branches. The other 229 lines and 49 branches are covered by tests in other modules, which the aggregate the gate reads includes.
+
+### Collateral files
+
+Two kinds of file outside `factory-core` changed:
+
+- `factory-app/src/docs/Chapters.java` gains a library entry for Spring AI's `ChatResponseMetadata`, which `CallTrace` now imports. Without the entry, `Chapters.java write .` refused to run.
+- 105 of the book's generated pages: 103 under `docs/chapters`, among them a new page for `TextDigest`, plus `docs/_sidebar.md` and `docs/component-catalog.md`.
+
+No JUnit test runs `Chapters.java`. The book checks it and its pages, and it ran on its own: `java factory-app/src/docs/Chapters.java check .`, with JDK 25, passed with all 598 generated pages matching the code and none stale. Before it, `write .` wrote the 105 pages, then rewrote `AttemptReport`'s after the fix below.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+Its first two runs failed:
+
+- At 00:46:44, `factory-app` did not compile. The live `DesignAnthropicIT` calls `AttemptReport.tokens()`, which this change had removed as unused, and that gave 2 errors. The modules built before it ran 1,817 unit tests and 418 integration tests, with none failed. `tokens()` is back, with a test.
+- At 00:50:35, the book check failed because `AttemptReport`'s page was stale. By then 2,062 unit tests, 418 integration tests and the 50 Cucumber scenarios had passed.
+
+The third run passed in 3 min 27 s, finished at 00:54:15. It ran 2,062 unit tests and 451 integration tests, with none failed. It skipped 2, `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed. The book check passed with all 598 pages matching. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 100.0%  branch 100.0%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30 s, finished at 00:55:13, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 4 Dec 2026, the intake
 

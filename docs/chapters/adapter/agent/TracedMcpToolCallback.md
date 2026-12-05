@@ -10,7 +10,7 @@ Public surface:
 
 - `ToolDefinition getToolDefinition()`
 - `ToolMetadata getToolMetadata()`
-- `String call(String toolInput)`
+- `String call(String toolInput)`: A call without a tool context names no running agent, so it is refused before the tool runs.
 - `String call(String toolInput, ToolContext toolContext)`
 
 ## Libraries in this chapter
@@ -31,4 +31,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Refuses an MCP tool call whose agent is missing or is not the one running the step, before the callback reaches `callTool`.
 2. `getToolDefinition`, `getToolMetadata`, `call`.
-3. `aMatchingAgentIsTracedAndTheArgumentsStayOutOfTheLog` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/TracedMcpToolCallbackTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/TracedMcpToolCallbackTest.java): A call naming the agent of its `McpCallLedger` reaches the tool, counts as matched on the attempt, and is logged with its agent, tool, outcome and call id but not its arguments. Other tests in that file: `aDifferentAgentIsRefusedBeforeTheToolRuns`, `aRefusedCallIsNotHandedBackToTheModel`, `aMissingAgentIsRefusedBeforeTheToolRuns`, `anAgentWithOnlyAnMcpToolStampsTheRunningAgent`, `aServerFailureIsCountedAsTracedAndFailed`.
+3. `aMatchingAgentIsTracedAndTheArgumentsStayOutOfTheLog` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/TracedMcpToolCallbackTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/TracedMcpToolCallbackTest.java): A call naming the agent of its `McpCallLedger` reaches the tool, counts as matched on the attempt, and is logged with its agent, tool, outcome and call id but not its arguments. Other tests in that file: `aDifferentAgentIsRefusedBeforeTheToolRuns`, `aRefusedCallIsNotHandedBackToTheModel`, `aMissingAgentIsRefusedBeforeTheToolRuns`, `aCallOutsideAStepIsTracedWithNoAttemptToCount`, `anAgentWithOnlyAnMcpToolStampsTheRunningAgent`, `aServerFailureIsCountedAsTracedAndFailed`.

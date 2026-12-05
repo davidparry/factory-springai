@@ -35,6 +35,15 @@ class ContextPlannerTest {
     private final ContextPlanner planner = new ContextPlanner(CHARS, MemorySelector.none());
 
     @Test
+    void aPlannerWithoutASelectorPlansAsOneThatNeverChooses() {
+        post(MemoryId.REQUIREMENTS, "Must do X.");
+        ContextRequest request = ContextRequest.of(AGENT, "task", List.of(MemoryRead.latest(MemoryId.REQUIREMENTS)),
+                this.memory, WORK, ContextBudget.unbounded());
+
+        assertThat(new ContextPlanner(CHARS, null).plan(request)).isEqualTo(this.planner.plan(request));
+    }
+
+    @Test
     void emptyMemoriesLeaveTheTaskInputAlone() {
         ContextPlan plan = plan("task", List.of(), ContextBudget.unbounded());
 

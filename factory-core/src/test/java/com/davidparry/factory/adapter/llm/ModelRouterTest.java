@@ -122,6 +122,9 @@ class ModelRouterTest {
                 .as("a request the small window cannot hold moves up").containsExactly(claudeForMore, coderForMore);
         assertThat(router.order(ModelRole.DESIGN, List.of(judge, claude, coder))).as("equal windows keep their order")
                 .containsExactly(judge, coder, claude);
+        CallEstimate claudeForTooMuch = new CallEstimate(CLAUDE, 400_000, 1024, 200_000, false);
+        assertThat(router.order(ModelRole.DESIGN, List.of(claudeForTooMuch, coderForMore)))
+                .as("models the request fits none of keep their order").containsExactly(claudeForTooMuch, coderForMore);
     }
 
     @Test
@@ -355,6 +358,29 @@ class ModelRouterTest {
     }
 
     @Test
+    void aSecondRejectionWhileTheProviderCoolsKeepsTheLaterEnd() {
+        UnauthorizedException rejected = new UnauthorizedException.Builder().headers(Headers.builder().build())
+                .body(BODY).build();
+
+        this.router.failed(CLAUDE, rejected);
+        this.clock.advance(Duration.ofMinutes(10));
+        assertThat(this.router.failed(HAIKU, rejected).reason()).isEqualTo("unauthorized");
+        this.clock.advance(Duration.ofMinutes(21));
+        assertThat(this.router.coolingReason(CLAUDE)).contains("unauthorized");
+        this.clock.advance(Duration.ofMinutes(10));
+        assertThat(this.router.coolingReason(CLAUDE)).isEmpty();
+    }
+
+    @Test
+    void aSpentAccountReportedTwiceIsSkippedAndNeverCooling() {
+        this.router.failed(CLAUDE, spendLimitReached());
+        assertThat(this.router.failed(HAIKU, spendLimitReached()).reason()).isEqualTo("spend-limit");
+
+        assertThat(this.router.unusable(HAIKU)).get().extracting(ModelRouter.Skip::reason).isEqualTo(ReasonCode.BUDGET);
+        assertThat(this.router.coolingReason(HAIKU)).as("a spent account is skipped, not a last resort").isEmpty();
+    }
+
+    @Test
     void aMissingModelAndASpentAccountAreSkippedWithoutACall() {
         this.router.failed(CODER, new NonTransientAiException("404 - {\"error\":\"model not found\"}"));
         this.router.failed(CLAUDE, new RateLimitException.Builder().headers(Headers.builder().build())
@@ -423,6 +449,18 @@ class ModelRouterTest {
         assertThat(this.router.overBudget(AGENT, CODER, 1500, 1000)).isFalse();
     }
 
+    @Test
+    void aReportWithoutALimitARemainingCountOrAResetKeepsNoHeadroom() {
+        this.router.served(CODER, rateLimit(null, 10L, Duration.ofSeconds(30)));
+        this.router.served(CODER, rateLimit(100_000L, null, Duration.ofSeconds(30)));
+        this.router.served(CODER, rateLimit(100_000L, 10L, null));
+        this.router.served(CODER, rateLimit(100_000L, 10L, Duration.ZERO));
+
+        assertThat(this.router.overBudget(AGENT, CODER, 1500, 1000)).isFalse();
+        assertThat(new ModelRouter.Budgets(null, null, null))
+                .isEqualTo(new ModelRouter.Budgets(Map.of(), Map.of(), Map.of()));
+    }
+
     private ModelRouter router(ModelGate gate) {
         return new ModelRouter(new ModelHealth(this.clock), new InMemoryTokenLedger(),
                 new ModelRouter.Budgets(Map.of(CLAUDE.model(), new TokenBudget(1000L, 5000L, null)), Map.of()),
@@ -471,6 +509,13 @@ class ModelRouterTest {
     private static UnexpectedStatusCodeException status(int status) {
         return new UnexpectedStatusCodeException.Builder().statusCode(status).headers(Headers.builder().build())
                 .body(BODY).build();
+    }
+
+    private static RateLimitException spendLimitReached() {
+        return new RateLimitException.Builder().headers(Headers.builder().build())
+                .body(JsonValue.from(Map.of("error", Map.of("type", "rate_limit_error", "message",
+                        "enforced_spend_limit_reached"))))
+                .build();
     }
 
     private static RateLimitException rateLimited(String retryAfter) {

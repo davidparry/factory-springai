@@ -92,6 +92,17 @@ class ObservedWorkflowObserverTest {
     }
 
     @Test
+    void aTerminatedStepAndACallWithABlankModelAreNamedToo() {
+        this.observer.observeStep(AgentId.READINESS,
+                () -> new StepOutcome.Terminated<>(new StepFailure.Fatal("step-deadline", "the deadline passed"), 2));
+        this.observer.observeCall(AgentId.READINESS, " ", () -> "text");
+
+        assertThat(stopped(AppMeters.STEP).getLowCardinalityKeyValue("outcome").getValue()).isEqualTo("terminated");
+        assertThat(stopped(AppMeters.MODEL_CALL).getLowCardinalityKeyValue("model").getValue())
+                .isEqualTo(AppMeters.NONE);
+    }
+
+    @Test
     void aStepThatThrowsStopsWithItsError() {
         IllegalStateException boom = new IllegalStateException("the board moved");
 

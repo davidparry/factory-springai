@@ -126,11 +126,12 @@ public final class ImprovementWorker implements SmartLifecycle {
         this.store.saveJudgment(pass.id(), judged.withPublish(pull, note).withLocal(branch, diff));
     }
 
+    /** Both notes arrive blank-free: {@link PublishResult} and {@link LocalChanges.Prepared} drop blank text. */
     private static String combine(String remote, String local) {
-        if (remote == null || remote.isBlank()) {
+        if (remote == null) {
             return local;
         }
-        if (local == null || local.isBlank()) {
+        if (local == null) {
             return remote;
         }
         return remote + " " + local;
@@ -177,8 +178,9 @@ public final class ImprovementWorker implements SmartLifecycle {
         return this.enabled;
     }
 
+    /** Only {@link #stop} interrupts this thread, and it clears {@code running} first. */
     private void loop() {
-        while (this.running && !Thread.currentThread().isInterrupted()) {
+        while (this.running) {
             try {
                 if (judgeOne(this.clock.instant()) == 0) {
                     this.signal.await(POLL);

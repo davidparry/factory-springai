@@ -39,6 +39,13 @@ class MeteredMemoryListenerTest {
     }
 
     @Test
+    void aWriteOfNothingIsNotCounted() {
+        new MeteredMemoryListener(this.registry).onAppended(List.of());
+
+        assertThat(this.registry.find(AppMeters.MEMORY_WRITE).counters()).isEmpty();
+    }
+
+    @Test
     void otherWritersAreCountedByKindBecauseTheirNamesAreOpenEnded() {
         this.store.append(WORK, 0, Producer.source("jira-PROJ-1234-fetcher"), List.of(entry("a")));
         this.store.append(WORK, 1, Producer.human(), List.of(entry("b")));

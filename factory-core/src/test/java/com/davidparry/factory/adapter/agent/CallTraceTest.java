@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.metadata.ChatResponseMetadata;
 import org.springframework.ai.chat.metadata.DefaultUsage;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 
@@ -101,6 +102,66 @@ class CallTraceTest {
                     + "this call has spent $0.032 and its next request may cost $0.01824");
         });
         assertThat(observer.violations()).containsExactly("probe/cost-budget");
+    }
+
+    @Test
+    void aRequestOverThePromptCeilingIsRefusedAsAContextBudgetViolation() {
+        RecordingAgentObserver observer = new RecordingAgentObserver();
+        CallTrace tight = new CallTrace(PROBE, "claude-sonnet-5-5", this.estimator, 1000, RunBudget.unlimited(),
+                CostGuard.none(), ContextSettings.defaults(), observer);
+
+        assertThatThrownBy(() -> tight.beforeCall(1001)).isInstanceOfSatisfying(StepFailureException.class, ex -> {
+            assertThat(ex.failure().reason()).isEqualTo("context-budget");
+            assertThat(ex.failure().detail())
+                    .isEqualTo("the request holds about 1001 tokens; calls on 'claude-sonnet-5-5' may use 1000");
+        });
+        assertThat(observer.violations()).containsExactly("probe/context-budget");
+    }
+
+    @Test
+    void aReplyWithoutUsageRateLimitsOrAGenerationCountsOnlyAsACall() {
+        ChatResponse bare = new ChatResponse(List.of(), ChatResponseMetadata.builder().usage(null).rateLimit(null)
+                .build());
+
+        this.trace.afterCall(5000, null, ANTHROPIC);
+        this.trace.afterCall(5000, bare, OfflineProviders.of(ModelProvider.OLLAMA));
+
+        assertThat(this.trace.modelCalls()).isEqualTo(2);
+        assertThat(this.trace.spent()).isZero();
+        assertThat(this.trace.rateLimit()).isNull();
+    }
+
+    @Test
+    void anOllamaReplyThatReadTheWholePromptPasses() {
+        this.trace.afterCall(5000, reply(new DefaultUsage(4800, 20)), OfflineProviders.of(ModelProvider.OLLAMA));
+
+        assertThat(this.trace.promptTokens()).isEqualTo(4800);
+    }
+
+    @Test
+    void aUsageWithoutACompletionCountChargesOnlyItsPrompt() {
+        Usage promptOnly = new Usage() {
+            @Override
+            public Integer getPromptTokens() {
+                return 100;
+            }
+
+            @Override
+            public Integer getCompletionTokens() {
+                return null;
+            }
+
+            @Override
+            public Object getNativeUsage() {
+                return null;
+            }
+        };
+
+        this.trace.afterCall(100, new ChatResponse(List.of(new Generation(AssistantMessage.builder().content("{}")
+                .build())), ChatResponseMetadata.builder().usage(promptOnly).build()), ANTHROPIC);
+
+        assertThat(this.trace.promptTokens()).isEqualTo(100);
+        assertThat(this.trace.completionTokens()).isZero();
     }
 
     private static ChatResponse reply(DefaultUsage usage) {

@@ -38,6 +38,9 @@ class DefaultAgentCatalogTest {
                 .withMessageContaining("ReadinessVerdict")
                 .withMessageContaining("ComponentDraft");
         assertThatIllegalStateException()
+                .isThrownBy(() -> catalog.require(AgentId.READINESS, String.class, ReadinessVerdict.class))
+                .withMessageContaining("not java.lang.String -> ");
+        assertThatIllegalStateException()
                 .isThrownBy(
                         () -> catalog.require(AgentId.CLARIFICATION, RequirementsDocument.class, ReadinessVerdict.class))
                 .withMessageContaining("clarification")

@@ -16,10 +16,10 @@ Public surface:
 
 1. What is `ContextSelection` responsible for?
 2. Which methods does `ContextSelection` expose?
-3. What does the test `aSelectionThatNamesAnUnknownEntryIsTooUnsureOrDoesNotFitFallsBack` cover?
+3. What does the test `aSelectionWithoutIdsOrAReasonHasNone` cover?
 
 ### Answers
 
 1. The memory a selector chose when eligible memory overflowed the budget.
 2. `acceptableFor`.
-3. `aSelectionThatNamesAnUnknownEntryIsTooUnsureOrDoesNotFitFallsBack` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextPlannerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextPlannerTest.java): A `ContextSelection` that names an unknown or repeated entry, is not more than `ContextSelection.MIN_CONFIDENCE` sure, or does not fit falls back to the deterministic fill.
+3. `aSelectionWithoutIdsOrAReasonHasNone` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextSelectionTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextSelectionTest.java) is the first test of `ContextSelection`. It exercises the behavior named by that method: a selection without ids or a reason has none.

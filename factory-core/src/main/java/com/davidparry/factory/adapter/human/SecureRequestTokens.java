@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.run.RequestTokens;
 
 /**
@@ -27,7 +28,7 @@ public final class SecureRequestTokens implements RequestTokens {
     public Issued reissue(String request) {
         Objects.requireNonNull(request, "request");
         String token = UUID.randomUUID().toString();
-        return new Issued(request, token, AnswerReader.sha256(token));
+        return new Issued(request, token, TextDigest.sha256(token));
     }
 
     @Override
@@ -36,6 +37,6 @@ public final class SecureRequestTokens implements RequestTokens {
             return Optional.empty();
         }
         String guid = token.strip().toLowerCase(Locale.ROOT);
-        return GUID.matcher(guid).matches() ? Optional.of(AnswerReader.sha256(guid)) : Optional.empty();
+        return GUID.matcher(guid).matches() ? Optional.of(TextDigest.sha256(guid)) : Optional.empty();
     }
 }

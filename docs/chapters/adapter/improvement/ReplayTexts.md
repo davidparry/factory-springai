@@ -29,4 +29,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Renders a prompt and a reply as text for the replay.
 2. `prompt`, `response`.
-3. `noPromptOrReplyIsNoText` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ReplayTextsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ReplayTextsTest.java) is the first test of `ReplayTexts`. It exercises the behavior named by that method: no prompt or reply is no text. Other tests in that file: `aPromptKeepsEachMessageAndTheToolCallsItCarries`, `aReplyKeepsItsTextToolCallsAndFinishReason`.
+3. `noPromptOrReplyIsNoText` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ReplayTextsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/ReplayTextsTest.java) is the first test of `ReplayTexts`. It exercises the behavior named by that method: no prompt or reply is no text. Other tests in that file: `aPromptKeepsEachMessageAndTheToolCallsItCarries`, `aReplyKeepsItsTextToolCallsAndFinishReason`, `aMessageWithNoPartsHasNoTextAndAGenerationWithoutAMessageKeepsItsFinish`.

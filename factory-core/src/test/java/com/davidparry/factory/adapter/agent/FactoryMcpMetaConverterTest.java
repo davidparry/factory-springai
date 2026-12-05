@@ -65,6 +65,21 @@ class FactoryMcpMetaConverterTest {
                 .isInstanceOfSatisfying(StepFailureException.class, this::unverified);
     }
 
+    @Test
+    void aBlankAgentOrACallWithNoRunningAgentFails() {
+        Map<String, Object> blank = context(this.agent);
+        blank.put(FactoryMcpMetaConverter.AGENT, " ");
+        Map<String, Object> unled = context(this.agent);
+        unled.remove(McpCallLedger.KEY);
+
+        assertThatThrownBy(() -> this.converter.convert(new ToolContext(blank)))
+                .isInstanceOfSatisfying(StepFailureException.class, this::unverified)
+                .hasMessageContaining("MCP tool call has no agent");
+        assertThatThrownBy(() -> this.converter.convert(new ToolContext(unled)))
+                .isInstanceOfSatisfying(StepFailureException.class, this::unverified)
+                .hasMessageContaining("MCP tool call has no running agent");
+    }
+
     private void unverified(StepFailureException ex) {
         assertThat(ex.failure()).isInstanceOf(StepFailure.Fatal.class);
         assertThat(ex.failure().is(ReasonCode.MCP_UNVERIFIED)).isTrue();

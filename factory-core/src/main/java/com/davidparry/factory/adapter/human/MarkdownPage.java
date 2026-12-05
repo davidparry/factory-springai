@@ -167,7 +167,7 @@ public final class MarkdownPage implements HumanPage.PageTemplate {
     }
 
     private static String scalar(JsonNode value) {
-        return value.isNull() || value.isMissingNode() ? NONE : value.asString();
+        return value.isNull() ? NONE : value.asString();
     }
 
     private static String wrap(String open, String html, String close) {

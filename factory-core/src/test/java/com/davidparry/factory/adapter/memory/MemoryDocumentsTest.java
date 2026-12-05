@@ -89,6 +89,20 @@ class MemoryDocumentsTest {
     }
 
     @Test
+    void aPinStoredAsTextIsReadAndSourcesThatAreNotRefsAreLeftOut() {
+        Map<String, Object> fields = new HashMap<>(MemoryDocuments.proposition(proposition()));
+        fields.put("pinned", "true");
+        fields.remove("sources");
+
+        Proposition read = MemoryDocuments.proposition(fields);
+
+        assertThat(read.pinned()).isTrue();
+        assertThat(read.sources()).isEmpty();
+        fields.put("sources", List.of("REQ-1#3", Map.of("work", "REQ-2", "sequence", 9)));
+        assertThat(MemoryDocuments.proposition(fields).sources()).containsExactly(new SourceRef(new WorkId("REQ-2"), 9));
+    }
+
+    @Test
     void aDocumentMissingAFieldIsReportedByName() {
         Map<String, Object> fields = new HashMap<>(MemoryDocuments.contextEntry(
                 new ContextEntry(MemoryId.PRIOR_QA, "String", "text", "human:human", 0)));

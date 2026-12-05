@@ -3,6 +3,8 @@ package com.davidparry.factory.adapter.llm;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 
 import com.anthropic.models.messages.OutputConfig;
 import org.junit.jupiter.api.Test;
@@ -26,6 +28,7 @@ import com.davidparry.factory.testsupport.ScriptedChatModel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -110,6 +113,71 @@ class GuardedChatClientFactoryTest {
         assertThatIllegalStateException().isThrownBy(() -> factory(CLAUDE, greedy).resolve(ModelRole.DECISION))
                 .withMessageContaining("factory.models.decision.max-tokens is 40000")
                 .withMessageContaining("32768");
+        ModelSettings mute = Models.ollama("qwen3:4b-thinking-2507-q4_K_M").maxTokens(0).settings();
+        assertThatIllegalStateException().isThrownBy(() -> factory(CLAUDE, mute).resolve(ModelRole.DECISION))
+                .withMessageContaining("factory.models.decision.max-tokens is 0");
+    }
+
+    @Test
+    void aModelTheCatalogDoesNotAllowIsRefusedNamingTheKey() {
+        assertThatIllegalStateException()
+                .isThrownBy(() -> StubCatalog.of(CLAUDE, QWEN_JUDGE).allowOnly("qwen3:4b-thinking-2507-q4_K_M")
+                        .factory(twoProviders()).resolve(ModelRole.DESIGN))
+                .withMessageStartingWith("factory.models.design.model: Model 'claude-sonnet-5-5' is not allowed");
+    }
+
+    @Test
+    void aSampledCloudModelDropsWhatItsProviderTakesNoneOfAndADeprecatedOneStillRuns() {
+        ModelProfiles cloud = new ModelProfiles(Map.of(
+                "claude-haiku-4-5", ModelProfile.builder("claude-haiku-4-5").contextWindow(200_000)
+                        .maxOutputTokens(64_000).deprecated(true).build(),
+                "gpt-4.1", ModelProfile.builder("gpt-4.1").contextWindow(1_047_576).maxOutputTokens(32_768).build()));
+        Map<ModelProvider, ChatModel> models = twoProviders();
+        models.put(ModelProvider.OPENAI, ScriptedChatModel.scripted());
+
+        ResolvedModel haiku = StubCatalog.of(Models.anthropic("claude-haiku-4-5").maxTokens(4096).seed(5).settings(),
+                QWEN_JUDGE).factory(models, cloud).resolve(ModelRole.DESIGN);
+        ResolvedModel gpt = StubCatalog.of(Models.openAi("gpt-4.1").maxTokens(4096).topK(40).seed(3).settings(),
+                QWEN_JUDGE).factory(models, cloud).resolve(ModelRole.DESIGN);
+
+        assertThat(haiku.seed()).as("Anthropic takes no seed").isNull();
+        assertThat(haiku.profile().deprecated()).isTrue();
+        assertThat(gpt.topK()).as("OpenAI takes no top-k").isNull();
+        assertThat(gpt.seed()).isEqualTo(3);
+    }
+
+    @Test
+    void aKeyNoProviderTakesSaysSoAndOneTwoProvidersTakeNamesBoth() {
+        ModelSettings claudeWindow = Models.anthropic("claude-sonnet-5-5").maxTokens(16000).numCtx(8192).settings();
+        Providers anthropicOnly = new Providers(List.of(new AnthropicSupport(null)));
+        Providers twoWindows = new Providers(List.of(new AnthropicSupport(null), new OllamaSupport(null, null),
+                new PlainSupport(ModelProvider.MODELJARS, Set.of("num-ctx"))));
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> StubCatalog.of(claudeWindow, QWEN_JUDGE)
+                        .factory(twoProviders(), StubCatalog.PROFILES, anthropicOnly).resolve(ModelRole.DESIGN))
+                .withMessageContaining("factory.models.design.num-ctx applies only to no provider, not anthropic");
+        assertThatIllegalStateException()
+                .isThrownBy(() -> StubCatalog.of(claudeWindow, QWEN_JUDGE)
+                        .factory(twoProviders(), StubCatalog.PROFILES, twoWindows).resolve(ModelRole.DESIGN))
+                .withMessageContaining("applies only to the ollama and modeljars providers, not anthropic");
+    }
+
+    @Test
+    void aProviderWithoutAPromptCacheIsNotAskedToCache() {
+        ModelProfiles local = new ModelProfiles(
+                Map.of("tiny", ModelProfile.builder("tiny").contextWindow(8192).maxOutputTokens(1024).build()));
+        Map<ModelProvider, ChatModel> models = twoProviders();
+        models.put(ModelProvider.MODELJARS, ScriptedChatModel.scripted());
+        Providers providers = new Providers(List.of(new AnthropicSupport(null), new OllamaSupport(null, null),
+                new PlainSupport(ModelProvider.MODELJARS, Set.of())));
+        ModelSettings cached = Models.keys().provider(ModelProvider.MODELJARS).model("tiny").maxTokens(512)
+                .promptCache(PromptCache.CONVERSATION).settings();
+
+        ResolvedModel tiny = StubCatalog.of(cached, QWEN_JUDGE).factory(models, local, providers)
+                .resolve(ModelRole.DESIGN);
+
+        assertThat(tiny.promptCache()).isEqualTo(PromptCache.OFF);
     }
 
     @Test
@@ -226,6 +294,10 @@ class GuardedChatClientFactoryTest {
                 .withMessageContaining("cache-write-long-usd-per-mtok");
         assertThat(factory(hourly, QWEN_JUDGE).resolve(ModelRole.DESIGN).caches()).as("the seeds price the cache")
                 .isTrue();
+        ModelProfile unpriced = claude(seed).prices(null, null).build();
+        assertThat(StubCatalog.of(conversation, QWEN_JUDGE)
+                .factory(twoProviders(), new ModelProfiles(Map.of("claude-sonnet-5-5", unpriced)))
+                .resolve(ModelRole.DESIGN).caches()).as("an unpriced model costs nothing either way").isTrue();
     }
 
     @Test
@@ -280,6 +352,26 @@ class GuardedChatClientFactoryTest {
         assertThatIllegalStateException()
                 .isThrownBy(() -> StubCatalog.of(CLAUDE, QWEN_JUDGE).factory(models).resolve(ModelRole.DESIGN))
                 .withMessageContaining("spring.ai.anthropic.chat.options");
+    }
+
+    @Test
+    void everySamplingDefaultIsCheckedAndAProviderMayHaveNoDefaults() {
+        for (ChatOptions defaults : List.of(ChatOptions.builder().topP(0.9).build(),
+                ChatOptions.builder().topK(20).build())) {
+            ChatModel anthropic = mock(ChatModel.class);
+            when(anthropic.getOptions()).thenReturn(defaults);
+            Map<ModelProvider, ChatModel> models = twoProviders();
+            models.put(ModelProvider.ANTHROPIC, anthropic);
+
+            assertThatIllegalStateException()
+                    .isThrownBy(() -> StubCatalog.of(CLAUDE, QWEN_JUDGE).factory(models).resolve(ModelRole.DESIGN))
+                    .withMessageContaining("spring.ai.anthropic.chat.options");
+        }
+        Map<ModelProvider, ChatModel> models = twoProviders();
+        models.put(ModelProvider.ANTHROPIC, mock(ChatModel.class));
+
+        assertThat(StubCatalog.of(CLAUDE, QWEN_JUDGE).factory(models).resolve(ModelRole.DESIGN).model())
+                .isEqualTo("claude-sonnet-5-5");
     }
 
     @Test
@@ -363,6 +455,12 @@ class GuardedChatClientFactoryTest {
                 .withMessageContaining("factory.models.design.top-p is 1.5");
         assertThatIllegalStateException().isThrownBy(() -> factory(noK, QWEN_JUDGE).resolve(ModelRole.DESIGN))
                 .withMessageContaining("factory.models.design.top-k is 0");
+        ModelSettings frozen = Models.ollama("qwen3.6:35b-a3b-coding-mtp-q4_K_M").temperature(-0.5).settings();
+        ModelSettings noP = Models.ollama("qwen3.6:35b-a3b-coding-mtp-q4_K_M").topP(0.0).settings();
+        assertThatIllegalStateException().isThrownBy(() -> factory(frozen, QWEN_JUDGE).resolve(ModelRole.DESIGN))
+                .withMessageContaining("factory.models.design.temperature is -0.5");
+        assertThatIllegalStateException().isThrownBy(() -> factory(noP, QWEN_JUDGE).resolve(ModelRole.DESIGN))
+                .withMessageContaining("factory.models.design.top-p is 0.0");
     }
 
     @Test
@@ -487,6 +585,11 @@ class GuardedChatClientFactoryTest {
                 .isThrownBy(() -> factory.requireKnownAgents(List.of(AgentId.DESIGN_COMPONENTS, AgentId.READINESS)))
                 .withMessageContaining("design.componets")
                 .withMessageContaining("design.components");
+        GuardedChatClientFactory known = StubCatalog.of(CLAUDE, QWEN_JUDGE)
+                .agent(AgentId.READINESS, Models.keys().maxTokens(100).settings())
+                .factory(twoProviders());
+        assertThatNoException()
+                .isThrownBy(() -> known.requireKnownAgents(List.of(AgentId.DESIGN_COMPONENTS, AgentId.READINESS)));
     }
 
     private static Map<ModelProvider, ChatModel> twoProviders() {
@@ -518,5 +621,19 @@ class GuardedChatClientFactoryTest {
 
     private static ModelProfile.Builder local(String model) {
         return ModelProfile.builder(model).contextWindow(262144).maxOutputTokens(32768).numCtx(32768);
+    }
+
+    /** A provider that takes only {@code keys} and keeps no prompt cache. */
+    private record PlainSupport(ModelProvider provider, Set<String> keys) implements ProviderSupport {
+
+        @Override
+        public Optional<ChatModel> chatModel() {
+            return Optional.empty();
+        }
+
+        @Override
+        public ChatOptions.Builder<?> options(ResolvedModel model) {
+            return ChatOptions.builder();
+        }
     }
 }

@@ -2,6 +2,7 @@ package com.davidparry.factory.config;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -126,6 +127,13 @@ class ModelsPropertiesTest {
                         .hasRootCauseInstanceOf(BindValidationException.class).rootCause()
                         .hasMessageContaining("No model configured for role DECISION; set factory.models.decision")
                         .hasMessageNotContaining("role DESIGN"));
+        new ApplicationContextRunner().withUserConfiguration(BindsModels.class)
+                .withPropertyValues("factory.models.decision.provider=ollama",
+                        "factory.models.decision.model=qwen3:8b-q4_K_M")
+                .run(context -> assertThat(context).hasFailed().getFailure()
+                        .hasRootCauseInstanceOf(BindValidationException.class).rootCause()
+                        .hasMessageContaining("No model configured for role DESIGN; set factory.models.design")
+                        .hasMessageNotContaining("role DECISION"));
 
         this.contexts.withPropertyValues("factory.models.verify-limits-recheck=0s")
                 .run(context -> assertThat(context).hasFailed().getFailure()
@@ -158,6 +166,9 @@ class ModelsPropertiesTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> role(ModelProvider.OLLAMA, " ", null, null, null))
                 .withMessageContaining("model name");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> role(ModelProvider.OLLAMA, null, null, null, null))
+                .withMessageContaining("model name");
     }
 
     @Test
@@ -178,6 +189,20 @@ class ModelsPropertiesTest {
                 .containsEntry(ModelRole.DECISION, RoutingStrategy.ORDERED);
         assertThat(properties.agents()).isEmpty();
         assertThat(properties.fallbacksFor(ModelRole.DESIGN)).isEmpty();
+    }
+
+    @Test
+    void onlyConfiguredCategoriesHaveAStrategyAndAnAgentWithoutModelBudgetsHasNone() {
+        Map<String, Map<String, AgentCostBudget>> budgets = new HashMap<>();
+        budgets.put("design.components", null);
+
+        ModelsProperties properties = new ModelsProperties(null, null, null, null, null, null, null, budgets, null,
+                null, null);
+
+        assertThat(properties.strategies()).isEmpty();
+        assertThat(properties.agentCostBudgets()).containsExactly(Map.entry("design.components", Map.of()));
+        assertThat(properties.supports(ModelsProperties.class)).isTrue();
+        assertThat(properties.supports(RoutingSettings.class)).isFalse();
     }
 
     @Test
@@ -332,6 +357,12 @@ class ModelsPropertiesTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new RoutingSettings(Duration.ofSeconds(-1), null, null, false, null))
                 .withMessageContaining("negative");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RoutingSettings(null, Duration.ofSeconds(-1), null, false, null))
+                .withMessage("Routing cooldowns cannot be negative");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new RoutingSettings(null, null, Duration.ofSeconds(-1), false, null))
+                .withMessage("Routing cooldowns cannot be negative");
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new RoutingSettings(null, null, null, true, 1.5))
                 .withMessageContaining("soft-limit");

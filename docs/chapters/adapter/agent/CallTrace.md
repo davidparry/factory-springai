@@ -21,13 +21,13 @@ Package-private and protected members:
 - `long completionTokens()`
 - `long spent()`
 - `long costMicros()`: What the calls cost at the model's prices, in micro-dollars: 0 when it has none.
-- `int largestEstimate()`
 - `RateLimit rateLimit()`: The provider's rate limits as of the latest reply, or `null` before any.
 
 ## Libraries in this chapter
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
+- **Spring AI `ChatResponseMetadata`.** A reply's metadata. Every ChatResponse has one, though a provider may leave out its usage or its rate limits. CallTrace reads both from it after each call. CallTrace uses `ChatResponseMetadata` in this file.
 - **Spring AI `RateLimit`.** Provider headroom after a call. The router keeps it so a later call can be skipped before the provider refuses, and AnthropicSupport reads the reset times from a refused call's headers to say how long to wait. CallTrace uses `RateLimit` in this file.
 - **Spring AI `Usage`.** Prompt and completion tokens the provider reported for a call. The factory records these on the attempt and in the token ledger. CallTrace uses `Usage` in this file.
 - **Spring AI `ChatResponse`.** The raw reply, including metadata such as usage and finish reason. CallTrace uses `ChatResponse` in this file.
@@ -42,5 +42,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. One attempt's record of its model calls, which also refuses a call over the prompt ceiling, the run's remaining tokens or a dollar limit, and fails a reply that read a cut prompt or did not stop normally.
-2. `estimator`, `model`, `beforeCall`, `afterCall`, `fail`, `modelCalls`, `repairs`, `promptTokens`, `prompt`, `completionTokens`, `spent`, `costMicros`, `largestEstimate`, `rateLimit`.
-3. `everyPromptTokenCountsWhetherItWasReadFreshFromTheCacheOrWrittenToIt` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CallTraceTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CallTraceTest.java) is the first test of `CallTrace`. It exercises the behavior named by that method: every prompt token counts whether it was read fresh from the cache or written to it. Other tests in that file: `calibrationComparesTheWholePromptWithTheEstimate`, `eachRequestIsCostedAndOneThatCouldTakeTheCallOverItsLimitIsRefused`.
+2. `estimator`, `model`, `beforeCall`, `afterCall`, `fail`, `modelCalls`, `repairs`, `promptTokens`, `prompt`, `completionTokens`, `spent`, `costMicros`, `rateLimit`.
+3. `everyPromptTokenCountsWhetherItWasReadFreshFromTheCacheOrWrittenToIt` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CallTraceTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CallTraceTest.java) is the first test of `CallTrace`. It exercises the behavior named by that method: every prompt token counts whether it was read fresh from the cache or written to it. Other tests in that file: `calibrationComparesTheWholePromptWithTheEstimate`, `eachRequestIsCostedAndOneThatCouldTakeTheCallOverItsLimitIsRefused`, `aRequestOverThePromptCeilingIsRefusedAsAContextBudgetViolation`, `aReplyWithoutUsageRateLimitsOrAGenerationCountsOnlyAsACall`, `anOllamaReplyThatReadTheWholePromptPasses`, `aUsageWithoutACompletionCountChargesOnlyItsPrompt`.

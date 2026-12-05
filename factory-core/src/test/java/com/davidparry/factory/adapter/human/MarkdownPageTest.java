@@ -96,6 +96,18 @@ class MarkdownPageTest {
                 .withMessageContaining("{{output/image}} can stand only in the page's text");
         assertThatIllegalArgumentException().isThrownBy(() -> MarkdownPage.compile("odd \uE0000\uE001 marker"))
                 .withMessage("A page cannot contain the characters U+E000 or U+E001");
+        assertThatIllegalArgumentException().isThrownBy(() -> MarkdownPage.compile("odd \uE001 marker"))
+                .withMessage("A page cannot contain the characters U+E000 or U+E001");
+        assertThatIllegalArgumentException().isThrownBy(() -> MarkdownPage.compile("[a](javascript:{{work}})"))
+                .withMessage("{{work}} can stand only in the page's text, not in a link or image address");
+    }
+
+    @Test
+    void aValueThatOpensAParagraphStaysInItsTextAndANullSaysNone() {
+        MarkdownPage page = MarkdownPage.compile("{{work}} is ready; its owner is {{output/owner}}");
+
+        assertThat(page.render(values("REQ-<1>", "", 0, "{\"owner\":null}")))
+                .isEqualTo("<p>REQ-&lt;1&gt; is ready; its owner is (none)</p>\n");
     }
 
     @Test

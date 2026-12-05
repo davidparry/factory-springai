@@ -14,10 +14,10 @@ Public surface:
 
 1. What is `RunGovernance` responsible for?
 2. How is a `RunGovernance` constructed?
-3. Which project types use `RunGovernance`?
+3. What does the test `theOwnerIsTrimmedOrBlankAndTheTierIsRequired` cover?
 
 ### Answers
 
 1. Who is accountable for a run, and the `RiskTier` it was started at.
 2. `RunGovernance(String owner, RiskTier tier)`
-3. [RunBoard](RunBoard.md), [RunController](../../admin/RunController.md), [RunPass](../../adapter/graph/RunPass.md) and [ScreenOverrideController](../../admin/ScreenOverrideController.md).
+3. `theOwnerIsTrimmedOrBlankAndTheTierIsRequired` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunGovernanceTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunGovernanceTest.java) is the first test of `RunGovernance`. It exercises the behavior named by that method: the owner is trimmed or blank and the tier is required.

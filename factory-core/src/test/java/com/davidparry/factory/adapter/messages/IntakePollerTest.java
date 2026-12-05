@@ -67,6 +67,15 @@ class IntakePollerTest {
         assertThat(this.pauses).isEmpty();
     }
 
+    @Test
+    void stoppingAPollerThatNeverStartedIsHarmless() {
+        IntakePoller poller = new IntakePoller(this.pump, recording(new CountDownLatch(0)));
+
+        poller.stop();
+
+        assertThat(poller.isRunning()).isFalse();
+    }
+
     private Sleeper recording(CountDownLatch latch) {
         return pause -> {
             this.pauses.add(pause);

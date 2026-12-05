@@ -71,7 +71,7 @@ final class OutputValidator {
 
     private static String describe(Error error) {
         String where = String.valueOf(error.getInstanceLocation());
-        if ("required".equals(error.getKeyword()) && error.getProperty() != null) {
+        if ("required".equals(error.getKeyword())) {
             return where + " is missing " + error.getProperty();
         }
         return where + " fails " + error.getKeyword();

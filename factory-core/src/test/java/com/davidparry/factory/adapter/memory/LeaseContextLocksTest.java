@@ -14,6 +14,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -150,6 +151,16 @@ class LeaseContextLocksTest {
     }
 
     @Test
+    void aRenewalThatEndsAfterItsHoldStaysQuiet(CapturedOutput output) {
+        holdUntilARenewalStarts(() -> false);
+        holdUntilARenewalStarts(() -> {
+            throw new IllegalStateException("store unreachable");
+        });
+
+        assertThat(output).doesNotContain("ran out").doesNotContain("could not be renewed");
+    }
+
+    @Test
     void aLeaseThatCannotBeTakenFailsTheWorkAndFreesTheLocalLock() {
         this.store.takeFails = true;
         LeaseContextLocks locks = open(this.store, Duration.ofSeconds(30));
@@ -228,10 +239,47 @@ class LeaseContextLocksTest {
                 .withMessageContaining("at least 3ms");
     }
 
-    private LeaseContextLocks open(StoredLeases leases, Duration lease) {
+    private LeaseContextLocks open(LeaseContextLocks.Leases leases, Duration lease) {
         LeaseContextLocks locks = new LeaseContextLocks(leases, this.clock, lease, "test");
         this.opened.add(locks);
         return locks;
+    }
+
+    /** Holds the lock until a renewal starts, and lets that renewal answer only once the hold ended. */
+    private void holdUntilARenewalStarts(BooleanSupplier renewed) {
+        CountDownLatch renewing = new CountDownLatch(1);
+        CountDownLatch released = new CountDownLatch(1);
+        CountDownLatch answered = new CountDownLatch(1);
+        LeaseContextLocks.Leases late = new LeaseContextLocks.Leases() {
+
+            @Override
+            public boolean take(ContextId context, String owner, Instant now, Instant expiresAt) {
+                return LeaseContextLocksTest.this.store.take(context, owner, now, expiresAt);
+            }
+
+            @Override
+            public boolean renew(ContextId context, String owner, Instant expiresAt) {
+                renewing.countDown();
+                await(released);
+                try {
+                    return renewed.getAsBoolean();
+                }
+                finally {
+                    answered.countDown();
+                }
+            }
+
+            @Override
+            public void release(ContextId context, String owner) {
+                LeaseContextLocksTest.this.store.release(context, owner);
+                released.countDown();
+            }
+        };
+
+        open(late, Duration.ofMillis(30)).withLock(BILLING, () -> await(renewing));
+
+        await(answered);
+        sleep(Duration.ofMillis(100));
     }
 
     private static void await(CountDownLatch latch) {

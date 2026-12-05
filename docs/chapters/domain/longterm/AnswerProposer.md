@@ -15,10 +15,10 @@ Public surface:
 
 1. What is `AnswerProposer` responsible for?
 2. Which methods does `AnswerProposer` expose?
-3. What does the test `answersPeopleGaveBecomePinnedProceduralKnowledgeButCopiesAndAgentEntriesDoNot` cover?
+3. What does the test `onlyAPersonsAnswerWithTextBecomesAProposition` cover?
 
 ### Answers
 
 1. An answer a person gave becomes a pinned PROCEDURAL proposition with full confidence: it is how things are done here until someone answers differently.
 2. `propose`.
-3. `answersPeopleGaveBecomePinnedProceduralKnowledgeButCopiesAndAgentEntriesDoNot` in [factory-core/src/test/java/com/davidparry/factory/domain/run/LongTermRunMemoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/LongTermRunMemoryTest.java): `AnswerProposer` turns an answer a person gave into a pinned procedural proposition, with full confidence, a `qa:` subject and the entry as its source, and proposes nothing for an answer copied from a context or an entry an agent wrote.
+3. `onlyAPersonsAnswerWithTextBecomesAProposition` in [factory-core/src/test/java/com/davidparry/factory/domain/longterm/AnswerProposerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/longterm/AnswerProposerTest.java) is the first test of `AnswerProposer`. It exercises the behavior named by that method: only a persons answer with text becomes a proposition.

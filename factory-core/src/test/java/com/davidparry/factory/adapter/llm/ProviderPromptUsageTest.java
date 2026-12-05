@@ -2,6 +2,7 @@ package com.davidparry.factory.adapter.llm;
 
 import java.util.Optional;
 
+import com.anthropic.core.JsonMissing;
 import com.anthropic.models.messages.CacheCreation;
 import com.openai.models.completions.CompletionUsage;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,17 @@ class ProviderPromptUsageTest {
         assertThat(OfflineProviders.of(ModelProvider.ANTHROPIC)
                 .promptUsage(new DefaultUsage(10_500, 50, 10_550, anthropicReported(), 9000L, 1200L)))
                 .as("the cache is counted once").isEqualTo(new PromptUsage(300, 9000, 200, 1000));
+    }
+
+    @Test
+    void anthropicsOwnUsageWithoutItsInputCountLeavesSpringAisCounts() {
+        com.anthropic.models.messages.Usage partial = anthropicReported().toBuilder()
+                .inputTokens(JsonMissing.of())
+                .build();
+
+        assertThat(OfflineProviders.of(ModelProvider.ANTHROPIC)
+                .promptUsage(new DefaultUsage(300, 50, 350, partial, 9000L, 1200L)))
+                .isEqualTo(new PromptUsage(300, 9000, 1200, 0));
     }
 
     /** 300 tokens read fresh, 9000 from the cache, and 1200 written to it, 1000 of them for an hour. */

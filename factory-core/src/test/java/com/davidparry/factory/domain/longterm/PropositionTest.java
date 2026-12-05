@@ -68,10 +68,48 @@ class PropositionTest {
     void itsTextIsLeftOutOfToStringAndItsFieldsAreChecked() {
         assertThat(decision(0.8, 0.05).toString()).doesNotContain("judged").contains("EPISODIC");
         assertThatIllegalArgumentException().isThrownBy(() -> decision(1.2, 0.05));
+        assertThatIllegalArgumentException().isThrownBy(() -> decision(-0.1, 0.05))
+                .withMessage("A proposition's confidence lies in [0, 1], not -0.1");
         assertThatIllegalArgumentException().isThrownBy(() -> decision(0.8, -1));
         assertThatIllegalArgumentException().isThrownBy(() -> Proposition.stated(BILLING, "s", " ",
                 KnowledgeType.SEMANTIC, 0.5, 0.5, 0, false, null, "agent:readiness", NOW));
+        assertThatIllegalArgumentException().isThrownBy(() -> Proposition.stated(BILLING, null, "text",
+                KnowledgeType.SEMANTIC, 0.5, 0.5, 0, false, null, "agent:readiness", NOW))
+                .withMessage("A proposition needs a subject");
         assertThatIllegalArgumentException().isThrownBy(() -> new SourceRef(new WorkId("w1"), 0));
+    }
+
+    @Test
+    void aSavedPropositionNamesItsIdInToString() {
+        java.util.UUID id = java.util.UUID.fromString("00000000-0000-0000-0000-000000000009");
+
+        assertThat(decision(0.8, 0.05).withId(id).toString()).startsWith("Proposition[id=" + id + ", ");
+    }
+
+    @Test
+    void aLevelOrACountOfReinforcementsBelowNothingIsRefusedAndNoSourcesAreNone() {
+        assertThatIllegalArgumentException().isThrownBy(() -> stored(-1, 0, java.util.List.of()))
+                .withMessage("Decay, level and reinforcements cannot be negative");
+        assertThatIllegalArgumentException().isThrownBy(() -> stored(0, -1, java.util.List.of()))
+                .withMessage("Decay, level and reinforcements cannot be negative");
+        assertThat(stored(0, 0, null).sources()).isEmpty();
+    }
+
+    @Test
+    void evidenceThatIsPinnedPinsWhatItReinforcesAndAPinnedOneStaysPinned() {
+        Proposition unpinned = decision(0.6, 0.05);
+        Proposition pinned = Proposition.stated(BILLING, "readiness:w1", "Requirements w1 were judged READY.",
+                KnowledgeType.EPISODIC, 0.6, 0.5, 0.05, true, null, "human:human", NOW);
+
+        assertThat(unpinned.absorbEvidence(pinned, NOW).pinned()).isTrue();
+        assertThat(pinned.absorbEvidence(unpinned, NOW).pinned()).isTrue();
+        assertThat(unpinned.absorbEvidence(unpinned, NOW).pinned()).isFalse();
+    }
+
+    private static Proposition stored(int level, int reinforceCount, java.util.List<SourceRef> sources) {
+        return new Proposition(null, BILLING, "readiness:w1", "Requirements w1 were judged READY.",
+                KnowledgeType.EPISODIC, 0.8, 0.5, 0.05, level, PropositionStatus.ACTIVE, false, reinforceCount, sources,
+                "agent:readiness", NOW, NOW, null);
     }
 
     private static Proposition decision(double confidence, double decay) {

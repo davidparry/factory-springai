@@ -45,9 +45,10 @@ final class TracedMcpToolCallback implements ToolCallback {
         return this.delegate.getToolMetadata();
     }
 
+    /** A call without a tool context names no running agent, so it is refused before the tool runs. */
     @Override
     public String call(String toolInput) {
-        return this.call(toolInput, null);
+        throw FactoryMcpMetaConverter.unverified("MCP tool call has no tool context");
     }
 
     @Override
@@ -75,7 +76,7 @@ final class TracedMcpToolCallback implements ToolCallback {
 
     private static ToolContext withCall(ToolContext toolContext, String callId) {
         Map<String, Object> copy = new HashMap<>();
-        if (toolContext != null && toolContext.getContext() != null) {
+        if (toolContext != null) {
             copy.putAll(toolContext.getContext());
         }
         copy.put(FactoryMcpMetaConverter.CALL, callId);

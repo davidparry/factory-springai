@@ -16,8 +16,19 @@ class CompactSettingsTest {
     }
 
     @Test
+    void bothLimitsAreAtLeastOneToken() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(MemoryId.PRIOR_QA), 0, 0))
+                .withMessage("Compaction needs 1 <= keep-tokens <= after-tokens, not after=0 keep=0");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(MemoryId.PRIOR_QA), 10, 0))
+                .withMessage("Compaction needs 1 <= keep-tokens <= after-tokens, not after=10 keep=0");
+    }
+
+    @Test
     void disabledHasNoSlices() {
         assertThat(CompactSettings.disabled().slices()).isEmpty();
+        assertThat(new CompactSettings(null, 10, 5).slices()).isEmpty();
     }
 
     @Test

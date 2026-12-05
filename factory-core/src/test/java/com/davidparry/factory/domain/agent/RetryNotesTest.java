@@ -21,6 +21,14 @@ class RetryNotesTest {
     }
 
     @Test
+    void aLongDetailIsCutToItsLimit() {
+        String note = note("schema-invalid", "x".repeat(RetryNotes.DETAIL_LIMIT + 50));
+
+        assertThat(note).isEqualTo("Your previous answer was rejected (" + "x".repeat(RetryNotes.DETAIL_LIMIT - 1)
+                + "…); follow the JSON schema exactly.");
+    }
+
+    @Test
     void aReasonWithoutItsOwnNoteIsNamed() {
         assertThat(note("unexpected-finish", "")).isEqualTo(
                 "Your previous answer could not be used (unexpected-finish); answer again in full.");

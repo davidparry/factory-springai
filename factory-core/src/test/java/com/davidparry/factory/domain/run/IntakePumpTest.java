@@ -16,6 +16,7 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 class IntakePumpTest {
 
@@ -26,6 +27,8 @@ class IntakePumpTest {
     private final InMemoryRunIntake intake = new InMemoryRunIntake();
 
     private final List<WorkId> ran = new ArrayList<>();
+
+    private final List<RunRequest> requests = new ArrayList<>();
 
     private final IntakePump pump = new IntakePump(this.intake, this.memory, driver(), "Ada Lovelace");
 
@@ -70,6 +73,8 @@ class IntakePumpTest {
 
         assertThatThrownBy(() -> unowned.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.",
                 List.of()))).isInstanceOf(UnownedStart.class);
+        assertThatThrownBy(() -> new IntakePump(this.intake, this.memory, driver(), null).accept(new IntakeMessage(WORK,
+                IntakeMessage.Kind.START, "Charge the card.", List.of()))).isInstanceOf(UnownedStart.class);
         assertThat(this.memory.history(WORK)).isEmpty();
     }
 
@@ -94,6 +99,16 @@ class IntakePumpTest {
     }
 
     @Test
+    void aStartKeepsTheOwnerAndTierItNamesAndOneNamingNeitherRunsLowForTheDeploymentOwner() {
+        this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.", List.of(), "Grace Hopper",
+                RiskTier.HIGH));
+        this.pump.accept(start(new WorkId("REQ-2")));
+
+        assertThat(this.requests).extracting(RunRequest::owner, RunRequest::riskTier)
+                .containsExactly(tuple("Grace Hopper", RiskTier.HIGH), tuple("Ada Lovelace", RiskTier.LOW));
+    }
+
+    @Test
     void drainHandlesEachWaitingMessageOnce() {
         this.intake.send(new IntakeMessage(WORK, IntakeMessage.Kind.START, "First.", List.of()));
         this.intake.send(new IntakeMessage(new WorkId("REQ-2"), IntakeMessage.Kind.ANSWER, "Second.", List.of()));
@@ -111,6 +126,7 @@ class IntakePumpTest {
     private RunDriver driver() {
         return request -> {
             this.ran.add(request.work());
+            this.requests.add(request);
             return new RunResult(new RunState(RunStatus.COMPLETED, null, null,
                     request.contexts().stream().map(ContextId::value).toList(), 0, 0, 0, 0), 0);
         };

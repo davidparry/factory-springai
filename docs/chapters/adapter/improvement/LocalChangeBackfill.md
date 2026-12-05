@@ -27,4 +27,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Gives judgments that were stored before local branches existed a branch and a diff.
 2. `fill`.
-3. `anExistingJudgmentGainsABranchAndTheRemoteWarning` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/LocalChangeBackfillTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/LocalChangeBackfillTest.java) is the first test of `LocalChangeBackfill`. It exercises the behavior named by that method: an existing judgment gains a branch and the remote warning.
+3. `anExistingJudgmentGainsABranchAndTheRemoteWarning` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/LocalChangeBackfillTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/LocalChangeBackfillTest.java) is the first test of `LocalChangeBackfill`. It exercises the behavior named by that method: an existing judgment gains a branch and the remote warning. Other tests in that file: `aFilledJudgmentIsLeftAloneAndOneThatFailsLeavesTheRestToBeFilled`.

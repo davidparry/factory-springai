@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -74,6 +75,45 @@ class PropositionQueryTest {
                 .isThrownBy(() -> scope.narrowedBy(PropositionQuery.forContext(BILLING)
                         .withTypes(EnumSet.of(KnowledgeType.EPISODIC))))
                 .withMessageContaining("match nothing");
+    }
+
+    @Test
+    void emptySetsMeanTheDefaultsAndLevelsALimitAndABlankTextAreChecked() {
+        PropositionQuery query = PropositionQuery.forContext(BILLING);
+
+        assertThat(query.withTypes(Set.of()).types()).containsExactlyInAnyOrder(KnowledgeType.values());
+        assertThat(query.withStatuses(Set.of()).statuses()).containsExactly(PropositionStatus.ACTIVE);
+        assertThat(query.withText(" ").text()).isNull();
+        assertThatIllegalArgumentException().isThrownBy(() -> query.withLevels(-1, 3))
+                .withMessage("A query needs 0 <= minLevel <= maxLevel");
+        assertThatIllegalArgumentException().isThrownBy(() -> query.withLevels(3, 1))
+                .withMessage("A query needs 0 <= minLevel <= maxLevel");
+        assertThatIllegalArgumentException().isThrownBy(() -> query.withLimit(0))
+                .withMessage("A query returns at least one proposition");
+    }
+
+    @Test
+    void aSummaryAboveTheTopLevelIsLeftOutAndNarrowingToNoStatusMatchesNothing() {
+        Proposition summary = new Proposition(null, BILLING, "summary:semantic", "x", KnowledgeType.SEMANTIC, 0.9, 0.5,
+                0, 2, PropositionStatus.ACTIVE, false, 0, null, "factory:consolidation", NOW, NOW, null);
+
+        assertThat(PropositionQuery.forContext(BILLING).withLevels(0, 1).matches(summary, NOW)).isFalse();
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> PropositionQuery.forContext(BILLING).narrowedBy(PropositionQuery.forContext(BILLING)
+                        .withStatuses(EnumSet.of(PropositionStatus.STALE))))
+                .withMessageContaining("match nothing");
+    }
+
+    @Test
+    void theNewestRevisionComesFirstWhenOrderedByRecency() {
+        Proposition older = proposition(1, BILLING, KnowledgeType.SEMANTIC, 0.9, 0.9, "currency is EUR");
+        Proposition newer = Proposition.stated(BILLING, "s2", "retention is 90 days", KnowledgeType.SEMANTIC, 0.6, 0.2,
+                0, false, null, "agent:readiness", NOW.plus(Duration.ofDays(1)))
+                .withId(java.util.UUID.fromString("00000000-0000-0000-0000-000000000002"));
+
+        assertThat(PropositionQuery.forContext(BILLING).orderedBy(PropositionQuery.Order.RECENCY)
+                .select(List.of(older, newer), NOW.plus(Duration.ofDays(1)))).extracting(Proposition::subject)
+                .containsExactly("s2", "s1");
     }
 
     @Test
