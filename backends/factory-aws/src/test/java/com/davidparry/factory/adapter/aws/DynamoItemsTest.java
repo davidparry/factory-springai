@@ -83,6 +83,18 @@ class DynamoItemsTest {
     }
 
     @Test
+    void aNumberReadBackAsDigitsIsWrittenAsItsDigitsAndANullInsideAMapIsLeftOut() {
+        Map<String, Object> sources = new LinkedHashMap<>();
+        sources.put("work", "work-1");
+        sources.put("sequence", null);
+
+        AttributeValue value = DynamoItems.value(Map.of("weight", new java.math.BigDecimal("1E-7"), "source", sources));
+
+        assertThat(value.m().get("weight").n()).isEqualTo("0.0000001");
+        assertThat(value.m().get("source").m()).containsOnlyKeys("work");
+    }
+
+    @Test
     void aValueWithNoDynamodbTypeIsRefused() {
         assertThatIllegalArgumentException().isThrownBy(() -> DynamoItems.value(Instant.EPOCH))
                 .withMessageContaining("Instant");

@@ -33,4 +33,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Redis contexts: each context keeps a marker, a list of its entries, a hash of its bindings and a set of its entries' content keys, all under the context's hash tag.
 2. `create`, `createWithId`, `save`, `addEntries`, `findById`, `delete`.
-3. [backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisContextRepositoryIT.java](../../../../backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisContextRepositoryIT.java) runs the 9 tests of [ContextRepositoryContract](../../contract/ContextRepositoryContract.md) against `RedisContextRepository`.
+3. [backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisContextRepositoryIT.java](../../../../backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisContextRepositoryIT.java) runs the 11 tests of [ContextRepositoryContract](../../contract/ContextRepositoryContract.md) against `RedisContextRepository`.

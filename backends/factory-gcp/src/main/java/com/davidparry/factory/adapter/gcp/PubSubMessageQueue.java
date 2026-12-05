@@ -51,7 +51,7 @@ public final class PubSubMessageQueue implements MessageQueue {
         if (response.status() == 404 || response.body().isBlank()) {
             return List.of();
         }
-        if (response.status() < 200 || response.status() >= 300) {
+        if (!response.ok()) {
             throw new IllegalStateException("Pub/Sub pull returned " + response.status());
         }
         List<String> bodies = new ArrayList<>();

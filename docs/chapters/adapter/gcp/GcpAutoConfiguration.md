@@ -8,6 +8,10 @@ Pub/Sub for messages, Cloud Storage for the archive and Secret Manager for secre
 
 Annotations: `@AutoConfiguration`, `@ConditionalOnBackend({ "gcp", "firestore" })`, `@EnableConfigurationProperties(GcpProperties.class)`.
 
+Public surface:
+
+- `GcpAutoConfiguration()`
+
 Beans:
 
 - `Credentials gcpCredentials()` when `@ConditionalOnMissingBean`: Looked up only when a bean calls Google itself, so an emulator never needs them.
@@ -42,4 +46,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Pub/Sub for messages, Cloud Storage for the archive and Secret Manager for secrets when their backend is `gcp`, and Firestore for spend when its backend is `firestore`.
 2. `gcpCredentials`, `gcpPubSub`, `gcpStorage`, `gcpSecretManager`, `gcpIntakeQueue`, `gcpStatusTopic`, `gcpObjects`, `gcpSecrets`, `firestoreSpendStore`.
-3. `withoutAnEndpointEachServiceCallsGoogle` in [backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationIT.java](../../../../backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationIT.java): Without an endpoint each service calls Google's own host. The secret reader, the archive and the spend store call nothing until they are used, so the context starts offline on a fixed token. Other tests in that file: `gcpAndFirestorePutEachComponentOnItsGcpPort`, `eachComponentChoosesGcpOnItsOwn`, `otherBackendsLeaveTheModuleOut`, `anEmulatorNeverLooksUpGoogleCredentials`, `withoutAProjectStartupFails`. Tests in [backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationTest.java](../../../../backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationTest.java): `credentialsFoundAreScopedToGoogleCloud`, `noCredentialsSaysWhatToSet`.
+3. `withoutAnEndpointEachServiceCallsGoogle` in [backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationIT.java](../../../../backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationIT.java): Without an endpoint each service calls Google's own host. The secret reader, the archive and the spend store call nothing until they are used, so the context starts offline on a fixed token. Other tests in that file: `gcpAndFirestorePutEachComponentOnItsGcpPort`, `eachComponentChoosesGcpOnItsOwn`, `otherBackendsLeaveTheModuleOut`, `anEmulatorNeverLooksUpGoogleCredentials`, `withoutAProjectStartupFails`. Tests in [backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationTest.java](../../../../backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationTest.java): `credentialsFoundAreScopedToGoogleCloud`, `theCredentialsBeanIsWhatTheApplicationDefaultLookupFindsScoped`, `noCredentialsSaysWhatToSet`.

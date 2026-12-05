@@ -9,9 +9,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalLong;
@@ -23,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.TextDigest;
 
 /**
  * The factory's folder in a vault: a folder of notes per context, and a {@code .factory} folder,
@@ -165,17 +163,7 @@ final class ObsidianVault {
         }
         String slug = id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
         slug = slug.substring(0, Math.min(slug.length(), SLUG_LENGTH)).replaceAll("^-+|-+$", "");
-        return (slug.isEmpty() ? "context" : slug) + "-" + shortHash(id);
-    }
-
-    private static String shortHash(String id) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(id.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest, 0, 4);
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("Every Java runtime provides SHA-256", ex);
-        }
+        return (slug.isEmpty() ? "context" : slug) + "-" + TextDigest.sha256(id).substring(0, 8);
     }
 
     private static boolean visible(Path path) {

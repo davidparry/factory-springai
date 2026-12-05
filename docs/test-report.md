@@ -1,6 +1,105 @@
 # Test report
 
-The latest validation is [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), the seventh of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), the eighth of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 5 Dec 2026, the backends at full coverage
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes the nine backends to 100% of their lines and branches. When the gate last printed them, for `factory-core`'s change, they ranged from 96.9% to 100% of lines and from 85.5% to 100% of branches. It is the second of three coverage changes. `factory-app`'s own classes with `factory-test-contracts` come next, and the gate's floors rise to 100% after them.
+
+Tests came first, backend by backend, each against its own containers, and nothing is excluded. Where no test could reach a branch, the code lost the branch:
+
+- Checks for values the libraries never return are gone. Spring Data Redis returns null from a command or a script only inside a pipeline or a transaction, which the Redis adapters never open, so `RedisSpendStore`, `RedisContextRepository`, `RedisPropositionRepository` and `RedisPersistenceCheck` read their replies without one. YAML with no properties reads as a missing node, never null, so `ObsidianNotes` has no null check either. `JdbcContextRepository.addEntries` returns its transaction's count as it is.
+- The subject key in DynamoDB, the active marker in Cosmos DB and the folder suffix in an Obsidian vault each had a SHA-256 helper with an unreachable `NoSuchAlgorithmException` catch. All three now call `TextDigest`. The vault keeps the first eight hex digits, as before, so no folder moves.
+- Checks repeated across a backend are one. Five tests of a status for 2xx, in `GcpHttp`, `GcpSecretReader`, `GcsObjectStore` and `PubSubMessageQueue`, are now the response's `ok()`. Obsidian's notes and access-time files each compared a file's key, time and size, and the new `Stamp` record holds the three and is compared whole. A note that disappears after its folder is listed is handled in one place, whether it goes before its attributes are read or before its text is.
+- Checks that an invariant rules out are gone:
+  - `MongoMemoryStore.moveHead` no longer counts what it matched. Inside the snapshot transaction a concurrent head move is a write conflict, which the driver retries, never zero matches.
+  - `MongoMemoryCollections.ensure` creates a missing collection without catching a namespace that exists, because MongoDB 8.2.2 answers a create of a collection that is there, with the same options, as done. Its check for a duplicate key reads the driver's error category, which covers codes 11000, 11001 and 12582.
+  - `DynamoSpendStore` reads a sort key's time before its dash, which every key it writes has.
+  - `JdbcImprovementStore` no longer skips a stored line without a tab, since it writes none.
+  - `ModelJarsChatOptions.equals` casts once Spring AI's `equals`, which compares classes, has passed.
+  - `ObsidianPropositionRepository` names a new note by a random GUID without first looking for a file of that name.
+- The Obsidian repository catches `IOException` alone and wraps it in `UncheckedIOException`, as the unreachable-backend contract asks of a cause. It also caught the `UncheckedIOException` that a directory stream throws partway through a listing, which no test can provoke. That one now reaches the caller as it is. `JdbcPropositionRepository` no longer wraps the writing of a proposition's sources, which are texts and numbers.
+- Two defaults the tests could not replace are now arguments. `GcpAutoConfiguration` takes its lookup of Google's application-default credentials in a package-private constructor. The ModelJars chat and screen models open their runtimes through a function. The tests supply both, and production code passes the same defaults as before.
+
+Two fixes came out of the new tests:
+
+- `JdbcPropositionRepository` refused an update of a proposition it does not hold with a message formatted by `%d`, which a UUID cannot fill. The refusal threw `IllegalFormatConversionException` instead, which `save` wrapped, so the contract's test passed for the wrong reason. The message now uses `%s`, and the contract checks it.
+- `JdbcImprovementStore` keeps a judgment's file edits one per line, each path apart from its content by a tab. A path that held a tab or a line break did not read back as written. Saving such an edit is now refused.
+
+Some states only a crash, an eviction or a race leaves behind now have tests that write them directly:
+
+- On Redis, an id that a save indexed before it died is neither found nor updated, and a proposition whose access times were evicted reads as last accessed when saved.
+- On Obsidian, a note deleted while its folder is read is left out. A log appender deletes it when the warning about the note listed before it is logged.
+- On MongoDB, a lease that cannot reach the server fails rather than reading as taken.
+- On DynamoDB, the retries and conflicts the emulator cannot produce run against a mocked client.
+
+Each backend's tests ran on their own:
+
+```bash
+mvn -B -pl backends/factory-<name> -am verify -Dtest='com/davidparry/factory/adapter/<name>/**/*Test' -Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true
+```
+
+| Backend | Unit tests | Integration tests | Lines | Branches | Gate before |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `factory-aws` | 59 | 106 | 793 of 793 | 219 of 219 | 97.4%, 86.9% |
+| `factory-azure` | 65 | 76 | 575 of 575 | 256 of 256 | 99.7%, 95.3% |
+| `factory-gcp` | 44 | 29 | 227 of 227 | 75 of 75 | 98.6%, 88.0% |
+| `factory-jdbc` | 12 | 69 | 584 of 584 | 68 of 68 | 98.1%, 90.8% |
+| `factory-kafka` | 25 | 18 | 135 of 135 | 18 of 18 | 98.5%, 100.0% |
+| `factory-modeljars` | 88 | 0 | 335 of 337 | 112 of 114 | 100.0%, 97.5% |
+| `factory-mongodb` | 13 | 62 | 291 of 291 | 68 of 68 | 97.7%, 85.5% |
+| `factory-obsidian` | 136 | 13 | 404 of 404 | 155 of 155 | 96.9%, 91.9% |
+| `factory-redis` | 26 | 66 | 332 of 332 | 78 of 78 | 98.8%, 85.9% |
+
+None failed. `factory-obsidian` skipped 2 integration tests, the unreachable-backend contract's board and contexts, which it does not keep. The lines and branches are those the module's own tests cover. For `factory-modeljars`, tests in other modules cover the other 2 lines, in `ModelJarsScreenAutoConfiguration` and `ModelJarsScreenProperties`, and the other 2 branches, in `ModelJarsSupport`'s checks for the Vector API module and for native access. The aggregate the gate reads includes them. As CI does, `factory-redis` ran twice more, with `-Dredis.server=valkey` on `valkey/valkey:9.2.0-alpine` and with `-Dredis.server=redis-7.0` on `redis:7.0.15-alpine`: 26 unit and 66 integration tests each, none failed, and the same 332 lines and 78 branches.
+
+### Collateral files
+
+Two kinds of file outside `backends/` changed:
+
+- Three contracts in `factory-test-contracts`, which the backends' integration tests and the in-memory adapters' tests extend. `ContextRepositoryContract` gains a context saved without being created, one saved with no entries, and an addition of none. `ImprovementStoreContract` gains a turn or a judgment for a pass never opened, and a pass that has no status until it finishes. `PropositionRepositoryContract` checks the message that refuses an id the repository did not assign.
+- 30 of the book's generated pages: 25 under `docs/chapters/adapter`, the two contracts' pages under `docs/chapters/contract`, and the module pages of `factory-app`, `factory-aws` and `factory-gcp`.
+
+Each contract's in-memory test ran on its own:
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `contract/ContextRepositoryContract.java` | `mvn -B -Pall-modules -pl factory-test-contracts -am test -Dtest='InMemoryContextRepositoryTest'` | 12 | 0 | 0 | 0 |
+| `contract/ImprovementStoreContract.java` | `mvn -B -Pall-modules -pl factory-test-contracts -am test -Dtest='InMemoryImprovementStoreTest'` | 14 | 0 | 0 | 0 |
+| `contract/PropositionRepositoryContract.java` | `mvn -B -Pall-modules -pl factory-test-contracts -am test -Dtest='InMemoryPropositionRepositoryTest'` | 9 | 0 | 0 | 0 |
+
+The commands also took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.check.skip=true -Dchapters.skip=true`. Each backend's implementations of the three contracts ran in its run above. No JUnit test runs the generated pages. `java factory-app/src/docs/Chapters.java write .` wrote the 30, and `check .`, run on its own with JDK 25, passed with all 598 generated pages matching the code.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 4 min 7 s, finished at 01:46:41. It ran 2,106 unit tests and 472 integration tests, with none failed. That is 44 more unit tests and 21 more integration tests than for `factory-core`'s change: 16 and 4 in `factory-aws`, 10 and 2 in `factory-azure`, 6 unit tests in `factory-gcp`, 6 integration tests in `factory-jdbc`, 4 in `factory-mongodb`, 1 and 5 in `factory-redis`, 4 unit tests in `factory-obsidian`, 2 in `factory-modeljars`, 1 in `factory-kafka`, and 4 in `factory-test-contracts`. It skipped 2, `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed. The book check passed with all 598 pages matching. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 100.0%  branch 100.0%
+coverage gate: factory-azure      line 100.0%  branch 100.0%
+coverage gate: factory-core       line 100.0%  branch 100.0%
+coverage gate: factory-gcp        line 100.0%  branch 100.0%
+coverage gate: factory-jdbc       line 100.0%  branch 100.0%
+coverage gate: factory-kafka      line 100.0%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 100.0%
+coverage gate: factory-mongodb    line 100.0%  branch 100.0%
+coverage gate: factory-obsidian   line 100.0%  branch 100.0%
+coverage gate: factory-redis      line 100.0%  branch 100.0%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30 s, finished at 01:47:23, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 5 Dec 2026, factory-core at full coverage
 

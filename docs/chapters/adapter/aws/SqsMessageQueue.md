@@ -23,10 +23,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `SqsMessageQueue` responsible for?
 2. Which methods does `SqsMessageQueue` expose?
-3. Which suite tests `SqsMessageQueue`?
+3. What does the test `aSecondProcessFindsTheQueueTheFirstCreated` cover?
 
 ### Answers
 
 1. The `MessageQueue` for run intake on SQS.
 2. `send`, `receive`, `close`.
-3. [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/SqsMessageQueueIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/SqsMessageQueueIT.java) runs the 5 tests of [MessageQueueContract](../../contract/MessageQueueContract.md) against `SqsMessageQueue`.
+3. `aSecondProcessFindsTheQueueTheFirstCreated` in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/SqsMessageQueueIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/SqsMessageQueueIT.java) is the first test of `SqsMessageQueue`. It exercises the behavior named by that method: a second process finds the queue the first created. [SqsMessageQueueIT](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/SqsMessageQueueIT.java) also runs the 5 tests of [MessageQueueContract](../../contract/MessageQueueContract.md).

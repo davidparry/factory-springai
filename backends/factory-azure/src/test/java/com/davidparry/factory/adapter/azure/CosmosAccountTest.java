@@ -32,11 +32,15 @@ class CosmosAccountTest {
                 .isThrownBy(() -> CosmosAccount.fromEnvironment(Map.of(CosmosAccount.ENDPOINT, "https://x", "KEY", " ")));
         assertThatIllegalStateException().isThrownBy(() -> CosmosAccount.fromEnvironment(
                 Map.of(CosmosAccount.ENDPOINT, " ", CosmosAccount.KEY, KEY)));
+        assertThatIllegalStateException().isThrownBy(() -> CosmosAccount.fromEnvironment(
+                Map.of(CosmosAccount.ENDPOINT, "https://x", CosmosAccount.KEY, " ")));
     }
 
     @Test
     void anAccountNeedsBothParts() {
         assertThatIllegalArgumentException().isThrownBy(() -> new CosmosAccount(null, KEY)).withMessageContaining("endpoint");
+        assertThatIllegalArgumentException().isThrownBy(() -> new CosmosAccount(" ", KEY)).withMessageContaining("endpoint");
+        assertThatIllegalArgumentException().isThrownBy(() -> new CosmosAccount("https://x", null)).withMessageContaining("key");
         assertThatIllegalArgumentException().isThrownBy(() -> new CosmosAccount("https://x", "")).withMessageContaining("key");
     }
 

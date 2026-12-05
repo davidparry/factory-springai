@@ -2,6 +2,7 @@ package com.davidparry.factory.adapter.azure;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
 
@@ -71,6 +72,33 @@ class CosmosContextRepositoryTest {
     }
 
     @Test
+    void aSaveRacedByAWriterThatCreatedThePointerFirstReplacesIt() {
+        reads(this.cosmos.contexts, "meta", null, meta("gen-old", 0));
+        given(this.cosmos.contexts.createItem(anyMap(), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
+                .willThrow(error(409));
+        finds(this.cosmos.contexts, "SELECT VALUE c.id", String.class, List.of());
+
+        this.repository.save(new MemoryContext(BILLING));
+
+        verify(this.cosmos.contexts).replaceItem(anyMap(), eq("meta"), any(PartitionKey.class),
+                any(CosmosItemRequestOptions.class));
+    }
+
+    @Test
+    void aSaveThatKeepsRacingGivesUpAfterFiftyAttempts() {
+        CosmosException raced = error(412);
+        reads(this.cosmos.contexts, "meta", meta("gen-old", 0));
+        given(this.cosmos.contexts.replaceItem(anyMap(), eq("meta"), any(PartitionKey.class),
+                any(CosmosItemRequestOptions.class))).willThrow(raced);
+
+        assertThatIllegalStateException().isThrownBy(() -> this.repository.save(new MemoryContext(BILLING)))
+                .withMessage("Memory context 'product:billing' could not be written")
+                .withCause(raced);
+        verify(this.cosmos.contexts, times(50)).replaceItem(anyMap(), eq("meta"), any(PartitionKey.class),
+                any(CosmosItemRequestOptions.class));
+    }
+
+    @Test
     void aPointerWriteFailingForAnyOtherReasonSaysWhichContext() {
         CosmosException unavailable = error(503);
         reads(this.cosmos.contexts, "meta", meta("gen-old", 0));
@@ -89,6 +117,29 @@ class CosmosContextRepositoryTest {
 
         assertThatIllegalStateException().isThrownBy(() -> this.repository.addEntries(BILLING, List.of(CURRENCY)))
                 .withMessage("An addition to memory context 'product:billing' was refused by Cosmos DB with status 429");
+    }
+
+    @Test
+    void anAdditionThatKeepsRacingGivesUpAfterFiftyAttempts() {
+        reads(this.cosmos.contexts, "meta", (Stored) null);
+        given(this.cosmos.contexts.executeCosmosBatch(any(CosmosBatch.class))).willReturn(batch(409, 409, 424));
+
+        assertThatIllegalStateException().isThrownBy(() -> this.repository.addEntries(BILLING, List.of(CURRENCY)))
+                .withMessage("An addition to memory context 'product:billing' was refused by Cosmos DB with status 409");
+        verify(this.cosmos.contexts, times(50)).executeCosmosBatch(any(CosmosBatch.class));
+    }
+
+    @Test
+    void aReadWhoseGenerationNeverHoldsStillIsReadAsTheLastTryFoundIt() {
+        reads(this.cosmos.contexts, "meta",
+                IntStream.range(0, 100).mapToObj(read -> meta("gen-" + read, 1)).toArray(Stored[]::new));
+        finds(this.cosmos.contexts, "c.kind != 'meta'", CosmosMemoryContainers.DOCUMENT,
+                List.of(entry("gen-98", 0, CURRENCY)));
+
+        assertThat(this.repository.findById(BILLING)).hasValueSatisfying(
+                context -> assertThat(context.entries()).containsExactly(CURRENCY));
+        verify(this.cosmos.contexts, times(100)).readItem(eq("meta"), any(PartitionKey.class),
+                eq(CosmosMemoryContainers.DOCUMENT));
     }
 
     @Test
@@ -126,6 +177,20 @@ class CosmosContextRepositoryTest {
                 .willThrow(error(404));
 
         assertThatNoException().isThrownBy(() -> this.repository.delete(new MemoryContext(BILLING)));
+    }
+
+    @Test
+    void aDeleteThatKeepsRacingGivesUpAfterFiftyAttempts() {
+        CosmosException raced = error(412);
+        reads(this.cosmos.contexts, "meta", meta("gen-a", 1));
+        given(this.cosmos.contexts.deleteItem(eq("meta"), any(PartitionKey.class), any(CosmosItemRequestOptions.class)))
+                .willThrow(raced);
+
+        assertThatIllegalStateException().isThrownBy(() -> this.repository.delete(new MemoryContext(BILLING)))
+                .withMessage("Memory context 'product:billing' could not be written")
+                .withCause(raced);
+        verify(this.cosmos.contexts, times(50)).deleteItem(eq("meta"), any(PartitionKey.class),
+                any(CosmosItemRequestOptions.class));
     }
 
     @Test

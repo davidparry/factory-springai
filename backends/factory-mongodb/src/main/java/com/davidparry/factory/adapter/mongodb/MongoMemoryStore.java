@@ -151,13 +151,13 @@ public final class MongoMemoryStore implements MemoryStore {
         return Objects.requireNonNull(board, "board").get("head", Number.class).longValue();
     }
 
-    /** A concurrent writer that moved the head first makes this conflict, and the driver retries the transaction. */
+    /**
+     * The transaction read the head at {@code from}, so the update finds it there: a concurrent
+     * writer that moved the head first makes it a write conflict, and the driver retries the
+     * transaction.
+     */
     private void moveHead(ClientSession session, WorkId work, long from, long to) {
-        long moved = this.boards.updateOne(session, and(eq("_id", work.value()), eq("head", from)),
-                Updates.set("head", to)).getModifiedCount();
-        if (moved != 1) {
-            throw new MemoryConflictException(work, from, lockHead(session, work));
-        }
+        this.boards.updateOne(session, and(eq("_id", work.value()), eq("head", from)), Updates.set("head", to));
     }
 
     private static Bson entry(WorkId work, long sequence) {

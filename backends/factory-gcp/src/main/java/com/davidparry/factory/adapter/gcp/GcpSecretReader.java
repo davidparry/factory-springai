@@ -33,7 +33,7 @@ public final class GcpSecretReader implements SecretReader {
         if (response.status() == 404) {
             return null;
         }
-        if (response.status() < 200 || response.status() >= 300) {
+        if (!response.ok()) {
             throw new IllegalStateException("Secret Manager returned " + response.status());
         }
         Matcher matcher = DATA.matcher(response.body());

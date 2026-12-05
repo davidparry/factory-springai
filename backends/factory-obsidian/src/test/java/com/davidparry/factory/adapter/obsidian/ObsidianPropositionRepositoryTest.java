@@ -13,10 +13,14 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.AppenderBase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
@@ -270,6 +274,64 @@ class ObsidianPropositionRepositoryTest {
             .isThrownBy(() -> this.repository.save(stated(BILLING, "qa:currency", SECRET)))
             .withMessage("Proposition in context 'billing' could not be written")
             .withCauseInstanceOf(java.io.UncheckedIOException.class);
+    }
+
+    @Test
+    void theNoteNamedForItsIdOrElseTheOneChangedLastWinsWhicheverIsListedFirst(CapturedOutput output)
+            throws IOException {
+        Proposition saved = this.repository.save(stated(BILLING, "qa:currency", "Invoices are issued in EUR."));
+        Path canonical = this.folder.resolve("billing/" + saved.id() + ".md");
+        Path copy = this.folder.resolve("billing/~copy.md");
+        Path moved = this.folder.resolve("billing/~a.md");
+        Files.writeString(copy, Files.readString(canonical).replace("in EUR.", "in USD."));
+        Files.setLastModifiedTime(copy, FileTime.from(NOW.plus(Duration.ofDays(1))));
+
+        assertThat(this.repository.findById(saved.id())).contains(saved);
+
+        Files.move(canonical, moved);
+        Files.setLastModifiedTime(moved, FileTime.from(NOW));
+        assertThat(this.repository.query(PropositionQuery.forContext(SEARCH), NOW)).isEmpty();
+        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(
+                stored -> assertThat(stored.text()).isEqualTo("Invoices are issued in USD."));
+        assertThat(output).contains("Skipped the note ~a.md");
+        assertThat(output.getOut().split("Skipped the note ~copy.md", -1)).as("warned once while it stays")
+            .hasSize(2);
+
+        Files.delete(copy);
+        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(
+                stored -> assertThat(stored.text()).isEqualTo("Invoices are issued in EUR."));
+        Files.writeString(copy, Files.readString(moved).replace("in EUR.", "in USD."));
+        Files.setLastModifiedTime(copy, FileTime.from(NOW.minus(Duration.ofDays(1))));
+        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(
+                stored -> assertThat(stored.text()).isEqualTo("Invoices are issued in EUR."));
+        assertThat(output.getOut().split("Skipped the note ~copy.md", -1)).as("warned again once it came back")
+            .hasSize(3);
+    }
+
+    @Test
+    void aNoteDeletedWhileItsFolderIsReadIsLeftOut() throws IOException {
+        Proposition kept = this.repository.save(stated(BILLING, "qa:currency", "Invoices are issued in EUR."));
+        Path doomed = this.folder.resolve("billing/~doomed.md");
+        Files.writeString(this.folder.resolve("billing/0-broken.md"), "No properties here.\n");
+        Files.writeString(doomed,
+                ObsidianNotes.write(stated(BILLING, "qa:scope", "Billing only.").withId(java.util.UUID.randomUUID())));
+        Logger logger = (Logger) LoggerFactory.getLogger(ObsidianPropositionRepository.class);
+        AppenderBase<ILoggingEvent> deleting = new AppenderBase<>() {
+
+            @Override
+            protected void append(ILoggingEvent event) {
+                doomed.toFile().delete();
+            }
+        };
+        deleting.start();
+        logger.addAppender(deleting);
+        try {
+            assertThat(this.repository.query(PropositionQuery.forContext(BILLING), NOW)).containsExactly(kept);
+        }
+        finally {
+            logger.detachAppender(deleting);
+        }
+        assertThat(doomed).as("deleted by the warning about the note listed before it").doesNotExist();
     }
 
     private static void edit(Path note, String from, String to) throws IOException {

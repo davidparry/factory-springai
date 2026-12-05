@@ -51,6 +51,29 @@ class CosmosMemoryStoreTest {
     }
 
     @Test
+    void anAppendThatKeepsRacingGivesUpAfterTenAttempts() {
+        reads(this.cosmos.board, "head", (Stored) null);
+        given(this.cosmos.board.executeCosmosBatch(any(CosmosBatch.class))).willReturn(batch(409, 409, 424));
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> this.store.append(WORK, 0, Producer.human(),
+                        List.of(new NewEntry(MemoryId.DECISIONS, "String", "SECRET_PAYLOAD"))))
+                .withMessage("An append to work 'work-1' was refused by Cosmos DB with status 409");
+        verify(this.cosmos.board, times(10)).executeCosmosBatch(any(CosmosBatch.class));
+    }
+
+    @Test
+    void aHideThatKeepsRacingGivesUpAfterTenAttempts() {
+        reads(this.cosmos.board, "head", head(1));
+        reads(this.cosmos.board, "entry-0000000000000000001", entry(1));
+        given(this.cosmos.board.executeCosmosBatch(any(CosmosBatch.class))).willReturn(batch(412, 412, 424));
+
+        assertThatIllegalStateException().isThrownBy(() -> this.store.hide(WORK, 1, 1))
+                .withMessage("A hide on work 'work-1' was refused by Cosmos DB with status 412");
+        verify(this.cosmos.board, times(10)).executeCosmosBatch(any(CosmosBatch.class));
+    }
+
+    @Test
     void aHideThatRacedAnotherWriterReadsAgainAndLands() {
         reads(this.cosmos.board, "head", head(1));
         reads(this.cosmos.board, "entry-0000000000000000001", entry(1));

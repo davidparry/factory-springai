@@ -32,7 +32,7 @@ public final class GcsObjectStore implements ObjectStore {
             this.http.callOk("POST", "/storage/v1/b?project=" + this.project, "{\"name\":\"" + bucket + "\"}");
             response = this.http.media("POST", upload, body);
         }
-        if (response.status() < 200 || response.status() >= 300) {
+        if (!response.ok()) {
             throw new IllegalStateException("GCS upload returned " + response.status());
         }
     }
@@ -45,7 +45,7 @@ public final class GcsObjectStore implements ObjectStore {
         if (response.status() == 404) {
             return Optional.empty();
         }
-        if (response.status() < 200 || response.status() >= 300) {
+        if (!response.ok()) {
             throw new IllegalStateException("GCS read returned " + response.status());
         }
         return Optional.of(response.body());

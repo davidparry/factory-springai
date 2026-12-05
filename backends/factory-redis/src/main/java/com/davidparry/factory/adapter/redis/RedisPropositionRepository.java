@@ -113,7 +113,7 @@ public final class RedisPropositionRepository implements PropositionRepository {
             ContextId owner = new ContextId(context);
             List<?> reply = this.redis.execute(ONE, List.of(key(owner, "propositions"), key(owner, "accessed")),
                     id.toString());
-            if (reply == null || reply.isEmpty() || reply.get(0) == null) {
+            if (reply.get(0) == null) {
                 return Optional.empty();
             }
             return Optional.of(read((String) reply.get(0), (String) reply.get(1)));
@@ -200,13 +200,12 @@ public final class RedisPropositionRepository implements PropositionRepository {
 
     private long write(Proposition proposition, String mode) {
         ContextId context = proposition.context();
-        Long outcome = this.redis.execute(SAVE,
+        return this.redis.execute(SAVE,
                 List.of(key(context, "propositions"), key(context, "subjects"), key(context, "active"),
                         key(context, "accessed")),
                 proposition.id().toString(), RedisDocuments.write(MemoryDocuments.proposition(proposition)),
                 proposition.subject(), proposition.status() == PropositionStatus.ACTIVE ? "1" : "0",
                 proposition.lastAccessed().toString(), mode);
-        return outcome == null ? 0 : outcome;
     }
 
     private List<Proposition> all(ContextId context) {

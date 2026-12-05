@@ -25,10 +25,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `DynamoMemoryStore` responsible for?
 2. Which methods does `DynamoMemoryStore` expose?
-3. What does the test `anAppendOverATransactionsWritesIsRefusedAndWritesNothing` cover?
+3. What does the test `anAppendCancelledWhileTheHeadMovedIsAConflict` cover?
 
 ### Answers
 
 1. DynamoDB board: one partition per work, holding a `HEAD` item and one item per entry in sequence order.
 2. `head`, `append`, `hide`, `history`.
-3. `anAppendOverATransactionsWritesIsRefusedAndWritesNothing` in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreIT.java) is the first test of `DynamoMemoryStore`. It exercises the behavior named by that method: an append over a transactions writes is refused and writes nothing. Other tests in that file: `anEntryOverAnItemsSizeIsRefusedWithoutItsPayloadInTheError`, `anAppendOverATransactionsSizeIsRefused`, `anEntryJustUnderTheLimitsIsStored`. [DynamoMemoryStoreIT](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreIT.java) also runs the 14 tests of [MemoryStoreContract](../../contract/MemoryStoreContract.md).
+3. `anAppendCancelledWhileTheHeadMovedIsAConflict` in [backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreTest.java](../../../../backends/factory-aws/src/test/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreTest.java) is the first test of `DynamoMemoryStore`. It exercises the behavior named by that method: an append cancelled while the head moved is a conflict. Other tests in that file: `anAppendThatKeepsCollidingGivesUpAfterTenAttempts`, `aHideThatKeepsCollidingGivesUpAfterTenAttempts`. Tests in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreIT.java): `anAppendOverATransactionsWritesIsRefusedAndWritesNothing`, `anEntryOverAnItemsSizeIsRefusedWithoutItsPayloadInTheError`, `anAppendOverATransactionsSizeIsRefused`, `anEntryJustUnderTheLimitsIsStored`. [DynamoMemoryStoreIT](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryStoreIT.java) also runs the 14 tests of [MemoryStoreContract](../../contract/MemoryStoreContract.md).

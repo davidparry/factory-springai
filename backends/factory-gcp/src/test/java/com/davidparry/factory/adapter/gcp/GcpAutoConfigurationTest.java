@@ -22,6 +22,15 @@ class GcpAutoConfigurationTest {
     }
 
     @Test
+    void theCredentialsBeanIsWhatTheApplicationDefaultLookupFindsScoped() {
+        GoogleCredentials found = mock(GoogleCredentials.class);
+        GoogleCredentials scoped = mock(GoogleCredentials.class);
+        given(found.createScoped(GcpAutoConfiguration.CLOUD_PLATFORM)).willReturn(scoped);
+
+        assertThat(new GcpAutoConfiguration(() -> found).gcpCredentials()).isSameAs(scoped);
+    }
+
+    @Test
     void noCredentialsSaysWhatToSet() {
         IOException none = new IOException("The Application Default Credentials are not available");
 

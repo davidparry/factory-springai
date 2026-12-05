@@ -192,32 +192,23 @@ public final class JdbcPropositionRepository implements PropositionRepository {
                 .param("accessed", Timestamp.from(proposition.lastAccessed()))
                 .update();
         if (updated == 0) {
-            throw new IllegalStateException("Proposition %d is not stored".formatted(proposition.id()));
+            throw new IllegalStateException("Proposition %s is not stored".formatted(proposition.id()));
         }
         return proposition;
     }
 
     private String sourcesJson(List<SourceRef> sources) {
-        try {
-            List<List<Object>> rows = new ArrayList<>();
-            for (SourceRef source : sources) {
-                rows.add(List.of(source.work().value(), source.sequence()));
-            }
-            return this.json.writeValueAsString(rows);
+        List<List<Object>> rows = new ArrayList<>();
+        for (SourceRef source : sources) {
+            rows.add(List.of(source.work().value(), source.sequence()));
         }
-        catch (RuntimeException ex) {
-            throw new IllegalStateException("Proposition sources could not be written", ex);
-        }
+        return this.json.writeValueAsString(rows);
     }
 
     private List<SourceRef> sources(String text) {
-        if (text == null || text.isBlank() || "[]".equals(text)) {
-            return List.of();
-        }
         try {
-            JsonNode array = this.json.readTree(text);
             List<SourceRef> sources = new ArrayList<>();
-            for (JsonNode node : array) {
+            for (JsonNode node : this.json.readTree(text)) {
                 sources.add(new SourceRef(new WorkId(node.get(0).asString()), node.get(1).asLong()));
             }
             return List.copyOf(sources);

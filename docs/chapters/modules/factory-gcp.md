@@ -25,7 +25,7 @@ Registers:
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-gcp/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [GcpModule](../adapter/gcp/GcpModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-gcp/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [GcpAutoConfiguration](../adapter/gcp/GcpAutoConfiguration.md), an auto-configuration.
 
-Test sources: 8 files under `src/test/java` and 8 under `src/integration/java`.
+Test sources: 9 files under `src/test/java` and 8 under `src/integration/java`.
 
 ## Training
 

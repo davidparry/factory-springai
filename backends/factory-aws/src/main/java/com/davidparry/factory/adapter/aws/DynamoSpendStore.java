@@ -57,8 +57,7 @@ public final class DynamoSpendStore implements SpendStore, AutoCloseable {
     }
 
     private static long epoch(String sortKey) {
-        int dash = sortKey.indexOf('-');
-        return Long.parseLong(dash < 0 ? sortKey : sortKey.substring(0, dash));
+        return Long.parseLong(sortKey.substring(0, sortKey.indexOf('-')));
     }
 
     /**

@@ -69,8 +69,12 @@ public final class ModelJarsChatOptions extends DefaultToolCallingChatOptions {
 
     @Override
     public boolean equals(Object other) {
-        return super.equals(other) && other instanceof ModelJarsChatOptions that
-                && Objects.equals(this.numCtx, that.numCtx) && Objects.equals(this.seed, that.seed)
+        // Spring AI's equals compares classes, so an other it finds equal is one of these.
+        if (!super.equals(other)) {
+            return false;
+        }
+        ModelJarsChatOptions that = (ModelJarsChatOptions) other;
+        return Objects.equals(this.numCtx, that.numCtx) && Objects.equals(this.seed, that.seed)
                 && Objects.equals(this.think, that.think);
     }
 

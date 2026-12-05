@@ -37,10 +37,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `JdbcImprovementStore` responsible for?
 2. Which methods does `JdbcImprovementStore` expose?
-3. Which suite tests `JdbcImprovementStore`?
+3. What does the test `anEditWhosePathHoldsATabOrALineBreakIsRefusedAndTheEarlierJudgmentStays` cover?
 
 ### Answers
 
 1. Postgres improvement store: one row per pass, its replay, and its judgments.
 2. `open`, `append`, `turns`, `finish`, `discard`, `lease`, `release`, `saveJudgment`, `replaceJudgment`, `judgments`, `deleteSuggestion`, `recent`, `markJudged`, `list`, `get`, `sweep`.
-3. [backends/factory-jdbc/src/integration/java/com/davidparry/factory/adapter/jdbc/JdbcImprovementStoreIT.java](../../../../backends/factory-jdbc/src/integration/java/com/davidparry/factory/adapter/jdbc/JdbcImprovementStoreIT.java) runs the 12 tests of [ImprovementStoreContract](../../contract/ImprovementStoreContract.md) against `JdbcImprovementStore`.
+3. `anEditWhosePathHoldsATabOrALineBreakIsRefusedAndTheEarlierJudgmentStays` in [backends/factory-jdbc/src/integration/java/com/davidparry/factory/adapter/jdbc/JdbcImprovementStoreIT.java](../../../../backends/factory-jdbc/src/integration/java/com/davidparry/factory/adapter/jdbc/JdbcImprovementStoreIT.java) is the first test of `JdbcImprovementStore`. It exercises the behavior named by that method: an edit whose path holds a tab or a line break is refused and the earlier judgment stays. [JdbcImprovementStoreIT](../../../../backends/factory-jdbc/src/integration/java/com/davidparry/factory/adapter/jdbc/JdbcImprovementStoreIT.java) also runs the 14 tests of [ImprovementStoreContract](../../contract/ImprovementStoreContract.md).

@@ -76,6 +76,19 @@ public abstract class ContextRepositoryContract {
     }
 
     @Test
+    void aContextSavedWithoutBeingCreatedIsStoredAndOneSavedEmptyKeepsNoEntries() {
+        MemoryContext context = new MemoryContext(BILLING);
+        context.add(answer("Q: currency? A: EUR"));
+
+        this.repository.save(context);
+        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).extracting(ContextEntry::payload)
+                .containsExactly("Q: currency? A: EUR");
+
+        this.repository.save(new MemoryContext(BILLING));
+        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).isEmpty();
+    }
+
+    @Test
     void anEditCountsOnlyOnceItIsSaved() {
         this.repository.createWithId(BILLING);
         MemoryContext found = this.repository.findById(BILLING).orElseThrow();
@@ -105,6 +118,14 @@ public abstract class ContextRepositoryContract {
 
         assertThat(this.repository.findById(BILLING).orElseThrow().entries()).extracting(ContextEntry::payload)
                 .containsExactly("Q: currency? A: EUR", "Q: scope? A: invoices");
+    }
+
+    @Test
+    void addingNoEntriesAddsNothing() {
+        this.repository.addEntries(BILLING, List.of(answer("Q: currency? A: EUR")));
+
+        assertThat(this.repository.addEntries(BILLING, List.of())).isZero();
+        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).hasSize(1);
     }
 
     @Test

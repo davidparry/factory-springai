@@ -1,12 +1,8 @@
 package com.davidparry.factory.adapter.azure;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -27,6 +23,7 @@ import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.TextDigest;
 
 /**
  * Cosmos DB propositions, partitioned by context and keyed by an id from a patch increment on a
@@ -221,13 +218,7 @@ public final class CosmosPropositionRepository implements PropositionRepository 
     }
 
     static String markerId(String subject) {
-        try {
-            return "active-" + HexFormat.of()
-                    .formatHex(MessageDigest.getInstance("SHA-256").digest(subject.getBytes(StandardCharsets.UTF_8)));
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is missing from this JVM", ex);
-        }
+        return "active-" + TextDigest.sha256(subject);
     }
 
     private static PartitionKey partition(ContextId context) {

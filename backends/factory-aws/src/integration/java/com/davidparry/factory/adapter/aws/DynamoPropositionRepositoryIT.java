@@ -57,6 +57,23 @@ class DynamoPropositionRepositoryIT extends PropositionRepositoryContract {
     }
 
     @Test
+    void anInactivePropositionHoldsNoSubjectUntilItIsMadeActiveWhileTheSubjectIsFree() {
+        PropositionRepository repository = newRepository();
+        Proposition retired = repository.save(stated("qa:currency", "Q: currency? A: EUR")
+                .withStatus(PropositionStatus.SUPERSEDED));
+        Proposition current = repository.save(stated("qa:currency", "Q: currency? A: USD"));
+
+        assertThatIllegalStateException().isThrownBy(() -> repository.save(retired.withStatus(PropositionStatus.ACTIVE)))
+                .withMessageContaining(BILLING.value());
+        repository.save(current.withStatus(PropositionStatus.CONTRADICTED));
+        Proposition revived = repository.save(retired.withStatus(PropositionStatus.ACTIVE));
+
+        assertThat(repository.findBySubject(BILLING, "qa:currency")).extracting(Proposition::status)
+                .containsExactlyInAnyOrder(PropositionStatus.ACTIVE, PropositionStatus.CONTRADICTED);
+        assertThat(repository.findById(revived.id())).hasValue(revived);
+    }
+
+    @Test
     void aPropositionOverAnItemsSizeIsRefusedWithoutItsText() {
         PropositionRepository repository = newRepository();
         String text = "SECRET_TEXT" + "x".repeat(DynamoMemoryTables.MAX_ITEM_BYTES);

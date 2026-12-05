@@ -23,6 +23,7 @@ import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.TextDigest;
 
 import static com.davidparry.factory.adapter.azure.CosmosMocks.batch;
 import static com.davidparry.factory.adapter.azure.CosmosMocks.error;
@@ -80,6 +81,37 @@ class CosmosPropositionRepositoryTest {
         this.repository.save(proposition(SEVEN, CURRENCY, PropositionStatus.ACTIVE).withLevel(1));
 
         verify(this.cosmos.propositions, times(2)).executeCosmosBatch(any(CosmosBatch.class));
+    }
+
+    @Test
+    void anUpdateThatKeepsRacingGivesUpAfterTenAttempts() {
+        stores(proposition(SEVEN, CURRENCY, PropositionStatus.ACTIVE));
+        given(this.cosmos.propositions.executeCosmosBatch(any(CosmosBatch.class))).willReturn(batch(412, 412));
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> this.repository.save(proposition(SEVEN, CURRENCY, PropositionStatus.ACTIVE).withLevel(1)))
+                .withMessage("A proposition in context 'product:billing' was refused by Cosmos DB with status 412");
+        verify(this.cosmos.propositions, times(10)).executeCosmosBatch(any(CosmosBatch.class));
+    }
+
+    @Test
+    void aReactivationWhoseReplaceRacedAnotherWriterReadsAgainAndClaimsItsSubject() {
+        stores(proposition(SEVEN, CURRENCY, PropositionStatus.SUPERSEDED));
+        reads(this.cosmos.propositions, CosmosPropositionRepository.markerId(CURRENCY), (Stored) null);
+        given(this.cosmos.propositions.executeCosmosBatch(any(CosmosBatch.class))).willReturn(batch(412, 412, 424),
+                batch(200, 200, 201));
+
+        this.repository.save(proposition(SEVEN, CURRENCY, PropositionStatus.ACTIVE));
+
+        assertThat(sentOperations(2).get(1)).extracting(CosmosItemOperation::getOperationType)
+                .containsExactly(CosmosItemOperationType.REPLACE, CosmosItemOperationType.CREATE);
+    }
+
+    @Test
+    void aSubjectsMarkerIsNamedByTheHashOfTheSubject() {
+        assertThat(CosmosPropositionRepository.markerId("qa:currency"))
+                .isEqualTo("active-" + TextDigest.sha256("qa:currency"))
+                .matches("active-[0-9a-f]{64}");
     }
 
     @Test

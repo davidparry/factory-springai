@@ -82,7 +82,7 @@ public final class GcpHttp {
         if (response.status() == 409) {
             return;
         }
-        if (response.status() < 200 || response.status() >= 300) {
+        if (!response.ok()) {
             throw new IllegalStateException("GCP " + method + " " + path + " returned " + response.status());
         }
     }
@@ -104,7 +104,7 @@ public final class GcpHttp {
         try {
             HttpResponse<String> response = this.http.send(request.build(),
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            return new GcpResponse(response.statusCode(), response.body() == null ? "" : response.body());
+            return new GcpResponse(response.statusCode(), response.body());
         }
         catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
@@ -137,6 +137,11 @@ public final class GcpHttp {
 
         public GcpResponse {
             Objects.requireNonNull(body, "body");
+        }
+
+        /** Whether the call succeeded, with a 2xx status. */
+        public boolean ok() {
+            return this.status >= 200 && this.status < 300;
         }
     }
 

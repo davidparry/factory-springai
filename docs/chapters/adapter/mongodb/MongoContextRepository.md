@@ -32,4 +32,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. MongoDB contexts: a `contexts` document holds each context's bindings and `context_entries` its entries, unique on context and content key.
 2. `create`, `createWithId`, `save`, `addEntries`, `findById`, `delete`.
-3. [backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoContextRepositoryIT.java](../../../../backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoContextRepositoryIT.java) runs the 9 tests of [ContextRepositoryContract](../../contract/ContextRepositoryContract.md) against `MongoContextRepository`.
+3. [backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoContextRepositoryIT.java](../../../../backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoContextRepositoryIT.java) runs the 11 tests of [ContextRepositoryContract](../../contract/ContextRepositoryContract.md) against `MongoContextRepository`.

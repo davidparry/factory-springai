@@ -65,7 +65,8 @@ public abstract class PropositionRepositoryContract {
         UUID foreignId = UUID.randomUUID();
         Proposition foreign = stated(BILLING, "qa:currency", "Q: currency? A: EUR", 0.9).withId(foreignId);
 
-        assertThatIllegalStateException().isThrownBy(() -> this.repository.save(foreign));
+        assertThatIllegalStateException().isThrownBy(() -> this.repository.save(foreign))
+                .withStackTraceContaining("Proposition " + foreignId + " is not stored");
         assertThat(this.repository.findById(foreignId)).isEmpty();
         assertThat(this.repository.findBySubject(BILLING, "qa:currency")).isEmpty();
     }

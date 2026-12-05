@@ -118,6 +118,17 @@ class KafkaMessageQueueTest {
     }
 
     @Test
+    void aCommitWokenForCloseHandsOutNothingAndRewindsNothing() {
+        when(this.consumer.poll(any(Duration.class))).thenReturn(records(record(FIRST, 5)));
+        doThrow(new WakeupException()).when(this.consumer).commitSync(any(Map.class));
+
+        assertThat(queue().receive(10)).isEmpty();
+
+        verify(this.consumer, never()).seek(any(TopicPartition.class), anyLong());
+        verify(this.consumer, never()).assignment();
+    }
+
+    @Test
     void aClosedQueueHandsOutNothingAndClosesItsConsumerOnce() {
         KafkaMessageQueue queue = queue();
 

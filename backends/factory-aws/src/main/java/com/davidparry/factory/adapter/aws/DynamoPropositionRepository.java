@@ -1,13 +1,9 @@
 package com.davidparry.factory.adapter.aws;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,6 +23,7 @@ import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.TextDigest;
 
 /**
  * DynamoDB propositions, partitioned by context and keyed by an id from an atomic counter. An
@@ -271,13 +268,7 @@ public final class DynamoPropositionRepository implements PropositionRepository 
     }
 
     private static String subjectKey(String subject) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(subject.getBytes(StandardCharsets.UTF_8)));
-        }
-        catch (NoSuchAlgorithmException ex) {
-            throw new IllegalStateException("SHA-256 is missing from this JVM", ex);
-        }
+        return TextDigest.sha256(subject);
     }
 
     private static String what(Proposition proposition) {

@@ -24,6 +24,8 @@ Tests every implementation runs:
 - `aSweepDropsPassesOpenedBeforeTheCutoff`: A sweep drops passes opened before the cutoff.
 - `deletingASuggestionDropsItsJudgmentAndTheLastOneDropsTheReplay`: Deleting a suggestion drops its judgment and the last one drops the replay.
 - `onlyAnOpenPassIsFinishedAndOnlyAKnownPassIsJudged`: Only an open pass is finished and only a known pass is judged.
+- `aTurnOrAJudgmentForAPassNeverOpenedIsRefused`: A turn or a judgment for a pass never opened is refused.
+- `anOpenPassHasNoStatusUntilItFinishes`: An open pass has no status until it finishes.
 - `aSuggestionIsDeletedByItsAgentAndRecentJudgmentsNeedALimit`: A suggestion is deleted by its agent and recent judgments need a limit.
 - `aDiscardedPassIsGoneAndAJudgedPassStays`: A discarded pass is gone and a judged pass stays.
 
@@ -46,5 +48,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. What every `ImprovementStore` must do: keep a pass's turns in order, lease a pending pass to one worker at a time, replace a judgment of the same agent, and drop passes by age.
-2. `turnsAreAppendedInOrder`, `aSecondWorkerDoesNotTakeALeasedPass`, `aLeaseCanBeTakenAgainAfterItEndsOrIsReleased`, `anExpiredLeaseCanBeTaken`, `aJudgmentOfTheSameAgentReplacesTheEarlierOne`, `replacingAJudgmentStoresTheBranchAndDiffWithoutAnotherTurn`, `recentJudgmentsAreNewestFirst`, `aSweepDropsPassesOpenedBeforeTheCutoff`, `deletingASuggestionDropsItsJudgmentAndTheLastOneDropsTheReplay`, `onlyAnOpenPassIsFinishedAndOnlyAKnownPassIsJudged`, `aSuggestionIsDeletedByItsAgentAndRecentJudgmentsNeedALimit`, `aDiscardedPassIsGoneAndAJudgedPassStays`.
+2. `turnsAreAppendedInOrder`, `aSecondWorkerDoesNotTakeALeasedPass`, `aLeaseCanBeTakenAgainAfterItEndsOrIsReleased`, `anExpiredLeaseCanBeTaken`, `aJudgmentOfTheSameAgentReplacesTheEarlierOne`, `replacingAJudgmentStoresTheBranchAndDiffWithoutAnotherTurn`, `recentJudgmentsAreNewestFirst`, `aSweepDropsPassesOpenedBeforeTheCutoff`, `deletingASuggestionDropsItsJudgmentAndTheLastOneDropsTheReplay`, `onlyAnOpenPassIsFinishedAndOnlyAKnownPassIsJudged`, `aTurnOrAJudgmentForAPassNeverOpenedIsRefused`, `anOpenPassHasNoStatusUntilItFinishes`, `aSuggestionIsDeletedByItsAgentAndRecentJudgmentsNeedALimit`, `aDiscardedPassIsGoneAndAJudgedPassStays`.
 3. [InMemoryImprovementStoreTest](../../../factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryImprovementStoreTest.java) in `factory-test-contracts` and [JdbcImprovementStoreIT](../../../backends/factory-jdbc/src/integration/java/com/davidparry/factory/adapter/jdbc/JdbcImprovementStoreIT.java) in `backends/factory-jdbc`. Each extends it and supplies its own subject.

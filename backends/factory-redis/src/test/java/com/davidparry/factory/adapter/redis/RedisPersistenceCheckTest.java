@@ -1,9 +1,12 @@
 package com.davidparry.factory.adapter.redis;
 
 import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.data.redis.RedisConnectionFailureException;
@@ -36,6 +39,24 @@ class RedisPersistenceCheckTest {
 
         assertThat(this.check.check()).isFalse();
         assertThat(output).doesNotContain("persistence off");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aReadyApplicationIsCheckedOffTheStartupThread() throws Exception {
+        CompletableFuture<Thread> checking = new CompletableFuture<>();
+        Properties info = new Properties();
+        info.setProperty("aof_enabled", "1");
+        when(this.redis.execute(any(RedisCallback.class))).thenAnswer(invocation -> {
+            checking.complete(Thread.currentThread());
+            return info;
+        });
+
+        this.check.onApplicationEvent(mock(ApplicationReadyEvent.class));
+
+        Thread thread = checking.get(10, TimeUnit.SECONDS);
+        assertThat(thread.isVirtual()).isTrue();
+        assertThat(thread.getName()).isEqualTo("factory-redis-persistence-check");
     }
 
     @Test

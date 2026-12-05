@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.function.BiFunction;
 
 import com.integrallis.models.api.SamplingOptions;
 import com.integrallis.models.api.TextGenerationModel;
@@ -51,8 +52,7 @@ public final class ModelJarsChatModel implements ChatModel, AutoCloseable {
     }
 
     /** ModelJars itself, which checks the weights against the marker's SHA-256 before it loads them. */
-    static final Opener MODELJARS = (coordinate, window) -> Opened.of(ModelJars.openRuntime(ModelJar.of(coordinate),
-            ModelLoadOptions.builder().maxContextLength(window).build()));
+    static final Opener MODELJARS = opening(ModelJars::openRuntime);
 
     private static final Logger log = LoggerFactory.getLogger(ModelJarsChatModel.class);
 
@@ -72,6 +72,12 @@ public final class ModelJarsChatModel implements ChatModel, AutoCloseable {
         this.opener = Objects.requireNonNull(opener, "opener");
         this.observations = Objects.requireNonNull(observations, "observations");
         this.callsPerModel = callsPerModel;
+    }
+
+    /** Opens the marker a coordinate names through {@code runtimes}, its context as long as the window. */
+    static Opener opening(BiFunction<ModelJar, ModelLoadOptions, ModelJarRuntime> runtimes) {
+        return (coordinate, window) -> Opened.of(
+                runtimes.apply(ModelJar.of(coordinate), ModelLoadOptions.builder().maxContextLength(window).build()));
     }
 
     /** Options of this model's own family, so Spring AI's merge keeps a request's window, seed and think. */
@@ -114,7 +120,7 @@ public final class ModelJarsChatModel implements ChatModel, AutoCloseable {
 
     private static Generation answer(Generation generation) {
         String text = generation.getOutput().getText();
-        int end = text == null ? -1 : text.lastIndexOf(THINK_END);
+        int end = text.lastIndexOf(THINK_END);
         if (end < 0) {
             return generation;
         }

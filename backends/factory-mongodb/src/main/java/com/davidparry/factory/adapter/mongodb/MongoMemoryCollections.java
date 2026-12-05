@@ -13,7 +13,6 @@ import com.mongodb.ClientSessionOptions;
 import com.mongodb.ErrorCategory;
 import com.mongodb.MongoException;
 import com.mongodb.MongoTimeoutException;
-import com.mongodb.MongoWriteException;
 import com.mongodb.ReadConcern;
 import com.mongodb.TransactionOptions;
 import com.mongodb.WriteConcern;
@@ -45,11 +44,6 @@ public final class MongoMemoryCollections {
 
     static final String CONTEXT_LOCKS = "context_locks";
 
-    private static final int DUPLICATE_KEY = 11000;
-
-    /** Another instance created the collection first. */
-    private static final int NAMESPACE_EXISTS = 48;
-
     private static final TransactionOptions TRANSACTIONS = TransactionOptions.builder()
             .readConcern(ReadConcern.SNAPSHOT)
             .writeConcern(WriteConcern.MAJORITY)
@@ -64,13 +58,17 @@ public final class MongoMemoryCollections {
         this.database = factory.getMongoDatabase();
     }
 
-    /** Creates any collection or index that is missing; running it again changes nothing. */
+    /**
+     * Creates any collection or index that is missing; running it again changes nothing. Two
+     * instances creating one collection at once is no failure, since MongoDB answers a create of a
+     * collection that is there with the same options as done.
+     */
     public void ensure() {
         Set<String> existing = this.database.listCollectionNames().into(new HashSet<>());
         for (String name : Set.of(BOARDS, BOARD_ENTRIES, CONTEXTS, CONTEXT_ENTRIES, PROPOSITIONS, COUNTERS,
                 CONTEXT_LOCKS)) {
             if (!existing.contains(name)) {
-                createCollection(name);
+                this.database.createCollection(name);
             }
         }
         collection(BOARD_ENTRIES).createIndex(Indexes.ascending("work", "sequence"), new IndexOptions().unique(true));
@@ -109,8 +107,7 @@ public final class MongoMemoryCollections {
     }
 
     static boolean duplicateKey(MongoException ex) {
-        return ex.getCode() == DUPLICATE_KEY || (ex instanceof MongoWriteException write
-                && write.getError().getCategory() == ErrorCategory.DUPLICATE_KEY);
+        return ErrorCategory.fromErrorCode(ex.getCode()) == ErrorCategory.DUPLICATE_KEY;
     }
 
     /** Carries a timeout past {@code withTransaction}, which retries only Mongo exceptions. */
@@ -121,17 +118,6 @@ public final class MongoMemoryCollections {
         Unreachable(MongoTimeoutException timeout) {
             super(timeout.getMessage(), timeout, false, false);
             this.timeout = timeout;
-        }
-    }
-
-    private void createCollection(String name) {
-        try {
-            this.database.createCollection(name);
-        }
-        catch (MongoException ex) {
-            if (ex.getCode() != NAMESPACE_EXISTS) {
-                throw ex;
-            }
         }
     }
 }

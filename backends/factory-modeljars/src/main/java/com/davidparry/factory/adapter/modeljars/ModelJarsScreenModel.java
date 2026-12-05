@@ -64,12 +64,18 @@ public final class ModelJarsScreenModel implements ScreenModel, AutoCloseable {
         }
     }
 
+    /** Opens a marker's decision runtime with these load options, at this temperature. */
+    @FunctionalInterface
+    interface DecisionRuntimes {
+
+        ModelJarDecisionRuntime open(ModelJar jar, ModelLoadOptions options, double temperature);
+    }
+
     /**
      * ModelJars itself, which checks the weights against the marker's SHA-256 before it loads them,
      * at temperature 1 so the probabilities are the model's own.
      */
-    static final Opener MODELJARS = (coordinate, window) -> Decisions.of(ModelJars.openDecisionRuntime(
-            ModelJar.of(coordinate), ModelLoadOptions.builder().maxContextLength(window).build(), 1.0));
+    static final Opener MODELJARS = opening(ModelJars::openDecisionRuntime);
 
     private static final Logger log = LoggerFactory.getLogger(ModelJarsScreenModel.class);
 
@@ -91,6 +97,12 @@ public final class ModelJarsScreenModel implements ScreenModel, AutoCloseable {
         this.opener = Objects.requireNonNull(opener, "opener");
         this.model = Objects.requireNonNull(model, "model");
         this.window = window;
+    }
+
+    /** Opens the marker a coordinate names through {@code runtimes}, its context as long as the window, at temperature 1. */
+    static Opener opening(DecisionRuntimes runtimes) {
+        return (coordinate, window) -> Decisions.of(runtimes.open(ModelJar.of(coordinate),
+                ModelLoadOptions.builder().maxContextLength(window).build(), 1.0));
     }
 
     /**

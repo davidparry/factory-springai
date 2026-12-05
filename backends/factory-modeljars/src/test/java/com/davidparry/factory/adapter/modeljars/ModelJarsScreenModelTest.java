@@ -14,6 +14,7 @@ import com.integrallis.models.decisions.AnswerSpace;
 import com.integrallis.models.decisions.Choice;
 import com.integrallis.models.decisions.Verdict;
 import org.junit.jupiter.api.Test;
+import org.modeljars.ModelJar;
 import org.modeljars.ModelJarDecisionRuntime;
 import org.modeljars.ModelJarException;
 
@@ -226,6 +227,21 @@ class ModelJarsScreenModelTest {
     }
 
     @Test
+    void modelJarsOpensTheMarkersDecisionRuntimeWithTheWindowAtTemperatureOne() {
+        ModelJarDecisionRuntime runtime = mock(ModelJarDecisionRuntime.class);
+        List<String> asked = new ArrayList<>();
+
+        ModelJarsScreenModel.Decisions decisions = ModelJarsScreenModel.opening((jar, options, temperature) -> {
+            asked.add(jar.source() + "@" + options.maxContextLength() + "@" + temperature);
+            return runtime;
+        }).open(SMALLEST, 8192);
+        decisions.close();
+
+        assertThat(asked).containsExactly(ModelJar.of(SMALLEST).source() + "@8192@1.0");
+        verify(runtime).close();
+    }
+
+    @Test
     void modelJarsRefusesToOpenWhatThisJvmCannotRun() {
         assertThatThrownBy(() -> ModelJarsScreenModel.MODELJARS.open("org.modeljars.huggingface:no-such-model:1.0.0",
                 8192))
@@ -255,6 +271,9 @@ class ModelJarsScreenModelTest {
         assertThatIllegalStateException().isThrownBy(() -> ModelJarsScreenModel.requireServable(SMALLEST, catalog,
                 profiles(another), allowing(SMALLEST), List.of()))
             .withMessageContaining("whose profile pins " + another + " but whose marker pins " + SMALLEST_DIGEST);
+        assertThatIllegalStateException().isThrownBy(() -> ModelJarsScreenModel.requireServable(SMALLEST, catalog,
+                profiles(null), allowing(SMALLEST), List.of()))
+            .withMessageContaining("whose profile pins no build but whose marker pins " + SMALLEST_DIGEST);
         assertThatIllegalStateException().isThrownBy(() -> ModelJarsScreenModel.requireServable(SMALLEST, catalog,
                 profiles(SMALLEST_DIGEST), allowing(SMALLEST), List.of("--enable-native-access=ALL-UNNAMED")))
             .withMessageContaining("the JVM started without --enable-native-access=ALL-UNNAMED");

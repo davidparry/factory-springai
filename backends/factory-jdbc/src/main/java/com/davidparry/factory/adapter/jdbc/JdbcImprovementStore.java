@@ -438,9 +438,13 @@ public final class JdbcImprovementStore implements ImprovementStore {
                 rs.getString("branch"), rs.getString("diff"));
     }
 
+    /** One line per edit, its path and its content apart by a tab, so a path holding either cannot be kept. */
     private static String encode(List<FileEdit> edits) {
         StringBuilder out = new StringBuilder();
         for (FileEdit edit : edits) {
+            if (edit.path().indexOf('\t') >= 0 || edit.path().indexOf('\n') >= 0) {
+                throw new IllegalArgumentException("A file edit's path cannot hold a tab or a line break");
+            }
             out.append(edit.path()).append('\t')
                     .append(Base64.getEncoder().encodeToString(edit.content().getBytes(StandardCharsets.UTF_8)))
                     .append('\n');
@@ -449,15 +453,12 @@ public final class JdbcImprovementStore implements ImprovementStore {
     }
 
     private static List<FileEdit> decode(String stored) {
-        if (stored == null || stored.isBlank()) {
+        if (stored.isEmpty()) {
             return List.of();
         }
         List<FileEdit> edits = new ArrayList<>();
         for (String line : stored.split("\n")) {
             int tab = line.indexOf('\t');
-            if (tab < 0) {
-                continue;
-            }
             String path = line.substring(0, tab);
             String content = new String(Base64.getDecoder().decode(line.substring(tab + 1)), StandardCharsets.UTF_8);
             edits.add(new FileEdit(path, content));

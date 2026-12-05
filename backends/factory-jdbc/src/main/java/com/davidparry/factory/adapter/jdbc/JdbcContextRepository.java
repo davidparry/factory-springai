@@ -76,7 +76,7 @@ public final class JdbcContextRepository implements ContextRepository {
         Objects.requireNonNull(id, "id");
         List<ContextEntry> adding = List.copyOf(entries);
         try {
-            Integer added = this.transactions.execute(status -> {
+            return this.transactions.execute(status -> {
                 this.jdbc.sql("""
                         INSERT INTO memory_context (context_id) VALUES (:id) ON CONFLICT (context_id) DO NOTHING
                         """)
@@ -103,7 +103,6 @@ public final class JdbcContextRepository implements ContextRepository {
                 }
                 return count;
             });
-            return added == null ? 0 : added;
         }
         catch (RuntimeException ex) {
             throw failed("Memory context '%s' could not be written", id, ex);

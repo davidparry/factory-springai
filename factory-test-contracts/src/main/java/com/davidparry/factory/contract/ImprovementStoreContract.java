@@ -173,6 +173,31 @@ public abstract class ImprovementStoreContract {
     }
 
     @Test
+    void aTurnOrAJudgmentForAPassNeverOpenedIsRefused() {
+        ImprovementStore store = newStore();
+        var unknown = java.util.UUID.randomUUID();
+
+        assertThatThrownBy(() -> store.append(unknown, turn("readiness", "billing")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("No improvement pass " + unknown);
+        assertThatThrownBy(() -> store.saveJudgment(unknown, Judgment.instruction("readiness", Verdict.PARTIAL, "ask")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("No improvement pass " + unknown);
+        assertThat(store.turns(unknown)).isEmpty();
+        assertThat(store.judgments(unknown)).isEmpty();
+    }
+
+    @Test
+    void anOpenPassHasNoStatusUntilItFinishes() {
+        ImprovementStore store = newStore();
+        var open = store.open(new WorkId("billing"), NOON);
+
+        assertThat(store.get(open)).hasValueSatisfying(view -> {
+            assertThat(view.status()).isNull();
+            assertThat(view.state()).isEqualTo("OPEN");
+        });
+        assertThat(store.list()).singleElement().satisfies(view -> assertThat(view.status()).isNull());
+    }
+
+    @Test
     void aSuggestionIsDeletedByItsAgentAndRecentJudgmentsNeedALimit() {
         ImprovementStore store = newStore();
         var pass = pending(store, "billing");

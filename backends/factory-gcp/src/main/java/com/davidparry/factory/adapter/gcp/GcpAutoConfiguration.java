@@ -32,12 +32,22 @@ public class GcpAutoConfiguration {
 
     static final String CLOUD_PLATFORM = "https://www.googleapis.com/auth/cloud-platform";
 
+    private final CredentialsLookup applicationDefault;
+
+    public GcpAutoConfiguration() {
+        this(GoogleCredentials::getApplicationDefault);
+    }
+
+    GcpAutoConfiguration(CredentialsLookup applicationDefault) {
+        this.applicationDefault = applicationDefault;
+    }
+
     /** Looked up only when a bean calls Google itself, so an emulator never needs them. */
     @Bean
     @Lazy
     @ConditionalOnMissingBean
     Credentials gcpCredentials() {
-        return scoped(GoogleCredentials::getApplicationDefault);
+        return scoped(this.applicationDefault);
     }
 
     /** What {@code lookup} finds, scoped to Google Cloud; finding none says what to set. */

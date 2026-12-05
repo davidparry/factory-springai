@@ -137,7 +137,7 @@ final class ObsidianNotes {
         catch (JacksonException ex) {
             throw new UnreadableNote("its properties are not valid YAML");
         }
-        if (properties == null || !properties.isObject()) {
+        if (!properties.isObject()) {
             throw new UnreadableNote("its properties are not a set of names and values");
         }
         return properties;

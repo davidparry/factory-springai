@@ -20,6 +20,7 @@ Public surface:
 Nested record `GcpHttp.GcpResponse`: One answer: its status and its body, empty when there is none.
 
 - `GcpResponse(int status, String body)`
+- `boolean ok()`: Whether the call succeeded, with a 2xx status.
 
 ## Libraries in this chapter
 
@@ -38,4 +39,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. One GCP REST API: an emulator, which serves every service on one endpoint without authentication, or one of Google's own, where each call carries the credentials' authorization.
 2. `emulator`, `google`, `call`, `media`, `callOk`.
-3. `aGoogleCallCarriesTheCredentialsBearerToken` in [backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpHttpTest.java](../../../../backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpHttpTest.java): Sends a call to a local stub server in Google mode and checks the `Authorization: Bearer` header; `anEmulatorCallCarriesNoAuthorization` checks that emulator mode sends none. Other tests in that file: `anEmulatorCallCarriesNoAuthorization`, `googleHasAHostForEachService`, `credentialsThatCannotAuthorizeFailTheCallBeforeItIsSent`, `aTrailingSlashOnTheEndpointIsDropped`, `aBlankEndpointIsRefused`, `eachBodyIsSentWithItsContentType`, `callOkTakesAlreadyThereAsDoneAndRefusesAnyOtherFailure`, `anAnswerSlowerThanTheRequestTimeoutTimesOut`, `aRefusedConnectionFails`, `anInterruptedCallGivesUpAndKeepsTheInterrupt`.
+3. `aGoogleCallCarriesTheCredentialsBearerToken` in [backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpHttpTest.java](../../../../backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpHttpTest.java): Sends a call to a local stub server in Google mode and checks the `Authorization: Bearer` header; `anEmulatorCallCarriesNoAuthorization` checks that emulator mode sends none. Other tests in that file: `anEmulatorCallCarriesNoAuthorization`, `googleHasAHostForEachService`, `credentialsThatCannotAuthorizeFailTheCallBeforeItIsSent`, `aTrailingSlashOnTheEndpointIsDropped`, `aBlankEndpointIsRefused`, `eachBodyIsSentWithItsContentType`, `callOkTakesAlreadyThereAsDoneAndRefusesAnyOtherFailure`, `onlyA2xxStatusIsOk`, `anAnswerWithNoBodyHasAnEmptyOne`, `anAnswerSlowerThanTheRequestTimeoutTimesOut`, `aRefusedConnectionFails`, `anInterruptedCallGivesUpAndKeepsTheInterrupt`.

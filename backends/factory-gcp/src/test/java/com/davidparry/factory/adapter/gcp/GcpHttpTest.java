@@ -110,6 +110,22 @@ class GcpHttpTest {
     }
 
     @Test
+    void onlyA2xxStatusIsOk() {
+        assertThat(new GcpHttp.GcpResponse(199, "").ok()).isFalse();
+        assertThat(new GcpHttp.GcpResponse(200, "").ok()).isTrue();
+        assertThat(new GcpHttp.GcpResponse(299, "").ok()).isTrue();
+        assertThat(new GcpHttp.GcpResponse(300, "").ok()).isFalse();
+    }
+
+    @Test
+    void anAnswerWithNoBodyHasAnEmptyOne() {
+        this.stub.on("DELETE", "/v1/x", 204, "");
+
+        assertThat(GcpHttp.emulator(this.stub.endpoint()).call("DELETE", "/v1/x", null))
+                .isEqualTo(new GcpHttp.GcpResponse(204, ""));
+    }
+
+    @Test
     void anAnswerSlowerThanTheRequestTimeoutTimesOut() {
         this.stub.on("POST", "/slow", new StubGcp.Answer(200, "{}", Duration.ofSeconds(2)));
         GcpHttp http = new GcpHttp(this.stub.endpoint(), null, Duration.ofSeconds(1), Duration.ofMillis(200));

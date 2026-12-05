@@ -36,7 +36,7 @@ public final class RedisPersistenceCheck implements ApplicationListener<Applicat
     boolean check() {
         try {
             Properties info = this.redis.execute((RedisCallback<Properties>) RedisPersistenceCheck::persistence);
-            if (info != null && "0".equals(info.getProperty("aof_enabled"))) {
+            if ("0".equals(info.getProperty("aof_enabled"))) {
                 log.warn("Redis reports append-only persistence off, so board, context and long-term memory kept "
                         + "there are lost when it restarts. Set appendonly yes, or use a Redis service that keeps "
                         + "its data.");

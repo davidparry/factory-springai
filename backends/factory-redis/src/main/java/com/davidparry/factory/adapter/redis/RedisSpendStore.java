@@ -36,9 +36,6 @@ public final class RedisSpendStore implements SpendStore {
     public List<Entry> since(String key, Instant since) {
         Set<String> members = this.redis.opsForZSet().rangeByScore(key(key), since.toEpochMilli(),
                 Double.POSITIVE_INFINITY);
-        if (members == null) {
-            return List.of();
-        }
         return members.stream().map(RedisSpendStore::entry).toList();
     }
 

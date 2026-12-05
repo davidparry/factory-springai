@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.modeljars;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -22,6 +23,7 @@ import org.modeljars.ModelJarDescriptor;
 import org.modeljars.ModelJarException;
 import org.modeljars.ModelJarRegistry;
 import org.modeljars.ModelJarRuntime;
+import org.modeljars.ModelLoadOptions;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -320,6 +322,26 @@ class ModelJarsChatModelTest {
         assertThat(opened.model()).isSameAs(this.weights);
         assertThat(opened.template()).isEqualTo(ChatTemplate.CHATML_NO_THINK);
         assertThat(opened.capabilities()).contains("chat", "tool-calling");
+        assertThat(opened.resources()).isSameAs(runtime);
+    }
+
+    @Test
+    void modelJarsOpensTheMarkerItsCoordinateNamesWithTheWindowAsItsLongestContext() {
+        ModelJarRuntime runtime = mock(ModelJarRuntime.class);
+        when(runtime.model()).thenReturn(this.weights);
+        when(runtime.chatTemplate()).thenReturn(ChatTemplate.CHATML);
+        when(runtime.descriptor()).thenReturn(ModelJarRegistry.fromClasspath().resolve(ModelJar.of(QWEN)).orElseThrow());
+        List<ModelJar> jars = new ArrayList<>();
+        List<ModelLoadOptions> loads = new ArrayList<>();
+
+        ModelJarsChatModel.Opened opened = ModelJarsChatModel.opening((jar, options) -> {
+            jars.add(jar);
+            loads.add(options);
+            return runtime;
+        }).open(QWEN, 4096);
+
+        assertThat(jars).containsExactly(ModelJar.of(QWEN));
+        assertThat(loads).extracting(ModelLoadOptions::maxContextLength).containsExactly(4096);
         assertThat(opened.resources()).isSameAs(runtime);
     }
 

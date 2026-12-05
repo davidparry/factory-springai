@@ -36,7 +36,7 @@ import com.davidparry.factory.domain.memory.ContextId;
 
 /**
  * Propositions as notes in an Obsidian vault, one note per proposition in a folder per context.
- * Ids come from a counter in the vault, so they only grow, even after a note is deleted. Writes
+ * Ids are random GUIDs, and a new note is named by its id. Writes
  * hold the vault's lock, and a save checks the context's notes on disk while holding it, so a
  * context never gains two active propositions about one subject, whichever process writes.
  *
@@ -81,9 +81,10 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
             this.vault.open();
             return this.vault.exclusively(() -> proposition.id() == null ? insert(proposition) : update(proposition));
         }
-        catch (IOException | UncheckedIOException ex) {
+        catch (IOException ex) {
             throw new IllegalStateException(
-                    "Proposition in context '%s' could not be written".formatted(proposition.context()), unchecked(ex));
+                    "Proposition in context '%s' could not be written".formatted(proposition.context()),
+                    new UncheckedIOException(ex));
         }
     }
 
@@ -97,8 +98,9 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
             }
             return Optional.of(withAccess(this.notes.get(path.get()).proposition(), access(path.get().getParent())));
         }
-        catch (IOException | UncheckedIOException ex) {
-            throw new IllegalStateException("Proposition %s could not be read".formatted(id), unchecked(ex));
+        catch (IOException ex) {
+            throw new IllegalStateException("Proposition %s could not be read".formatted(id),
+                    new UncheckedIOException(ex));
         }
     }
 
@@ -142,8 +144,9 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
                 return null;
             });
         }
-        catch (IOException | UncheckedIOException ex) {
-            throw new IllegalStateException("Proposition access times could not be written", unchecked(ex));
+        catch (IOException ex) {
+            throw new IllegalStateException("Proposition access times could not be written",
+                    new UncheckedIOException(ex));
         }
     }
 
@@ -170,9 +173,8 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
 
     private Proposition insert(Proposition proposition) throws IOException {
         refuseSecondActive(proposition, load(proposition.context()));
-        Path folder = this.vault.contextFolder(proposition.context());
-        Proposition saved = proposition.withId(assignId(folder));
-        store(folder.resolve(saved.id() + ObsidianVault.NOTE), saved);
+        Proposition saved = proposition.withId(UUID.randomUUID());
+        store(this.vault.contextFolder(proposition.context()).resolve(saved.id() + ObsidianVault.NOTE), saved);
         return saved;
     }
 
@@ -187,15 +189,6 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
         refuseSecondActive(proposition, load(owner));
         store(path, proposition);
         return proposition;
-    }
-
-    /** A new GUID whose note name is not already in the folder. */
-    private UUID assignId(Path folder) {
-        UUID id = UUID.randomUUID();
-        while (Files.exists(folder.resolve(id + ObsidianVault.NOTE))) {
-            id = UUID.randomUUID();
-        }
-        return id;
     }
 
     private void store(Path path, Proposition proposition) throws IOException {
@@ -219,9 +212,9 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
             this.vault.open();
             return load(context);
         }
-        catch (IOException | UncheckedIOException ex) {
+        catch (IOException ex) {
             throw new IllegalStateException("Propositions in context '%s' could not be read".formatted(context),
-                    unchecked(ex));
+                    new UncheckedIOException(ex));
         }
     }
 
@@ -289,7 +282,8 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
         if (other.getFileName().toString().equals(canonical)) {
             return other;
         }
-        return this.notes.get(other).modified().compareTo(this.notes.get(one).modified()) > 0 ? other : one;
+        FileTime changed = this.notes.get(other).stamp().modified();
+        return changed.compareTo(this.notes.get(one).stamp().modified()) > 0 ? other : one;
     }
 
     private void reportRepeat(UUID id, Path skipped) {
@@ -301,21 +295,26 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
 
     /** The note at {@code file}, read again only if the file changed; empty if it has just gone. */
     private Optional<Note> read(Path file) throws IOException {
-        BasicFileAttributes attributes;
         try {
-            attributes = Files.readAttributes(file, BasicFileAttributes.class);
+            Stamp stamp = Stamp.of(Files.readAttributes(file, BasicFileAttributes.class));
+            Note cached = this.notes.get(file);
+            if (cached != null && cached.stamp().equals(stamp)) {
+                return Optional.of(cached);
+            }
+            Note note = new Note(stamp, proposition(file));
+            this.notes.put(file, note);
+            return Optional.of(note);
         }
         catch (NoSuchFileException ex) {
             this.notes.remove(file);
             return Optional.empty();
         }
-        Note cached = this.notes.get(file);
-        if (cached != null && cached.isFrom(attributes)) {
-            return Optional.of(cached);
-        }
-        Proposition proposition = null;
+    }
+
+    /** The proposition the note at {@code file} makes, or null, after a warning, when it makes none. */
+    private static Proposition proposition(Path file) throws IOException {
         try {
-            proposition = ObsidianNotes.read(Files.readString(file));
+            return ObsidianNotes.read(Files.readString(file));
         }
         catch (ObsidianNotes.UnreadableNote ex) {
             skip(file, ex.getMessage());
@@ -323,13 +322,7 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
         catch (CharacterCodingException ex) {
             skip(file, "it is not UTF-8 text");
         }
-        catch (NoSuchFileException ex) {
-            this.notes.remove(file);
-            return Optional.empty();
-        }
-        Note note = new Note(attributes.fileKey(), attributes.lastModifiedTime(), attributes.size(), proposition);
-        this.notes.put(file, note);
-        return Optional.of(note);
+        return null;
     }
 
     private static void skip(Path file, String reason) {
@@ -339,21 +332,20 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
 
     private Map<UUID, Instant> access(Path folder) throws IOException {
         Path file = this.vault.accessFile(folder);
-        BasicFileAttributes attributes;
+        Stamp stamp;
         try {
-            attributes = Files.readAttributes(file, BasicFileAttributes.class);
+            stamp = Stamp.of(Files.readAttributes(file, BasicFileAttributes.class));
         }
         catch (NoSuchFileException ex) {
             this.accessed.remove(file);
             return Map.of();
         }
         Access cached = this.accessed.get(file);
-        if (cached != null && cached.isFrom(attributes)) {
+        if (cached != null && cached.stamp().equals(stamp)) {
             return cached.times();
         }
         Map<UUID, Instant> times = accessTimes(file, Files.readString(file));
-        this.accessed.put(file,
-                new Access(attributes.fileKey(), attributes.lastModifiedTime(), attributes.size(), times));
+        this.accessed.put(file, new Access(stamp, times));
         return times;
     }
 
@@ -385,26 +377,20 @@ public final class ObsidianPropositionRepository implements PropositionRepositor
         return at == null ? proposition : proposition.accessed(at);
     }
 
-    private static RuntimeException unchecked(Exception ex) {
-        return ex instanceof IOException io ? new UncheckedIOException(io) : (RuntimeException) ex;
+    /** Which version of a file was read: a file with the same key, time and size has not changed since. */
+    private record Stamp(Object fileKey, FileTime modified, long size) {
+
+        static Stamp of(BasicFileAttributes attributes) {
+            return new Stamp(attributes.fileKey(), attributes.lastModifiedTime(), attributes.size());
+        }
     }
 
     /** A note as read from a file; {@code proposition} is null when the note makes none. */
-    private record Note(Object fileKey, FileTime modified, long size, Proposition proposition) {
-
-        boolean isFrom(BasicFileAttributes attributes) {
-            return Objects.equals(this.fileKey, attributes.fileKey()) && this.modified.equals(attributes.lastModifiedTime())
-                    && this.size == attributes.size();
-        }
+    private record Note(Stamp stamp, Proposition proposition) {
     }
 
     /** A folder's last access times as read from their file. */
-    private record Access(Object fileKey, FileTime modified, long size, Map<UUID, Instant> times) {
-
-        boolean isFrom(BasicFileAttributes attributes) {
-            return Objects.equals(this.fileKey, attributes.fileKey()) && this.modified.equals(attributes.lastModifiedTime())
-                    && this.size == attributes.size();
-        }
+    private record Access(Stamp stamp, Map<UUID, Instant> times) {
     }
 
     /** What a look over the whole vault found. */

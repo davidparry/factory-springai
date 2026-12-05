@@ -107,6 +107,7 @@ class ObsidianNotesTest {
         assertThat(read.lastAccessed()).isEqualTo(read.revised());
         assertThat(read.sources()).containsExactly(new SourceRef(new WorkId("W-17"), 3));
         assertThat(read.text()).isEqualTo("Invoices are issued in EUR.");
+        assertThat(ObsidianNotes.read(note("factory-pinned", "factory-pinned: \" False \"")).pinned()).isFalse();
     }
 
     @Test
@@ -150,6 +151,8 @@ class ObsidianNotesTest {
             factory-sources: [W-17#three]               | factory-sources holds an entry that is not work#sequence
             factory-sources: [W-17#0]                   | Board sequences start at 1
             factory-level: 99999999999                  | a count in its properties is too large
+            factory-level: high                         | factory-level is not a whole number
+            factory-subject: null                       | factory-subject is missing
             factory-context: ' '                        | A memory context needs an id
             """)
     void aPropertyThatMakesNoPropositionIsNamedButNotQuoted(String property, String reason) {

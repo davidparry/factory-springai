@@ -98,6 +98,23 @@ class S3ObjectStoreTest {
         verify(this.s3, never()).createBucket(any(CreateBucketRequest.class));
     }
 
+    @Test
+    void aRefusalWithoutErrorDetailsIsNotRetried() {
+        S3Exception refused = (S3Exception) S3Exception.builder().statusCode(500).message("internal").build();
+        doThrow(refused).when(this.s3).putObject(any(PutObjectRequest.class), any(RequestBody.class));
+
+        assertThatThrownBy(() -> new S3ObjectStore(this.s3, "eu-west-1").put("factory-runs", "work-1", "requirements"))
+                .isSameAs(refused);
+        verify(this.s3, never()).createBucket(any(CreateBucketRequest.class));
+    }
+
+    @Test
+    void withoutAnEndpointOverrideTheStoreTalksToS3Itself() {
+        try (S3ObjectStore store = new S3ObjectStore(AwsEndpoint.of(null, "eu-west-1", "test", "test"))) {
+            assertThat(store).isNotNull();
+        }
+    }
+
     private void missingOnce(Throwable missing) {
         doThrow(missing).doReturn(PutObjectResponse.builder().build()).when(this.s3)
                 .putObject(any(PutObjectRequest.class), any(RequestBody.class));

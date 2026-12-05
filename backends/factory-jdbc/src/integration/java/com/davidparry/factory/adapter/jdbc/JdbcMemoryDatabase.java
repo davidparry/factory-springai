@@ -93,4 +93,9 @@ final class JdbcMemoryDatabase {
     static DataSource dataSource() {
         return DATA_SOURCE;
     }
+
+    /** For tests that write a row the adapter never would. */
+    static JdbcClient jdbc() {
+        return JDBC;
+    }
 }

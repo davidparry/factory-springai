@@ -124,9 +124,8 @@ public final class RedisContextRepository implements ContextRepository {
             args.add(RedisDocuments.write(MemoryDocuments.contextEntry(entry)));
         }
         try {
-            Long added = this.redis.execute(ADD, List.of(key(id, "marker"), key(id, "entries"), key(id, "contents")),
-                    args.toArray());
-            return added == null ? 0 : added.intValue();
+            return this.redis.execute(ADD, List.of(key(id, "marker"), key(id, "entries"), key(id, "contents")),
+                    args.toArray()).intValue();
         }
         catch (DataAccessException ex) {
             throw failed("Memory context '%s' could not be written", id, ex);
@@ -143,7 +142,7 @@ public final class RedisContextRepository implements ContextRepository {
         catch (DataAccessException ex) {
             throw failed("Memory context '%s' could not be read", id, ex);
         }
-        if (reply == null || reply.isEmpty()) {
+        if (reply.isEmpty()) {
             return Optional.empty();
         }
         MemoryContext context = new MemoryContext(id);

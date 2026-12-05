@@ -38,5 +38,7 @@ class RedisKeysTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new RedisKeys(" "));
         assertThatIllegalArgumentException().isThrownBy(() -> new RedisKeys("app{1}"))
                 .withMessageContaining("no braces");
+        assertThatIllegalArgumentException().isThrownBy(() -> new RedisKeys("app}1"))
+                .withMessageContaining("no braces");
     }
 }

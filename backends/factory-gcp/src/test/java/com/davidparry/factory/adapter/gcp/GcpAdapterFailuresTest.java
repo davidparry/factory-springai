@@ -46,6 +46,17 @@ class GcpAdapterFailuresTest {
     }
 
     @Test
+    void aPullFromASubscriptionThatIsGoneOrThatAnswersNothingIsEmpty() {
+        this.stub.on("POST", SUBSCRIPTION + ":pull", 404, "{\"error\":{\"code\":404}}")
+                .on("POST", SUBSCRIPTION + ":pull", 200, "");
+        PubSubMessageQueue queue = new PubSubMessageQueue(GcpHttp.emulator(this.stub.endpoint()), "p", "runs");
+
+        assertThat(queue.receive(10)).isEmpty();
+        assertThat(queue.receive(10)).isEmpty();
+        assertThat(this.stub.requests()).extracting(StubGcp.Request::path).doesNotContain(SUBSCRIPTION + ":acknowledge");
+    }
+
+    @Test
     void aBucketThatIsThereIsNeverCreated() {
         new GcsObjectStore(GcpHttp.emulator(this.stub.endpoint()), "p").put("runs", "work-1", "requirements");
 

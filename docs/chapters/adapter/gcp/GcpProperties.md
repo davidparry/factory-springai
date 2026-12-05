@@ -25,10 +25,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `GcpProperties` responsible for?
 2. Which methods does `GcpProperties` expose?
-3. What does the test `withoutAProjectStartupFails` cover?
+3. What does the test `anEndpointMeansAnEmulatorAndNoneMeansGoogle` cover?
 
 ### Answers
 
 1. `factory.gcp`: the project the GCP adapters use and, for an emulator, its endpoint.
 2. `getEndpoint`, `setEndpoint`, `getProject`, `setProject`.
-3. `withoutAProjectStartupFails` in [backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationIT.java](../../../../backends/factory-gcp/src/integration/java/com/davidparry/factory/adapter/gcp/GcpAutoConfigurationIT.java): Starts the secret reader without `factory.gcp.project`, which `GcpProperties` requires, and checks that startup fails and names the property.
+3. `anEndpointMeansAnEmulatorAndNoneMeansGoogle` in [backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpPropertiesTest.java](../../../../backends/factory-gcp/src/test/java/com/davidparry/factory/adapter/gcp/GcpPropertiesTest.java) is the first test of `GcpProperties`. It exercises the behavior named by that method: an endpoint means an emulator and none means google. Other tests in that file: `theProjectIsRequiredOnceABeanNeedsIt`.

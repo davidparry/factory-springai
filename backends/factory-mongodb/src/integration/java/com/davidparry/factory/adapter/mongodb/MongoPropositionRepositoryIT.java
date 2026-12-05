@@ -7,6 +7,7 @@ import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 
 class MongoPropositionRepositoryIT extends PropositionRepositoryContract {
@@ -27,6 +28,11 @@ class MongoPropositionRepositoryIT extends PropositionRepositoryContract {
                 .withMessageContaining(BILLING.value())
                 .withMessageNotContaining("which currency")
                 .withNoCause();
+    }
+
+    @Test
+    void noIdFindsNothing() {
+        assertThat(newRepository().findById(null)).isEmpty();
     }
 
     private static Proposition stated(String subject, String text) {
