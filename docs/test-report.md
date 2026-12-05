@@ -1,6 +1,63 @@
 # Test report
 
-The latest validation is [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine), which answers the live judge's questions from the admin UI until a later round accepts the requirements. Before it, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui), which ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 5 Dec 2026, every suite and the live UI
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. No source file changed. The factory was already listening on 8080 with the Ollama judge `qwen3:8b-q4_K_M`.
+
+### The reactor verify
+
+```bash
+mvn verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 4 min 13 s, finished at 17:16:12. Surefire ran 2,153 unit tests, with 0 failures, 0 errors and 3 skipped, the three unreachable-backend tests in `factory-test-contracts`. Failsafe ran 472 integration tests, with 0 failures, 0 errors and 2 skipped, `factory-obsidian`'s two. `factory-app` ran 33, including `PackagedJarIT`, and failed none. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed; none were skipped. The book check printed `chapters: all 604 generated pages match the code`.
+
+Every module's check printed `All coverage checks have been met.` The floor is 90% of lines and 0% of branches, and `factory-test-contracts` requires 100% of both. The reports that verify wrote, summed from each `jacoco.csv`:
+
+| Module | Lines | Branches |
+| --- | --- | --- |
+| `factory-app` | 100.0% (943/943) | 100.0% (335/335) |
+| `factory-aws` | 100.0% (793/793) | 100.0% (219/219) |
+| `factory-azure` | 100.0% (575/575) | 100.0% (256/256) |
+| `factory-core` | 97.4% (8,791/9,022) | 98.9% (4,250/4,299) |
+| `factory-gcp` | 100.0% (227/227) | 100.0% (75/75) |
+| `factory-jdbc` | 100.0% (584/584) | 100.0% (68/68) |
+| `factory-kafka` | 100.0% (135/135) | 100.0% (18/18) |
+| `factory-modeljars` | 99.4% (336/338) | 98.2% (112/114) |
+| `factory-mongodb` | 100.0% (291/291) | 100.0% (68/68) |
+| `factory-obsidian` | 100.0% (404/404) | 100.0% (155/155) |
+| `factory-redis` | 100.0% (332/332) | 100.0% (78/78) |
+| `factory-test-contracts` | 100.0% (1,009/1,009) | 100.0% (70/70) |
+
+### The live admin UI
+
+```bash
+ops/local/live-ui.sh
+```
+
+It passed in 42.5 s. `the judge asks, the UI answers, and a later round accepts the requirements` passed in 41.5 s. The UI typed the retention story, answered the judge's qualifying question, and a later round accepted the requirements.
+
+### Playwright
+
+```bash
+cd factory-admin-ui && npx playwright test
+```
+
+10 tests passed in 1.6 s, on Vite at `http://127.0.0.1:4173`. The live file is not in that run.
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 29.6 s, finished at 17:16:53, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests in 25.03 s and skipped `awsRefusesARequestSignedWithAnotherKey`. `ModelProvidersE2EIT` skipped its four. The `obsidian` stack was not run.
+
+### Collateral files
+
+No source file changed, so nothing sits outside a change path.
 
 ## 5 Dec 2026, qualifying questions on this machine
 
