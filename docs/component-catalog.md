@@ -37,7 +37,7 @@ Versions are the ones [pom.xml](../pom.xml) builds with: Spring Boot 4.2.0, Spri
 
 The chat stack. Project code calls these types; it does not reimplement them.
 
-- **ChatClient**. Sends one prompt and returns a reply, including the tool loop. Called by AgentRequests, ChatClientAgentFactory, ChatModelConfig, GraphImprovementWorkflow, GuardedChatClientFactory, ModelCandidate.
+- **ChatClient**. Sends one prompt and returns a reply, including the tool loop. Called by AgentRequests, ChatModelConfig, GraphImprovementWorkflow, GuardedChatClientFactory, ModelCandidate, PackAgentFactory.
 - **ChatModel**. One provider's model. Called by AnthropicSupport, ChatModelConfig, ChatModelRegistry, GuardedChatClientFactory, ModelJarsChatModel, ModelJarsSupport, OllamaSupport, OpenAiSupport, ProviderSupport.
 - **ChatOptions**. Per-call options such as temperature and the model name. Called by AnthropicSupport, GuardedChatClientFactory, ModelJarsChatModel, ModelJarsChatOptions, ModelJarsSupport, OllamaSupport, OpenAiSupport, ProviderSupport.
 - **ChatResponse and Generation**. The raw reply and its metadata. Called by AgentRequests, CallTrace, EmptyReplyAdvisor, ModelJarsChatModel, ReplyParser, ToolContractAdvisor.
@@ -46,25 +46,25 @@ The chat stack. Project code calls these types; it does not reimplement them.
 - **DefaultUsage**. Spring AI's own Usage, the tokens a run has spent, which a checkpoint carries. Called by CheckpointStoreContract.
 - **RateLimit**. Provider headroom after a call. Called by AnthropicSupport, CallTrace, ModelRouter.
 - **ChatGenerationMetadata and FinishReasonCategory**. A generation's raw finish reason and the category Spring AI files it under, the same for every provider. Called by FinishReasons.
-- **BeanOutputConverter**. Turns a record into the JSON schema the model must fill, and parses the reply. Called by ChatClientAgent, ChatClientAgentFactory, ReplyParser.
+- **BeanOutputConverter**. Turns a record into the JSON schema the model must fill, and parses the reply. Called by PackAgent, PackAgentFactory, ReplyParser.
 - **StructuredOutputConverter**. The parse seam AgentRequests uses. Called by AgentRequests, ReplyParser.
 - **Response text cleaners**. Strip markdown fences, thinking tags, and extra whitespace before JSON is parsed. CompositeResponseTextCleaner, MarkdownCodeBlockCleaner, ThinkingTagCleaner, WhitespaceCleaner, ResponseTextCleaner. Called by OutputValidator.
 - **CallAdvisor and CallAdvisorChain**. A hook around one model call. Called by CallGuardAdvisor, EmptyReplyAdvisor, ToolContractAdvisor.
-- **Advisor**. The list of hooks attached to a ChatClient. Called by ChatClientAgentFactory.
+- **Advisor**. The list of hooks attached to a ChatClient. Called by PackAgentFactory.
 - **ToolCallingAdvisor**. Runs the model's tool loop. Called by GuardedChatClientFactory.
 - **ChatClientRequest and ChatClientResponse**. The objects an advisor sees. Called by CallGuardAdvisor, EmptyReplyAdvisor, ToolContractAdvisor.
 - **ChatClientAttributes**. Request attributes an advisor can read. Called by CallGuardAdvisor.
 - **ChatClientObservationConvention and AdvisorObservationConvention**. Micrometer names for chat-client and advisor spans. Called by GuardedChatClientFactory.
 - **ChatClientBuilderConfigurer**. Applies Spring AI's auto-configuration to a ChatClient.Builder. Called by GuardedChatClientFactory.
-- **ToolCallback, ToolDefinition, ToolMetadata**. One tool the model may call. Called by CappedToolCallback, ChatClientAgentFactory, CountedToolCallback, ModelJarsChatOptions, PromptTokens, TracedMcpToolCallback.
-- **ToolCallbacks**. Builds callbacks from objects annotated with @Tool. Called by ChatClientAgentFactory.
+- **ToolCallback, ToolDefinition, ToolMetadata**. One tool the model may call. Called by CappedToolCallback, CountedToolCallback, ModelJarsChatOptions, PackAgentFactory, PromptTokens, TracedMcpToolCallback.
+- **ToolCallbacks**. Builds callbacks from objects annotated with @Tool. Called by PackAgentFactory.
 - **@Tool and @ToolParam**. Marks a Java method as a model tool. Called by BoardTools, MemorySearchTools.
 - **ToolContext**. Values carried into a tool call and kept out of the prompt. Called by BoardTools, CappedToolCallback, CountedToolCallback, FactoryMcpMetaConverter, MemorySearchTools, TracedMcpToolCallback.
 - **ToolCallingChatOptions**. Options that carry the tool list. Called by PromptTokens.
 - **DefaultToolCallingChatOptions**. Spring AI's own ToolCallingChatOptions, with a builder that merges two option sets. Called by ModelJarsChatOptions, which adds the window, seed and think switch.
 - **ToolCallLimitExceededException**. The tool loop hit its cap. Called by FinishReasons, ProviderFailureClassifier.
 - **Message, AssistantMessage, ToolResponseMessage, Prompt, MessageType**. The pieces of a prompt: the token estimator measures them, and AnthropicSupport gives every message type the same prompt-cache lifetime. Called by PromptTokens, AnthropicSupport, ModelJarsChatModel.
-- **SyncMcpToolCallbackProvider**. MCP tools exposed as ToolCallbacks. Called by ChatClientAgentFactory.
+- **SyncMcpToolCallbackProvider**. MCP tools exposed as ToolCallbacks. Called by PackAgentFactory.
 - **ToolContextToMcpMetaConverter**. Copies selected tool-context values into MCP params._meta. Called by FactoryMcpMetaConverter, McpClientConfig, McpMetaStartupCheck.
 - **AnthropicChatModel, AnthropicChatOptions, AnthropicCacheOptions, AnthropicCacheStrategy, AnthropicCacheTtl, AnthropicRateLimit**. Claude, its prompt cache, and its rate-limit headers. Called by AnthropicSupport, ProviderConfig.
 - **OpenAiChatModel and OpenAiChatOptions**. The OpenAI chat model. Called by OpenAiSupport, ProviderConfig.
@@ -75,12 +75,18 @@ The chat stack. Project code calls these types; it does not reimplement them.
 
 ### Spring AI Agent 0.8.0
 
-An experimental project built on Spring AI 2.1.0. It puts a run around agents, with hooks at the run's start and end, interceptors around each step, and listeners on its events. It also walks graphs of typed nodes, and resumes an interrupted or failed run from its checkpoints. Only the graph adapter and the configuration import it: ArchitectureTest holds core's other packages to that, and ModuleArchitecture holds every backend module to it. The board stays the run's record, and the checkpoints are one more slice on it. SpringAiAgentBehaviourTest pins what the factory counts on from this release.
+An experimental project built on Spring AI 2.1.0, released as modules that move together. The factory uses `spring-ai-agent`, `spring-ai-agent-checkpoint` and `spring-ai-agent-a2a-server`, and `spring-ai-graph` comes with the first. It puts a run around agents, with hooks at the run's start and end, interceptors around each node, and listeners on its events. It walks graphs of typed nodes, resumes an interrupted or failed run from its checkpoints, and serves an agent over A2A. In `factory-core` only the graph adapter and the configuration may import it, and in `factory-app` only the A2A server and the configuration: ArchitectureTest and AppArchitectureTest hold them to that, and ModuleArchitecture keeps it out of every backend module. The board stays the run's record, and the checkpoints are one more slice on it. SpringAiAgentBehaviourTest pins what the factory counts on from this release.
 
-- **CheckpointStore, ResumeState and RunIdentification**. Where a run's snapshots are kept, the snapshot itself, and the session and run it belongs to. Called by BoardCheckpointStore.
-- **GraphAgent, Graph, Node and AgentNodes**. An agent that walks a graph of typed nodes, the graph and its conditional edges, and the builder of a node from a function. Called by GraphImprovementWorkflow, whose graph ends at the first node that decides the pass.
-- **ChatClientAgent and ExecutionContextPropagation**. An agent on a ChatClient whose reply is read as structured output, and how a subagent's conversation relates to its parent's. Called by GraphImprovementWorkflow, whose triage, draft and review run `ISOLATED`, each seeing only its own request.
-- **NodeInterceptor**. Code around each node of a graph. Called by GraphImprovementWorkflow, whose fallbacks decide the pass when a node fails.
+- **Agent and RunHook**. An agent that takes an input and produces an output, and a hook on the lifecycle of a top-level run. Called by A2aServer, GraphImprovementWorkflow, RunLifecycleHook, ScreenHook, WorkAgent.
+- **ExecutionContext**. What one agent invocation carries: its conversation, storage, attributes and model usage, in a tree under the run's root. Called by FactoryGraph, GraphImprovementWorkflow, PassInterceptors, RunLifecycleHook, RunPass, ScreenHook, WorkAgent.
+- **GraphAgent, GraphWalker and AgentNodes**. An agent that runs a graph of plain nodes and subagents, the executor that walks one, and the factory methods of common nodes. Called by FactoryGraph, GraphImprovementWorkflow, GraphRunDriver, WorkAgent. GraphImprovementWorkflow's graph ends at the first node that decides the pass.
+- **Graph and Node**, from `spring-ai-graph`. A directed graph, possibly cyclic, with one input and one output, and a node of it, whose name is unique in its graph. Called by FactoryGraph, GraphImprovementWorkflow, PassInterceptors, WorkAgent.
+- **NodeInterceptor**. Code around each node of a run. Called by PassInterceptors, which hold the kill switch, the human gate, a step's limits and compaction, and by GraphImprovementWorkflow, whose fallbacks decide the pass when a node fails.
+- **InteractionRequiredException and RunException**. A run that gave control back to its caller, as a run waiting for answers or for a person does, which is not a failure, and a run that failed, which can be run again from its last checkpoint. Called by GraphRunDriver, RunLifecycleHook, RunPass, WorkAgent.
+- **CheckpointFeature, CheckpointStore, ResumeState, NodeResumeState and RunIdentification**. The feature that saves a snapshot after each node, where the snapshots are kept, the snapshot, its innermost part with that node's last output, and the session and run it belongs to. Called by A2aConfig, A2aServer, BoardCheckpointStore, CheckpointStoreContract, GraphRunDriver, TaskExecutor, WorkAgent.
+- **InMemoryCheckpointStore**. Keeps each run's latest snapshot in memory. Called by A2aConfig: the A2A task's own graph is checkpointed in memory, as the SDK keeps its tasks, and the run's checkpoints stay on its board.
+- **ChatClientAgent and ExecutionContextPropagation**. An agent on a ChatClient, its tool loop and advisors included, and how a subagent's conversation and attributes derive from its parent's. Called by GraphImprovementWorkflow, whose triage, draft and review run `ISOLATED`, each seeing only its own request.
+- **ConvertingAgent and AgentExecutorAdapter**, from `spring-ai-agent-a2a-server`. An agent that turns an A2A message's parts into its delegate's input and its output into artifacts, and the A2A executor that runs it. The task's `contextId` is the run's session and its task id the run id, so a task that asked for input resumes with the reply. Called by A2aServer and WorkAgent.
 
 ### Spring Boot
 
@@ -120,7 +126,7 @@ The release line for Spring Boot 4.1. Only its annotations jar, `spring-modulith
 
 ### Jackson
 
-- **JsonMapper**. Reads and writes the factory's JSON: board payloads, board events, intake messages, status notices, the documents the Redis and JDBC stores keep, the vault's access times, and model replies. Called by JsonMemoryCodec, BoardEventCodec, IntakeCodec, NoticeCodec, RedisDocuments, ReplyParser, OutputValidator, ChatClientAgent, ChatClientAgentFactory, OllamaNoTruncation, JdbcPropositionRepository, ObsidianPropositionRepository, and the config classes that build the mapper.
+- **JsonMapper**. Reads and writes the factory's JSON: board payloads, board events, intake messages, status notices, the documents the Redis and JDBC stores keep, the vault's access times, and model replies. Called by JsonMemoryCodec, BoardEventCodec, IntakeCodec, NoticeCodec, RedisDocuments, ReplyParser, OutputValidator, PackAgent, PackAgentFactory, OllamaNoTruncation, JdbcPropositionRepository, ObsidianPropositionRepository, and the config classes that build the mapper.
 - **YAMLMapper**. Writes and reads the YAML properties at the top of each Obsidian note, the front matter Obsidian shows in its Properties panel. Lines are never split, so each property stays on one line, and a hand-edited value is read leniently: a number in quotes, `true` in quotes, a date without a time. Called by ObsidianNotes.
 - **Jackson 2 ObjectMapper**. The Cosmos DB SDK's own JSON library, under `com.fasterxml.jackson`. CosmosMemoryContainers uses it to size documents the way Cosmos DB will before a batch is sent.
 

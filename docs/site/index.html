@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>factory-springai: a guarded LLM factory with observability</title>
-  <meta name="description" content="A Spring AI factory that screens requirements before any agent reads them, judges whether they are ready, designs from a ready verdict, and keeps its memory on the stores you choose. JDK 25, Spring Boot 4.2, Spring AI 2.1 and Spring Modulith.">
+  <meta name="description" content="A Spring AI factory that screens requirements before any agent reads them, judges whether they are ready, designs from a ready verdict, and keeps its memory on the stores you choose. JDK 25, Spring Boot 4.2, Spring AI 2.1, Spring AI Agent 0.8 and Spring Modulith.">
   <link rel="canonical" href="https://davidparry.github.io/factory-springai/">
   <meta name="theme-color" content="#1c1917">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -13,7 +13,7 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="factory-springai">
   <meta property="og:title" content="factory-springai: a guarded LLM factory with observability">
-  <meta property="og:description" content="Screens requirements, judges readiness inside the JVM, designs from a ready verdict, and judges every stopped pass. JDK 25, Spring Boot 4.2, Spring AI 2.1, Spring Modulith.">
+  <meta property="og:description" content="Screens requirements, judges readiness inside the JVM, designs from a ready verdict, and judges every stopped pass. JDK 25, Spring Boot 4.2, Spring AI 2.1, Spring AI Agent 0.8, Spring Modulith.">
   <meta property="og:url" content="https://davidparry.github.io/factory-springai/">
   <meta property="og:image" content="https://davidparry.github.io/factory-springai/assets/og-image.png">
   <meta property="og:image:width" content="1200">
@@ -41,9 +41,10 @@
 
     <div class="wrap hero-body">
       <div class="hero-copy">
-        <p class="eyebrow">JDK 25 · Spring Boot 4.2 · Spring AI 2.1 · Spring Modulith</p>
+        <p class="eyebrow">JDK 25 · Spring Boot 4.2 · Spring AI 2.1 · Spring AI Agent 0.8 · Spring Modulith</p>
         <h1>Guarded LLM factory with observability</h1>
         <p class="lede">It takes requirements in, screens them before any agent reads them, judges whether they are ready, and designs from a ready verdict. Every pass is written to a board you can read back, its memory lives on the stores you choose, and a second pass judges each one that stopped.</p>
+        <p class="callout"><strong>Now on Spring AI Agent 0.8.</strong> Every pass is a Spring AI Agent graph that saves a checkpoint after each node, the improvement pass's triage, draft and review are its subagents, and its A2A server lets another agent call the factory. <a href="#spring-ai-agent">What it runs and what it replaced</a></p>
         <p class="actions">
           <a class="button primary" href="docs/">Read the book</a>
           <a class="button" href="docs/#/docs/asdlc">Take the course</a>
@@ -136,12 +137,48 @@
   </header>
 
   <main id="main">
+    <section class="band alt" id="spring-ai-agent" aria-labelledby="agent-title">
+      <div class="wrap">
+        <h2 id="agent-title">Built on Spring AI Agent</h2>
+        <p class="intro">The factory runs on <a href="https://spring.io/blog/2026/12/03/spring-ai-agent-announcement">Spring AI Agent</a> 0.8.0, the experimental project on Spring AI 2.1 that puts a run around agents, walks graphs of typed nodes, resumes a run from its checkpoints and serves an agent over A2A.</p>
+        <div class="agent">
+          <div>
+            <h3>What it runs</h3>
+            <ul>
+              <li>Each pass of a run, as a graph of the factory's steps, with the kill switch, the human gate and each step's limits around every node.</li>
+              <li>A checkpoint after each node, kept on the work's board, so a pass after a restart resumes after the last node that completed.</li>
+              <li>The improvement pass's triage, draft and review, as subagents that each see only their own request.</li>
+              <li>The A2A server, which makes a run a task another agent can send requirements to and get the design back from.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What it replaced</h3>
+            <ul>
+              <li>The run coordinator the factory had built for itself: <code>RunCoordinator</code>, <code>ReadinessThenDesign</code>, <code>RunPolicy</code> and <code>NextStep</code>.</li>
+              <li>The <code>factory.runs.engine</code> setting that chose between two engines.</li>
+              <li><code>ModelImprovementWorkflow</code>, the improvement pass before its graph.</li>
+            </ul>
+          </div>
+          <div>
+            <h3>What stays the factory's</h3>
+            <ul>
+              <li>The route, read from the board after every node.</li>
+              <li>The board and its typed slices, the admission gates and consolidation.</li>
+              <li>The model router, the cost guard and the call guard.</li>
+              <li>The readiness guard and the context planner.</li>
+            </ul>
+          </div>
+        </div>
+        <p class="more"><a href="docs/#/?id=built-on-spring-ai-agent">How the factory uses it</a> · <a href="docs/#/docs/component-catalog?id=spring-ai-agent-080">Each type it calls</a></p>
+      </div>
+    </section>
+
     <section class="band" aria-labelledby="pass-title">
       <div class="wrap">
         <h2 id="pass-title">One pass through the factory</h2>
         <p class="intro">The course follows the work <code>REQ-1</code> from the moment it arrives. Each station is a lesson in the book: one worked pass, with one decision and its answer on the same page.</p>
         <ol class="conveyor">
-          <li><a href="docs/#/docs/asdlc-factory-run"><span class="step">1</span><strong>Intake</strong><span>Requirements arrive over HTTP or a queue, with an owner and a risk tier.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-factory-run"><span class="step">1</span><strong>Intake</strong><span>Requirements arrive over HTTP, A2A, a queue or an event, with an owner and a risk tier.</span></a></li>
           <li><a href="docs/#/docs/asdlc-screen-and-governance"><span class="step">2</span><strong>Screen</strong><span>The screen reads the text before any agent does, and the kill switch can stop the pass.</span></a></li>
           <li><a href="docs/#/docs/asdlc-readiness"><span class="step">3</span><strong>Readiness</strong><span>The judge decides whether the requirements are ready to design, or asks a question.</span></a></li>
           <li><a href="docs/#/docs/asdlc-design"><span class="step">4</span><strong>Design</strong><span>Agents draft the components, the task plan and the traceability report.</span></a></li>
@@ -186,7 +223,7 @@
           </li>
           <li>
             <h3><a href="docs/#/?id=end-to-end-one-suite-per-stack">Tested on 15 stacks</a></h3>
-            <p>Every backend passes the shared contract suites, one end-to-end suite runs on 15 stacks, and the coverage gate holds each module to 95% of lines and 85% of branches.</p>
+            <p>Every backend passes the shared contract suites, one end-to-end suite runs on 15 stacks, and the coverage gate holds every module to 100% of lines and branches.</p>
           </li>
         </ul>
       </div>

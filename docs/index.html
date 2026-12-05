@@ -17,6 +17,9 @@
     .app-name-link img { width: 40px; height: 40px; }
     .markdown-section { max-width: 960px; }
     .markdown-section pre > code { font-size: 0.85em; }
+    .markdown-section blockquote.callout { padding: 12px 20px; background: #fff7ed; border-radius: 0 8px 8px 0; color: #34495e; }
+    .markdown-section blockquote.callout p { font-weight: normal; }
+    .markdown-section blockquote.callout p.callout-title { margin-bottom: 6px; color: var(--theme-color); font-weight: 600; }
   </style>
 </head>
 <body>
@@ -75,6 +78,8 @@
           + GITHUB + kind + '/trunk/' + path.slice(1) + ').\n';
     }
 
+    var book;
+
     window.$docsify = {
       name: '<img src="site/assets/logo.svg" alt="" width="40" height="40">factory-springai',
       nameLink: '#/',
@@ -92,7 +97,28 @@
       auto2top: true,
       search: { paths: 'auto', depth: 3, maxAge: 60000, namespace: 'factory-springai', placeholder: 'Search the book' },
       pagination: { previousText: 'Previous', nextText: 'Next', crossChapter: true, crossChapterText: true },
-      mermaidConfig: { querySelector: '.mermaid' },
+      mermaidConfig: {
+        querySelector: '.mermaid',
+        // Docsify scrolls to a link's ?id= heading before Mermaid has drawn the diagrams above it,
+        // and each diagram drawn pushes the heading down, so the page scrolls to it again.
+        postRenderCallback: function () { book.$resetEvents(); }
+      },
+      // GitHub shows a blockquote that opens with [!NOTE], [!TIP], [!IMPORTANT], [!WARNING] or
+      // [!CAUTION] as a callout. Docsify 4 shows the marker as text, so the page marks it as one.
+      plugins: [
+        function (hook, vm) {
+          book = vm;
+          hook.afterEach(function (html) {
+            return html
+              .replace(/<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(?:<br\s*\/?>\s*)?/g,
+                  function (marker, kind) {
+                    return '<blockquote class="callout"><p class="callout-title">' + kind.charAt(0)
+                        + kind.slice(1).toLowerCase() + '</p><p>';
+                  })
+              .replace(/(<p class="callout-title">\w+<\/p>)<p><\/p>/g, '$1');
+          });
+        }
+      ],
       // Chapters link to sources. jwebserver has no type for .java and Docsify would look for
       // "<file>.md", so these routes show each source file highlighted, a prompt file as raw
       // markdown, and a module directory as a list.

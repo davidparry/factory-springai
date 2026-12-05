@@ -163,6 +163,25 @@ code {
   font-size: 1.1rem;
 }
 
+.hero .callout {
+  max-width: 36rem;
+  margin: 22px 0 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--green-light);
+  border-radius: 0 10px 10px 0;
+  background: rgb(246 243 238 / 0.08);
+  color: #e7e5e4;
+  font-size: 0.98rem;
+}
+
+.hero .callout strong {
+  color: var(--green-light);
+}
+
+.hero .callout a {
+  color: var(--orange-light);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -250,6 +269,42 @@ code {
   max-width: 46rem;
   margin: 14px 0 0;
   color: var(--muted);
+}
+
+/* Built on Spring AI Agent */
+
+.agent {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 36px 0 0;
+}
+
+.agent > div {
+  padding: 22px 20px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--green);
+  border-radius: 14px;
+}
+
+.agent h3 {
+  font-size: 1.2rem;
+}
+
+.agent ul {
+  margin: 12px 0 0;
+  padding-left: 1.1em;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.agent li + li {
+  margin-top: 8px;
+}
+
+.more {
+  margin: 22px 0 0;
 }
 
 /* The pass, as a conveyor of stations */
@@ -495,6 +550,10 @@ pre code {
 
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agent {
+    grid-template-columns: 1fr;
   }
 }
 
