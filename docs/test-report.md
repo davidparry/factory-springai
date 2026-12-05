@@ -63,9 +63,37 @@ mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 
 
 It passed in 30.2 s, finished at 17:20:11. Failsafe ran 17 tests, with 0 failures, 0 errors and 5 skipped. `FactoryStackE2EIT` ran 13 in 25.16 s and skipped 1, `awsRefusesARequestSignedWithAnotherKey`, because this stack uses no AWS service. `ModelProvidersE2EIT` skipped all 4. In the run's coverage report, `factory-app/target/site/jacoco-e2e`, `GraphRunDriver` ran 36 of its 42 lines, `RunPass` 90 of its 113, `FactoryGraph` all 21 and `BoardCheckpointStore` 26 of its 32, as on the cutover. The stack runs with the A2A server off and sends nothing to `/api/runs` or `/a2a`. Its report counts only the ten modules `factory-app` depends on, so it says nothing of the server or of `RunTokenFilter`, which `A2aServerIT` runs.
 
-The other fourteen stacks did not run: `FactoryStackE2EIT` did not change, and the server is off on every stack. Playwright did not run, because neither UI is in the change. The live suites did not run, because neither changed.
+### All fifteen stacks
 
-On 4 Dec, before the commit, `java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1. Against the cutover's 580, the book has 8 more pages: the seven chapters of the `a2a` package and `A2aServerIT`'s suite page. The write after the last code change printed 4 written, 0 removed and 584 unchanged. The last, after this section was written, printed 0 written, 0 removed and 588 unchanged, and check found all 588 generated pages match the code.
+After the commit, all fifteen stacks ran on it one after another, from 18:41:50 to 18:49:01: `cloudfoundry` on Redis 7.0 again, `obsidian` on Valkey and the other thirteen on Redis.
+
+```bash
+mvn -B verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=<server> -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+Each passed, with 0 failures and 0 errors, and each coverage report counted the same lines of the graph's classes as the first `cloudfoundry` run. `FactoryStackE2EIT` ran its 13 tests on each and skipped `awsRefusesARequestSignedWithAnotherKey` where the stack uses no AWS service. `ModelProvidersE2EIT` ran its 4 tests on `aws` and skipped them on the others. The A2A server is off on every stack.
+
+| Stack | `-Dredis.server` | Passed in | Finished at | `FactoryStackE2EIT` | `ModelProvidersE2EIT` |
+| --- | --- | ---: | --- | --- | --- |
+| `cloudfoundry` | `redis-7.0` | 36.0 s | 18:42:26 | 13 in 29.36 s, 1 skipped | 4 skipped |
+| `aws` | `redis` | 33.9 s | 18:43:01 | 13 in 22.52 s | 4 in 6.48 s |
+| `gcp` | `redis` | 28.1 s | 18:43:30 | 13 in 23.41 s, 1 skipped | 4 skipped |
+| `azure` | `redis` | 28.3 s | 18:43:59 | 13 in 23.59 s | 4 skipped |
+| `redis` | `redis` | 30.7 s | 18:44:31 | 13 in 25.99 s | 4 skipped |
+| `obsidian` | `valkey` | 30.8 s | 18:45:02 | 13 in 26.02 s | 4 skipped |
+| `mongodb` | `redis` | 31.5 s | 18:45:34 | 13 in 26.78 s | 4 skipped |
+| `local` | `redis` | 24.2 s | 18:45:59 | 13 in 19.43 s, 1 skipped | 4 skipped |
+| `local-jdbc` | `redis` | 24.8 s | 18:46:25 | 13 in 19.99 s, 1 skipped | 4 skipped |
+| `local-jdbc-redis` | `redis` | 25.2 s | 18:46:51 | 13 in 20.45 s, 1 skipped | 4 skipped |
+| `local-jdbc-obsidian` | `redis` | 24.9 s | 18:47:16 | 13 in 20.11 s, 1 skipped | 4 skipped |
+| `local-redis-obsidian` | `redis` | 24.2 s | 18:47:41 | 13 in 19.50 s, 1 skipped | 4 skipped |
+| `local-redis` | `redis` | 24.2 s | 18:48:06 | 13 in 19.44 s, 1 skipped | 4 skipped |
+| `local-obsidian` | `redis` | 23.4 s | 18:48:30 | 13 in 18.65 s, 1 skipped | 4 skipped |
+| `mix` | `redis` | 29.5 s | 18:49:00 | 13 in 24.79 s, 1 skipped | 4 skipped |
+
+Playwright did not run, because neither UI is in the change. The live suites did not run, because neither changed.
+
+On 4 Dec, before each of the two commits, `java factory-app/src/docs/Chapters.java write .` then `check .`, on JDK 25.0.1. Against the cutover's 580, the book has 8 more pages: the seven chapters of the `a2a` package and `A2aServerIT`'s suite page. The write after the last code change printed 4 written, 0 removed and 584 unchanged. The last, after the fifteen stacks were added to this section, printed 0 written, 0 removed and 588 unchanged, and check found all 588 generated pages match the code.
 
 ### Outside the A2A server
 
