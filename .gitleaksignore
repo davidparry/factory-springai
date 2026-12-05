@@ -5,3 +5,14 @@ backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure
 backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:78
 backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:88
 factory-app/src/integration/java/com/davidparry/factory/e2e/ModelProviderStub.java:generic-api-key:31
+
+# Test fixtures, not secrets: a secret the human-inbox tests configure an inbox with, the key they sign
+# webhooks with and the signature they expect back, and the token the request page's Playwright tests send
+# to their stub. Release 0.0.13 added HttpInboxesTest's two lines at 190 and 209, so history needs those.
+factory-core/src/test/java/com/davidparry/factory/adapter/human/InboxesTest.java:generic-api-key:22
+factory-core/src/test/java/com/davidparry/factory/adapter/human/WebhookInboxTest.java:generic-api-key:12
+factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.java:generic-api-key:192
+factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.java:generic-api-key:212
+ea7c0a7f96746ed04364523c5517b3892de81dff:factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.java:generic-api-key:190
+ea7c0a7f96746ed04364523c5517b3892de81dff:factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.java:generic-api-key:209
+factory-hitl-ui/tests/factory.ts:generic-api-key:3

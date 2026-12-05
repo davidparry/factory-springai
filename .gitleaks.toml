@@ -1,0 +1,20 @@
+# gitleaks' default rules, less two false positives of generic-api-key that no fingerprint can hold,
+# because their lines move. .gitleaksignore holds the test fixtures.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The test report's E2E command, whose <redis|valkey> reads as a key name before an assignment"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "match"
+regexes = ['''valkey>\s+-D''']
+paths = ['''(^|/)docs/test-report\.md$''']
+
+[[allowlists]]
+description = "A bundled library's DeprecatedLabel in the request page's build output, which git ignores"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "match"
+regexes = ['''DeprecatedLabel''']
+paths = ['''(^|/)factory-hitl-ui/dist/''']
