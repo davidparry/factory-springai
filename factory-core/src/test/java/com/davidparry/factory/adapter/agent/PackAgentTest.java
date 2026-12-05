@@ -31,6 +31,7 @@ import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.testsupport.JsonFixtures;
+import com.davidparry.factory.testsupport.RecordingAgentObserver;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.Sessions;
 import com.davidparry.factory.testsupport.TestAgents;
@@ -166,10 +167,62 @@ class PackAgentTest {
         assertThat(model.lastPrompt().getUserMessage().getText()).doesNotContain("Must do X.");
     }
 
+    @Test
+    void eachRuleThatCorrectedTheAnswerIsReportedWithTheModelThatGaveIt() {
+        AgentSpec<String, Answer> spec = probe().writeMemories(MemoryId.DECISIONS).guard(correcting()).build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+        RecordingAgentObserver observer = new RecordingAgentObserver();
+
+        Answer answer = agent(spec, model, observer).run("are we ready?", new AgentSession(WORK));
+
+        assertThat(answer.status()).isEqualTo("NEEDS_CLARIFICATION");
+        assertThat(this.codec.decode(this.memory.latest(WORK, MemoryId.DECISIONS).orElseThrow(), Answer.class))
+                .isEqualTo(answer);
+        assertThat(observer.corrections()).containsExactly("probe/unprofiled/ready-without-citation");
+    }
+
+    @Test
+    void aCorrectionIsNotReportedWhenTheBoardRefusesTheWrite() {
+        AgentSpec<String, Answer> spec = probe().writeMemories(MemoryId.DECISIONS).guard(correcting()).build();
+        MemoryStore board = this.memory;
+        ScriptedChatModel model = new ScriptedChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                board.append(WORK, board.head(WORK), Producer.human(),
+                        List.of(PackAgentTest.this.codec.entry(MemoryId.PRIOR_QA, "A: billing only")));
+                return super.call(prompt);
+            }
+        }.respondsWith("{\"status\":\"READY\"}");
+        RecordingAgentObserver observer = new RecordingAgentObserver();
+
+        assertThatThrownBy(() -> agent(spec, model, observer).run("are we ready?", new AgentSession(WORK)))
+                .isInstanceOf(MemoryConflictException.class);
+        assertThat(observer.corrections()).as("the retry that writes reports it").isEmpty();
+    }
+
+    /** Turns READY into NEEDS_CLARIFICATION under the citation rule. */
+    private static OutputGuard<Answer> correcting() {
+        return new OutputGuard<>() {
+            @Override
+            public Answer verify(Answer output) {
+                return new Answer("NEEDS_CLARIFICATION");
+            }
+
+            @Override
+            public Checked<Answer> check(Answer output, BoardView board) {
+                return new Checked<>(verify(output), List.of(ReasonCode.READY_WITHOUT_CITATION));
+            }
+        };
+    }
+
     private <O> Agent<String, O> agent(AgentSpec<String, O> spec, ScriptedChatModel model) {
+        return agent(spec, model, AgentObserver.none());
+    }
+
+    private <O> Agent<String, O> agent(AgentSpec<String, O> spec, ScriptedChatModel model, AgentObserver observer) {
         return new PackAgent<>(spec,
                 TestAgents.unprofiled(ChatClient.builder(model).defaultSystem(spec.composedSystemPrompt()).build()),
-                this.memory, this.codec, JsonFixtures.MAPPER, TestAgents.runtime(AgentObserver.none()));
+                this.memory, this.codec, JsonFixtures.MAPPER, TestAgents.runtime(observer));
     }
 
     private static AgentSpec.Builder<String, Answer> probe() {

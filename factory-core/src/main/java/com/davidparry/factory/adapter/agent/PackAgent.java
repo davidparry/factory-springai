@@ -8,9 +8,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
@@ -22,7 +24,8 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * The {@link Agent} an agent pack describes, on Spring AI's {@code ChatClient}: it reads the board's
- * head, has the agent's models answer, verifies the answer and writes the gated memories. {@link AgentRequests}
+ * head, has the agent's models answer, verifies the answer, writes the gated memories and then
+ * reports each rule of the output guard that corrected the answer. {@link AgentRequests}
  * builds each call, {@link ModelFailover} moves it between the agent's models, {@link ReplyParser}
  * reads the reply and {@link BoardWriter} records it.
  *
@@ -42,6 +45,8 @@ public final class PackAgent<I, O> implements Agent<I, O> {
 
     private final BoardWriter board;
 
+    private final AgentObserver observer;
+
     /** {@code candidates} are the agent's models in its configured order, the primary first. */
     public PackAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
             JsonMapper json, AgentRuntime runtime) {
@@ -49,6 +54,7 @@ public final class PackAgent<I, O> implements Agent<I, O> {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
         Objects.requireNonNull(runtime, "runtime");
+        this.observer = runtime.observer();
         BeanOutputConverter<O> converter = spec.outputType().equals(String.class) ? null
                 : new BeanOutputConverter<>(spec.outputType());
         ReplyParser<O> parser = new ReplyParser<>(spec, converter, json, runtime.observer());
@@ -86,11 +92,13 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                 Replay.attempt(attempt.number());
             }
             Replay.pack(this.spec.composedSystemPrompt());
-            O parsed = this.failover.answer(this.spec.userMessage().apply(input), session);
+            ModelFailover.Answer<O> answer = this.failover.answer(this.spec.userMessage().apply(input), session);
             verifyMcp(session);
-            O verified = this.spec.guard().verify(parsed, new BoardView(this.memory, this.codec, work));
-            this.board.write(verified, work, head, session.attempt());
-            return verified;
+            OutputGuard.Checked<O> checked = this.spec.guard().check(answer.output(),
+                    new BoardView(this.memory, this.codec, work));
+            this.board.write(checked.output(), work, head, session.attempt());
+            checked.corrections().forEach(rule -> this.observer.outputCorrected(this.spec.id(), answer.model(), rule));
+            return checked.output();
         }
         finally {
             Replay.unnest(nested);

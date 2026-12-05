@@ -132,6 +132,18 @@ public class ReadinessSteps {
         post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, text);
     }
 
+    /** Two criteria that set the same refund window to different lengths. */
+    @Given("requirements {string} whose acceptance criteria contradict each other")
+    public void requirementsWhoseCriteriaContradict(String requirement) {
+        post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, """
+                %s: Refund window
+
+                Acceptance criteria
+                AC-1: A card payment can be refunded within 30 days of the payment.
+                AC-2: A card payment can be refunded within 14 days of the payment.
+                """.formatted(requirement));
+    }
+
     @Given("requirements containing {string}")
     public void requirementsContaining(String text) {
         post(newWork("INJ"), FETCHER, MemoryId.REQUIREMENTS, "Must charge in EUR. AC-1: the charge is in EUR. " + text);

@@ -1,6 +1,61 @@
 # Test report
 
-The latest validation is [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges), the first of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open. That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard), the second of the changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open, after [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). That run ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 4 Dec 2026, the readiness guard
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. This change takes the `@wip` tag off two readiness scenarios, `contradictory requirements never return READY` and `READY without a citation is downgraded by code, not by the model`, and adds the code they need:
+
+- `OutputGuard.check` returns the output a guard kept and the rules that corrected it. By default no rule did.
+- `ReadinessGuard` makes READY into NEEDS_CLARIFICATION under two rules. `ready-without-citation` is the downgrade it already made, now with a name. `contradictory-criteria` is new: `CriteriaConflicts` reads the newest requirements on the board and finds two `AC-n:` criteria that contradict each other in a form code can read. One says it is contrary to the other, or the two make the same statement with and without `not` or `never`, or they differ in one quantity in the same unit, such as 30 days and 14 days. The downgraded verdict lists `which of AC-1 and AC-2 holds` as missing.
+- `PackAgent` reports each rule that corrected an answer through the new `AgentObserver.outputCorrected`, once the board has taken the write, with the model that answered. `ModelFailover.answer` now returns that model with the reply. `MeteredWorkflowObserver` counts the correction as `app.ai.guardrail.violation` with the new outcome `corrected`.
+
+The change path is the guard and the two scenarios: `OutputGuard`, `ReadinessGuard`, the new `CriteriaConflicts`, the two new codes in `ReasonCode`, `PackAgent`, `readiness.feature` and `ReadinessSteps`, with their tests. The new and changed classes on it are at 100% of lines and branches in `factory-core`'s own report. `CriteriaConflicts` and its records cover 92 lines and 60 branches, and `ReadinessGuard` covers 21 lines and 10 branches. `CriteriaConflicts` flags nothing in the six readiness bench cases or in `RoutingScenarioOllamaIT`'s long story, and its tests check the refund story the judge finds READY.
+
+### Collateral files
+
+Five files outside the change path changed. Each one's tests ran on their own:
+
+| File | Command | Tests | Failures | Errors | Skipped |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `domain/agent/AgentObserver.java` | `mvn -B -pl factory-core test -Dtest='AgentObserverTest'` | 3 | 0 | 0 | 0 |
+| `observability/MeteredWorkflowObserver.java` | `mvn -B -pl factory-core test -Dtest='MeteredWorkflowObserverTest'` | 13 | 0 | 0 | 0 |
+| `observability/AppMeters.java` | `mvn -B -pl factory-core test -Dtest='MeterNamesTest'` | 5 | 0 | 0 | 0 |
+| `adapter/agent/ModelFailover.java` | `mvn -B -pl factory-core test -Dtest='PackAgentFallbackTest'` | 14 | 0 | 0 | 0 |
+| `testsupport/RecordingAgentObserver.java` | `mvn -B -pl factory-core test -Dtest='TracedMcpToolCallbackTest,PackAgentAttemptTest,PackAgentFallbackTest,PackAgentBudgetTest,PackAgentTest,PackAgentLongTermTest,ToolContractAdvisorTest,CallTraceTest'` | 61 | 0 | 0 | 0 |
+
+Each command also took `-Dsurefire.failIfNoSpecifiedTests=false -Djacoco.skip=true -Dchapters.skip=true`. The generated pages changed too: `java factory-app/src/docs/Chapters.java write .` wrote 16 pages, among them the new `CriteriaConflicts` page, and `check .` passed with all 589 pages matching the code.
+
+### The reactor verify
+
+```bash
+mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 3 min 30 s, finished at 21:17:37. It ran 1,797 unit tests, 27 more in `factory-core` than before, and 451 integration tests, with none failed. It skipped 10: the 8 scenarios still `@wip` and `factory-obsidian`'s two unreachable-backend tests. `RunCucumberTest` ran 50 tests: 42 scenarios passed and 8 were skipped. The coverage gate printed:
+
+```text
+coverage gate: factory-aws        line 97.4%  branch 86.9%
+coverage gate: factory-azure      line 99.7%  branch 95.3%
+coverage gate: factory-core       line 98.2%  branch 88.9%
+coverage gate: factory-gcp        line 98.6%  branch 88.0%
+coverage gate: factory-jdbc       line 98.1%  branch 90.8%
+coverage gate: factory-kafka      line 98.5%  branch 100.0%
+coverage gate: factory-modeljars  line 100.0%  branch 97.5%
+coverage gate: factory-mongodb    line 97.7%  branch 85.5%
+coverage gate: factory-obsidian   line 96.9%  branch 91.9%
+coverage gate: factory-redis      line 98.8%  branch 85.9%
+```
+
+### The cloudfoundry stack on Redis 7.0
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+It passed in 30 s, finished at 21:19:09. `FactoryStackE2EIT` ran 13 tests and skipped `awsRefusesARequestSignedWithAnotherKey`, and `ModelProvidersE2EIT` skipped its four, as on every stack but `aws`.
+
+The other stacks, the UI suites and the live suites were not run for this change. The admin UI was not in it.
 
 ## 4 Dec 2026, the live judges
 

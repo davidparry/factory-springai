@@ -29,6 +29,13 @@ public interface AgentObserver {
     default void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
     }
 
+    /**
+     * A code-enforced rule corrected the reply {@code model} gave and the corrected reply was kept,
+     * such as {@code ready-without-citation} making a READY verdict NEEDS_CLARIFICATION.
+     */
+    default void outputCorrected(AgentId agent, String model, ReasonCode rule) {
+    }
+
     /** The model's output failed the schema and was asked for again {@code repairs} times. */
     default void schemaRepaired(AgentId agent, int repairs) {
     }
@@ -89,6 +96,11 @@ public interface AgentObserver {
             @Override
             public void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
                 copy.forEach(observer -> observer.guardrailViolated(agent, model, rule));
+            }
+
+            @Override
+            public void outputCorrected(AgentId agent, String model, ReasonCode rule) {
+                copy.forEach(observer -> observer.outputCorrected(agent, model, rule));
             }
 
             @Override

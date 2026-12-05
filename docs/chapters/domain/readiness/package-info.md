@@ -8,6 +8,7 @@ Whether the requirements are ready to design from. The readiness agent returns a
 
 Types in this package:
 
+- [CriteriaConflicts](CriteriaConflicts.md)
 - [DecisionProposer](DecisionProposer.md)
 - [GoldenCase](GoldenCase.md)
 - [ReadinessGuard](ReadinessGuard.md)
@@ -23,4 +24,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from.
-2. `DecisionProposer`, `GoldenCase`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.
+2. `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.

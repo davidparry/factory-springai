@@ -1,5 +1,8 @@
 package com.davidparry.factory.domain.agent;
 
+import java.util.List;
+import java.util.Objects;
+
 import com.davidparry.factory.domain.memory.BoardView;
 
 /**
@@ -16,18 +19,36 @@ public interface OutputGuard<O> {
     O verify(O output);
 
     /**
-     * What the connector calls, with the work's board; by default the same check as
-     * {@link #verify(Object)}. Override it for rules that depend on what else the board holds, such
-     * as the requirements a component draft cites; the board includes slices the prompt never drew.
+     * The same check as {@link #verify(Object)} by default, with the work's board. Override it for
+     * rules that depend on what else the board holds, such as the requirements a component draft
+     * cites; the board includes slices the prompt never drew.
      */
     default O verify(O output, BoardView board) {
         return verify(output);
+    }
+
+    /**
+     * What the connector calls: {@link #verify(Object, BoardView)}, and the rules that corrected the
+     * output on the way, so they can be counted. By default none did. A guard that corrects an
+     * output overrides this to name its rules.
+     */
+    default Checked<O> check(O output, BoardView board) {
+        return new Checked<>(verify(output, board), List.of());
     }
 
     /** A guard that keeps every output unchanged. */
     @SuppressWarnings("unchecked")
     static <O> OutputGuard<O> none() {
         return (OutputGuard<O>) Identity.INSTANCE;
+    }
+
+    /** The output a guard kept, and the rules that changed it, in the order they fired. */
+    record Checked<O>(O output, List<ReasonCode> corrections) {
+
+        public Checked {
+            Objects.requireNonNull(output, "output");
+            corrections = List.copyOf(corrections);
+        }
     }
 
     /** The guard {@link OutputGuard#none()} returns. */

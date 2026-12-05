@@ -18,6 +18,8 @@ public class RecordingAgentObserver implements AgentObserver {
 
     private final List<String> violations = new CopyOnWriteArrayList<>();
 
+    private final List<String> corrections = new CopyOnWriteArrayList<>();
+
     private final List<Integer> repairs = new CopyOnWriteArrayList<>();
 
     private final List<String> contexts = new CopyOnWriteArrayList<>();
@@ -41,6 +43,11 @@ public class RecordingAgentObserver implements AgentObserver {
     @Override
     public void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
         this.violations.add(agent.value() + "/" + rule.code());
+    }
+
+    @Override
+    public void outputCorrected(AgentId agent, String model, ReasonCode rule) {
+        this.corrections.add(agent.value() + "/" + model + "/" + rule.code());
     }
 
     @Override
@@ -76,6 +83,11 @@ public class RecordingAgentObserver implements AgentObserver {
     /** {@code agent/rule} per violation, in order. */
     public List<String> violations() {
         return List.copyOf(this.violations);
+    }
+
+    /** {@code agent/model/rule} per corrected reply, in order. */
+    public List<String> corrections() {
+        return List.copyOf(this.corrections);
     }
 
     public List<Integer> repairs() {

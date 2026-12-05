@@ -338,9 +338,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
 
+- **CriteriaConflicts**. Finds acceptance criteria that contradict each other in a form code can read, so a READY verdict on them is not kept whatever the judge says. Library: none.
 - **DecisionProposer**. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on. Library: none.
 - **GoldenCase**. One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite. Library: none.
-- **ReadinessGuard**. Rules the judge cannot override from the prompt: READY without a cited acceptance criterion is downgraded to NEEDS_CLARIFICATION. Library: none.
+- **ReadinessGuard**. Rules the judge cannot override from the prompt. Library: none.
 - **ReadinessStatus**. The readiness judge's call on a requirements document. Library: none.
 - **ReadinessVerdict**. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why. Library: none.
 - **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
@@ -452,7 +453,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelFailover**. Moves one call between an agent's models. Library: none.
 - **NamedTool**. One tool the application can attach to an agent: a domain id and an object whose `@Tool` methods the model may call. Library: none.
 - **OutputValidator**. Checks the final reply against the output's JSON schema once schema repairs are over. Library: JSON Schema Validator, Spring AI, Jackson.
-- **PackAgent**. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer and writes the gated memories. Library: Spring AI, Jackson.
+- **PackAgent**. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer, writes the gated memories and then reports each rule of the output guard that corrected the answer. Library: Spring AI, Jackson.
 - **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring AI, Spring Framework, Jackson.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
@@ -864,4 +865,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 466.
+Project types cataloged: 467.

@@ -9,7 +9,7 @@ Names of the meters this application owns, and the only tag keys they may carry.
 Public surface:
 
 - `String PREFIX = "app.ai."`: The prefix of every meter this application registers; the cardinality filter checks only meters that have it.
-- `String GUARDRAIL_VIOLATION = PREFIX + "guardrail.violation"`: Rules enforced in code that fired, tagged by `guardrailTags`: `REFUSED` when one stopped a call, rejected a reply or stopped a run, and `disabled` or `mismatch` when a model's profile disagrees with its provider.
+- `String GUARDRAIL_VIOLATION = PREFIX + "guardrail.violation"`: Rules enforced in code that fired, tagged by `guardrailTags`: `REFUSED` when one stopped a call, rejected a reply or stopped a run, `CORRECTED` when one changed a reply that was then kept, and `disabled` or `mismatch` when a model's profile disagrees with its provider.
 - `String SCHEMA_RETRY = PREFIX + "schema.retry"`: Repair rounds of replies that failed their schema, by step.
 - `String VERDICT = PREFIX + "verdict"`: A name only: no production code registers a meter under it.
 - `String CLARIFICATION_ROUND = PREFIX + "clarification.round"`: A name only: no production code registers a meter under it.
@@ -34,6 +34,7 @@ Public surface:
 - `Set<String> ALLOWED_TAG_KEYS`: Tag keys allowed on `PREFIX` meters.
 - `String NONE = "none"`: The value of a tag that does not apply to the event, such as the step of a model-limits check or the model of an unverified MCP call.
 - `String REFUSED = "refused"`: The `GUARDRAIL_VIOLATION` outcome when the rule stopped a call, rejected its reply or stopped a run.
+- `String CORRECTED = "corrected"`: The `GUARDRAIL_VIOLATION` outcome when the rule changed a reply, such as a READY verdict made NEEDS_CLARIFICATION, and the changed reply was kept.
 - `static Tags guardrailTags(String rule, String step, String model, String outcome)`: The tags of a `GUARDRAIL_VIOLATION`: the rule, the step and model it fired on, and what it did.
 
 ## Libraries in this chapter

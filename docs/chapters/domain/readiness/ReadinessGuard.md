@@ -4,11 +4,13 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-Rules the judge cannot override from the prompt: READY without a cited acceptance criterion is downgraded to NEEDS_CLARIFICATION.
+Rules the judge cannot override from the prompt. A READY verdict becomes NEEDS_CLARIFICATION when it cites no acceptance criterion, `ReasonCode.READY_WITHOUT_CITATION`, or when the newest requirements on the board hold criteria that contradict each other in a form `CriteriaConflicts` reads, `ReasonCode.CONTRADICTORY_CRITERIA`. The downgraded verdict lists what it is missing.
 
 Public surface:
 
-- `ReadinessVerdict verify(ReadinessVerdict output)`
+- `ReadinessVerdict verify(ReadinessVerdict output)`: The citation rule alone, for a caller without a board.
+- `ReadinessVerdict verify(ReadinessVerdict output, BoardView board)`
+- `Checked<ReadinessVerdict> check(ReadinessVerdict output, BoardView board)`
 
 ## Training
 
@@ -18,6 +20,6 @@ Public surface:
 
 ### Answers
 
-1. Rules the judge cannot override from the prompt: READY without a cited acceptance criterion is downgraded to NEEDS_CLARIFICATION.
-2. `verify`.
-3. `readyWithACitationPassesThrough` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/ReadinessGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/ReadinessGuardTest.java) is the first test of `ReadinessGuard`. It exercises the behavior named by that method: ready with a citation passes through. Other tests in that file: `readyWithoutACitationIsDowngraded`, `needsClarificationIsLeftAlone`, `aVerdictWithoutAStatusIsLeftForThePolicy`.
+1. Rules the judge cannot override from the prompt.
+2. `verify`, `check`.
+3. `readyWithACitationPassesThrough` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/ReadinessGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/ReadinessGuardTest.java) is the first test of `ReadinessGuard`. It exercises the behavior named by that method: ready with a citation passes through. Other tests in that file: `readyWithoutACitationIsDowngraded`, `needsClarificationIsLeftAlone`, `aVerdictWithoutAStatusIsLeftForThePolicy`, `theCitationRuleIsNamedWhenItDowngrades`, `readyOnContradictoryCriteriaIsDowngradedWithTheQuestion`, `readyOnCriteriaThatHoldTogetherIsKept`, `onlyTheNewestRequirementsAreRead`, `aBoardWithoutRequirementsHasNoCriteriaToContradict`.

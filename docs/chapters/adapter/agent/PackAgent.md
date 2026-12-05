@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer and writes the gated memories. `AgentRequests` builds each call, `ModelFailover` moves it between the agent's models, `ReplyParser` reads the reply and `BoardWriter` records it.
+The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer, writes the gated memories and then reports each rule of the output guard that corrected the answer. `AgentRequests` builds each call, `ModelFailover` moves it between the agent's models, `ReplyParser` reads the reply and `BoardWriter` records it.
 
 Public surface:
 
@@ -29,6 +29,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer and writes the gated memories.
+1. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer, writes the gated memories and then reports each rule of the output guard that corrected the answer.
 2. `id`, `inputType`, `outputType`, `run`.
-3. `mapsTypedInputOntoTheUserMessageAndStructuredOutputOntoTheReturnType` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentTest.java) is the first test of `PackAgent`. It exercises the behavior named by that method: maps typed input onto the user message and structured output onto the return type. Other tests in that file: `stringOutputIsTheRawCompletion`, `aTextAgentWhoseReplyHasNoTextFailsAsEmptyOutput`, `drawsNamedMemoriesIntoTheUserMessageAndWritesTheGuardedOutput`, `aWriteToTheSameWorkDuringTheCallRefusesTheAgentsWrite`, `theGuardSeesTheBoardIncludingSlicesThePromptNeverDrew`.
+3. `mapsTypedInputOntoTheUserMessageAndStructuredOutputOntoTheReturnType` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentTest.java) is the first test of `PackAgent`. It exercises the behavior named by that method: maps typed input onto the user message and structured output onto the return type. Other tests in that file: `stringOutputIsTheRawCompletion`, `aTextAgentWhoseReplyHasNoTextFailsAsEmptyOutput`, `drawsNamedMemoriesIntoTheUserMessageAndWritesTheGuardedOutput`, `aWriteToTheSameWorkDuringTheCallRefusesTheAgentsWrite`, `theGuardSeesTheBoardIncludingSlicesThePromptNeverDrew`, `eachRuleThatCorrectedTheAnswerIsReportedWithTheModelThatGaveIt`, `aCorrectionIsNotReportedWhenTheBoardRefusesTheWrite`.

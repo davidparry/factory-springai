@@ -17,14 +17,12 @@ Feature: Readiness verdict
     Then the verdict is NEEDS_CLARIFICATION
     And "retention period" is listed as missing
 
-  @wip
   Scenario: contradictory requirements never return READY
     Given requirements "REQ-3" whose acceptance criteria contradict each other
     And the decision model will answer READY citing AC-1
     When the requirements are evaluated
     Then the verdict is NEEDS_CLARIFICATION
 
-  @wip
   Scenario: READY without a citation is downgraded by code, not by the model
     Given requirements "REQ-4" with acceptance criteria "AC-1"
     And the decision model will answer READY citing nothing

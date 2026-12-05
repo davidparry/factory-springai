@@ -54,6 +54,14 @@ class MeteredWorkflowObserverTest {
     }
 
     @Test
+    void aCorrectedReplyIsAViolationOfItsRuleWithTheCorrectedOutcome() {
+        this.observer.outputCorrected(AgentId.READINESS, "qwen3:8b-q4_K_M", ReasonCode.CONTRADICTORY_CRITERIA);
+
+        assertThat(this.registry.get(AppMeters.GUARDRAIL_VIOLATION).tags("rule", "contradictory-criteria", "step",
+                "readiness", "model", "qwen3:8b-q4_K_M", "outcome", "corrected").counter().count()).isEqualTo(1);
+    }
+
+    @Test
     void eachScreenIsTimedByItsOutcome() {
         this.observer.screened("allowed", Duration.ofMillis(8));
         this.observer.screened("allowed", Duration.ZERO);

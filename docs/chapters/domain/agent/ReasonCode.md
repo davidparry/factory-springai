@@ -51,6 +51,8 @@ Public surface:
 - `SCREEN_UNAVAILABLE("screen-unavailable")`: The model that screens text sent to the factory failed, so the text was not let through.
 - `KILL_SWITCH("kill-switch")`: A person stopped the factory.
 - `TRACEABILITY("traceability")`: The traceability report does not cover exactly the component draft's requirement ids, a task cites an id the draft lacks, or there is no draft.
+- `READY_WITHOUT_CITATION("ready-without-citation")`: A READY verdict cited no acceptance criterion, so code made it NEEDS_CLARIFICATION.
+- `CONTRADICTORY_CRITERIA("contradictory-criteria")`: A READY verdict was given on acceptance criteria that contradict each other in a form code can read, so code made it NEEDS_CLARIFICATION.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
 - `static Optional<ReasonCode> of(String code)`: The reason `code` spells; empty for an `http-<status>` code or one an older build stored.
 - `String toString()`

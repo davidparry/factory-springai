@@ -10,7 +10,7 @@ Package-private and protected members:
 
 - `String SERVED = "served"`
 - `List<ModelCandidate> order(String taskInput)`: The agent's models in the order the router would try them now for `taskInput`.
-- `O answer(String taskInput, AgentSession session)`
+- `Answer<O> answer(String taskInput, AgentSession session)`
 
 ## Training
 

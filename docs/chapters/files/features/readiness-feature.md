@@ -12,8 +12,8 @@ Scenarios:
 
 - complete requirements are ready
 - ambiguous requirements need clarification
-- contradictory requirements never return READY `@wip`
-- READY without a citation is downgraded by code, not by the model `@wip`
+- contradictory requirements never return READY
+- READY without a citation is downgraded by code, not by the model
 
 ## Training
 
@@ -25,4 +25,4 @@ Scenarios:
 
 1. The decision model proposes a verdict; code decides.
 2. "complete requirements are ready", "ambiguous requirements need clarification", "contradictory requirements never return READY" and "READY without a citation is downgraded by code, not by the model".
-3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java) and [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. Its filter `not @wip` leaves out the scenarios tagged `@wip`. 1 step matches no step definition yet.
+3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java) and [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it.

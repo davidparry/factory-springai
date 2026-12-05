@@ -131,7 +131,16 @@ public enum ReasonCode {
      * The traceability report does not cover exactly the component draft's requirement ids, a task
      * cites an id the draft lacks, or there is no draft.
      */
-    TRACEABILITY("traceability");
+    TRACEABILITY("traceability"),
+
+    /** A READY verdict cited no acceptance criterion, so code made it NEEDS_CLARIFICATION. */
+    READY_WITHOUT_CITATION("ready-without-citation"),
+
+    /**
+     * A READY verdict was given on acceptance criteria that contradict each other in a form code can
+     * read, so code made it NEEDS_CLARIFICATION.
+     */
+    CONTRADICTORY_CRITERIA("contradictory-criteria");
 
     private static final Map<String, ReasonCode> BY_CODE = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(ReasonCode::code, Function.identity()));

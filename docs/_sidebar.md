@@ -145,6 +145,7 @@
     - [TraceabilityReport](/docs/chapters/domain/design/TraceabilityReport.md)
     - [package-info](/docs/chapters/domain/design/package-info.md)
   - Domain: readiness
+    - [CriteriaConflicts](/docs/chapters/domain/readiness/CriteriaConflicts.md)
     - [DecisionProposer](/docs/chapters/domain/readiness/DecisionProposer.md)
     - [GoldenCase](/docs/chapters/domain/readiness/GoldenCase.md)
     - [ReadinessGuard](/docs/chapters/domain/readiness/ReadinessGuard.md)

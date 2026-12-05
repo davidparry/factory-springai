@@ -21,8 +21,9 @@ public final class AppMeters {
 
     /**
      * Rules enforced in code that fired, tagged by {@link #guardrailTags}: {@link #REFUSED} when one
-     * stopped a call, rejected a reply or stopped a run, and {@code disabled} or {@code mismatch}
-     * when a model's profile disagrees with its provider.
+     * stopped a call, rejected a reply or stopped a run, {@link #CORRECTED} when one changed a reply
+     * that was then kept, and {@code disabled} or {@code mismatch} when a model's profile disagrees
+     * with its provider.
      */
     public static final String GUARDRAIL_VIOLATION = PREFIX + "guardrail.violation";
     /** Repair rounds of replies that failed their schema, by step. */
@@ -115,6 +116,12 @@ public final class AppMeters {
      * stopped a run.
      */
     public static final String REFUSED = "refused";
+
+    /**
+     * The {@link #GUARDRAIL_VIOLATION} outcome when the rule changed a reply, such as a READY verdict
+     * made NEEDS_CLARIFICATION, and the changed reply was kept.
+     */
+    public static final String CORRECTED = "corrected";
 
     private AppMeters() {
     }

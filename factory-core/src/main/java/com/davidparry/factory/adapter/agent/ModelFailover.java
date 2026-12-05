@@ -89,7 +89,7 @@ final class ModelFailover<O> {
                 budget.usable(), budget.availableForMemory(task) >= 0);
     }
 
-    O answer(String taskInput, AgentSession session) {
+    Answer<O> answer(String taskInput, AgentSession session) {
         Route route = new Route(session, taskInput);
         for (ModelCandidate candidate : route.order) {
             ResolvedModel model = candidate.model();
@@ -121,10 +121,14 @@ final class ModelFailover<O> {
             }
             Optional<O> answered = route.call(candidate, plan);
             if (answered.isPresent()) {
-                return answered.get();
+                return new Answer<>(answered.get(), candidate.modelName());
             }
         }
         throw route.exhausted();
+    }
+
+    /** The parsed reply, and the model that gave it, as the observer names models. */
+    record Answer<O>(O output, String model) {
     }
 
     private record Tried(RuntimeException error, StepFailure failure) {
