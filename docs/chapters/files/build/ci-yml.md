@@ -4,7 +4,7 @@ GitHub Actions workflow in `.github/workflows`. Source: [.github/workflows/ci.ym
 
 ## The file
 
-Runs on every push to trunk and every pull request, and a newer run on the same ref cancels the one in progress. verify builds and tests every module and checks that the committed docs match the code, two jobs run the Redis module's tests again on Valkey and on Redis 7.0, cloudfoundry jar starts the jar Cloud Foundry runs, and once verify passes, e2e runs the E2E suite once per stack. When those jobs pass on a push to trunk, release increments the patch version and pushes that commit, unless the commit message already starts with "Release ". ops/ci.sh runs the same jobs locally and increments when they pass.
+Runs on every push to trunk and every pull request, and a newer run on the same ref cancels the one in progress. verify builds and tests every module and checks that the committed docs match the code, two jobs run the Redis module's tests again on Valkey and on Redis 7.0, cloudfoundry jar starts the jar Cloud Foundry runs, and once verify passes, e2e runs the E2E suite once per stack. When those jobs pass on a push to trunk, release increments the patch version, pushes that commit and starts Pages on it, unless the commit message already starts with "Release ". ops/ci.sh runs the same jobs locally and increments when they pass.
 
 Keys:
 

@@ -1,6 +1,7 @@
 # Publishes the project site to GitHub Pages on every push to trunk: the landing page in docs/site at
 # the root, and the book under docs/ with every tracked file it shows. It publishes only when the
-# committed docs match the code, then fails unless the live site serves the pushed commit. Run it by
+# committed docs match the code, then fails unless the live site serves the pushed commit. CI's
+# release job starts it on the release commit, since that job's push starts no workflow. Run it by
 # hand on trunk to publish again.
 
 name: Pages
@@ -28,11 +29,17 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      # No Maven cache: this job would save a near-empty one under the key the CI jobs restore.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '25'
+
+      # The Maven cache CI's verify job saves. Only that job saves it.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - name: Check that the committed docs match the code
         run: java factory-app/src/docs/Chapters.java check .

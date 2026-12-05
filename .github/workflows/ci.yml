@@ -2,9 +2,9 @@
 # one in progress. verify builds and tests every module and checks that the committed docs match
 # the code, two jobs run the Redis module's tests again on Valkey and on Redis 7.0, cloudfoundry jar
 # starts the jar Cloud Foundry runs, and once verify passes, e2e runs the E2E suite once per stack.
-# When those jobs pass on a push to trunk, release increments the patch version and pushes that
-# commit, unless the commit message already starts with "Release ". ops/ci.sh runs the same jobs
-# locally and increments when they pass.
+# When those jobs pass on a push to trunk, release increments the patch version, pushes that
+# commit and starts Pages on it, unless the commit message already starts with "Release ".
+# ops/ci.sh runs the same jobs locally and increments when they pass.
 
 name: CI
 
@@ -30,12 +30,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      # Only this job saves the Maven cache, and only when it passes, so the cache holds every
+      # artifact the build resolves. The other Maven jobs restore it and save nothing. After a POM
+      # changes, the last cache saved is restored and only the new artifacts are downloaded.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       # all-modules packages every technology module, so the jar and the aggregate coverage report cover them all.
       # chapters.mode=check fails the build when the committed docs differ from what the code generates.
       # -fae keeps building the modules that do not depend on a failed one, so one failure hides no other.
       - run: mvn -B -fae verify -Pall-modules -Dchapters.mode=check
+
+      # The two plugins other jobs run and this build does not, so the cache holds them too: install
+      # for the Redis jobs, and help for the version the release job, Pages and Deploy read.
+      - run: mvn -B -q -N install:help help:evaluate -Dexpression=project.version -DforceStdout
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -58,7 +70,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - run: mvn -B install -DskipTests -DskipITs -pl backends/factory-redis -am
 
@@ -83,7 +100,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - run: mvn -B install -DskipTests -DskipITs -pl backends/factory-redis -am
 
@@ -108,7 +130,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - run: >-
           mvn -B verify -pl factory-app -am -Dchapters.skip=true -Dbackends.coverage.skip=true
@@ -164,7 +191,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - run: >-
           mvn -B verify -Pe2e -Pall-modules -Dstack=${{ matrix.stack }}
@@ -244,8 +276,9 @@ jobs:
 
   # After every test job passes on a push to trunk, increment the patch version and push it.
   # A commit whose message starts with "Release " is that push, so it does not increment again.
-  # ops/ci.sh runs the jobs locally and increments the same way when they pass. deploy.yml builds
-  # the commit and does not increment a second time.
+  # A push made with the workflow's token starts no workflow, but a dispatch made with it does, so
+  # the job then starts Pages on the release commit. ops/ci.sh runs the jobs locally and increments
+  # the same way when they pass. deploy.yml builds the commit and does not increment a second time.
   release:
     name: release
     needs: [verify, redis-on-valkey, redis-on-redis-7, cloudfoundry-jar, e2e, admin-ui, hitl-ui]
@@ -255,6 +288,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v5
 
@@ -262,7 +296,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       - name: Increment the patch version
         run: ops/ci.sh --bump
@@ -274,3 +313,9 @@ jobs:
           git -c user.name='factory-springai' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Release ${version}"
           git push
+
+      - name: Publish the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref trunk

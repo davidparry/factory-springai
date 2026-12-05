@@ -36,7 +36,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+
+      # The Maven cache CI's verify job saves. Only that job saves it.
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ runner.os }}-
 
       # The tests' timeouts are sized for a laptop, so on the runner the job's timeout bounds the run.
       - run: >-

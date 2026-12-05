@@ -4,7 +4,7 @@ GitHub Actions workflow in `.github/workflows`. Source: [.github/workflows/pages
 
 ## The file
 
-Publishes the project site to GitHub Pages on every push to trunk: the landing page in docs/site at the root, and the book under docs/ with every tracked file it shows. It publishes only when the committed docs match the code, then fails unless the live site serves the pushed commit. Run it by hand on trunk to publish again.
+Publishes the project site to GitHub Pages on every push to trunk: the landing page in docs/site at the root, and the book under docs/ with every tracked file it shows. It publishes only when the committed docs match the code, then fails unless the live site serves the pushed commit. CI's release job starts it on the release commit, since that job's push starts no workflow. Run it by hand on trunk to publish again.
 
 Keys:
 
