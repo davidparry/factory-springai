@@ -7,11 +7,19 @@
 # project types an incomplete requirements story, answers each qualifying question the judge
 # asks, and passes only when a later round accepts the story. Git on this machine runs this
 # script before every commit and before a push to trunk. A push of any other branch does not.
+# When FACTORY_ADMIN_TOKEN is unset and target/live-stack/admin.token exists, that file is the
+# token the live stack generated. The local profile has no token, and then the UI sends none.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 export PATH="${HOME}/.local/share/fnm/aliases/default/bin:/opt/homebrew/bin:${PATH}"
+
+token_file="$root/target/live-stack/admin.token"
+if [[ -z "${FACTORY_ADMIN_TOKEN:-}" && -f "$token_file" ]]; then
+  FACTORY_ADMIN_TOKEN=$(cat "$token_file")
+  export FACTORY_ADMIN_TOKEN
+fi
 
 if ! curl -sf "http://127.0.0.1:8080/actuator/health" >/dev/null; then
   echo "live-ui: the factory is not listening on 8080." >&2

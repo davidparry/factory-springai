@@ -654,6 +654,7 @@
     - [compose.yaml](/docs/chapters/files/local/compose-yaml.md)
     - [git-hooks/pre-commit.sh](/docs/chapters/files/local/git-hooks-pre-commit-sh.md)
     - [git-hooks/pre-push.sh](/docs/chapters/files/local/git-hooks-pre-push-sh.md)
+    - [live-stack.sh](/docs/chapters/files/local/live-stack-sh.md)
     - [live-ui.sh](/docs/chapters/files/local/live-ui-sh.md)
     - [run.sh](/docs/chapters/files/local/run-sh.md)
     - [try.sh](/docs/chapters/files/local/try-sh.md)

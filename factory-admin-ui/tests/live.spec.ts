@@ -30,6 +30,12 @@ test.describe("the admin client qualifies requirements with the live judge", () 
     expect(health.ok(), "the factory is not listening on 8080").toBe(true);
 
     const clientId = `web-qualify-${Date.now()}`;
+    const adminToken = process.env.FACTORY_ADMIN_TOKEN ?? "";
+    await page.addInitScript(token => {
+      if (token !== "") {
+        sessionStorage.setItem("factory.admin.token", token);
+      }
+    }, adminToken);
     await page.goto("/client");
     await page.getByLabel("Client id").fill(clientId);
     await page.getByLabel("Owner").fill("Ada Lovelace");

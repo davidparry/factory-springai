@@ -28,4 +28,4 @@ Keys:
 
 1. Local services for trying the factory yourself.
 2. `postgres`, `redis`, `mongodb`, `kafka`.
-3. [application-cloudfoundry.yml](../configuration/application-cloudfoundry-yml.md), [local/hitl.conf](../cloudfoundry/local-hitl-conf.md), [local/run.sh](../cloudfoundry/local-run-sh.md), [run.sh](run-sh.md) and [try.sh](try-sh.md).
+3. [application-cloudfoundry.yml](../configuration/application-cloudfoundry-yml.md), [local/hitl.conf](../cloudfoundry/local-hitl-conf.md), [live-stack.sh](live-stack-sh.md), [local/run.sh](../cloudfoundry/local-run-sh.md), [run.sh](run-sh.md) and [try.sh](try-sh.md).

@@ -1,6 +1,89 @@
 # Test report
 
-The latest validation is [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui), which ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack), which removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before it, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 6 Dec 2026, the live stack
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1), Maven 3.9.16 and Docker 29.10.1. The compose projects `local` and `factory-cloudfoundry` were removed with their volumes and images, and the pinned test images that no container was using were removed: Floci AWS, GCP and Azure, Valkey, WireMock 4.0.0-beta.41 and Redis 7.0.15. Images for other projects were left.
+
+### The reactor
+
+```bash
+mvn clean verify -Pall-modules -Dchapters.mode=check
+```
+
+It passed in 4 min 54 s, finished at 12:09:27. Surefire ran 2,153 unit tests, with 0 failures, 0 errors and 3 skipped, the three unreachable-backend tests in `factory-test-contracts`. Failsafe ran 472 integration tests, with 0 failures, 0 errors and 2 skipped, `factory-obsidian`'s two. `factory-app` ran 33, including `PackagedJarIT`, and failed none. `RunCucumberTest` ran 50 tests, and all 50 scenarios passed; none were skipped. The book check printed `chapters: all 604 generated pages match the code`.
+
+The coverage gate printed `line 100.0%` and `branch 100.0%` for `factory-app`, `factory-aws`, `factory-azure`, `factory-core`, `factory-gcp`, `factory-jdbc`, `factory-kafka`, `factory-modeljars`, `factory-mongodb`, `factory-obsidian` and `factory-redis`, and the build succeeded. The floor is 90% of lines and 0% of branches, and `factory-test-contracts` requires 100% of both. The reports that verify wrote, summed from each `jacoco.csv`:
+
+| Module | Lines | Branches |
+| --- | --- | --- |
+| `factory-app` | 100.0% (943/943) | 100.0% (335/335) |
+| `factory-aws` | 100.0% (793/793) | 100.0% (219/219) |
+| `factory-azure` | 100.0% (575/575) | 100.0% (256/256) |
+| `factory-core` | 97.4% (8,791/9,022) | 98.9% (4,250/4,299) |
+| `factory-gcp` | 100.0% (227/227) | 100.0% (75/75) |
+| `factory-jdbc` | 100.0% (584/584) | 100.0% (68/68) |
+| `factory-kafka` | 100.0% (135/135) | 100.0% (18/18) |
+| `factory-modeljars` | 99.4% (336/338) | 98.2% (112/114) |
+| `factory-mongodb` | 100.0% (291/291) | 100.0% (68/68) |
+| `factory-obsidian` | 100.0% (404/404) | 100.0% (155/155) |
+| `factory-redis` | 100.0% (332/332) | 100.0% (78/78) |
+| `factory-test-contracts` | 100.0% (1,009/1,009) | 100.0% (70/70) |
+
+`npm ci` and `npm run build` passed in `factory-admin-ui` and `factory-hitl-ui`.
+
+### Every end-to-end stack
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=<redis|valkey|redis-7.0> -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+The fifteen stacks ran one at a time, from 12:09:46 to 12:16:57. Each ran 17 tests and failed none. `obsidian` used Valkey. `cloudfoundry` used Redis 7.0. The rest used Redis 8. `ModelProvidersE2EIT` ran its four tests on `aws` and skipped them on every other stack. `FactoryStackE2EIT` skipped one test on `gcp`, `local`, `local-jdbc`, `local-jdbc-redis`, `local-jdbc-obsidian`, `local-redis-obsidian`, `local-redis`, `local-obsidian`, `mix` and `cloudfoundry`, and skipped none on `aws`, `azure`, `redis`, `obsidian` and `mongodb`.
+
+| Stack | Redis server | Skipped |
+| --- | --- | --- |
+| `aws` | `redis` | 0 |
+| `gcp` | `redis` | 5 |
+| `azure` | `redis` | 4 |
+| `redis` | `redis` | 4 |
+| `obsidian` | `valkey` | 4 |
+| `mongodb` | `redis` | 4 |
+| `local` | `redis` | 5 |
+| `local-jdbc` | `redis` | 5 |
+| `local-jdbc-redis` | `redis` | 5 |
+| `local-jdbc-obsidian` | `redis` | 5 |
+| `local-redis-obsidian` | `redis` | 5 |
+| `local-redis` | `redis` | 5 |
+| `local-obsidian` | `redis` | 5 |
+| `mix` | `redis` | 5 |
+| `cloudfoundry` | `redis-7.0` | 5 |
+
+### Playwright
+
+```bash
+cd factory-admin-ui && npx playwright test
+```
+
+10 tests passed in 1.4 s, on Vite at `http://127.0.0.1:4173`. The live file is not in that run.
+
+### The live stack
+
+```bash
+ops/local/live-stack.sh
+```
+
+It started Redis 8.6, Kafka 4.2 and Floci AWS, then the jar on the `redis`, `aws` and `ollama-judge` profiles. `/actuator/info` reported the board, contexts, locks, long-term memory and spend on Redis, messages and events on Kafka, and the archive and secrets on AWS. The improvement replay stayed in the process, and the screen stayed on its phrase list. The live admin UI passed in 44.1 s: `the judge asks, the UI answers, and a later round accepts the requirements`. `mvn verify -Pollama -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true` then passed in 5 min 26 s, finished at 12:34:31. Failsafe ran 22 tests, with 0 failures, 0 errors and 0 skipped: `PinnedBuildOllamaIT` 3, `ModelLimitsOllamaIT` 2, `PromptCacheOllamaIT` 1, `DisabledModelOllamaIT` 4, `RoutingScenarioOllamaIT` 3, `ReviewOllamaIT` 8 and `DesignFallbackOllamaIT` 1.
+
+After that script was added, the book was regenerated. `java factory-app/src/docs/Chapters.java write .` wrote 6 pages, and `check .` printed `chapters: all 605 generated pages match the code`.
+
+### Collateral files
+
+| File | Command | Result |
+| --- | --- | --- |
+| `factory-admin-ui/tests/live.spec.ts` | `ops/local/live-ui.sh` | 1 test, 0 failures. The live stack's admin token is put in session storage before the page loads. |
+| `ops/local/live-ui.sh` | the same run | The script reads `target/live-stack/admin.token` when `FACTORY_ADMIN_TOKEN` is unset. |
+| generated chapter pages | `java factory-app/src/docs/Chapters.java check .` | 605 pages match. |
 
 ## 5 Dec 2026, every suite and the live UI
 

@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 498. Agent packs: 9. Project files, suites and build tools: 80.
+Modules: 14. Project types: 498. Agent packs: 9. Project files, suites and build tools: 81.
 
 ## Modules
 
@@ -828,6 +828,7 @@ Postgres, Redis, MongoDB and Kafka for trying the factory on this machine, outsi
 - [compose.yaml](files/local/compose-yaml.md)
 - [git-hooks/pre-commit.sh](files/local/git-hooks-pre-commit-sh.md)
 - [git-hooks/pre-push.sh](files/local/git-hooks-pre-push-sh.md)
+- [live-stack.sh](files/local/live-stack-sh.md)
 - [live-ui.sh](files/local/live-ui-sh.md)
 - [run.sh](files/local/run-sh.md)
 - [try.sh](files/local/try-sh.md)

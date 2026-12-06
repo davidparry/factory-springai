@@ -33,4 +33,4 @@ Keys:
 
 1. Postgres, Redis, Kafka and Prometheus for the laptop's Cloud Foundry run.
 2. `postgres`, `redis`, `kafka`, `prometheus`, `hitl`, `mailpit`.
-3. [application-cloudfoundry.yml](../configuration/application-cloudfoundry-yml.md), [local/hitl.conf](local-hitl-conf.md), [local/run.sh](local-run-sh.md), [run.sh](../local/run-sh.md) and [try.sh](../local/try-sh.md).
+3. [application-cloudfoundry.yml](../configuration/application-cloudfoundry-yml.md), [local/hitl.conf](local-hitl-conf.md), [live-stack.sh](../local/live-stack-sh.md), [local/run.sh](local-run-sh.md), [run.sh](../local/run-sh.md) and [try.sh](../local/try-sh.md).
