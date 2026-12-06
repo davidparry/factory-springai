@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type FormEvent } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, Route, Routes } from "react-router-dom";
 import { deleteJson, getJson, postJson, postJsonBody, saveToken, token, type ContextView, type HumanRequestView, type Improvement, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type WorkView, type FactoryEvent } from "./api";
 import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
@@ -15,7 +15,7 @@ export function App() {
         <strong>Factory</strong>
         <Tip help={fields.overview}><Link to="/">Overview</Link></Tip>
         <Tip help={fields.runs}><Link to="/runs">Runs</Link></Tip>
-        <Tip help={fields.client}><Link to="/client">Client</Link></Tip>
+        <Tip help={fields.client}><Link to="/client">Requirements</Link></Tip>
         <Tip help={fields.improvements}><Link to="/improvements">Improvements</Link></Tip>
         <Tip help={fields.events}><Link to="/events">Events</Link></Tip>
         <Tip help={fields.prometheus}><Link to="/prometheus">Prometheus</Link></Tip>
@@ -1016,46 +1016,70 @@ function ClientPage() {
     }
   }
   return (
-    <>
-      <h1><Tip help={fields.client}>Client</Tip></h1>
-      <form className="opener" onSubmit={(event) => {
-        event.preventDefault();
-        setOpenId(lookup.trim());
-      }}>
-        <input
-          aria-label="Client or server session id"
-          placeholder="Client id or server session id"
-          value={lookup}
-          onChange={(event) => setLookup(event.target.value)}
-        />
-        <button type="submit">Open</button>
-      </form>
-      <form className="opener" onSubmit={start}>
-        <input aria-label="Client id" placeholder="Client id" value={clientId} onChange={(event) => setClientId(event.target.value)} />
-        <input aria-label="Owner" placeholder="Owner" value={owner} onChange={(event) => setOwner(event.target.value)} />
-        <textarea aria-label="Requirements" placeholder="Requirements" value={requirements} onChange={(event) => setRequirements(event.target.value)} />
-        <button type="submit">Start</button>
-      </form>
-      {starting === "" ? null : <p className="error">{starting}</p>}
-      <div className="client">
-        <section className="session-list" aria-label="Sessions">
-          <h2><Tip help={fields.sessions}>Sessions</Tip></h2>
-          {list.error !== "" ? <p className="error">{list.error}</p> : null}
-          {list.data === null ? (list.error === "" ? <p>Loading sessions.</p> : null) : list.data.length === 0 ? <p>No sessions yet.</p> : list.data.map((session) => (
-            <button
-              type="button"
-              key={session.serverSessionId}
-              aria-current={openId === session.serverSessionId}
-              onClick={() => setOpenId(session.serverSessionId)}
-            >
-              {session.serverSessionId}
-              <span>{session.clientId ?? "no client id"} · {session.status ?? "no status"}</span>
-            </button>
-          ))}
+    <div className="client-shell">
+      <section className="session-list" aria-label="Conversations">
+        <h1><Tip help={fields.client}>Requirements</Tip></h1>
+        <p className="lede">Submit a requirement. The agent asks what is still open, and the thread is the brainstorm.</p>
+        <form className="lookup" onSubmit={(event) => {
+          event.preventDefault();
+          setOpenId(lookup.trim());
+        }}>
+          <label>
+            Conversation
+            <input
+              aria-label="Client or server session id"
+              placeholder="Client id or server session id"
+              value={lookup}
+              onChange={(event) => setLookup(event.target.value)}
+            />
+          </label>
+          <button type="submit">Open</button>
+        </form>
+        <form className="requirement" onSubmit={start}>
+          <h2>New requirement</h2>
+          <label>
+            <span className="ask">Client id. What name will you use to open this chat later?</span>
+            <span className="hint">A name you choose. The server also assigns a session id, and either name opens this same conversation.</span>
+            <input aria-label="Client id. What name will you use to open this chat later?" placeholder="for example, billing-cleanup" value={clientId} onChange={(event) => setClientId(event.target.value)} />
+          </label>
+          <label>
+            <span className="ask">Owner. Who is accountable for this requirement?</span>
+            <span className="hint">The person who answers for it. A requirement needs an owner.</span>
+            <input aria-label="Owner. Who is accountable for this requirement?" placeholder="for example, Ada Lovelace" value={owner} onChange={(event) => setOwner(event.target.value)} />
+          </label>
+          <label>
+            Requirement
+            <textarea aria-label="Requirements" placeholder="What should be true when this is done" value={requirements} onChange={(event) => setRequirements(event.target.value)} />
+          </label>
+          <button type="submit">Submit requirement</button>
+        </form>
+        {starting === "" ? null : <p className="error">{starting}</p>}
+        <h2><Tip help={fields.sessions}>Conversations</Tip></h2>
+        {list.error !== "" ? <p className="error">{list.error}</p> : null}
+        {list.data === null ? (list.error === "" ? <p>Loading conversations.</p> : null) : list.data.length === 0 ? <p>No conversations yet.</p> : (
+          <div className="sessions">
+            {list.data.map((session) => (
+              <button
+                type="button"
+                className="session"
+                key={session.serverSessionId}
+                aria-current={openId === session.serverSessionId ? "true" : undefined}
+                onClick={() => setOpenId(session.serverSessionId)}
+              >
+                <strong>{session.clientId ?? "no client id"}</strong>
+                <span>{session.serverSessionId}</span>
+                <em className={`pill-${session.status ?? "none"}`}>{session.status ?? "no status"}</em>
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+      {openId === "" ? (
+        <section className="conversation empty">
+          <p>Submit a requirement, or open a conversation.</p>
         </section>
-        {openId === "" ? <p>Open a session or start one.</p> : <SessionThread id={openId} />}
-      </div>
-    </>
+      ) : <SessionThread id={openId} />}
+    </div>
   );
 }
 
@@ -1063,6 +1087,16 @@ function SessionThread({ id }: { id: string }) {
   const { data, error, reload } = useLoad<SessionView>(`/api/admin/sessions/${encodeURIComponent(id)}`, refreshMs);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState("");
+  const threadEnd = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    threadEnd.current?.scrollIntoView({ block: "end" });
+  }, [data?.interactions.length]);
+  function onComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.shiftKey) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
   async function send(event: FormEvent) {
     event.preventDefault();
     if (draft.trim() === "") {
@@ -1082,21 +1116,22 @@ function SessionThread({ id }: { id: string }) {
     return <p className="error">{error}</p>;
   }
   if (data === null) {
-    return <p>Loading the session.</p>;
+    return <p>Loading the conversation.</p>;
   }
+  const status = data.status ?? "no status";
   return (
     <section className="conversation" aria-label="Conversation">
-      <h2><Tip help={fields.sessionId}>{data.serverSessionId}</Tip></h2>
-      <p>
-        {data.clientId ?? "no client id"}
-        {" · "}
-        <Tip help={statusHelp(data.status)}>{data.status ?? "no status"}</Tip>
-        {data.owner === null ? "" : ` · ${data.owner}`}
+      <p className="session-meta">
+        <span className="conversation-name">{data.clientId ?? "no client id"}</span>
+        <span className={`status status-${status}`}><Tip help={statusHelp(data.status)}>{status}</Tip></span>
+        {data.owner === null ? null : <span>{data.owner}</span>}
+        {data.riskTier === null ? null : <span>{data.riskTier}</span>}
       </p>
+      <h2><Tip help={fields.sessionId}>{data.serverSessionId}</Tip></h2>
       <div className="thread">
         {data.interactions.map((interaction) => (
           <article className={interaction.side === "agent" ? "bubble agent" : "bubble posting"} key={interaction.sequence}>
-            <p className="who">{interaction.side === "agent" ? "Agent" : "Posted"} · {interaction.kind}</p>
+            <p className="who">{interaction.side === "agent" ? "Agent" : interaction.kind === "requirements" ? "Requirement" : "You"}</p>
             <p>{interaction.text}</p>
             {interaction.questions.length === 0 ? null : (
               <ul>
@@ -1105,9 +1140,16 @@ function SessionThread({ id }: { id: string }) {
             )}
           </article>
         ))}
+        <div ref={threadEnd} />
       </div>
       <form className="composer" onSubmit={send}>
-        <textarea aria-label="New interaction" placeholder="Write a posting" value={draft} onChange={(event) => setDraft(event.target.value)} />
+        <textarea
+          aria-label="New interaction"
+          placeholder="Answer, or add to the requirement. Enter sends."
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={onComposerKey}
+        />
         <button type="submit">Send</button>
       </form>
       {sending === "" ? null : <p className="error">{sending}</p>}

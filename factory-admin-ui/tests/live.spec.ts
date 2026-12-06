@@ -40,7 +40,7 @@ test.describe("the admin client qualifies requirements with the live judge", () 
     await page.getByLabel("Client id").fill(clientId);
     await page.getByLabel("Owner").fill("Ada Lovelace");
     await page.getByLabel("Requirements").fill(requirements);
-    await page.getByRole("button", { name: "Start" }).click();
+    await page.getByRole("button", { name: "Submit requirement" }).click();
     await posted(page, "Remove old customer documents");
 
     const sent: string[] = [];

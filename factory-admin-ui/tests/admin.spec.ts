@@ -440,7 +440,7 @@ test("the client opens a session by either id and posts the next message", async
   });
 
   await page.goto("/client");
-  await expect(page.getByRole("heading", { name: "Client" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Requirements" })).toBeVisible();
   await page.getByRole("button", { name: /REQ-1/ }).click();
   await expect(page.getByText("Charge the card.")).toBeVisible();
   await expect(page.getByText("currency")).toBeVisible();
@@ -452,7 +452,7 @@ test("the client opens a session by either id and posts the next message", async
   await expect(page.getByText("EUR is required.")).toBeVisible();
 });
 
-test("the client starts a session from the client id, the owner and the requirements", async ({ page }) => {
+test("the client submits a requirement from the client id, the owner and the requirement", async ({ page }) => {
   let posted: { clientId?: string; text?: string; owner?: string } | null = null;
   const session = {
     clientId: "web-2",
@@ -484,11 +484,11 @@ test("the client starts a session from the client id, the owner and the requirem
   });
 
   await page.goto("/client");
-  await expect(page.getByText("No sessions yet.")).toBeVisible();
+  await expect(page.getByText("No conversations yet.")).toBeVisible();
   await page.getByLabel("Client id").fill("web-2");
   await page.getByLabel("Owner").fill("Ada Lovelace");
   await page.getByLabel("Requirements").fill("Keep invoices for 90 days.");
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Submit requirement" }).click();
   await expect(page.getByText("Keep invoices for 90 days.")).toBeVisible();
   await expect(page.getByText("which currency")).toBeVisible();
   await expect(page.getByRole("button", { name: /REQ-2/ })).toBeVisible();

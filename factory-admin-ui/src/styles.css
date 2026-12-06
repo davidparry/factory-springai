@@ -318,121 +318,381 @@ pre {
   border-left-color: #9f1239;
 }
 
-.client {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
-  gap: 1rem;
-  align-items: start;
-  min-height: 32rem;
+main:has(.client-shell) {
+  max-width: none;
+  padding: 0;
+  height: calc(100dvh - 3.6rem);
+  overflow: hidden;
 }
 
-.session-list,
-.conversation {
-  background: white;
-  border: 1px solid #e7e5e4;
-  min-height: 32rem;
+.client-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  background: #f6f3ee;
 }
 
 .session-list {
   display: flex;
   flex-direction: column;
-  padding: 0.4rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 1rem 0.9rem 1.25rem;
+  background: white;
+  border-right: 1px solid #e7e5e4;
 }
 
-.session-list button {
+.session-list h1 {
+  margin: 0 0 0.85rem;
+  font-size: 1.15rem;
+}
+
+.session-list h2 {
+  margin: 1.1rem 0 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #78716c;
+}
+
+.lede {
+  margin: -0.35rem 0 0.85rem;
+  color: #57534e;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.lookup,
+.requirement {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.lookup {
+  flex-direction: row;
+  align-items: end;
+}
+
+.lookup label,
+.requirement label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  flex: 1;
+  font-size: 0.75rem;
+  color: #57534e;
+}
+
+.requirement .ask {
+  color: #1c1917;
+  font-size: 0.88rem;
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+.requirement .hint {
+  color: #78716c;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+
+.lookup input,
+.requirement input,
+.requirement textarea,
+.composer textarea {
   font: inherit;
-  text-align: left;
-  padding: 0.55rem 0.7rem;
-  border: 0;
-  border-bottom: 1px solid #e7e5e4;
+  font-size: 0.92rem;
+  color: #1c1917;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d6d3d1;
+  border-radius: 0.55rem;
   background: white;
+}
+
+.requirement textarea {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.lookup button,
+.requirement button,
+.composer button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.45rem 0.85rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: #1c1917;
+  color: #f6f3ee;
+  cursor: pointer;
+}
+
+.lookup button {
+  margin-bottom: 0;
+}
+
+.sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.session-list button.session {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.5rem;
+  min-width: 0;
+  text-align: left;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid transparent;
+  border-radius: 0.65rem;
+  background: transparent;
   color: inherit;
   cursor: pointer;
 }
 
-.session-list button[aria-current="true"] {
-  background: #ffedd5;
+.session-list button.session strong,
+.session-list button.session span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.session-list button span {
-  display: block;
+.session-list button.session strong {
+  font-size: 0.92rem;
+  font-weight: 650;
+}
+
+.session-list button.session span {
+  grid-column: 1;
   color: #78716c;
   font-family: ui-monospace, monospace;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
+}
+
+.session-list button.session em {
+  grid-row: 1;
+  grid-column: 2;
+  align-self: center;
+  font-style: normal;
+  font-size: 0.68rem;
+  letter-spacing: 0.02em;
+  color: #57534e;
+  background: #f5f5f4;
+  border-radius: 999px;
+  padding: 0.1rem 0.4rem;
+}
+
+.session-list button.session em.pill-running,
+.session-list button.session em.pill-waiting {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.session-list button.session em.pill-completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.session-list button.session em.pill-failed,
+.session-list button.session em.pill-escalated,
+.session-list button.session em.pill-terminated {
+  background: #ffe4e6;
+  color: #9f1239;
+}
+
+.session-list button.session[aria-current="true"] {
+  background: #fff7ed;
+  border-color: #fdba74;
 }
 
 .conversation {
   display: flex;
   flex-direction: column;
-  padding: 0.8rem 1rem 1rem;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #f6f3ee;
+}
+
+.conversation.empty {
+  align-items: center;
+  justify-content: center;
+  color: #78716c;
+}
+
+.conversation > h2 {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 0.15rem 1.25rem 0.7rem;
+  background: white;
+  border-bottom: 1px solid #e7e5e4;
+  font-size: 0.75rem;
+  font-weight: 500;
+  font-family: ui-monospace, monospace;
+  color: #78716c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-meta {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  align-items: center;
+  margin: 0;
+  padding: 0.85rem 1.25rem 0.2rem;
+  background: white;
+  color: #57534e;
+  font-size: 0.85rem;
+}
+
+.conversation-name {
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: #1c1917;
+}
+
+.status {
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  background: #f5f5f4;
+  color: #44403c;
+  font-size: 0.75rem;
+}
+
+.status-running,
+.status-waiting {
+  background: #ffedd5;
+  color: #9a3412;
+}
+
+.status-completed {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.status-failed,
+.status-escalated,
+.status-terminated {
+  background: #ffe4e6;
+  color: #9f1239;
 }
 
 .thread {
+  position: relative;
+  z-index: 0;
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.75rem;
   flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 1.1rem 1.25rem;
 }
 
 .bubble {
-  max-width: 36rem;
-  padding: 0.55rem 0.75rem;
+  max-width: min(38rem, 78%);
+  padding: 0.7rem 0.9rem;
+  border-radius: 1rem;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.06);
 }
 
 .bubble.posting {
   margin-left: auto;
-  background: #ffedd5;
+  background: #1c1917;
+  color: #f6f3ee;
+  border-bottom-right-radius: 0.3rem;
 }
 
 .bubble.agent {
   margin-right: auto;
-  background: #faf8f5;
+  background: white;
   border: 1px solid #e7e5e4;
+  border-bottom-left-radius: 0.3rem;
 }
 
 .bubble .who {
-  margin: 0 0 0.25rem;
-  font-size: 0.8rem;
-  color: #78716c;
+  margin: 0 0 0.3rem;
+  font-size: 0.72rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #a8a29e;
+}
+
+.bubble.posting .who {
+  color: #d6d3d1;
 }
 
 .bubble p,
 .bubble ul {
-  margin: 0.2rem 0 0;
+  margin: 0.15rem 0 0;
 }
 
-.composer,
-.opener {
+.bubble.agent ul {
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.7rem 0.5rem 1.35rem;
+  background: #fff7ed;
+  border-radius: 0.55rem;
+  color: #9a3412;
+}
+
+.composer {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.5rem;
   align-items: end;
-  margin-top: 0.8rem;
-}
-
-.composer textarea,
-.opener textarea,
-.composer input,
-.opener input {
-  font: inherit;
-  padding: 0.35rem 0.5rem;
-  border: 1px solid #e7e5e4;
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
   background: white;
-  color: inherit;
+  border-top: 1px solid #e7e5e4;
 }
 
 .composer textarea {
-  flex: 1 1 16rem;
-  min-height: 4.5rem;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 2.8rem;
+  max-height: 8rem;
+  resize: vertical;
 }
 
-.composer button,
-.opener button {
-  font: inherit;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid #1c1917;
-  background: #1c1917;
-  color: #f6f3ee;
-  cursor: pointer;
+.composer button {
+  flex: 0 0 auto;
+}
+
+.composer .error,
+.session-list .error {
+  margin: 0.4rem 0 0;
+}
+
+@media (max-width: 800px) {
+  main:has(.client-shell) {
+    height: auto;
+    overflow: visible;
+  }
+
+  .client-shell {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+
+  .conversation {
+    min-height: 70dvh;
+  }
 }

@@ -36,19 +36,19 @@ export const fields = {
     chapter: admin,
   },
   client: {
-    text: "The conversation with the requirements agent. Open a session by the id the poster chose or by the work id on this server. Either id shows the same postings and the same replies, and either id takes the next posting.",
+    text: "A requirement chat. Submit a requirement and the agent asks what is still open. Open a conversation by the client id or the server session id. Either id shows the same thread and takes the next reply.",
     chapter: "admin/SessionController",
   },
   sessions: {
-    text: "Every requirements session on this server, oldest first. A session with no client id opens by its server session id, which is the work the agent is iterating.",
+    text: "Every requirement conversation on this server, oldest first. One with no client id opens by its server session id, the work the agent is iterating.",
     chapter: "admin/SessionController",
   },
   sessionId: {
-    text: "A client id is the poster's name for the session. A server session id is the work id on this server. Typing either one opens the same conversation.",
+    text: "The client id is the name on the requirement. The server session id is the work id on this server. Either one opens the same conversation.",
     chapter: "domain/run/SessionIndex",
   },
   interaction: {
-    text: "A posting is requirements or an answer. An agent turn is the readiness verdict: its call, its rationale, and the questions it still asks.",
+    text: "A posting is the requirement or an answer in the chat. An agent turn is the readiness call, why it was made, and the questions still open.",
     chapter: "admin/SessionController",
   },
   improvements: {
