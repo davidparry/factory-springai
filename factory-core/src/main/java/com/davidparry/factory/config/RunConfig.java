@@ -1,8 +1,10 @@
 package com.davidparry.factory.config;
 
+import java.nio.file.Path;
 import java.time.Clock;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +15,8 @@ import com.davidparry.factory.adapter.graph.GraphRunDriver;
 import com.davidparry.factory.adapter.llm.ProviderFailureClassifier;
 import com.davidparry.factory.adapter.llm.Providers;
 import com.davidparry.factory.domain.agent.AgentCatalog;
+import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.agent.FailureClassifier;
 import com.davidparry.factory.domain.agent.Sleeper;
 import com.davidparry.factory.domain.agent.StepRunner;
@@ -22,6 +26,7 @@ import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.run.ContextRunMemory;
+import com.davidparry.factory.adapter.readiness.FolderRequirements;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.PromptScreen;
@@ -89,11 +94,19 @@ public class RunConfig {
     RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
             RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
-            RunArchive archive, KillSwitch killSwitch, HumanGate gate) {
+            RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
         return new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer, runMemory,
-                compactor, screen, notice, archive, killSwitch, gate);
+                compactor, screen, notice, archive, killSwitch, gate, requirements);
+    }
+
+    /** The requirements file and the long-term record of every accepted requirement. */
+    @Bean
+    FolderRequirements requirements(AdmissionGates gates, ContextLocks locks, Clock clock,
+            @Value("${factory.requirements.directory:requirements}") String directory,
+            @Value("${factory.requirements.project:Application}") String project) {
+        return new FolderRequirements(Path.of(directory), project, gates, locks, clock);
     }
 
     /** A reviewer's allowance of texts the screen refused, then one more pass of the run. */

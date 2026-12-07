@@ -89,6 +89,11 @@ factory:
     topic: factory-run-status
   archive:
     bucket: factory-runs
+  # A READY verdict is written here, as requirements/requirements.json, and into long-term memory.
+  # Each acceptance adds its entries. The file is what the next stage reads.
+  requirements:
+    directory: requirements
+    project: Application
   secrets:
     name: factory-model-key
   # The replay of every finished pass. memory keeps it in this process; jdbc keeps it in Postgres.

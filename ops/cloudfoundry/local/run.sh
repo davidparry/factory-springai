@@ -4,7 +4,12 @@
 # and pointing at the containers compose.yaml starts. The model keys and Ollama come from
 # ANTHROPIC_API_KEY, OPENAI_API_KEY and OLLAMA_BASE_URL, as in every other configuration. The
 # cloudfoundry profile requires an admin token, so it makes one for each run and prints it, unless
-# FACTORY_ADMIN_TOKEN names one.
+# FACTORY_ADMIN_TOKEN names one. Before the app starts, spec-binary.sh builds the spec harness
+# release binary when it is missing, older than the harness source, or a different version than
+# Cargo.toml, and the app includes that binary as its stdio MCP server (spec mcp serve). The
+# requirements chat uses it to write and validate requirements/requirements.json. SPEC_MCP_ROOT is
+# that catalog's directory, the factory repository unless it is set. This run does not publish a
+# Docker image; the binary is the one the app process starts.
 #
 #   ops/cloudfoundry/local/run.sh [app arguments]   build the jar, start the containers, run the app
 #   ops/cloudfoundry/local/run.sh down              stop the containers, keeping their data
@@ -53,7 +58,12 @@ export SPRING_MAIL_PORT="${SPRING_MAIL_PORT:-1025}"
 export VCAP_APPLICATION='{"application_name": "factory-springai", "space_name": "local"}'
 VCAP_SERVICES=$(cat "$here/vcap-services.json")
 export VCAP_SERVICES
-export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry
+
+SPEC_MCP_COMMAND=$("$here/spec-binary.sh")
+export SPEC_MCP_COMMAND
+export SPEC_MCP_ROOT="${SPEC_MCP_ROOT:-$root}"
+echo "Spec MCP server: ${SPEC_MCP_COMMAND} mcp serve --root ${SPEC_MCP_ROOT}"
+export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry,spec-mcp
 
 if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
   FACTORY_ADMIN_TOKEN=$(openssl rand -hex 16)

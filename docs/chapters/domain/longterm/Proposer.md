@@ -12,7 +12,7 @@ Public surface:
 
 - `List<Proposition> propose(BoardView board, ContextId context, Instant now)`: The propositions `board` offers `context`, stated at `now` and not yet saved.
 
-Implemented by [AnswerProposer](AnswerProposer.md) and [DecisionProposer](../readiness/DecisionProposer.md).
+Implemented by [AnswerProposer](AnswerProposer.md), [DecisionProposer](../readiness/DecisionProposer.md) and [RequirementsProposer](../readiness/RequirementsProposer.md).
 
 ## Training
 
@@ -24,4 +24,4 @@ Implemented by [AnswerProposer](AnswerProposer.md) and [DecisionProposer](../rea
 
 1. Reads a completed run's board and proposes what is worth remembering in a context.
 2. `propose`.
-3. `AnswerProposer`, `DecisionProposer`.
+3. `AnswerProposer`, `DecisionProposer`, `RequirementsProposer`.

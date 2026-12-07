@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-Whether the requirements are ready to design from. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`; `ReadinessGuard` downgrades READY without a cited acceptance criterion, and `DecisionProposer` turns the newest verdict into a long-term proposition that fades. `GoldenCase` is one of the saved cases a test checks verdicts against; the running factory never reads them.
+Whether the requirements are ready to design from. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`; `ReadinessGuard` downgrades READY without a cited acceptance criterion, and `DecisionProposer` turns the newest verdict into a long-term proposition that fades. `RequirementsProposer` keeps a READY verdict's requirements as a pinned fact, and `RequirementsCatalog` is the file the next stage reads. `GoldenCase` is one of the saved cases a test checks verdicts against; the running factory never reads them.
 
 Types in this package:
 
@@ -15,7 +15,10 @@ Types in this package:
 - [ReadinessGuard](ReadinessGuard.md)
 - [ReadinessStatus](ReadinessStatus.md)
 - [ReadinessVerdict](ReadinessVerdict.md)
+- [RequirementsCatalog](RequirementsCatalog.md)
 - [RequirementsDocument](RequirementsDocument.md)
+- [RequirementsOutcome](RequirementsOutcome.md)
+- [RequirementsProposer](RequirementsProposer.md)
 
 ## Training
 
@@ -25,4 +28,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from.
-2. `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `OpenQuestions`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsDocument`.
+2. `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `OpenQuestions`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`.

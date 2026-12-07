@@ -36,15 +36,15 @@ export const fields = {
     chapter: admin,
   },
   client: {
-    text: "A requirement chat. Submit a requirement and the agent asks what is still open. Open a conversation by the client id or the server session id. Either id shows the same thread and takes the next reply.",
+    text: "A requirement chat. Submit a requirement and the agent asks what is still open. A client id needs to be unique. When the same client id is on more than one conversation, opening it returns every match. The server session id is unique and opens one of them.",
     chapter: "admin/SessionController",
   },
   sessions: {
-    text: "Every requirement conversation on this server, oldest first. One with no client id opens by its server session id, the work the agent is iterating.",
+    text: "Every requirement conversation on this server, oldest first. Several can share a client id. Each one has its own server session id, and that id opens just that conversation.",
     chapter: "admin/SessionController",
   },
   sessionId: {
-    text: "The client id is the name on the requirement. The server session id is the work id on this server. Either one opens the same conversation.",
+    text: "The server session id is unique to this conversation. A client id is a name you choose and needs to be unique too. The same client id on more than one conversation returns every match, and this server session id is what opens one of them.",
     chapter: "domain/run/SessionIndex",
   },
   interaction: {

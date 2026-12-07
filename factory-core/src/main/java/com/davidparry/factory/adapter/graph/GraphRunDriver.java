@@ -18,6 +18,7 @@ import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.memory.Compactor;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.readiness.RequirementsOutcome;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.PromptScreen;
@@ -62,10 +63,22 @@ public final class GraphRunDriver implements RunDriver {
     public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
             RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
             PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate) {
+        this(catalog, memory, codec, runner, limits, clock, observer, runMemory, compactor, screen, notice, archive,
+                killSwitch, gate, RequirementsOutcome.none());
+    }
+
+    /**
+     * The same driver, and {@code requirements} records a READY verdict in long-term memory and in
+     * the requirements file.
+     */
+    public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
+            PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
+            RequirementsOutcome requirements) {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.wiring = new Wiring(catalog, runner, limits, clock, observer, runMemory, compactor, screen, notice,
-                archive, killSwitch, gate);
+                archive, killSwitch, gate, requirements);
         this.checkpoints = new BoardCheckpointStore(memory);
     }
 
@@ -140,7 +153,7 @@ public final class GraphRunDriver implements RunDriver {
     /** What a pass on the graph works with. */
     record Wiring(AgentCatalog catalog, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer,
             RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive,
-            KillSwitch killSwitch, HumanGate gate) {
+            KillSwitch killSwitch, HumanGate gate, RequirementsOutcome requirements) {
 
         Wiring {
             Objects.requireNonNull(catalog, "catalog");
@@ -155,6 +168,7 @@ public final class GraphRunDriver implements RunDriver {
             Objects.requireNonNull(archive, "archive");
             Objects.requireNonNull(killSwitch, "killSwitch");
             Objects.requireNonNull(gate, "gate");
+            Objects.requireNonNull(requirements, "requirements");
         }
     }
 }

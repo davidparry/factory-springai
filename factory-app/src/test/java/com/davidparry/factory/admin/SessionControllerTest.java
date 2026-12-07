@@ -73,6 +73,8 @@ class SessionControllerTest {
 
         JsonNode byClient = body(mvc.perform(get("/api/admin/sessions/web-1")).andExpect(status().isOk()));
         JsonNode byServer = body(mvc.perform(get("/api/admin/sessions/REQ-1")).andExpect(status().isOk()));
+        assertThat(byClient).hasSize(1);
+        assertThat(byServer).hasSize(1);
         assertThat(texts(byClient)).isEqualTo(texts(byServer));
 
         JsonNode answered = body(mvc.perform(post("/api/admin/sessions/web-1/interactions")
@@ -138,7 +140,7 @@ class SessionControllerTest {
         mvc.perform(post("/api/admin/sessions/missing/interactions").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"text\":\"EUR.\"}")).andExpect(status().isNotFound());
         mvc.perform(post("/api/admin/sessions").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"clientId\":\"web-1\",\"serverSessionId\":\"REQ-2\",\"text\":\"Other.\",\"owner\":\"Ada Lovelace\"}"))
+                .content("{\"clientId\":\"web-2\",\"serverSessionId\":\"REQ-1\",\"text\":\"Other.\",\"owner\":\"Ada Lovelace\"}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/admin/sessions").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"serverSessionId\":\"REQ-3\",\"text\":\"Charge.\"}")).andExpect(status().isBadRequest());
@@ -146,10 +148,37 @@ class SessionControllerTest {
                 .content("{\"serverSessionId\":\"REQ-4\",\"text\":\"Charge.\",\"owner\":\"Ada Lovelace\",\"riskTier\":\"extreme\"}"))
                 .andExpect(status().isBadRequest());
 
-        assertThat(this.memory.history(new WorkId("REQ-2"))).isEmpty();
         assertThat(this.memory.history(new WorkId("REQ-3"))).isEmpty();
         assertThat(this.memory.history(new WorkId("REQ-4"))).isEmpty();
         assertThat(new SessionIndex(this.memory).find("web-1").orElseThrow().serverSessionId()).isEqualTo("REQ-1");
+    }
+
+    @Test
+    void aReusedClientIdReturnsEverySessionAndAPostNeedsTheServerSessionId() throws Exception {
+        MockMvc mvc = mvc("");
+        mvc.perform(post("/api/admin/sessions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"clientId\":\"web-1\",\"serverSessionId\":\"REQ-1\",\"text\":\"Charge.\",\"owner\":\"Ada Lovelace\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/api/admin/sessions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"clientId\":\"web-1\",\"serverSessionId\":\"REQ-2\",\"text\":\"Keep the ledger.\",\"owner\":\"Ada Lovelace\"}"))
+                .andExpect(status().isOk());
+
+        JsonNode matches = body(mvc.perform(get("/api/admin/sessions/web-1")).andExpect(status().isOk()));
+        JsonNode one = body(mvc.perform(get("/api/admin/sessions/REQ-2")).andExpect(status().isOk()));
+
+        assertThat(matches).hasSize(2);
+        assertThat(matches.get(0).get("serverSessionId").asString()).isEqualTo("REQ-1");
+        assertThat(matches.get(1).get("serverSessionId").asString()).isEqualTo("REQ-2");
+        assertThat(matches.get(0).get("clientId").asString()).isEqualTo("web-1");
+        assertThat(texts(matches.get(1))).containsExactly("Keep the ledger.", "NEEDS_CLARIFICATION\nunclear");
+        assertThat(one).hasSize(1);
+        assertThat(one.get(0).get("serverSessionId").asString()).isEqualTo("REQ-2");
+        mvc.perform(post("/api/admin/sessions/web-1/interactions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"EUR.\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/admin/sessions/REQ-2/interactions").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"text\":\"EUR.\"}")).andExpect(status().isOk());
+        assertThat(new SessionIndex(this.memory).find("web-1")).isEmpty();
+        assertThat(new SessionIndex(this.memory).matching("web-1")).hasSize(2);
     }
 
     @Test
@@ -164,7 +193,7 @@ class SessionControllerTest {
                 this.codec.entry(MemoryId.DECISIONS, new ReadinessVerdict(null, 0, null, null, null))));
         new RunBoard(this.memory, this.codec, work).record(new RunGovernance("  ", RiskTier.HIGH));
 
-        JsonNode session = body(mvc.perform(get("/api/admin/sessions/REQ-8")).andExpect(status().isOk()));
+        JsonNode session = body(mvc.perform(get("/api/admin/sessions/REQ-8")).andExpect(status().isOk())).get(0);
 
         assertThat(texts(session)).contains("");
         assertThat(session.get("interactions").get(2).get("questions")).isEmpty();
@@ -179,7 +208,7 @@ class SessionControllerTest {
         MockMvc mvc = mvc("");
 
         JsonNode listed = body(mvc.perform(get("/api/admin/sessions")).andExpect(status().isOk()));
-        JsonNode session = body(mvc.perform(get("/api/admin/sessions/orphan")).andExpect(status().isOk()));
+        JsonNode session = body(mvc.perform(get("/api/admin/sessions/orphan")).andExpect(status().isOk())).get(0);
 
         assertThat(listed).hasSize(1);
         assertThat(listed.get(0).get("status").isNull()).isTrue();
@@ -217,7 +246,8 @@ class SessionControllerTest {
     }
 
     private static List<String> texts(JsonNode session) {
-        return session.get("interactions").valueStream().map(interaction -> interaction.get("text").asString()).toList();
+        JsonNode view = session.isArray() ? session.get(0) : session;
+        return view.get("interactions").valueStream().map(interaction -> interaction.get("text").asString()).toList();
     }
 
     /** Writes the readiness verdict the pack would, then the run's status and its owner. */

@@ -24,6 +24,7 @@ import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.readiness.OpenQuestions;
+import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.HumanGate;
@@ -318,6 +319,9 @@ final class RunPass {
                             this.contexts));
                     if (value != null && this.board.succeeded(step.key()).isEmpty()) {
                         this.board.recordSuccess(attempt, id, value);
+                        if (value instanceof ReadinessVerdict verdict && verdict.status() == ReadinessStatus.READY) {
+                            this.wiring.requirements().accepted(this.board.view(), this.contexts);
+                        }
                     }
                     return value;
                 }, listener, options));

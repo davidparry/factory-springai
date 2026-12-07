@@ -48,8 +48,8 @@ public class AdminConfig {
         }
 
         /**
-         * A start without an owner, a risk tier this factory does not name, a blank reviewer, or a
-         * Prometheus window it does not offer.
+         * A start without an owner, a risk tier this factory does not name, a client id that matches
+         * more than one session, a blank reviewer, or a Prometheus window it does not offer.
          */
         @ExceptionHandler(IllegalArgumentException.class)
         @ResponseStatus(HttpStatus.BAD_REQUEST)

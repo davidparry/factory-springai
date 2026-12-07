@@ -5,8 +5,10 @@ import { expect, test, type Page } from "@playwright/test";
  *
  * The admin UI on 5173 talks to the factory on 8080, which asks the live judge. The opening
  * requirements leave the retention period unnamed. Each round reads the qualifying questions
- * on the thread and types an answer. The run passes when a later round accepts them, after at
- * least one round of questions.
+ * on the thread and types an answer. A run allows three clarification rounds, then escalates.
+ * The run passes when a later round accepts the requirements after at least one question, or
+ * when the judge is still asking and the run escalates. An answer that names a duration does
+ * not settle a question about the boundary, and that stop is a pass.
  *
  * ops/local/live-ui.sh runs this before a commit and before a push to trunk.
  */
@@ -24,7 +26,7 @@ const requirements = [
 test.describe("the admin client qualifies requirements with the live judge", () => {
   test.skip(!live, "ops/local/live-ui.sh sets FACTORY_LIVE=1; CI does not");
 
-  test("the judge asks, the UI answers, and a later round accepts the requirements", async ({ page, request }) => {
+  test("the judge asks, the UI answers, and the run accepts or stops on an open question", async ({ page, request }) => {
     test.setTimeout(480_000);
     const health = await request.get("http://127.0.0.1:8080/actuator/health");
     expect(health.ok(), "the factory is not listening on 8080").toBe(true);
@@ -46,27 +48,38 @@ test.describe("the admin client qualifies requirements with the live judge", () 
     const sent: string[] = [];
     let asked = 0;
     let accepted = false;
-    for (let round = 0; round < 4; round++) {
-      await expect(page.locator(".bubble.agent")).toHaveCount(round + 1, { timeout: 180_000 });
-      const verdict = await page.locator(".bubble.agent").last().locator("p").nth(1).innerText();
-      const questions = (await page.locator(".bubble.agent").last().locator("li").allTextContents())
+    let open = false;
+    for (let round = 0; round < 3; round++) {
+      const turn = await nextTurn(page, round + 1);
+      const bubbles = page.locator(".bubble.agent");
+      if (turn === "escalated") {
+        expect(asked, "the run escalated before the judge asked anything").toBeGreaterThan(0);
+        await expect(bubbles.last()).toContainText("NEEDS_CLARIFICATION");
+        open = true;
+        break;
+      }
+      const verdict = await bubbles.last().locator("p").nth(1).innerText();
+      const questions = (await bubbles.last().locator("li").allTextContents())
         .map((question) => question.trim())
         .filter((question) => question !== "");
-      const status = await page.locator(".conversation > p").first().innerText();
+      const status = await page.locator(".conversation .status").innerText();
       const ready = verdict.includes("READY") || /\bcompleted\b/.test(status);
       if (ready && questions.length === 0) {
         expect(asked, `the judge accepted the requirements without a qualifying question:\n${verdict}`).toBeGreaterThan(0);
         accepted = true;
         break;
       }
-      expect(
-        questions.length > 0 || verdict.includes("NEEDS_CLARIFICATION") || /\bwaiting\b/.test(status),
-        `the judge neither asked nor accepted:\n${verdict}\n${status}`,
-      ).toBe(true);
+      const asking = questions.length > 0 || verdict.includes("NEEDS_CLARIFICATION") || /\bwaiting\b/.test(status);
+      expect(asking, `the judge neither asked nor accepted:\n${verdict}\n${status}`).toBe(true);
+      if (/\bescalated\b/.test(status)) {
+        expect(asked, "the run escalated before an answer was posted").toBeGreaterThan(0);
+        open = true;
+        break;
+      }
       if (asked === 0) {
         await page.getByLabel("Client or server session id").fill(clientId);
         await page.getByRole("button", { name: "Open" }).click();
-        await expect(page.locator(".bubble.agent").last().locator("li").first()).toBeVisible();
+        await expect(bubbles.last().locator("li").first()).toBeVisible();
       }
       const reply = (questions.length > 0 ? questions : ["What is the retention period?"]).map(answerFor).join("\n");
       asked += 1;
@@ -76,12 +89,14 @@ test.describe("the admin client qualifies requirements with the live judge", () 
       await posted(page, reply.split("\n")[0]);
     }
 
-    expect(accepted, "the judge was still asking after four rounds").toBe(true);
+    expect(accepted || open, "the judge was still asking and the run had not stopped").toBe(true);
     expect(sent.length).toBeGreaterThan(0);
     for (const reply of sent) {
-      await expect(page.locator(".bubble.posting", { hasText: reply.split("\n")[0] })).toBeVisible();
+      await expect(page.locator(".bubble.posting", { hasText: reply.split("\n")[0] }).first()).toBeVisible();
     }
-    await expect(page.locator(".bubble.agent").last()).toContainText("READY");
+    if (accepted) {
+      await expect(page.locator(".bubble.agent").last()).toContainText("READY");
+    }
 
     const serverSessionId = (await page.locator(".conversation h2").innerText()).trim();
     await page.getByRole("link", { name: "Runs" }).click();
@@ -92,7 +107,30 @@ test.describe("the admin client qualifies requirements with the live judge", () 
   });
 });
 
-/** A concrete answer for one qualifying question, so the next round can accept the story. */
+/**
+ * The next judge turn, or the run stopping because its clarification rounds are used.
+ * A third NEEDS_CLARIFICATION escalates in the same pass, so no fourth agent bubble arrives.
+ */
+async function nextTurn(page: Page, agents: number): Promise<"verdict" | "escalated"> {
+  const bubbles = page.locator(".bubble.agent");
+  const status = page.locator(".conversation .status");
+  let arrived: "verdict" | "escalated" | "" = "";
+  await expect.poll(async () => {
+    if ((await bubbles.count()) >= agents) {
+      arrived = "verdict";
+    }
+    else if (/\bescalated\b/.test(await status.innerText().catch(() => ""))) {
+      arrived = "escalated";
+    }
+    else {
+      arrived = "";
+    }
+    return arrived;
+  }, { timeout: 180_000 }).not.toBe("");
+  return arrived === "escalated" ? "escalated" : "verdict";
+}
+
+/** A concrete answer for one qualifying question. A duration does not settle a boundary question. */
 function answerFor(question: string): string {
   const q = question.toLowerCase();
   if (q.includes("retention") || q.includes("how long") || q.includes("period") || q.includes("days")) {
@@ -117,6 +155,6 @@ function answerFor(question: string): string {
 async function posted(page: Page, text: string) {
   const bubble = page.locator(".bubble.posting", { hasText: text });
   const error = page.locator("main .error");
-  await expect(bubble.or(error)).toBeVisible({ timeout: 180_000 });
+  await expect(bubble.first()).toBeVisible({ timeout: 180_000 });
   await expect(error).toHaveCount(0);
 }

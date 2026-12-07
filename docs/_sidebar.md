@@ -34,6 +34,7 @@
     - [factory-obsidian](/docs/chapters/modules/factory-obsidian.md)
     - [factory-modeljars](/docs/chapters/modules/factory-modeljars.md)
     - [factory-app](/docs/chapters/modules/factory-app.md)
+    - [factory-git-mcp](/docs/chapters/modules/factory-git-mcp.md)
   - Application
     - [FactoryApplication](/docs/chapters/FactoryApplication.md)
   - Domain
@@ -154,7 +155,10 @@
     - [ReadinessGuard](/docs/chapters/domain/readiness/ReadinessGuard.md)
     - [ReadinessStatus](/docs/chapters/domain/readiness/ReadinessStatus.md)
     - [ReadinessVerdict](/docs/chapters/domain/readiness/ReadinessVerdict.md)
+    - [RequirementsCatalog](/docs/chapters/domain/readiness/RequirementsCatalog.md)
     - [RequirementsDocument](/docs/chapters/domain/readiness/RequirementsDocument.md)
+    - [RequirementsOutcome](/docs/chapters/domain/readiness/RequirementsOutcome.md)
+    - [RequirementsProposer](/docs/chapters/domain/readiness/RequirementsProposer.md)
     - [package-info](/docs/chapters/domain/readiness/package-info.md)
   - Domain: board
     - [BoardCompactor](/docs/chapters/domain/memory/BoardCompactor.md)
@@ -248,6 +252,7 @@
     - [PackAgentFactory](/docs/chapters/adapter/agent/PackAgentFactory.md)
     - [PromptTokens](/docs/chapters/adapter/agent/PromptTokens.md)
     - [ReplyParser](/docs/chapters/adapter/agent/ReplyParser.md)
+    - [SpecMcpTools](/docs/chapters/adapter/agent/SpecMcpTools.md)
     - [ThreadSleeper](/docs/chapters/adapter/agent/ThreadSleeper.md)
     - [ToolBinder](/docs/chapters/adapter/agent/ToolBinder.md)
     - [ToolCallLedger](/docs/chapters/adapter/agent/ToolCallLedger.md)
@@ -266,6 +271,8 @@
     - [RunPass](/docs/chapters/adapter/graph/RunPass.md)
     - [RunStop](/docs/chapters/adapter/graph/RunStop.md)
     - [ScreenHook](/docs/chapters/adapter/graph/ScreenHook.md)
+  - Adapter: accepted requirements
+    - [FolderRequirements](/docs/chapters/adapter/readiness/FolderRequirements.md)
   - Adapter: improvement
     - [GitHubChangePublisher](/docs/chapters/adapter/improvement/GitHubChangePublisher.md)
     - [HttpGitHubClient](/docs/chapters/adapter/improvement/HttpGitHubClient.md)
@@ -533,6 +540,13 @@
     - [JsonRpcTransport](/docs/chapters/a2a/JsonRpcTransport.md)
     - [TaskExecutor](/docs/chapters/a2a/TaskExecutor.md)
     - [WorkAgent](/docs/chapters/a2a/WorkAgent.md)
+  - The Git MCP server
+    - [GitHubPages](/docs/chapters/gitmcp/GitHubPages.md)
+    - [GitMcpApplication](/docs/chapters/gitmcp/GitMcpApplication.md)
+    - [GitMcpConfiguration](/docs/chapters/gitmcp/GitMcpConfiguration.md)
+    - [GitTools](/docs/chapters/gitmcp/GitTools.md)
+    - [GitWorkspace](/docs/chapters/gitmcp/GitWorkspace.md)
+    - [ProcessCommands](/docs/chapters/gitmcp/ProcessCommands.md)
   - The intake endpoints
     - [AlertmanagerPayload](/docs/chapters/intake/AlertmanagerPayload.md)
     - [CloudEvent](/docs/chapters/intake/CloudEvent.md)
@@ -586,11 +600,13 @@
     - [application-aws.yml](/docs/chapters/files/configuration/application-aws-yml.md)
     - [application-cloudfoundry.yml](/docs/chapters/files/configuration/application-cloudfoundry-yml.md)
     - [application-gcp.yml](/docs/chapters/files/configuration/application-gcp-yml.md)
+    - [application-git-mcp.yml](/docs/chapters/files/configuration/application-git-mcp-yml.md)
     - [application-jdbc.yml](/docs/chapters/files/configuration/application-jdbc-yml.md)
     - [application-local.yml](/docs/chapters/files/configuration/application-local-yml.md)
     - [application-obsidian.yml](/docs/chapters/files/configuration/application-obsidian-yml.md)
     - [application-ollama-judge.yml](/docs/chapters/files/configuration/application-ollama-judge-yml.md)
     - [application-redis.yml](/docs/chapters/files/configuration/application-redis-yml.md)
+    - [application-spec-mcp.yml](/docs/chapters/files/configuration/application-spec-mcp-yml.md)
     - [config/application.yml](/docs/chapters/files/configuration/config-application-yml.md)
     - [application-e2e-aws.yml](/docs/chapters/files/configuration/application-e2e-aws-yml.md)
     - [application-e2e-azure.yml](/docs/chapters/files/configuration/application-e2e-azure-yml.md)
@@ -646,6 +662,7 @@
     - [local/hitl.conf](/docs/chapters/files/cloudfoundry/local-hitl-conf.md)
     - [local/prometheus.yml](/docs/chapters/files/cloudfoundry/local-prometheus-yml.md)
     - [local/run.sh](/docs/chapters/files/cloudfoundry/local-run-sh.md)
+    - [local/spec-binary.sh](/docs/chapters/files/cloudfoundry/local-spec-binary-sh.md)
     - [local/vcap-services.json](/docs/chapters/files/cloudfoundry/local-vcap-services-json.md)
     - [manifest.yml](/docs/chapters/files/cloudfoundry/manifest-yml.md)
     - [vars-production.yml](/docs/chapters/files/cloudfoundry/vars-production-yml.md)

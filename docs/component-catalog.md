@@ -353,7 +353,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ReadinessGuard**. Rules the judge cannot override from the prompt. Library: none.
 - **ReadinessStatus**. The readiness judge's call on a requirements document. Library: none.
 - **ReadinessVerdict**. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why. Library: none.
+- **RequirementsCatalog**. The requirements file the next stage reads. Library: none.
 - **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
+- **RequirementsOutcome**. What happens when a requirements verdict is READY. Library: none.
+- **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
 - **package-info**. Whether the requirements are ready to design from. Library: Spring Modulith.
 
 ### Domain: board
@@ -467,6 +470,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring AI, Spring Framework, Jackson.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
+- **SpecMcpTools**. Which tools of the spec harness MCP server the factory attaches. Library: none.
 - **ThreadSleeper**. The `Sleeper` behind the step runner's retry pauses and the intake poller's waits: it pauses the calling thread. Library: none.
 - **ToolBinder**. Resolves the tool ids an agent's pack lists to the objects whose `@Tool` methods that agent may call. Library: none.
 - **ToolCallLedger**. How many times each pack tool ran during one attempt. Library: none.
@@ -489,6 +493,12 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunPass**. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped. Library: Spring AI Agent.
 - **RunStop**. Ends a pass on the graph in a final status. Library: none.
 - **ScreenHook**. Screens the requirements, every answer a person gave and every decision note when a pass starts, after the run is recorded running. Library: Spring AI Agent.
+
+### Adapter: accepted requirements
+
+`com.davidparry.factory.adapter.readiness` in `factory-core`
+
+- **FolderRequirements**. Writes the accepted requirements into `requirements/requirements.json` and into long-term memory. Library: Jackson.
 
 ### Adapter: improvement
 
@@ -803,7 +813,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ImprovementProperties**. How long a finished pass's replay is kept, and whether a code or configuration judgment opens a remote pull request. Library: Spring Boot.
 - **McpClientConfig**. The factory's MCP meta converter, and the check that it is the only one the client will use. Library: Spring AI, Spring Framework.
 - **McpMetaStartupCheck**. Fails startup when the MCP client is on the classpath and the registered converter is not `FactoryMcpMetaConverter`. Library: Spring AI, Spring Framework.
-- **MemoryConfig**. The memory the domain uses, whichever backend holds each part. Library: Spring Boot, Spring Framework, Jackson.
+- **MemoryConfig**. The memory the domain uses, whichever backend holds each part. Library: Spring Framework, Spring Boot, Jackson.
 - **MemoryProperties**. `factory.memory`: the memory-context window, the long-term proposition settings, when board slices are compacted, and whether board events carry payloads. Library: Spring Boot.
 - **ModelStartupCheck**. Checks the model settings against the model profiles once the context is up, so a limit no model can honour or a budget nothing could count against fails startup instead of the first request, and a routing setting that would do nothing says so. Library: SLF4J, Spring Framework.
 - **ModelsProperties**. Which model each `ModelRole` category runs on by default, the models it falls back to, the allow-list of models any agent may use, this environment's overrides of single agents and model profiles, token and dollar budgets, routing, and the check of each model's profile against its provider. Library: Spring Boot, Spring Framework.
@@ -849,6 +859,17 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **TaskExecutor**. Runs tasks on the executor it wraps, Spring AI Agent's adapter, one pass at a time for each task: a message or a cancel that reaches a task while a pass is ending waits for it. Library: A2A Java SDK, Spring AI Agent.
 - **WorkAgent**. The factory as an agent an A2A task drives. Library: A2A Java SDK, Spring AI Agent, Spring Framework, Jackson.
 
+### The Git MCP server
+
+`com.davidparry.factory.gitmcp` in `factory-git-mcp`
+
+- **GitHubPages**. Reads whether a GitHub repository is public. Library: JDK HTTP client.
+- **GitMcpApplication**. Starts the local Git MCP server. Library: Spring Boot.
+- **GitMcpConfiguration**. The workspace the Git tools share. Library: Spring Framework.
+- **GitTools**. The Git MCP tools. Library: Spring AI, Spring Framework.
+- **GitWorkspace**. Checks a public https repository out under a workspace directory and can change files there. Library: SLF4J.
+- **ProcessCommands**. Runs `git` and `ssh` as the local user. Library: none.
+
 ### The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -887,4 +908,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 
-Project types cataloged: 478.
+Project types cataloged: 489.

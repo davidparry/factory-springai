@@ -179,6 +179,7 @@ public class Chapters {
             "domain.improvement", "Domain: improvement",
             "adapter.agent", "Adapter: agents and Spring AI",
             "adapter.graph", "Adapter: Spring AI Agent graphs",
+            "adapter.readiness", "Adapter: accepted requirements",
             "adapter.improvement", "Adapter: improvement",
             "adapter.human", "Adapter: asking a person",
             "adapter.llm", "Adapter: models and budgets",
@@ -202,6 +203,7 @@ public class Chapters {
             "admin", "Admin",
             "hitl", "The request page's API",
             "a2a", "The A2A server",
+            "gitmcp", "The Git MCP server",
             "intake", "The intake endpoints",
             "observability", "Observability",
             "contract", "Test contracts",
@@ -554,6 +556,14 @@ public class Chapters {
                     "The parse seam a call uses after the model answers. BeanOutputConverter is the implementation for"
                             + " record outputs.",
                     "org.springframework.ai.converter.StructuredOutputConverter"),
+            library("Spring AI `McpTool`", "Spring AI",
+                    "Marks a method as a tool on an MCP server. The local Git server uses it for checkout, status,"
+                            + " writing a file, and commit.",
+                    "org.springframework.ai.mcp.annotation.McpTool"),
+            library("Spring AI `McpToolParam`", "Spring AI",
+                    "Describes one argument of an MCP tool. The Git server's tools require the repository URL the"
+                            + " caller passes.",
+                    "org.springframework.ai.mcp.annotation.McpToolParam"),
             library("Spring AI `SyncMcpToolCallbackProvider`", "Spring AI",
                     "Exposes MCP tools as ToolCallbacks. Those callbacks are not counted toward a pack's tool-minimum"
                             + " contract.",

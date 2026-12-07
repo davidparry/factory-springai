@@ -10,7 +10,7 @@ One reactor builds and tests every module, whatever factory-app packages. Core h
 
 Parent: `org.springframework.boot:spring-boot-starter-parent:4.2.0`.
 
-Modules it builds: [factory-core](factory-core.md), [factory-test-contracts](factory-test-contracts.md), [factory-backends](factory-backends.md) and [factory-app](factory-app.md).
+Modules it builds: [factory-core](factory-core.md), [factory-test-contracts](factory-test-contracts.md), [factory-backends](factory-backends.md), [factory-app](factory-app.md) and [factory-git-mcp](factory-git-mcp.md).
 
 Libraries: `org.springframework.boot:spring-boot-starter-test` (test). Every module it builds inherits these dependencies.
 
@@ -42,5 +42,5 @@ Plugins:
 ### Answers
 
 1. Guarded LLM factory with observability.
-2. `factory-core`, `factory-test-contracts`, `factory-backends`, `factory-app`.
+2. `factory-core`, `factory-test-contracts`, `factory-backends`, `factory-app`, `factory-git-mcp`.
 3. `unit-tests-skipped`, `e2e`, `ollama`, `modeljars`, `anthropic`.

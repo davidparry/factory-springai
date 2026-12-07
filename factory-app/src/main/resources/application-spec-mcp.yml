@@ -1,0 +1,18 @@
+# The spec harness as a stdio MCP server. ops/cloudfoundry/local/run.sh adds this profile when it
+# finds the spec binary. The requirements chat uses the tools that write and validate
+# requirements/requirements.json. A foundation deploy does not start this process.
+spring:
+  ai:
+    mcp:
+      client:
+        type: SYNC
+        request-timeout: 60s
+        stdio:
+          connections:
+            spec:
+              command: ${SPEC_MCP_COMMAND}
+              args:
+                - mcp
+                - serve
+                - --root
+                - ${SPEC_MCP_ROOT}

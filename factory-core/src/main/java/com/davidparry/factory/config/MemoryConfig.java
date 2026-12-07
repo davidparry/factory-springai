@@ -3,6 +3,7 @@ package com.davidparry.factory.config;
 import java.time.Clock;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +32,7 @@ import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.model.TokenEstimator;
 import com.davidparry.factory.domain.readiness.DecisionProposer;
+import com.davidparry.factory.domain.readiness.RequirementsProposer;
 import com.davidparry.factory.domain.run.LongTermRunMemory;
 import com.davidparry.factory.domain.run.RunMemory;
 
@@ -114,11 +116,13 @@ public class MemoryConfig {
     @Bean
     @Order(RunConfig.LONG_TERM_MEMORY)
     RunMemory longTermRunMemory(PropositionRepository propositions, AdmissionGates gates,
-            ConsolidationPass consolidation, ContextLocks locks, Clock clock, MemoryProperties properties) {
+            ConsolidationPass consolidation, ContextLocks locks, Clock clock, MemoryProperties properties,
+            @Value("${factory.requirements.project:Application}") String requirementsProject) {
         LongTermSettings settings = properties.longTermSettings();
         return new LongTermRunMemory(propositions,
-                List.of(new AnswerProposer(settings), new DecisionProposer(settings)), gates, consolidation, locks,
-                settings, clock);
+                List.of(new AnswerProposer(settings), new DecisionProposer(settings),
+                        new RequirementsProposer(requirementsProject)),
+                gates, consolidation, locks, settings, clock);
     }
 
     @Bean

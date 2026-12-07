@@ -90,8 +90,9 @@ public class PackAgentFactory {
     }
 
     /**
-     * The agent for {@code spec}, with its pack tools and every MCP tool, on each of its models it
-     * fits; {@code selector} chooses its memory when more is eligible than its budget holds.
+     * The agent for {@code spec}, with its pack tools and the MCP tools {@link SpecMcpTools} keeps,
+     * on each of its models it fits; {@code selector} chooses its memory when more is eligible than
+     * its budget holds.
      */
     public <I, O> Agent<I, O> create(AgentSpec<I, O> spec, MemorySelector selector) {
         Objects.requireNonNull(selector, "selector");
@@ -112,7 +113,9 @@ public class PackAgentFactory {
                 }
             }
             for (ToolCallback callback : mcp) {
-                tools.add(new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()));
+                if (SpecMcpTools.attach(spec.id(), callback.getToolDefinition().name())) {
+                    tools.add(new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()));
+                }
             }
             ContextBudget budget;
             try {

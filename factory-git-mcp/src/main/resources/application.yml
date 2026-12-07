@@ -1,0 +1,19 @@
+# The local Git MCP server. It speaks MCP on standard input and output, so it serves no HTTP
+# port and its log is configured to standard error.
+spring:
+  main:
+    banner-mode: off
+    web-application-type: none
+  ai:
+    mcp:
+      server:
+        stdio: true
+        name: factory-git
+        version: 1.0.0
+        type: SYNC
+        instructions: Check out a public https repository the caller names, change files in that local checkout, and commit only when this machine can already log in to the host over SSH.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false

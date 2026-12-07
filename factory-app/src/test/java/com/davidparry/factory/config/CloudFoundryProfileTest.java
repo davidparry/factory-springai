@@ -302,6 +302,42 @@ class CloudFoundryProfileTest {
                 .hasMessageContaining("vcap.services.factory-db.credentials.hostname");
     }
 
+    @Test
+    void theLaptopStartsTheSpecHarnessAsAStdioMcpServer() throws IOException {
+        Environment off = environment(Map.of("VCAP_SERVICES", laptopBindings()));
+        Environment on = environment(Map.of("VCAP_SERVICES", laptopBindings()),
+                Map.of("SPEC_MCP_COMMAND", "/usr/local/bin/spec", "SPEC_MCP_ROOT", "/work/factory"),
+                "jdbc,redis,cloudfoundry,spec-mcp");
+        String script = Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "run.sh"));
+
+        assertThat(off.getProperty("spring.ai.mcp.client.stdio.connections.spec.command")).isNull();
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.command"))
+                .isEqualTo("/usr/local/bin/spec");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[0]")).isEqualTo("mcp");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[1]")).isEqualTo("serve");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[2]")).isEqualTo("--root");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[3]")).isEqualTo("/work/factory");
+        assertThat(on.getProperty("spring.ai.mcp.client.request-timeout")).isEqualTo("60s");
+        assertThat(script).contains("spec-mcp").contains("spec-binary.sh").contains("SPEC_MCP_COMMAND");
+    }
+
+    @Test
+    void theGitMcpProfilePointsAtTheLocalServerAndTheLaptopDoesNotStartIt() throws IOException {
+        Environment off = environment(Map.of("VCAP_SERVICES", laptopBindings()));
+        Environment on = environment(Map.of("VCAP_SERVICES", laptopBindings()),
+                Map.of("GIT_MCP_COMMAND", "/usr/bin/java", "GIT_MCP_JAR", "/work/factory-git-mcp.jar"),
+                "jdbc,redis,cloudfoundry,git-mcp");
+        String script = Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "run.sh"));
+
+        assertThat(off.getProperty("spring.ai.mcp.client.stdio.connections.git.command")).isNull();
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.git.command")).isEqualTo("/usr/bin/java");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.git.args[0]")).isEqualTo("-jar");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.git.args[1]"))
+                .isEqualTo("/work/factory-git-mcp.jar");
+        assertThat(on.getProperty("spring.ai.mcp.client.request-timeout")).isEqualTo("120s");
+        assertThat(script).doesNotContain("git-mcp");
+    }
+
     /** The file ops/cloudfoundry/local/run.sh starts the app with, beside the containers its compose file runs. */
     private static String laptopBindings() throws IOException {
         return Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "vcap-services.json"));
@@ -327,6 +363,11 @@ class CloudFoundryProfileTest {
      * {@code SPRING_AI_ANTHROPIC_API_KEY} in the shell running the build cannot change the outcome.
      */
     private static Environment environment(Map<String, Object> platform, Map<String, Object> variables) {
+        return environment(platform, variables, "jdbc,redis,cloudfoundry");
+    }
+
+    private static Environment environment(Map<String, Object> platform, Map<String, Object> variables,
+            String profiles) {
         SpringApplication app = new SpringApplication(NoBeans.class);
         app.setWebApplicationType(WebApplicationType.NONE);
         app.setBannerMode(Banner.Mode.OFF);
@@ -342,7 +383,7 @@ class CloudFoundryProfileTest {
         // Only the listener that reads VCAP_SERVICES and the profile files, so logging is left as it is.
         app.setListeners(List.of(new EnvironmentPostProcessorApplicationListener()));
         Map<String, Object> properties = new HashMap<>(platform);
-        properties.put("spring.profiles.active", "jdbc,redis,cloudfoundry");
+        properties.put("spring.profiles.active", profiles);
         // Only the application's own files: the tests' config/application.yml would put the judge on Ollama anyway.
         properties.put("spring.config.location", "classpath:/");
         app.setDefaultProperties(properties);

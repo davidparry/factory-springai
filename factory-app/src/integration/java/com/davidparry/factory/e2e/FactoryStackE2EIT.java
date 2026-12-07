@@ -326,9 +326,10 @@ class FactoryStackE2EIT {
 
     /**
      * The readiness agent writes {@code decisions} and an {@code attempts} record. Completion then
-     * promotes {@code prior-qa} into the context and stores proposition levels 0 and 1. The second
-     * call shares that context on its own work, so this board keeps the one verdict. The probe
-     * reads each level back out of the memory backend; the ports say what they mean.
+     * promotes {@code prior-qa} into the context, stores the accepted requirements as a pinned
+     * semantic fact, and stores proposition levels 0 and 1. The second call shares that context on
+     * its own work, so this board keeps the one verdict. The probe reads each level back out of the
+     * memory backend; the ports say what they mean.
      */
     @Test
     void agentsLeaveEachMemoryLevelInTheMemoryBackend() throws IOException {
@@ -372,11 +373,12 @@ class FactoryStackE2EIT {
                 .filter(proposition -> proposition.type() == KnowledgeType.PROCEDURAL && proposition.pinned())
                 .count();
         List<Proposition> verdicts = this.propositions.findBySubject(billing, "readiness:" + work.value());
+        List<Proposition> accepted = this.propositions.findBySubject(billing, "requirements:" + work.value());
         String report = """
                 memory report stack=%s work=%s board prior-qa=%d decisions=%d attempts=%d; context prior-qa=%s \
-                decisions=%s; propositions stored=%d level0 procedural pinned=%d verdicts=%d\
+                decisions=%s; propositions stored=%d level0 procedural pinned=%d verdicts=%d requirements=%d\
                 """.formatted(STACK.id(), work.value(), priorQa, decisions, attempts, promoted, promotedDecisions,
-                stored, pinnedProcedural, verdicts.size());
+                stored, pinnedProcedural, verdicts.size(), accepted.size());
         log.info(report);
 
         assertThat(priorQa).as(report).isEqualTo(ANSWERS.size());
@@ -396,7 +398,13 @@ class FactoryStackE2EIT {
             assertThat(verdict.status()).isEqualTo(PropositionStatus.ACTIVE);
             assertThat(verdict.pinned()).isFalse();
         });
-        assertThat(stored).as("three answers, one verdict and their summary; " + report).isEqualTo(5);
+        assertThat(accepted).as(report).singleElement().satisfies(fact -> {
+            assertThat(fact.type()).isEqualTo(KnowledgeType.SEMANTIC);
+            assertThat(fact.pinned()).isTrue();
+            assertThat(fact.text()).contains("AC-1");
+        });
+        assertThat(stored).as("three answers, one verdict, the accepted requirements and their summary; " + report)
+                .isEqualTo(6);
 
         this.archive.store(work, new RunBoard(this.memory, this.codec, work).snapshot());
         if (STACK.backends().archives()) {

@@ -427,9 +427,9 @@ test("the client opens a session by either id and posts the next message", async
       };
     }
     if ((path === "/api/admin/sessions/REQ-1" || path === "/api/admin/sessions/web-1") && method === "GET") {
-      return { status: 200, json: session() };
+      return { status: 200, json: [session()] };
     }
-    if (path === "/api/admin/sessions/web-1/interactions" && method === "POST") {
+    if ((path === "/api/admin/sessions/REQ-1/interactions" || path === "/api/admin/sessions/web-1/interactions") && method === "POST") {
       interactions = [
         ...interactions,
         { sequence: 3, side: "posting", kind: "answer", text: "EUR is required.", questions: [] },
@@ -478,7 +478,7 @@ test("the client submits a requirement from the client id, the owner and the req
       return { status: 200, json: session };
     }
     if (path === "/api/admin/sessions/REQ-2" && method === "GET") {
-      return { status: 200, json: session };
+      return { status: 200, json: [session] };
     }
     return { status: 404 };
   });
@@ -493,4 +493,46 @@ test("the client submits a requirement from the client id, the owner and the req
   await expect(page.getByText("which currency")).toBeVisible();
   await expect(page.getByRole("button", { name: /REQ-2/ })).toBeVisible();
   expect(posted).toEqual({ clientId: "web-2", text: "Keep invoices for 90 days.", owner: "Ada Lovelace" });
+});
+
+test("a reused client id returns every matching conversation and one opens by its server session id", async ({ page }) => {
+  const session = (serverSessionId: string, text: string) => ({
+    clientId: "web-1",
+    serverSessionId,
+    status: "waiting",
+    reason: "awaiting-answers",
+    owner: "Ada Lovelace",
+    riskTier: "low",
+    interactions: [
+      { sequence: 1, side: "posting", kind: "requirements", text, questions: [] },
+    ],
+  });
+  await api(page, (path, method) => {
+    if (path === "/api/admin/sessions" && method === "GET") {
+      return {
+        status: 200,
+        json: [
+          { clientId: "web-1", serverSessionId: "REQ-1", status: "waiting", reason: "awaiting-answers" },
+          { clientId: "web-1", serverSessionId: "REQ-2", status: "waiting", reason: "awaiting-answers" },
+        ],
+      };
+    }
+    if (path === "/api/admin/sessions/web-1" && method === "GET") {
+      return { status: 200, json: [session("REQ-1", "Charge the card."), session("REQ-2", "Keep the ledger.")] };
+    }
+    if (path === "/api/admin/sessions/REQ-2" && method === "GET") {
+      return { status: 200, json: [session("REQ-2", "Keep the ledger.")] };
+    }
+    return { status: 404 };
+  });
+
+  await page.goto("/client");
+  await expect(page.getByText("A client id needs to be unique, or every matching conversation is returned.")).toBeVisible();
+  await page.getByLabel("Client or server session id").fill("web-1");
+  await page.getByRole("button", { name: "Open" }).click();
+  const matches = page.getByRole("region", { name: "Matching conversations" });
+  await expect(matches).toContainText("This client id matches more than one conversation. The server session id is unique.");
+  await matches.getByRole("button", { name: /REQ-2/ }).click();
+  await expect(page.getByText("Keep the ledger.")).toBeVisible();
+  await expect(page.locator(".conversation h2")).toHaveText("REQ-2");
 });

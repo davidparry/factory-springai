@@ -32,9 +32,11 @@ import com.davidparry.factory.domain.run.SessionIndex.SessionRef;
 
 /**
  * The requirements conversation on this server. A session is the work the agent is iterating, and a
- * poster may name it with a client id or with that work id. Either id lists the same postings and
- * the same readiness replies, and either id accepts the next posting. The thread is read from the
- * board. A start and an answer still run one pass through the intake.
+ * poster may name it with a client id or with that work id. The server session id is unique and
+ * returns that one conversation. A client id returns every conversation bound to it, which is more
+ * than one when the name was reused. A new posting needs the server session id when the client id
+ * matches more than one. The thread is read from the board. A start and an answer still run one
+ * pass through the intake.
  */
 @RestController
 @RequestMapping("/api/admin/sessions")
@@ -62,15 +64,23 @@ public class SessionController {
         return this.sessions.list().stream().map(this::summary).toList();
     }
 
-    /** The session and every interaction. {@code id} is a client id or the server session id. */
+    /**
+     * Every session {@code id} names, each with its interactions. A server session id returns that
+     * one session. A client id returns every session bound to it.
+     */
     @GetMapping("/{id}")
-    public SessionView session(@PathVariable String id) {
-        return view(require(id));
+    public List<SessionView> session(@PathVariable String id) {
+        List<SessionRef> matches = this.sessions.matching(id);
+        if (matches.isEmpty()) {
+            throw new AdminController.NotFound("No session " + id);
+        }
+        return matches.stream().map(this::view).toList();
     }
 
     /**
      * Starts {@code request}'s requirements. The server mints the work id when the body names none.
-     * A client id already bound to another work is refused before the pass runs.
+     * A client id may name more than one work. A work already bound to another client id is refused
+     * before the pass runs.
      */
     @PostMapping
     public SessionView start(@RequestBody StartRequest request) {
@@ -86,17 +96,29 @@ public class SessionController {
         return view(this.sessions.find(work.value()).orElseThrow());
     }
 
-    /** Appends a posting and runs one pass. {@code id} is a client id or the server session id. */
+    /**
+     * Appends a posting and runs one pass. {@code id} is the server session id, or a client id that
+     * names exactly one session. A client id that names more than one is refused: the server session
+     * id is unique and is what continues one of them.
+     */
     @PostMapping("/{id}/interactions")
     public SessionView interact(@PathVariable String id, @RequestBody InteractionRequest request) {
-        SessionRef ref = require(id);
+        SessionRef ref = one(id);
         this.intake.accept(new IntakeMessage(new WorkId(ref.serverSessionId()), IntakeMessage.Kind.ANSWER,
                 request.text(), List.of()));
         return view(this.sessions.find(ref.serverSessionId()).orElseThrow());
     }
 
-    private SessionRef require(String id) {
-        return this.sessions.find(id).orElseThrow(() -> new AdminController.NotFound("No session " + id));
+    private SessionRef one(String id) {
+        List<SessionRef> matches = this.sessions.matching(id);
+        if (matches.isEmpty()) {
+            throw new AdminController.NotFound("No session " + id);
+        }
+        if (matches.size() > 1) {
+            throw new IllegalArgumentException("Client id " + id
+                    + " matches more than one session. Use the server session id, which is unique.");
+        }
+        return matches.get(0);
     }
 
     private SessionSummary summary(SessionRef ref) {

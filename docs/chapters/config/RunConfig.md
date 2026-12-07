@@ -15,7 +15,8 @@ Beans:
 - `StepRunner stepRunner(FailureClassifier classifier, RunProperties properties, Clock clock, Sleeper sleeper)`
 - `RunMemory contextRunMemory(ContextRepository contexts, Clock clock, RunProperties properties)`: Copies each memory context onto a run's board at its first start, and adds the entries of the `factory.runs.promote-slices` slices to every context when the run completes.
 - `KillSwitch killSwitch(GovernanceProperties governance)`: This process's kill switch, engaged at startup when `factory.governance.kill-switch` is set.
-- `RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers, ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate)`: The `GraphRunDriver`: readiness first, with clarification rounds until the requirements are ready, then design and traceability, on a Spring AI Agent graph that keeps its checkpoints on the board.
+- `RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers, ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements)`: The `GraphRunDriver`: readiness first, with clarification rounds until the requirements are ready, then design and traceability, on a Spring AI Agent graph that keeps its checkpoints on the board.
+- `FolderRequirements requirements(AdmissionGates gates, ContextLocks locks, Clock clock, String directory, String project)`: The requirements file and the long-term record of every accepted requirement.
 - `ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs)`: A reviewer's allowance of texts the screen refused, then one more pass of the run.
 
 ## Libraries in this chapter
@@ -34,5 +35,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to.
-2. `failureClassifier`, `sleeper`, `stepRunner`, `contextRunMemory`, `killSwitch`, `runDriver`, `screenOverride`.
+2. `failureClassifier`, `sleeper`, `stepRunner`, `contextRunMemory`, `killSwitch`, `runDriver`, `requirements`, `screenOverride`.
 3. [MemoryConfig](MemoryConfig.md).

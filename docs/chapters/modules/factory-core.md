@@ -12,7 +12,7 @@ Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframew
 
 Packages:
 
-- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 33 types
+- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 34 types
 - [`com.davidparry.factory.adapter.archive`](../adapter/archive/ObjectRunArchive.md), in Adapter: run archive: 2 types
 - [`com.davidparry.factory.adapter.events`](../adapter/events/BoardEvent.md), in Adapter: board events: 3 types
 - [`com.davidparry.factory.adapter.graph`](../adapter/graph/BoardCheckpointStore.md), in Adapter: Spring AI Agent graphs: 12 types
@@ -21,6 +21,7 @@ Packages:
 - [`com.davidparry.factory.adapter.llm`](../adapter/llm/AgentCostBudget.md), in Adapter: models and budgets: 42 types
 - [`com.davidparry.factory.adapter.memory`](../adapter/memory/InMemoryContextLocks.md), in Adapter: board storage: 9 types
 - [`com.davidparry.factory.adapter.messages`](../adapter/messages/InMemoryRunIntake.md), in Adapter: run messages: 9 types
+- [`com.davidparry.factory.adapter.readiness`](../adapter/readiness/FolderRequirements.md), in Adapter: accepted requirements: 1 type
 - [`com.davidparry.factory.adapter.secrets`](../adapter/secrets/EnvSecretSource.md), in Adapter: secrets: 3 types
 - [`com.davidparry.factory.adapter.yaml`](../adapter/yaml/YamlBinding.md), in Adapter: YAML: 1 type
 - [`com.davidparry.factory.backend`](../backend/BackendAutoConfigurationFilter.md), in Backend selection: 13 types
@@ -32,7 +33,7 @@ Packages:
 - [`com.davidparry.factory.domain.longterm`](../domain/longterm/package-info.md), in Domain: long-term memory: 14 types
 - [`com.davidparry.factory.domain.memory`](../domain/memory/package-info.md), in Domain: board: 23 types
 - [`com.davidparry.factory.domain.model`](../domain/model/package-info.md), in Domain: models: 6 types
-- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 8 types
+- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 11 types
 - [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 43 types
 - [`com.davidparry.factory.observability`](../observability/AppMeters.md), in Observability: 9 types
 
@@ -53,7 +54,7 @@ Files:
 - [`src/test/resources/golden/readiness/ready-cited.json`](../../../factory-core/src/test/resources/golden/readiness/ready-cited.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
 - Agent packs: [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md) and [traceability](../agents/traceability.md).
 
-Test sources: 267 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 271 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

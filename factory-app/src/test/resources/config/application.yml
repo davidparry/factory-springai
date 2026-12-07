@@ -14,3 +14,5 @@ factory:
   # Queue and in-process starts in these tests name no owner of their own.
   governance:
     owner: test-owner
+  requirements:
+    directory: target/requirements

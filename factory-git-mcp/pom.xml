@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.davidparry</groupId>
+        <artifactId>factory-springai</artifactId>
+        <version>0.0.17</version>
+    </parent>
+
+    <artifactId>factory-git-mcp</artifactId>
+    <name>factory-git-mcp</name>
+    <description>Local stdio MCP server that checks out a public HTTPS repository the caller names and commits only when this machine can already log in over SSH</description>
+
+    <!--
+        A separate process, the same idea as the spec harness. It is not a backend and it is not
+        packaged into factory-app. Standard output is the MCP channel, so the log goes to standard error.
+    -->
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- An executable jar the factory's git-mcp profile can launch with java -jar. -->
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <!-- Bootstrap class: a main method with nothing to assert. -->
+                        <exclude>com/davidparry/factory/gitmcp/GitMcpApplication.class</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

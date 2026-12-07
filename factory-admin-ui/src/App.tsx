@@ -1026,6 +1026,7 @@ function ClientPage() {
         }}>
           <label>
             Conversation
+            <span className="hint">A client id needs to be unique, or every matching conversation is returned. The server session id is unique and opens one.</span>
             <input
               aria-label="Client or server session id"
               placeholder="Client id or server session id"
@@ -1039,7 +1040,7 @@ function ClientPage() {
           <h2>New requirement</h2>
           <label>
             <span className="ask">Client id. What name will you use to open this chat later?</span>
-            <span className="hint">A name you choose. The server also assigns a session id, and either name opens this same conversation.</span>
+            <span className="hint">A client id needs to be unique. The same name on more than one requirement returns every matching conversation. The server session id is unique and opens one of them.</span>
             <input aria-label="Client id. What name will you use to open this chat later?" placeholder="for example, billing-cleanup" value={clientId} onChange={(event) => setClientId(event.target.value)} />
           </label>
           <label>
@@ -1078,19 +1079,28 @@ function ClientPage() {
         <section className="conversation empty">
           <p>Submit a requirement, or open a conversation.</p>
         </section>
-      ) : <SessionThread id={openId} />}
+      ) : <SessionThread id={openId} onOpen={setOpenId} />}
     </div>
   );
 }
 
-function SessionThread({ id }: { id: string }) {
-  const { data, error, reload } = useLoad<SessionView>(`/api/admin/sessions/${encodeURIComponent(id)}`, refreshMs);
+function matchesOf(value: SessionView | SessionView[] | null): SessionView[] {
+  if (value === null) {
+    return [];
+  }
+  return Array.isArray(value) ? value : [value];
+}
+
+function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: string) => void }) {
+  const { data, error, reload } = useLoad<SessionView | SessionView[]>(`/api/admin/sessions/${encodeURIComponent(id)}`, refreshMs);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState("");
   const threadEnd = useRef<HTMLDivElement>(null);
+  const loaded = matchesOf(data);
+  const threadLength = loaded.length === 1 ? loaded[0].interactions.length : 0;
   useEffect(() => {
     threadEnd.current?.scrollIntoView({ block: "end" });
-  }, [data?.interactions.length]);
+  }, [threadLength]);
   function onComposerKey(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
@@ -1104,7 +1114,8 @@ function SessionThread({ id }: { id: string }) {
     }
     setSending("");
     try {
-      await postJsonBody<SessionView>(`/api/admin/sessions/${encodeURIComponent(id)}/interactions`, { text: draft });
+      const sessionId = matchesOf(data)[0]?.serverSessionId ?? id;
+      await postJsonBody<SessionView>(`/api/admin/sessions/${encodeURIComponent(sessionId)}/interactions`, { text: draft });
       setDraft("");
       reload();
     }
@@ -1118,18 +1129,44 @@ function SessionThread({ id }: { id: string }) {
   if (data === null) {
     return <p>Loading the conversation.</p>;
   }
-  const status = data.status ?? "no status";
+  const matches = matchesOf(data);
+  if (matches.length > 1) {
+    return (
+      <section className="conversation matches" aria-label="Matching conversations">
+        <p>This client id matches more than one conversation. The server session id is unique. Open one of these.</p>
+        <div className="sessions">
+          {matches.map((session) => (
+            <button
+              type="button"
+              className="session"
+              key={session.serverSessionId}
+              onClick={() => onOpen(session.serverSessionId)}
+            >
+              <strong>{session.clientId ?? "no client id"}</strong>
+              <span>{session.serverSessionId}</span>
+              <em>{session.status ?? "no status"}</em>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  const session = matches[0];
+  if (session === undefined) {
+    return <p className="error">No conversation for {id}.</p>;
+  }
+  const status = session.status ?? "no status";
   return (
     <section className="conversation" aria-label="Conversation">
       <p className="session-meta">
-        <span className="conversation-name">{data.clientId ?? "no client id"}</span>
-        <span className={`status status-${status}`}><Tip help={statusHelp(data.status)}>{status}</Tip></span>
-        {data.owner === null ? null : <span>{data.owner}</span>}
-        {data.riskTier === null ? null : <span>{data.riskTier}</span>}
+        <span className="conversation-name">{session.clientId ?? "no client id"}</span>
+        <span className={`status status-${status}`}><Tip help={statusHelp(session.status)}>{status}</Tip></span>
+        {session.owner === null ? null : <span>{session.owner}</span>}
+        {session.riskTier === null ? null : <span>{session.riskTier}</span>}
       </p>
-      <h2><Tip help={fields.sessionId}>{data.serverSessionId}</Tip></h2>
+      <h2><Tip help={fields.sessionId}>{session.serverSessionId}</Tip></h2>
       <div className="thread">
-        {data.interactions.map((interaction) => (
+        {session.interactions.map((interaction) => (
           <article className={interaction.side === "agent" ? "bubble agent" : "bubble posting"} key={interaction.sequence}>
             <p className="who">{interaction.side === "agent" ? "Agent" : interaction.kind === "requirements" ? "Requirement" : "You"}</p>
             <p>{interaction.text}</p>

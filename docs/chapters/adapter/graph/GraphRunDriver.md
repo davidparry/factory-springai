@@ -9,6 +9,7 @@ Drives a run's pass on a Spring AI Agent graph. `FactoryRoute` reads the next no
 Public surface:
 
 - `GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate)`
+- `GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate, RequirementsOutcome requirements)`: The same driver, and `requirements` records a READY verdict in long-term memory and in the requirements file.
 - `RunResult run(RunRequest request)`: Drives one pass of the work's run and returns where it stopped.
 
 ## Libraries in this chapter

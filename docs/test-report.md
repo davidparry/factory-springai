@@ -1,6 +1,133 @@
 # Test report
 
-The latest validation is [6 Dec 2026, the requirement chat](#6-dec-2026-the-requirement-chat), which ran both UI suites and the live judge, then moved the version to 0.0.16. Before it, [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before that, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [6 Dec 2026, version 0.0.17](#6-dec-2026-version-0017). Before it, [6 Dec 2026, every suite](#6-dec-2026-every-suite) ran the reactor, both mocked UI suites and all 15 end-to-end stacks. Before it, [6 Dec 2026, a local Git server](#6-dec-2026-a-local-git-server) checks out a public repository the caller names and commits only when SSH already works. Before it, [6 Dec 2026, a current spec binary](#6-dec-2026-a-current-spec-binary) rebuilds the spec harness before the laptop run includes it. Before it, [6 Dec 2026, the spec harness on the laptop](#6-dec-2026-the-spec-harness-on-the-laptop) wired the spec MCP server into the laptop's Cloud Foundry run. Before it, [6 Dec 2026, a reused client id](#6-dec-2026-a-reused-client-id) ran the session tests and the mocked admin suite. Before it, [6 Dec 2026, the requirement chat](#6-dec-2026-the-requirement-chat) ran both UI suites and the live judge, then moved the version to 0.0.16. Before it, [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before that, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 6 Dec 2026, version 0.0.17
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). `ops/ci.sh --bump` moved every module POM, the admin UI package, `docs/adding-a-backend.md` and the advisory line in `docs/factory-gaps.md` from 0.0.16 to 0.0.17. The book check printed `chapters: all 620 generated pages match the code`. The Cloud Foundry stack on Redis 7.0 then passed.
+
+```bash
+ops/ci.sh --bump
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+`FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped (`awsRefusesARequestSignedWithAnotherKey`, this stack does not start AWS). `ModelProvidersE2EIT` ran 4 tests, all skipped, because those providers run on the aws stack only. The same command was run again before the push and passed the same way: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 26.95 s, and `ModelProvidersE2EIT` 4 tests, all skipped. The reactor, the other end-to-end stacks and the mocked UI suites are the run in [6 Dec 2026, every suite](#6-dec-2026-every-suite).
+
+The live judge was run again after the assertion change, against `factory-app-0.0.17.jar` on the `local,ollama-judge` profiles:
+
+```bash
+ops/local/live-ui.sh
+```
+
+Playwright passed 1 test in 37.3 seconds. The judge kept the retention boundary open, the UI posted its duration answer, and the session ended `escalated` for `clarification-rounds`. A run allows three clarification rounds. The test now passes on that stop, and it still fails when the judge accepts the story without having asked. The earlier failure of the old assertion is recorded in [6 Dec 2026, every suite](#6-dec-2026-every-suite).
+
+## 6 Dec 2026, every suite
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). The reactor, both mocked UI suites, and all 15 end-to-end stacks passed. The live judge did not. After the runs, nothing this repo started was left listening: port 8080 was free, port 5173 was free, and Docker had no containers.
+
+```bash
+mvn -B verify -Pall-modules -Dchapters.mode=check
+mvn -B verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=redis -Dchapters.skip=true -DskipTests -DskipITs=false
+# obsidian: -Dredis.server=valkey    cloudfoundry: -Dredis.server=redis-7.0
+cd factory-admin-ui && npx playwright test
+cd factory-hitl-ui && npx playwright test
+ops/local/live-ui.sh
+```
+
+Surefire ran 2205 tests, 0 failures, 0 errors, 3 skipped. Failsafe ran 473, 0 failures, 0 errors, 2 skipped. Cucumber, inside the factory-app count, ran 50, 0 failures, 0 skipped. The coverage gate passed. Every module it printed was at 100.0% line and 100.0% branch: factory-app, factory-aws, factory-azure, factory-core, factory-gcp, factory-jdbc, factory-kafka, factory-modeljars, factory-mongodb, factory-obsidian, and factory-redis. The book check printed `chapters: all 620 generated pages match the code`.
+
+An earlier reactor in this same session failed the coverage gate on `RequirementsCatalog`, `RequirementsProposer`, `RequirementsCatalog.Requirement`, and `FolderRequirements`. The tests that cover those lines were added, and `FactoryStackE2EIT` now expects the pinned semantic requirements fact, so the stored count on a completion is 6. The command above is the run after that. Two attempts between them failed before the suite: one could not connect to Ryuk, and one did not compile because `requirements` was declared twice in the end-to-end test. Neither of those is the recorded result.
+
+Each end-to-end stack ran `FactoryStackE2EIT` (13) and `ModelProvidersE2EIT` (4). Failures were 0 and errors were 0 on every stack.
+
+| Stack | Redis server | FactoryStackE2EIT skipped | ModelProvidersE2EIT skipped |
+| --- | --- | --- | --- |
+| aws | redis | 0 | 0 |
+| gcp | redis | 1 | 4 |
+| azure | redis | 0 | 4 |
+| redis | redis | 0 | 4 |
+| obsidian | valkey | 0 | 4 |
+| mongodb | redis | 0 | 4 |
+| local | redis | 1 | 4 |
+| local-jdbc | redis | 1 | 4 |
+| local-jdbc-redis | redis | 1 | 4 |
+| local-jdbc-obsidian | redis | 1 | 4 |
+| local-redis-obsidian | redis | 1 | 4 |
+| local-redis | redis | 1 | 4 |
+| local-obsidian | redis | 1 | 4 |
+| mix | redis | 1 | 4 |
+| cloudfoundry | redis-7.0 | 1 | 4 |
+
+The FactoryStack skip is `awsRefusesARequestSignedWithAnotherKey`, which runs only when the stack starts AWS. The provider tests run only on the aws stack.
+
+The mocked admin suite passed 11 tests. The request-page suite passed 8. The live judge failed. The first attempt stopped because the same answer was on screen twice and the check demanded a single match. The check now accepts the first matching posting. The second attempt ran 3.6 minutes and failed: the judge returned the same `NEEDS_CLARIFICATION` three times, the thread showed three answers, the session was escalated, and a fourth agent turn never arrived within 180 seconds. The factory that served that run was then stopped.
+
+## 6 Dec 2026, a local Git server
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). `factory-git-mcp` is a local stdio MCP server. The caller passes the repository URL. The test passes `https://github.com/davidparry/petstore-factory`. The server checks that public repository out over HTTPS with credential helpers off, writes a file in the checkout, and commits only when `ssh -o BatchMode=yes -T git@github.com` already succeeds. On this machine that login succeeds as `davidparry`, so the integration test committed inside its temporary checkout. It did not push: the remote HEAD was the same before and after the commit. The `git-mcp` profile points the factory's MCP client at the jar and is off unless it is named. `SpecMcpTools` keeps `clone_repository`, `repository_status`, `write_file` and `commit` off every current agent. The book check printed `chapters: all 620 generated pages match the code`.
+
+```bash
+mvn -pl factory-git-mcp test -Dchapters.skip=true
+mvn -pl factory-git-mcp verify -Dchapters.skip=true -DskipTests
+mvn -pl factory-core,factory-app -am test -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=SpecMcpToolsTest,CloudFoundryProfileTest -Dsurefire.failIfNoSpecifiedTests=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn verify -pl factory-app -am -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false -Dit.test=FactoryStackE2EIT -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+`factory-git-mcp` unit tests passed 18, with 0 failures, 0 errors and 0 skipped. The module coverage gate passed: 217 of 238 lines, 91.2%, above the 90% line floor. `PetstoreCheckoutIT` passed 1 test. `SpecMcpToolsTest` passed 2 tests. `CloudFoundryProfileTest` passed 17 tests. Cucumber was not run. The factory-app aggregate coverage gate did not run.
+
+The Cloud Foundry end-to-end stack on Redis 7.0 failed. `FactoryStackE2EIT` ran 13 tests with 1 failure, 0 errors and 1 skipped. `agentsLeaveEachMemoryLevelInTheMemoryBackend` expected 5 stored propositions and found 6. A second run of that class failed the same assertion. `ModelProvidersE2EIT` skipped 4 tests. After `ops/local/run.sh down -v`, removal of the leftover `factory-floci` container, and `mvn clean`, the same class was run again:
+
+```bash
+mvn verify -pl factory-app -am -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false -Dit.test=FactoryStackE2EIT -Dfailsafe.failIfNoSpecifiedTests=false
+```
+
+It failed the same way on a new work id, `e2e-memory-8a4d44a6`: 13 tests, 1 failure, 1 skipped, in 23.71 s. The board still held 3 prior answers, 1 decision and 1 attempt, with 3 pinned procedural propositions and 1 readiness verdict. The sixth proposition is the pinned semantic requirements fact `RequirementsProposer` now writes when that completion runs. `MemoryConfig` passes it to `LongTermRunMemory` beside the answer and decision proposers. The scripted verdict is READY and cites `AC-1`, so the catalog is admitted even though this test never writes a requirements slice. The test still expects the older five: three answers, one verdict and their summary. The Git server is not on that run's classpath.
+
+## 6 Dec 2026, a current spec binary
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). The factory does not publish a Docker image. `ops/cloudfoundry/local/run.sh` is what includes the spec binary, and `spec-binary.sh` builds `cargo build --release` first when that release binary is missing, older than the harness source, or a different version than `Cargo.toml`. The harness source was newer than its release binary, so the script built spec 0.7.21 and then printed that binary. A second look found nothing newer. The book check printed `chapters: all 612 generated pages match the code`.
+
+```bash
+bash ops/cloudfoundry/local/spec-binary.sh
+mvn -pl factory-app -am test -Djacoco.check.skip=true -Dtest=CloudFoundryProfileTest -Dsurefire.failIfNoSpecifiedTests=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+The script's own checks, with a stand-in harness and a stand-in `cargo`, passed: a binary whose version differed was rebuilt, a current binary was left, a source file newer than the binary was rebuilt, and a missing harness source kept the binary it was given. `CloudFoundryProfileTest` passed 16 tests. The coverage gate was skipped. The reactor, Cucumber, the end-to-end stacks and the live judge were not run.
+
+## 6 Dec 2026, the spec harness on the laptop
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). `ops/cloudfoundry/local/run.sh` starts the spec harness as a stdio MCP server (`spec mcp serve`) on the `spec-mcp` profile, rooted at the factory repository, so the requirements chat can write and validate `requirements/requirements.json`. The readiness agent is given that catalog's tools. The other tools that server exposes, including the ones that run tests and commands, are not attached. A foundation deploy does not start the process. The book check printed `chapters: all 611 generated pages match the code`.
+
+```bash
+mvn -pl factory-core,factory-app -am test -Djacoco.check.skip=true -Dtest=SpecMcpToolsTest,CloudFoundryProfileTest -Dsurefire.failIfNoSpecifiedTests=false
+mvn -pl factory-core test -Djacoco.check.skip=true -Dtest=PackAgentFactoryTest -Dsurefire.failIfNoSpecifiedTests=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+`SpecMcpToolsTest` passed 1 test. `CloudFoundryProfileTest` passed 16 tests. `PackAgentFactoryTest` passed 8 tests. The coverage gate was skipped. The reactor, Cucumber, the end-to-end stacks and the live judge were not run.
+
+`PackAgentFactory.java` drops the harness tools the requirements chat does not use. `PackAgentFactoryTest` passed 8 tests, with 0 failures, 0 errors and 0 skipped.
+
+## 6 Dec 2026, a reused client id
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). A client id needs to be unique. Opening one that names more than one conversation returns every match, and the server session id, which is unique, opens and continues one of them. The book check printed `chapters: all 609 generated pages match the code`.
+
+```bash
+mvn -pl factory-core,factory-app -am test -Djacoco.check.skip=true -Dtest=SessionIndexTest,SessionControllerTest -Dsurefire.failIfNoSpecifiedTests=false
+cd factory-admin-ui && npx playwright test --project=chromium
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+`SessionIndexTest` passed 9 tests, with 0 failures, 0 errors and 0 skipped. `SessionControllerTest` passed 8 tests, with 0 failures, 0 errors and 0 skipped. The mocked admin suite passed 11 tests in 1.5 s. The coverage gate was skipped with `-Djacoco.check.skip=true`. The reactor, Cucumber, the end-to-end stacks and the live judge were not run.
+
+`AdminConfig.java` only gained a clause in the comment on the 400 handler. `SessionControllerTest` runs that handler. `Chapters.java` gained the section title `Adapter: accepted requirements` for `adapter.readiness`, and `java factory-app/src/docs/Chapters.java check .` printed that all 609 pages match.
 
 ## 6 Dec 2026, the requirement chat
 

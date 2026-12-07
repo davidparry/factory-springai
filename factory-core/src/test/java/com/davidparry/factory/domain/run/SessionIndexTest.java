@@ -72,9 +72,6 @@ class SessionIndexTest {
         this.index.bind("web-1", BILLING);
         long head = this.memory.head(SessionIndex.WORK);
 
-        assertThatThrownBy(() -> this.index.bind("web-1", LEDGER))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Client id web-1 is bound to REQ-1");
         assertThatThrownBy(() -> this.index.bind("web-2", BILLING))
                 .hasMessage("Session REQ-1 is bound to client id web-1");
         assertThatThrownBy(() -> this.index.bind("REQ-1", LEDGER))
@@ -91,6 +88,18 @@ class SessionIndexTest {
         assertThat(SessionIndex.reserved(SessionIndex.WORK)).isTrue();
         assertThat(this.memory.head(SessionIndex.WORK)).isEqualTo(head);
         assertThat(this.index.list()).containsExactly(new SessionRef("REQ-1", "web-1"));
+    }
+
+    @Test
+    void aReusedClientIdNamesEverySessionAndTheServerSessionIdNamesOne() {
+        this.index.bind("web-1", BILLING);
+        this.index.bind("web-1", LEDGER);
+
+        assertThat(this.index.matching("web-1")).containsExactly(
+                new SessionRef("REQ-1", "web-1"), new SessionRef("REQ-2", "web-1"));
+        assertThat(this.index.find("web-1")).isEmpty();
+        assertThat(this.index.find("REQ-1")).contains(new SessionRef("REQ-1", "web-1"));
+        assertThat(this.index.matching("REQ-2")).containsExactly(new SessionRef("REQ-2", "web-1"));
     }
 
     @Test

@@ -8,8 +8,11 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.model.ToolContext;
+import org.springframework.ai.mcp.SyncMcpToolCallbackProvider;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 
 import com.davidparry.factory.adapter.llm.AgentCostBudget;
 import com.davidparry.factory.adapter.llm.CalibratedTokenEstimator;
@@ -45,6 +48,7 @@ import com.davidparry.factory.testsupport.TestAgents;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -193,6 +197,54 @@ class PackAgentFactoryTest {
     }
 
     @Test
+    void theReadinessAgentKeepsTheCatalogToolAndLeavesTheCommandToolOff() {
+        McpTool catalog = new McpTool("validate_spec");
+        McpTool command = new McpTool("command_run");
+        SyncMcpToolCallbackProvider provider = mock(SyncMcpToolCallbackProvider.class);
+        when(provider.getToolCallbacks()).thenReturn(new ToolCallback[] { catalog, command });
+        ScriptedChatModel chat = ScriptedChatModel.scripted()
+                .respondsWithToolCall("validate_spec", "{}")
+                .respondsWith("done");
+        GuardedChatClientFactory chatClients = mock(GuardedChatClientFactory.class);
+        when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(chat));
+        when(chatClients.candidates(any(), any(), any())).thenReturn(List.of(model(32768, 1024)));
+        PackAgentFactory factory = new PackAgentFactory(chatClients, OfflineProviders.all(),
+                new MappingToolBinder(List.of()), new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
+                JsonFixtures.MAPPER, new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(),
+                List.of(), TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                new FactoryMcpMetaConverter(), provider);
+        AgentSpec<String, String> readiness = AgentSpec.of(AgentId.READINESS, String.class, String.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("You are the readiness judge.")
+                .userMessage(input -> input)
+                .build();
+
+        String reply = factory.create(readiness, MemorySelector.none())
+                .run("requirement", new AgentSession(new WorkId("REQ-1")));
+
+        assertThat(reply).isEqualTo("done");
+        assertThat(catalog.calls).isEqualTo(1);
+        assertThat(command.calls).isZero();
+
+        McpTool withheld = new McpTool("validate_spec");
+        when(provider.getToolCallbacks()).thenReturn(new ToolCallback[] { withheld });
+        ScriptedChatModel designChat = ScriptedChatModel.scripted().respondsWithToolCall("validate_spec", "{}")
+                .respondsWith("done");
+        when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(designChat));
+        AgentSpec<String, String> design = AgentSpec.of(new AgentId("design.components"), String.class, String.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("You are the design judge.")
+                .userMessage(input -> input)
+                .build();
+
+        assertThatThrownBy(() -> factory.create(design, MemorySelector.none())
+                .run("draft", new AgentSession(new WorkId("REQ-2"))))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("validate_spec");
+        assertThat(withheld.calls).isZero();
+    }
+
+    @Test
     void nativeStructuredOutputSendsNoFormatInstructions() {
         ModelProfile profile = ModelProfile.builder("native-model").contextWindow(32768).maxOutputTokens(4096)
                 .nativeStructuredOutput(true).build();
@@ -237,5 +289,32 @@ class PackAgentFactoryTest {
     }
 
     record Verdict(String status, double confidence, List<String> missing) {
+    }
+
+    private static final class McpTool implements ToolCallback {
+
+        private final String name;
+
+        private int calls;
+
+        private McpTool(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public ToolDefinition getToolDefinition() {
+            return ToolDefinition.builder().name(this.name).description(this.name).inputSchema("{}").build();
+        }
+
+        @Override
+        public String call(String toolInput) {
+            return this.call(toolInput, null);
+        }
+
+        @Override
+        public String call(String toolInput, ToolContext toolContext) {
+            this.calls++;
+            return "ok";
+        }
     }
 }

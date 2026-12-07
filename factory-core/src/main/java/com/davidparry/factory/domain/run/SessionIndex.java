@@ -16,8 +16,9 @@ import com.davidparry.factory.domain.memory.WorkId;
 /**
  * The requirements sessions on this server. {@link MemoryStore} cannot list works, so the directory
  * is a board of its own, {@link #WORK}: one {@link MemoryId#SESSIONS} entry per work, the work id
- * and the poster's client id when one was bound. A read accepts either id. Each write passes the
- * head it read and is tried again on a {@link MemoryConflictException}.
+ * and the poster's client id when one was bound. A server session id names one session. A client
+ * id names every session bound to it, so a reused name returns more than one. Each write passes
+ * the head it read and is tried again on a {@link MemoryConflictException}.
  */
 public final class SessionIndex {
 
@@ -45,23 +46,34 @@ public final class SessionIndex {
     }
 
     /**
-     * The session whose server session id or client id is {@code id}. A server session id wins when
-     * a client id on another session is the same string.
+     * The one session {@code id} names. A server session id names its session. A client id names its
+     * session only when exactly one session is bound to it. When more than one session shares that
+     * client id, this is empty and {@link #matching(String)} returns every one.
      */
     public Optional<SessionRef> find(String id) {
+        List<SessionRef> matches = matching(id);
+        return matches.size() == 1 ? Optional.of(matches.get(0)) : Optional.empty();
+    }
+
+    /**
+     * Every session {@code id} names. A server session id is unique, so it names that one session
+     * even when another session uses the same string as its client id. A client id names every
+     * session bound to it.
+     */
+    public List<SessionRef> matching(String id) {
         Objects.requireNonNull(id, "id");
         List<SessionRef> sessions = list();
+        List<SessionRef> byServer = new ArrayList<>();
+        List<SessionRef> byClient = new ArrayList<>();
         for (SessionRef session : sessions) {
             if (session.serverSessionId().equals(id)) {
-                return Optional.of(session);
+                byServer.add(session);
+            }
+            else if (id.equals(session.clientId())) {
+                byClient.add(session);
             }
         }
-        for (SessionRef session : sessions) {
-            if (id.equals(session.clientId())) {
-                return Optional.of(session);
-            }
-        }
-        return Optional.empty();
+        return byServer.isEmpty() ? List.copyOf(byClient) : List.copyOf(byServer);
     }
 
     /** Records {@code work} with no client id. A work already recorded is left as it is. */
@@ -72,9 +84,9 @@ public final class SessionIndex {
 
     /**
      * Binds {@code clientId} to {@code work}, recording the work when it was not. The same pair
-     * again changes nothing. A client id already bound to another work, a work already bound to
-     * another client id, or an id that is the other kind of id on a different session, is refused
-     * and nothing is written.
+     * again changes nothing. The same client id may name more than one work. A work already bound
+     * to another client id, or an id that is the other kind of id on a different session, is
+     * refused and nothing is written.
      */
     public void bind(String clientId, WorkId work) {
         refuseReserved(work);
@@ -97,14 +109,10 @@ public final class SessionIndex {
             long head = this.memory.head(WORK);
             List<Row> rows = rows();
             Row byWork = null;
-            Row byClient = null;
             for (Row row : rows) {
                 SessionRef ref = row.ref();
                 if (ref.serverSessionId().equals(work.value())) {
                     byWork = row;
-                }
-                if (client != null && client.equals(ref.clientId())) {
-                    byClient = row;
                 }
                 if (client != null && !ref.serverSessionId().equals(work.value())
                         && ref.serverSessionId().equals(client)) {
@@ -115,10 +123,6 @@ public final class SessionIndex {
                     throw new IllegalArgumentException(
                             "Server session id " + work.value() + " is already a client id");
                 }
-            }
-            if (byClient != null && !byClient.ref().serverSessionId().equals(work.value())) {
-                throw new IllegalArgumentException(
-                        "Client id " + client + " is bound to " + byClient.ref().serverSessionId());
             }
             if (byWork != null && client != null && byWork.ref().clientId() != null
                     && !byWork.ref().clientId().equals(client)) {

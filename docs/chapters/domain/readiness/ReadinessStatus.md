@@ -21,4 +21,4 @@ Public surface:
 
 1. The readiness judge's call on a requirements document.
 2. `READY`, `NEEDS_CLARIFICATION`.
-3. [GoldenCase](GoldenCase.md), [ReadinessGuard](ReadinessGuard.md) and [ReadinessVerdict](ReadinessVerdict.md).
+3. [GoldenCase](GoldenCase.md), [ReadinessGuard](ReadinessGuard.md), [ReadinessVerdict](ReadinessVerdict.md), [RequirementsCatalog](RequirementsCatalog.md) and [RunPass](../../adapter/graph/RunPass.md).

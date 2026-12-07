@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 498. Agent packs: 9. Project files, suites and build tools: 81.
+Modules: 15. Project types: 509. Agent packs: 9. Project files, suites and build tools: 84.
 
 ## Modules
 
@@ -24,6 +24,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [factory-obsidian](modules/factory-obsidian.md)
 - [factory-modeljars](modules/factory-modeljars.md)
 - [factory-app](modules/factory-app.md)
+- [factory-git-mcp](modules/factory-git-mcp.md)
 
 ## Application
 
@@ -168,7 +169,10 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ReadinessGuard](domain/readiness/ReadinessGuard.md)
 - [ReadinessStatus](domain/readiness/ReadinessStatus.md)
 - [ReadinessVerdict](domain/readiness/ReadinessVerdict.md)
+- [RequirementsCatalog](domain/readiness/RequirementsCatalog.md)
 - [RequirementsDocument](domain/readiness/RequirementsDocument.md)
+- [RequirementsOutcome](domain/readiness/RequirementsOutcome.md)
+- [RequirementsProposer](domain/readiness/RequirementsProposer.md)
 - [package-info](domain/readiness/package-info.md)
 
 ## Domain: board
@@ -282,6 +286,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [PackAgentFactory](adapter/agent/PackAgentFactory.md)
 - [PromptTokens](adapter/agent/PromptTokens.md)
 - [ReplyParser](adapter/agent/ReplyParser.md)
+- [SpecMcpTools](adapter/agent/SpecMcpTools.md)
 - [ThreadSleeper](adapter/agent/ThreadSleeper.md)
 - [ToolBinder](adapter/agent/ToolBinder.md)
 - [ToolCallLedger](adapter/agent/ToolCallLedger.md)
@@ -304,6 +309,12 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunPass](adapter/graph/RunPass.md)
 - [RunStop](adapter/graph/RunStop.md)
 - [ScreenHook](adapter/graph/ScreenHook.md)
+
+## Adapter: accepted requirements
+
+`com.davidparry.factory.adapter.readiness` in `factory-core`
+
+- [FolderRequirements](adapter/readiness/FolderRequirements.md)
 
 ## Adapter: improvement
 
@@ -664,6 +675,17 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [TaskExecutor](a2a/TaskExecutor.md)
 - [WorkAgent](a2a/WorkAgent.md)
 
+## The Git MCP server
+
+`com.davidparry.factory.gitmcp` in `factory-git-mcp`
+
+- [GitHubPages](gitmcp/GitHubPages.md)
+- [GitMcpApplication](gitmcp/GitMcpApplication.md)
+- [GitMcpConfiguration](gitmcp/GitMcpConfiguration.md)
+- [GitTools](gitmcp/GitTools.md)
+- [GitWorkspace](gitmcp/GitWorkspace.md)
+- [ProcessCommands](gitmcp/ProcessCommands.md)
+
 ## The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -740,11 +762,13 @@ The Spring Boot settings: application.yml, the profiles beside it, what the test
 - [application-aws.yml](files/configuration/application-aws-yml.md)
 - [application-cloudfoundry.yml](files/configuration/application-cloudfoundry-yml.md)
 - [application-gcp.yml](files/configuration/application-gcp-yml.md)
+- [application-git-mcp.yml](files/configuration/application-git-mcp-yml.md)
 - [application-jdbc.yml](files/configuration/application-jdbc-yml.md)
 - [application-local.yml](files/configuration/application-local-yml.md)
 - [application-obsidian.yml](files/configuration/application-obsidian-yml.md)
 - [application-ollama-judge.yml](files/configuration/application-ollama-judge-yml.md)
 - [application-redis.yml](files/configuration/application-redis-yml.md)
+- [application-spec-mcp.yml](files/configuration/application-spec-mcp-yml.md)
 - [config/application.yml](files/configuration/config-application-yml.md)
 - [application-e2e-aws.yml](files/configuration/application-e2e-aws-yml.md)
 - [application-e2e-azure.yml](files/configuration/application-e2e-azure-yml.md)
@@ -816,6 +840,7 @@ Deploying the factory to Cloud Foundry on GCP, Azure, or AWS, and running it on 
 - [local/hitl.conf](files/cloudfoundry/local-hitl-conf.md)
 - [local/prometheus.yml](files/cloudfoundry/local-prometheus-yml.md)
 - [local/run.sh](files/cloudfoundry/local-run-sh.md)
+- [local/spec-binary.sh](files/cloudfoundry/local-spec-binary-sh.md)
 - [local/vcap-services.json](files/cloudfoundry/local-vcap-services-json.md)
 - [manifest.yml](files/cloudfoundry/manifest-yml.md)
 - [vars-production.yml](files/cloudfoundry/vars-production-yml.md)

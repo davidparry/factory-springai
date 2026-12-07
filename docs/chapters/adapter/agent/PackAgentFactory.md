@@ -10,7 +10,7 @@ Annotations: `@Component`.
 
 Public surface:
 
-- `<I, O> Agent<I, O> create(AgentSpec<I, O> spec, MemorySelector selector)`: The agent for `spec`, with its pack tools and every MCP tool, on each of its models it fits; `selector` chooses its memory when more is eligible than its budget holds.
+- `<I, O> Agent<I, O> create(AgentSpec<I, O> spec, MemorySelector selector)`: The agent for `spec`, with its pack tools and the MCP tools `SpecMcpTools` keeps, on each of its models it fits; `selector` chooses its memory when more is eligible than its budget holds.
 - `void requireKnownAgents(Collection<AgentId> agents)`: Fails when `factory.models.agents` overrides, or `factory.models.agent-cost-budgets` limits, an agent that no pack defines.
 
 ## Libraries in this chapter
@@ -37,4 +37,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec.
 2. `create`, `requireKnownAgents`.
-3. `refusesToComposeAnAgentThatNamesAToolNobodyBound` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentFactoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentFactoryTest.java) is the first test of `PackAgentFactory`. It exercises the behavior named by that method: refuses to compose an agent that names a tool nobody bound. Other tests in that file: `theFixedCostIsTheSystemPromptPlusTheOutputFormat`, `toolsAddTheirSchemasAndReserveRoomForTheirResults`, `anAgentThatCannotFitItsModelFailsAtComposition`, `aFallbackTheAgentCannotFitIsLeftOutWhileItsOwnModelMustFit`, `anAgentCostBudgetMustNameAKnownAgentAModelItRunsOnAndALimitOneRequestFits`, `aCallPastAPackToolsMaximumIsAnsweredAndReportedWithItsModel`, `nativeStructuredOutputSendsNoFormatInstructions`.
+3. `refusesToComposeAnAgentThatNamesAToolNobodyBound` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentFactoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentFactoryTest.java) is the first test of `PackAgentFactory`. It exercises the behavior named by that method: refuses to compose an agent that names a tool nobody bound. Other tests in that file: `theFixedCostIsTheSystemPromptPlusTheOutputFormat`, `toolsAddTheirSchemasAndReserveRoomForTheirResults`, `anAgentThatCannotFitItsModelFailsAtComposition`, `aFallbackTheAgentCannotFitIsLeftOutWhileItsOwnModelMustFit`, `anAgentCostBudgetMustNameAKnownAgentAModelItRunsOnAndALimitOneRequestFits`, `aCallPastAPackToolsMaximumIsAnsweredAndReportedWithItsModel`, `theReadinessAgentKeepsTheCatalogToolAndLeavesTheCommandToolOff`, `nativeStructuredOutputSendsNoFormatInstructions`.
