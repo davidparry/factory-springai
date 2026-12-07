@@ -8,7 +8,7 @@
 Guarded LLM factory with observability. JDK 25. Docker is required for the container tests. The project site is [davidparry.github.io/factory-springai](https://davidparry.github.io/factory-springai/), and it publishes this README with the rest of the [book](#reading-the-docs-as-a-book).
 
 > [!NOTE]
-> **Runs on Spring AI Agent 0.8.0.** Each run's pass is a [Spring AI Agent](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement) graph that saves a checkpoint after every node, the improvement pass's triage, draft and review are its subagents, and its A2A server lets another agent call the factory. [Built on Spring AI Agent](#built-on-spring-ai-agent) says what it replaced and what stays the factory's own.
+> **Runs on Spring AI Agent 0.8.0.** Each run's pass is a [Spring AI Agent](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement) graph that saves a checkpoint after every node, the improvement pass's triage, draft and review are its subagents, and its A2A server lets another agent call the factory. [Built on Spring AI Agent](#built-on-spring-ai-agent) describes that pass.
 
 ## Running it
 
@@ -97,10 +97,6 @@ ops/local/try.sh down -v
 - A run that waits for answers or for a person is interrupted, not failed, and the next pass resumes it.
 - The improvement pass is a graph too. `GraphImprovementWorkflow`'s triage, draft and review are Spring AI Agent `ChatClientAgent` subagents, each isolated with only its own request.
 - With `factory.a2a.enabled`, its A2A server makes a run a task, as [Serving other agents over A2A](#serving-other-agents-over-a2a) explains.
-
-It replaced the run coordinator the factory had built for itself, `RunCoordinator` with `ReadinessThenDesign`, `RunPolicy` and `NextStep`, along with the `factory.runs.engine` setting that chose between the two engines, and `ModelImprovementWorkflow`. The factory's agent class is now `PackAgent`, so its name no longer collides with Spring AI Agent's `ChatClientAgent`.
-
-What the graph's nodes and route are made of stays the factory's own: the route, the board and its typed slices, the admission gates and consolidation, the model router with its cost guard and token ledger, the call guard, the readiness guard and the context planner. [docs/factory-gaps.md](docs/factory-gaps.md) says why each stays. `SpringAiAgentBehaviourTest` pins what the factory counts on from the 0.8.0 release. The architecture tests let only core's graph adapter, the application's A2A server and their configuration import the library.
 
 ## Modules
 

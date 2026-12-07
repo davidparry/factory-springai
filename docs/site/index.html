@@ -44,7 +44,7 @@
         <p class="eyebrow">JDK 25 · Spring Boot 4.2 · Spring AI 2.1 · Spring AI Agent 0.8 · Spring Modulith</p>
         <h1>Guarded LLM factory with observability</h1>
         <p class="lede">It takes requirements in, screens them before any agent reads them, judges whether they are ready, and designs from a ready verdict. Every pass is written to a board you can read back, its memory lives on the stores you choose, and a second pass judges each one that stopped.</p>
-        <p class="callout"><strong>Now on Spring AI Agent 0.8.</strong> Every pass is a Spring AI Agent graph that saves a checkpoint after each node, the improvement pass's triage, draft and review are its subagents, and its A2A server lets another agent call the factory. <a href="#spring-ai-agent">What it runs and what it replaced</a></p>
+        <p class="callout">Every pass is a Spring AI Agent 0.8 graph that saves a checkpoint after each node, the improvement pass's triage, draft and review are its subagents, and its A2A server lets another agent call the factory. <a href="#spring-ai-agent">How a pass runs</a></p>
         <p class="actions">
           <a class="button primary" href="docs/">Read the book</a>
           <a class="button" href="docs/#/docs/asdlc">Take the course</a>
@@ -143,29 +143,11 @@
         <p class="intro">The factory runs on <a href="https://spring.io/blog/2026/12/03/spring-ai-agent-announcement">Spring AI Agent</a> 0.8.0, the experimental project on Spring AI 2.1 that puts a run around agents, walks graphs of typed nodes, resumes a run from its checkpoints and serves an agent over A2A.</p>
         <div class="agent">
           <div>
-            <h3>What it runs</h3>
             <ul>
               <li>Each pass of a run, as a graph of the factory's steps, with the kill switch, the human gate and each step's limits around every node.</li>
               <li>A checkpoint after each node, kept on the work's board, so a pass after a restart resumes after the last node that completed.</li>
               <li>The improvement pass's triage, draft and review, as subagents that each see only their own request.</li>
               <li>The A2A server, which makes a run a task another agent can send requirements to and get the design back from.</li>
-            </ul>
-          </div>
-          <div>
-            <h3>What it replaced</h3>
-            <ul>
-              <li>The run coordinator the factory had built for itself: <code>RunCoordinator</code>, <code>ReadinessThenDesign</code>, <code>RunPolicy</code> and <code>NextStep</code>.</li>
-              <li>The <code>factory.runs.engine</code> setting that chose between two engines.</li>
-              <li><code>ModelImprovementWorkflow</code>, the improvement pass before its graph.</li>
-            </ul>
-          </div>
-          <div>
-            <h3>What stays the factory's</h3>
-            <ul>
-              <li>The route, read from the board after every node.</li>
-              <li>The board and its typed slices, the admission gates and consolidation.</li>
-              <li>The model router, the cost guard and the call guard.</li>
-              <li>The readiness guard and the context planner.</li>
             </ul>
           </div>
         </div>
