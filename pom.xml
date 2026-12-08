@@ -28,6 +28,7 @@
         <module>backends</module>
         <module>factory-app</module>
         <module>factory-git-mcp</module>
+        <module>factory-client-mcp</module>
     </modules>
 
     <properties>

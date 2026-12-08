@@ -6,6 +6,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
 
@@ -59,6 +61,21 @@ class PackAgentTest {
         assertThat(model.lastPrompt().getSystemMessage().getText()).contains("You are a probe.")
                 .contains("Always cite a criterion.");
         assertThat(model.lastPrompt().getUserMessage().getText()).contains("are we ready?");
+    }
+
+    @Test
+    void aReadinessPassReceivesTheCheckoutTools() {
+        ToolCallback tool = org.mockito.Mockito.mock(ToolCallback.class);
+        org.mockito.Mockito.when(tool.getToolDefinition()).thenReturn(ToolDefinition.builder().name("list_requirements")
+                .description("List the catalog.").inputSchema("{}").build());
+        AgentSpec<String, Answer> spec = AgentSpec.of(AgentId.READINESS, String.class, Answer.class)
+                .modelRole(ModelRole.DECISION).systemPrompt("Judge.").userMessage(input -> input).build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+        Agent<String, Answer> agent = new PackAgent<>(spec,
+                TestAgents.unprofiled(ChatClient.builder(model).build()), this.memory, this.codec, JsonFixtures.MAPPER,
+                TestAgents.runtime(AgentObserver.none()), (id, work) -> List.of(tool));
+
+        assertThat(agent.run("requirements", new AgentSession(WORK)).status()).isEqualTo("READY");
     }
 
     @Test

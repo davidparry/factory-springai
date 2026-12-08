@@ -13,6 +13,9 @@ public record AgentId(String value) {
 
     public static final AgentId READINESS = new AgentId("readiness");
 
+    /** Writes the spec catalog from a READY story. It is the step between readiness and design. */
+    public static final AgentId REQUIREMENTS_CATALOG = new AgentId("requirements.catalog");
+
     public static final AgentId CLARIFICATION = new AgentId("clarification");
 
     public static final AgentId DESIGN_COMPONENTS = new AgentId("design.components");

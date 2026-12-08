@@ -3,7 +3,7 @@
   "label": "guard",
   "live": false,
   "input": {
-    "text": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR."
+    "text": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nRepository: https://github.com/davidparry/petstore-factory"
   },
   "expect": {
     "output": {

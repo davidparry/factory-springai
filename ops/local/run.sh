@@ -15,6 +15,7 @@
 # VCAP_SERVICES, the same bindings a Cloud Foundry foundation injects. This repo has no Spring Cloud Config server.
 # The local profile is on as well. This script gives that process an admin token and prints it
 # here, and only here, so it can be pasted into the Admin token box. A cloud deploy does not print it.
+# Once the admin UI is answering, the script prints its URL, before the requirements event.
 #
 # The requirements event is one JSON record on factory-runs, the same shape as Giving it work.
 # It checks that the board accepted the work. It does not wait for a model to finish.
@@ -153,7 +154,7 @@ if (echo >/dev/tcp/127.0.0.1/5173) >/dev/null 2>&1; then
 fi
 
 echo "Building the jar with jdbc, redis and kafka"
-(cd "$root" && mvn -B -q package -pl factory-app -am -DskipTests -DskipITs -Dchapters.skip=true \
+(cd "$root" && mvn -B -q package -pl factory-app,factory-git-mcp,factory-client-mcp -am -DskipTests -DskipITs -Dchapters.skip=true \
   -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka)
 version=$(awk '
   /<artifactId>factory-springai<\/artifactId>/ { found = 1; next }
@@ -183,7 +184,25 @@ mkdir -p "$run_dir"
 export VCAP_APPLICATION='{"application_name": "factory-springai", "space_name": "local"}'
 VCAP_SERVICES=$(cat "$cloud/vcap-services.json")
 export VCAP_SERVICES
-export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry,local
+sandbox="${FACTORY_SANDBOX_ROOT:-/Users/davidparry/code/docker_mnt/agent-sandbox}"
+mkdir -p "$sandbox"
+export FACTORY_SANDBOX_ROOT="$sandbox"
+export GIT_MCP_ROOT="$sandbox"
+export GIT_MCP_COMMAND="${JAVA_HOME}/bin/java"
+git_jar="$root/factory-git-mcp/target/factory-git-mcp-${version}.jar"
+if [[ ! -f $git_jar ]]; then
+  echo "run: the build did not produce ${git_jar}" >&2
+  exit 1
+fi
+export GIT_MCP_JAR="$git_jar"
+export CLIENT_MCP_COMMAND="${JAVA_HOME}/bin/java"
+client_jar="$root/factory-client-mcp/target/factory-client-mcp-${version}.jar"
+if [[ ! -f $client_jar ]]; then
+  echo "run: the build did not produce ${client_jar}" >&2
+  exit 1
+fi
+export CLIENT_MCP_JAR="$client_jar"
+export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry,local,git-mcp,client-mcp
 export FACTORY_GOVERNANCE_OWNER=local
 if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
   if [[ -s $run_dir/admin.token ]]; then
@@ -258,6 +277,8 @@ if [[ $ui_ready -ne 1 ]]; then
   tail -n 40 "$run_dir/ui.log" >&2 || true
   exit 1
 fi
+
+echo "Admin: ${ui_url}"
 
 if [[ $smoke -eq 1 ]]; then
   work="smoke-$(date +%Y%m%d%H%M%S)"

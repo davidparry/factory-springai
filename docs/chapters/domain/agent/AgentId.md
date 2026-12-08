@@ -10,6 +10,7 @@ Public surface:
 
 - `AgentId(String value)`
 - `AgentId READINESS = new AgentId("readiness")`
+- `AgentId REQUIREMENTS_CATALOG = new AgentId("requirements.catalog")`: Writes the spec catalog from a READY story.
 - `AgentId CLARIFICATION = new AgentId("clarification")`
 - `AgentId DESIGN_COMPONENTS = new AgentId("design.components")`
 - `AgentId DESIGN_RISKS = new AgentId("design.risks")`

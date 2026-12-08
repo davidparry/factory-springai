@@ -1,6 +1,6 @@
 {
   "name": "ready-cited",
-  "requirements": "Must charge in EUR. AC-1: the charge is in EUR.",
+  "requirements": "Must charge in EUR. AC-1: the charge is in EUR. Repository: https://github.com/davidparry/petstore-factory",
   "status": "READY",
   "requiredCitations": ["AC-1"]
 }

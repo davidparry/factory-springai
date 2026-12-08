@@ -1,6 +1,336 @@
 # Test report
 
-The latest validation is [6 Dec 2026, version 0.0.17](#6-dec-2026-version-0017). Before it, [6 Dec 2026, every suite](#6-dec-2026-every-suite) ran the reactor, both mocked UI suites and all 15 end-to-end stacks. Before it, [6 Dec 2026, a local Git server](#6-dec-2026-a-local-git-server) checks out a public repository the caller names and commits only when SSH already works. Before it, [6 Dec 2026, a current spec binary](#6-dec-2026-a-current-spec-binary) rebuilds the spec harness before the laptop run includes it. Before it, [6 Dec 2026, the spec harness on the laptop](#6-dec-2026-the-spec-harness-on-the-laptop) wired the spec MCP server into the laptop's Cloud Foundry run. Before it, [6 Dec 2026, a reused client id](#6-dec-2026-a-reused-client-id) ran the session tests and the mocked admin suite. Before it, [6 Dec 2026, the requirement chat](#6-dec-2026-the-requirement-chat) ran both UI suites and the live judge, then moved the version to 0.0.16. Before it, [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before that, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [8 Dec 2026, the coverage gate at full again](#8-dec-2026-the-coverage-gate-at-full-again). Before it, [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds). Before it, [8 Dec 2026, the catalog criteria on the board](#8-dec-2026-the-catalog-criteria-on-the-board). Before it, [8 Dec 2026, the client checkout](#8-dec-2026-the-client-checkout). Before it, [8 Dec 2026, the client server](#8-dec-2026-the-client-server). Before it, [7 Dec 2026, the catalog tools](#7-dec-2026-the-catalog-tools). Before it, [7 Dec 2026, the latest answer](#7-dec-2026-the-latest-answer). Before it, [7 Dec 2026, an API URL](#7-dec-2026-an-api-url). Before it, [7 Dec 2026, the catalog agent](#7-dec-2026-the-catalog-agent). Before it, [7 Dec 2026, the git jar](#7-dec-2026-the-git-jar). Before it, [7 Dec 2026, the admin URL](#7-dec-2026-the-admin-url). Before it, [7 Dec 2026, a session checkout](#7-dec-2026-a-session-checkout). Before it, [6 Dec 2026, version 0.0.17](#6-dec-2026-version-0017). Before it, [6 Dec 2026, every suite](#6-dec-2026-every-suite) ran the reactor, both mocked UI suites and all 15 end-to-end stacks. Before it, [6 Dec 2026, a local Git server](#6-dec-2026-a-local-git-server) checks out a public repository the caller names and commits only when SSH already works. Before it, [6 Dec 2026, a current spec binary](#6-dec-2026-a-current-spec-binary) rebuilds the spec harness before the laptop run includes it. Before it, [6 Dec 2026, the spec harness on the laptop](#6-dec-2026-the-spec-harness-on-the-laptop) wired the spec MCP server into the laptop's Cloud Foundry run. Before it, [6 Dec 2026, a reused client id](#6-dec-2026-a-reused-client-id) ran the session tests and the mocked admin suite. Before it, [6 Dec 2026, the requirement chat](#6-dec-2026-the-requirement-chat) ran both UI suites and the live judge, then moved the version to 0.0.16. Before it, [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before that, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 8 Dec 2026, the coverage gate at full again
+
+JDK 25.0.5 (Temurin-25.0.5+8). The aggregate coverage gate is green again. It had been red since the readiness work went in flight, at 9 below the floor on the run of [8 Dec 2026, the catalog criteria on the board](#8-dec-2026-the-catalog-criteria-on-the-board) and 8 after the change before this one. It is now 0: every module prints 100.0% line and 100.0% branch.
+
+This run bumped the version by hand and then gave the bump back. `ops/ci.sh --bump` moved every module POM, the admin UI package, `docs/adding-a-backend.md` and the advisory line in `docs/factory-gaps.md` from 0.0.17 to 0.0.18, and the Cloud Foundry verify below ran on a 0.0.18 jar. The push was then rejected: CI's release job had already bumped trunk to 0.0.18 on 7 Dec, in a commit of version strings alone. Rebasing onto it collapsed the duplicate bump and left the tree byte for byte the one validated here, so this change carries no version of its own and CI bumps it from here.
+
+```bash
+mvn -o verify -Pall-modules -Dchapters.skip=true
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+mvn -o verify -Pall-modules -Dchapters.mode=check
+ops/ci.sh --bump
+mvn -o verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+ops/local/live-ui.sh
+```
+
+Most of the gap was untested rather than untestable, and tests closed it: the default and fan-out paths of `RunObserver` for a guardrail on a step, a screen, and a person's request and decision; `CatalogDraft`, which had no test of its own, for a null criteria list, a criterion without an id or without text, and the copy it keeps; `GitCalls` for a result carrying more than one text part; `SpecCheckpoint` for a record line without a colon, a field present but blank, and a checkout directory that is not there; `CheckoutSessions` for a checkout that fails with no message and with a message of only spaces; `RunPass` for a sandbox failure with no detail, for criteria read from the checkout's own catalog file rather than the draft, and for a criterion already on the requirements slice; and `RepositoryUrls` for a token that is not a URI.
+
+Four pieces were unreachable, and were taken out rather than tested around. `RepositoryUrls` checked its token's scheme, which its own token pattern has already fixed as https, guarded a trailing-punctuation trim against running off a token that always starts with `https://`, and tested whether a host starts with `-` or `.`, which `java.net.URI` answers by returning no host at all. Its remaining host rule earns its place and now has a test: `https://[2001:db8::1]/acme/widget` parses with the host `[2001:db8::1]`, which is not a host this factory checks out. `SpecCheckpoint` accepted `working tree clean` as a second way to read an empty commit, which git never says without `nothing to commit` beside it, and caught `InterruptedException` from a wait that is already over, because the read above it ends at EOF, which is the exit; it now waits with `onExit().join()` and reads `exitValue()`. `SpecMemory` reduced its active propositions to the last of them, but every proposition repository, in memory and on all six backends, refuses a second active proposition on one subject, so it takes the first.
+
+Two were covered instead. `SpecMemory` now has a test for a catalog file whose permissions are cleared, which is the one way `Files.readAllBytes` fails on a file both of its callers have already seen to be a regular file. That test reads a failure as a failure only while the build does not run as root.
+
+The reactor ran 2,287 unit tests, 0 failures, 0 errors, 3 skipped, and 473 integration tests, 0 failures, 0 errors, 2 skipped. Cucumber passed 51 scenarios and 758 steps, none skipped. The chapter check printed `chapters: all 639 generated pages match the code`, and the write before it printed `chapters: 9 written, 0 removed, 630 unchanged`. The coverage gate printed 100.0% line and 100.0% branch for factory-app, factory-aws, factory-azure, factory-core, factory-gcp, factory-jdbc, factory-kafka, factory-modeljars, factory-mongodb, factory-obsidian and factory-redis.
+
+The Cloud Foundry verify passed on 0.0.18, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped, in 23.78 s, and `ModelProvidersE2EIT` ran 4 tests, all skipped. A stale `factory-app-0.0.17.jar` was deleted from `factory-app/target` first, because `PackagedJarIT` expects one jar there and the bump leaves the old one behind. The other fourteen stacks were not run.
+
+The live judge failed first, and that failure is what the push hook is for. `ops/local/live-ui.sh` ran the Playwright `live` project against `qwen3:8b-q4_K_M` on this machine and timed out after 3.5 minutes waiting for a second judge turn. The run had failed with `output-truncated`: `readiness#2` spent its whole 2,048-token ceiling and wrote no verdict, twice, once on the attempt and once on the retry. The cause was the change of [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds). That change put the work's client id in the judge's message for the first time, and told the judge in `agents/readiness/system.md` to call `repositories_for_client` whenever the message names a client id and lists no repository for it. The `local` profile does not attach the client server, so the judge was told to call a tool it did not have, and on the second round it deliberated to the ceiling rather than answer. The instruction was redundant as well as harmful: the factory resolves the repositories itself and writes them into the message, which is the whole point of that change, so the prompt now says the factory has already looked the client up and the judge is not to call a tool for it. The rerun passed in 47 s, and the run escalated on `clarification-rounds`, which is one of the two outcomes the test accepts. The reactor, the gate and the Cloud Foundry verify above were all rerun on the corrected prompt.
+
+Playwright's mocked admin suite was not run: the admin UI is not on this change path. The `live` project was, because the push hook runs it.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `RepositoryUrls`, `SpecCheckpoint` and `SpecMemory`, whose unreachable code was taken out | `mvn -o -pl factory-core test -Dtest=SpecMemoryTest,SpecCheckpointTest,RepositoryUrlsTest -Djacoco.skip=true` | 18 tests, 0 failures, 0 errors, 0 skipped |
+| `agents/readiness/system.md`, the prompt the live judge reads | `ops/local/live-ui.sh` | 1 test passed in 47 s; escalated on `clarification-rounds` |
+| the version in every module POM, the admin UI package, `adding-a-backend.md` and `factory-gaps.md` | `ops/ci.sh --bump` | 0.0.17 to 0.0.18; 639 pages match. Given back in the rebase: trunk was already at 0.0.18 |
+
+## 8 Dec 2026, the repository the factory already holds
+
+JDK 25.0.5 (Temurin-25.0.5+8). A readiness round no longer asks a person for a repository URL the factory can look up itself. Two things let it. The judge's message now carries the projects mapped to the work's client id, under `Repositories for this client:`, so the URLs are in front of it and `repositories_for_client` is the fallback for a client server the route could not reach, not the only way through. And `ReadinessGuard`, which already consults that same mapping, now reads it both ways: it downgraded READY when no repository was known, and it now takes a repository question out of a verdict when one is known, `repository-known`, leaving the round READY when it had nothing else to ask. The citation and conflict rules then judge that verdict as they judge any other, and both rules' corrections are carried, so a repair earlier in the chain is still named.
+
+This was found on run `d0456225-6a5e-43fb-9311-fcf451e79888`, which asked for `the public https repository URL` under client id `CL:joke`. `CL:joke` maps to `https://github.com/davidparry/petstore-factory`, the client server was up with its one tool, and `SpecMcpTools` binds that tool to the judge and to nobody else. The judge's attempt recorded `modelCalls: 1`. A tool call needs two, so `qwen3:8b-q4_K_M` never made the call and wrote the gap from its own reasoning. The morning's run `82c6fd03`, on `CL:Rattt`, also recorded `modelCalls: 1` and returned READY with a rationale saying the tool had returned URLs, which it had not. The verdict was a coin flip either way, and neither change asks that model to be better: one puts the answer in its message, the other lets code overrule it.
+
+```bash
+mvn -o -pl factory-core test -Dtest=ReadinessGuardTest,FactoryRouteTest,GraphRunDriverTest -Djacoco.skip=true
+mvn -o -pl factory-core test -Dcoverage.gate.skip=true -Dchapters.skip=true
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+mvn -o verify -Pall-modules -Dcoverage.gate.skip=true
+mvn -o verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn -o verify -Pall-modules
+mvn -o -pl factory-core test -Dtest=GraphRunDriverTest,RunDriverTest,CatalogSandboxTest -Djacoco.skip=true
+```
+
+Red first, on the chain rather than the rule. The two new tests that expect `repository-known` failed with an empty corrections list: `check` dropped what the repository stage had corrected whenever that stage left a verdict READY and the citation and conflict rules ran after it. Those rules now run in `criteria`, and `also` carries both sets of corrections. With that, `ReadinessGuardTest` ran 20, `FactoryRouteTest` 8 and `GraphRunDriverTest` 10, all passing.
+
+The reactor ran 2,272 unit tests, 0 failures, 0 errors, 3 skipped, and 473 integration tests, 0 failures, 0 errors, 2 skipped. Cucumber passed 51 scenarios and 758 steps, none skipped. The chapter check printed `chapters: all 639 generated pages match the code`.
+
+The Cloud Foundry verify passed, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped, in 23.88 s, and `ModelProvidersE2EIT` ran 4 tests, all skipped. The other fourteen stacks were not run. The live judge was not executed, so neither change has yet been seen against `qwen3:8b-q4_K_M` on a real round. Playwright was not run: the admin UI is not on this change path.
+
+The aggregate coverage gate failed, as it did on the run before this one, and one class fewer is under it. It printed `coverage gate: 8 below the floor of 100.0% line and 100.0% branch per module, 100.0% line per class`, with `factory-core line 99.9%` and `branch 99.7%`, up from 99.6%; every other module printed 100.0% on both. The six classes under the per-class floor are `SpecCheckpoint` 93.9%, `RepositoryUrls` 96.6%, `RunObserver` 92.3%, its anonymous `RunObserver` 93.1%, `GitCalls` 93.8% and `SpecMemory` 93.6%, all of them the readiness work still in flight and none on this change path. `ReadinessGuard` was on that list at 97.8% before this change and is off it: every file this change edits is at 100.0% line, and all but `RunPass` at 100.0% branch. `RunPass` holds at 100.0% line and 96.6% branch on three branches of the in-flight sandbox and catalog code it did not touch.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `RunPass.java`, whose `reroute` passes the catalog the new `FactoryRoute.next` takes | `mvn -o -pl factory-core test -Dtest=GraphRunDriverTest,RunDriverTest,CatalogSandboxTest -Djacoco.skip=true` | 42 tests, 0 failures, 0 errors, 0 skipped |
+| generated chapters for the guard, the route, the reason code and the new test | `java factory-app/src/docs/Chapters.java write .` then `check .` | 5 written, then 3 written; all 639 pages match |
+
+## 8 Dec 2026, the catalog criteria on the board
+
+JDK 25.0.5 (Temurin-25.0.5+8). `requirements.catalog` posts its acceptance criteria on the requirements slice again. `RunPass` reached `acceptCatalog` only inside the check that keeps it from writing a second success record for a step the board already holds one for. A pack agent writes that record itself, through `BoardWriter`, in the same append as its output, so the check was already false by the time the pass looked, and the acceptance never ran: no `AC-n` line reached the board, the spec checkpoint was never pinned, and `design.components` failed every attempt with `schema-invalid`, because no id it cited appeared in requirements that still held only the original ask. The check now guards `recordSuccess` alone, and the acceptance runs on any catalog draft the agent returns.
+
+```bash
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=GraphRunDriverTest
+mvn -B verify -Pall-modules -Dchapters.mode=check
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn -B verify -Pall-modules -Dchapters.mode=check -Dcoverage.gate.skip=true
+```
+
+Red first. With the pass as it was, `GraphRunDriverTest` ran 10 tests and 1 failed: `aCatalogThatRecordedItsOwnSuccessStillPostsItsCriteria`, looking for `AC-1: X happens` on the requirements slice. The other nine passed, which is the gap the new test closes. Every other agent in that file is a stub that returns a value and records nothing, so none of them reaches the case production hits. With the fix, the same 10 passed.
+
+The reactor ran 2,264 unit tests, 0 failures, 0 errors, 3 skipped, and 473 integration tests, 0 failures, 0 errors, 2 skipped. Cucumber passed 51 scenarios and 758 steps, with none skipped. The chapter check printed `chapters: all 639 generated pages match the code`.
+
+The aggregate coverage gate failed. It printed `coverage gate: 9 below the floor of 100.0% line and 100.0% branch per module, 100.0% line per class`, with `factory-core line 99.9%` and `branch 99.6%`; every other module printed 100.0% on both. The seven classes under the per-class floor are `ReadinessGuard` 97.8%, `SpecCheckpoint` 93.9%, `RepositoryUrls` 96.6%, `RunObserver` 92.3%, its anonymous `RunObserver` 93.1%, `GitCalls` 93.8% and `SpecMemory` 93.6%. None is on this change path: four are files git does not track yet and two are edited by the readiness work still in flight. `RunPass`, the one file this change edits, is not among them. The same reactor with `-Dcoverage.gate.skip=true` was green from end to end, so the gate is the only thing between this tree and a clean build, and it is waiting on tests for those seven classes.
+
+Two runs failed before those figures, for reasons outside the change. The first reactor stopped at the chapter check, which printed `chapters: stale   docs/chapters/adapter/graph/GraphRunDriver.md`: the new test belongs on that page, and the regeneration below wrote it. The second stopped at `PackagedJarIT.theModelCheckAsksEveryProviderFromThePackagedJar`, which expects one jar in `factory-app/target` and found two, because a `factory-app-0.0.16.jar` from the release of 6 Dec was still there. Deleting that jar cleared it, and the run after it reached the coverage gate with no test failure anywhere.
+
+The Cloud Foundry verify passed, on `redis:7.0.15-alpine`. `FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped, in 23.92 s, and `ModelProvidersE2EIT` ran 4 tests, all skipped. The other fourteen stacks were not run. The live judge was not executed. Playwright was not run: the admin UI is not on this change path.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `docs/chapters/adapter/graph/GraphRunDriver.md`, regenerated for the new test | `java factory-app/src/docs/Chapters.java write .` then `check .` | 1 written, 0 removed, 638 unchanged; all 639 pages match |
+
+## 8 Dec 2026, the client checkout
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). The readiness judge is given `repositories_for_client`. When the work has a client id, the judge is told that id and calls the tool before it decides. The https URLs it returns are the repositories to check out, and they satisfy the repository question. The factory calls the same tool and checks those projects out before the catalog agent runs. The catalog prompt says those checkouts are already present and the catalog tools are bound to them. A git URL already on the board is used only when that call returns no project URL. `CL:01` resolves `https://github.com/davidparry/petstore-factory` from `client-projects.txt`. The Cloud Foundry end-to-end stack does not start the client server, so a story that already names a git URL still checks out from the board.
+
+```bash
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=CheckoutSessionsTest,ReadinessGuardTest,FactoryRouteTest,ClientCallsTest,SpecMcpToolsTest,PackAgentFactoryTest
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=CloudFoundryProfileTest
+```
+
+The targeted command ran 46 tests, 0 failures, 0 errors, 0 skipped: `FactoryRouteTest` 7, `PackAgentFactoryTest` 9, `SpecMcpToolsTest` 2, `CheckoutSessionsTest` 12, `ClientCallsTest` 1, `ReadinessGuardTest` 15. `factory-core` then ran 1360 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 503 classes, and the check printed `All coverage checks have been met.` Cucumber was not re-run. Playwright was not run. The admin UI was not part of this change.
+
+The Cloud Foundry verify passed. `FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped, in 23.53 s, and `ModelProvidersE2EIT` ran 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core (503 classes), factory-test-contracts (26 classes), factory-app (83 classes), factory-git-mcp (7 classes), and factory-client-mcp (3 classes). Surefire was skipped, so those lines re-checked execution data already on disk. The other fourteen stacks were not run. The live judge was not executed.
+
+The chapter write printed `chapters: 13 written, 0 removed, 626 unchanged`, and the check printed `chapters: all 639 generated pages match the code`. After the client profile comment was corrected, a second write printed `chapters: 1 written, 0 removed, 638 unchanged`, and the check again printed `chapters: all 639 generated pages match the code`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `application-client-mcp.yml` | `mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=CloudFoundryProfileTest` | 18 tests, 0 failures, 0 errors, 0 skipped |
+| generated chapters, including the client checkout pages | `java factory-app/src/docs/Chapters.java write .` then `check .` | 13 written, then 1 written; 639 pages match |
+
+## 8 Dec 2026, the client server
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). `factory-client-mcp` is a local stdio MCP server. Its tool `repositories_for_client` takes a client id, keeps the letters before the first colon, and returns every project URL listed for that prefix in `client-projects.txt`. `CL:01` returns `https://github.com/davidparry/petstore-factory`. A second line with the same prefix adds another project. The `client-mcp` profile starts the server from `ops/local/run.sh`. The Cloud Foundry laptop script does not. No agent is given the tool.
+
+```bash
+mvn -B -pl factory-client-mcp test -DskipITs -Dchapters.skip=true
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=CloudFoundryProfileTest,SpecMcpToolsTest
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+bash -n ops/local/run.sh
+bash -n ops/cloudfoundry/local/run.sh
+```
+
+`factory-client-mcp` ran 6 tests, 0 failures, 0 errors, 0 skipped. Its coverage gate passed: 3 classes, and the check printed `All coverage checks have been met.` `CloudFoundryProfileTest` ran 18 tests, 0 failures, 0 errors, 0 skipped. `SpecMcpToolsTest` ran 2 tests, 0 failures, 0 errors, 0 skipped. `factory-core` then ran 1356 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 502 classes, and the check printed `All coverage checks have been met.` Cucumber was not re-run. Playwright was not run. The admin UI was not part of this change.
+
+The Cloud Foundry verify passed. `FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped, in 24.02 s, and `ModelProvidersE2EIT` ran 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core (502 classes), factory-test-contracts (26 classes), factory-app (83 classes), factory-git-mcp (7 classes), and factory-client-mcp (3 classes). Surefire was skipped, so those lines re-checked execution data already on disk. The other fourteen stacks were not run. The live judge was not executed.
+
+The first chapter write stopped because `com.davidparry.factory.clientmcp` had no section title. The title was added. The write then printed `chapters: 14 written, 0 removed, 623 unchanged`, and the check printed `chapters: all 637 generated pages match the code`. Both run scripts passed `bash -n`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `CloudFoundryProfileTest` and `application-client-mcp.yml` | `mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=CloudFoundryProfileTest,SpecMcpToolsTest` | `CloudFoundryProfileTest` 18 tests, 0 failures, 0 errors, 0 skipped |
+| `SpecMcpTools.java` | the same command | `SpecMcpToolsTest` 2 tests, 0 failures, 0 errors, 0 skipped |
+| `ops/local/run.sh`, `ops/cloudfoundry/local/run.sh` | `bash -n` on each | both passed |
+| generated chapters, including the client MCP server section | `java factory-app/src/docs/Chapters.java write .` then `check .` | 14 written, 0 removed, 623 unchanged; 637 pages match |
+
+## 7 Dec 2026, the catalog tools
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). The catalog agent no longer calls the spec harness MCP server or the spec CLI. After a checkout, the factory gives that agent its own tools. Those tools write `requirements/requirements.json` in the checkout and check the structure and the wording. The model still supplies the ask, each capability, and any rewording.
+
+```bash
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=SpecDocumentTest
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=CloudFoundryProfileTest
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+bash -n ops/local/run.sh
+bash -n ops/cloudfoundry/local/run.sh
+```
+
+`SpecDocumentTest` ran 3 tests, 0 failures, 0 errors, 0 skipped. `CloudFoundryProfileTest` ran 17 tests, 0 failures, 0 errors, 0 skipped. `factory-core` then ran 1356 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 502 classes, and the check printed `All coverage checks have been met.` Cucumber was not re-run. Playwright was not run. The admin UI was not part of this change.
+
+The Cloud Foundry verify passed. `FactoryStackE2EIT` ran 13 tests, 0 failures, 0 errors, 1 skipped, in 25.20 s, and `ModelProvidersE2EIT` ran 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core (502 classes), factory-test-contracts (26 classes), factory-app (83 classes), and factory-git-mcp (7 classes). Surefire was skipped, so those lines re-checked execution data already on disk. The other fourteen stacks were not run. The live judge was not executed.
+
+The chapter write printed `chapters: 17 written, 2 removed, 614 unchanged`, and the check printed `chapters: all 631 generated pages match the code`. Both run scripts passed `bash -n`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `factory-app` profile and the two `run.sh` scripts | `mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=CloudFoundryProfileTest` | 17 tests, 0 failures, 0 errors, 0 skipped |
+| `ops/local/run.sh`, `ops/cloudfoundry/local/run.sh` | `bash -n` on each | both passed |
+| generated chapters, including the removed `application-spec-mcp` page | `java factory-app/src/docs/Chapters.java write .` then `check .` | 17 written, 2 removed, 614 unchanged; 631 pages match |
+
+## 7 Dec 2026, the latest answer
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). Checkout searches only the latest reply for a git URL. When that reply names one, that URL is the repository and links in the story are left alone. Older replies are not searched. When the latest reply names no git URL, a git URL already written in the requirements is still used, so an answer about currency does not hide it.
+
+```bash
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=RepositoryUrlsTest,ReadinessGuardTest,CheckoutSessionsTest
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+The targeted command ran 34 tests, 0 failures, 0 errors, 0 skipped: `RepositoryUrlsTest` 7, `ReadinessGuardTest` 14, `CheckoutSessionsTest` 13. `factory-core` then ran 1355 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 499 classes, and the check printed `All coverage checks have been met.` Cucumber was not re-run.
+
+The first Cloud Foundry run failed. A reply that was not a git URL hid the repository already named in the requirements, so `FactoryStackE2EIT` ran 13 tests, 2 failures, 0 errors, 1 skipped. The lookup now keeps that requirements URL when the latest reply names none. The same verify command then passed: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 23.63 s, and `ModelProvidersE2EIT` 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core (499 classes), factory-test-contracts (26 classes), factory-app (83 classes), and factory-git-mcp (7 classes). Surefire was skipped, so those lines re-checked execution data already on disk. The other fourteen stacks were not run. The live judge was not executed.
+
+The chapter write printed `chapters: 1 written, 0 removed, 630 unchanged`. A later write, after the requirements fallback, printed `chapters: 0 written, 0 removed, 631 unchanged`, and the check printed `chapters: all 631 generated pages match the code`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `docs/chapters/domain/readiness/RepositoryUrls.md` | the chapter write and check above | 1 page written, then 631 pages match |
+
+## 7 Dec 2026, an API URL
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). An https address whose host starts with `api` stays in the requirement text and is not a repository. When an answer names a public git URL, that answer is what checkout uses. A story whose only https URL is an API endpoint still asks for the repository.
+
+```bash
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=RepositoryUrlsTest,ReadinessGuardTest,CheckoutSessionsTest
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+The targeted command ran 33 tests, 0 failures, 0 errors, 0 skipped: `RepositoryUrlsTest` 6, `ReadinessGuardTest` 14, `CheckoutSessionsTest` 13. `factory-core` then ran 1354 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 499 classes, and the check printed `All coverage checks have been met.` Cucumber was not re-run.
+
+The Cloud Foundry stack on Redis 7.0 passed: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 23.79 s, and `ModelProvidersE2EIT` 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core, factory-test-contracts, factory-app, and factory-git-mcp. Surefire was skipped, so those lines re-checked execution data already on disk. The other fourteen stacks were not run. The live judge was not executed.
+
+The chapter write printed `chapters: 3 written, 0 removed, 628 unchanged`, and the check printed `chapters: all 631 generated pages match the code`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `docs/chapters/domain/readiness/RepositoryUrls.md`, `ReadinessGuard.md`, `docs/chapters/adapter/agent/CheckoutSessions.md` | the chapter write and check above | 3 pages written, 631 pages match |
+
+## 7 Dec 2026, the catalog agent
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). Readiness only refines the story. After a READY verdict, `requirements.catalog` checks the named repository out under the sandbox session folder, writes `requirements/requirements.json` with the spec tools, and posts `AC-n` lines on the board. Design runs only after that step succeeds. A sandbox that cannot be created fails the step before the model is called, counts `app.ai.guardrail.violation` with rule `sandbox-unavailable`, and asks a person. A later catalog pins the file's content hash, the branch `factory/<serverSessionId>`, the version and the commit hash.
+
+```bash
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn -B -pl factory-core test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=AgentComposerTest,PackAgentFactoryTest,PackAgentTest,GraphRunDriverTest,ReadinessGuardTest,HumanGateTest,RunDriverTest,GoldenSetTest,CheckoutSessionsTest,CatalogSandboxTest,SpecMcpToolsTest,FactoryRouteTest,DesignGuardTest,SpecMemoryTest,SpecCheckpointTest
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dsurefire.failIfNoSpecifiedTests=false -Dtest=RunCucumberTest,AgentBenchTest,FactoryApplicationTest,AgentWiringTest,A2aServerTest,RunControllerTest,CloudFoundryProfileTest
+mvn -B -pl factory-git-mcp test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=GitWorkspaceTest
+mvn -B -pl factory-app -am verify -DskipTests -DskipITs=false -Dchapters.skip=true -Djacoco.check.skip=true -Dit.test=A2aServerIT -Dfailsafe.failIfNoSpecifiedTests=false
+bash -n ops/local/run.sh
+bash -n ops/cloudfoundry/local/run.sh
+cd factory-admin-ui && npx playwright test
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+`factory-core` ran 1350 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 499 classes, and the check printed `All coverage checks have been met.` `factory-test-contracts` ran 127 tests, 0 failures, 0 errors, 3 skipped, and its gate passed on 26 classes. `factory-app` ran 280 tests, 0 failures, 0 errors, 0 skipped, and its gate passed on 83 classes. Cucumber (`RunCucumberTest`, `not @wip`) inside that suite ran 51 tests, 0 failures, 0 errors, 0 skipped. The same command ran the dependency modules factory-app builds with, and every Results line was 0 failures. The targeted factory-core command above ran 142 tests, 0 failures, 0 errors, 0 skipped, with the JaCoCo check skipped.
+
+The first Cloud Foundry run failed. `FactoryStackE2EIT` ran 13 tests, 1 failure, 0 errors, 1 skipped. The intake story's catalog call reported 100 prompt tokens against a prompt of about 377, so the step died `context-truncated` and the run asked a person instead of completing. The scripted catalog call now reports 800 prompt tokens. The same verify command then passed: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 25.42 s, and `ModelProvidersE2EIT` 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core, factory-test-contracts, factory-app, and factory-git-mcp. Surefire was skipped, so those lines re-checked execution data already on disk. The other fourteen stacks were not run.
+
+The mocked admin suite passed 13 tests in 2.0 s. `live.spec.ts` was not in that run. `ReviewOllamaIT`, `ReviewModelJarsIT` and `RoutingScenarioOllamaIT` were not executed. `bash -n` passed for both run scripts.
+
+The chapter write printed `chapters: 30 written, 0 removed, 601 unchanged`. A later write, after the routing story named its repository, printed `chapters: 0 written, 0 removed, 631 unchanged`, and the check printed `chapters: all 631 generated pages match the code`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `PackAgentFactoryTest.java` | the targeted factory-core command | 9 tests, 0 failures, 0 errors, 0 skipped |
+| `AgentComposerTest.java` | the targeted factory-core command | 2 tests, 0 failures, 0 errors, 0 skipped |
+| `PackAgentTest.java` | the targeted factory-core command | 10 tests, 0 failures, 0 errors, 0 skipped |
+| `GraphRunDriverTest.java` | the targeted factory-core command | 9 tests, 0 failures, 0 errors, 0 skipped |
+| `RunDriverTest.java` | the targeted factory-core command | 31 tests, 0 failures, 0 errors, 0 skipped |
+| `HumanGateTest.java` | the targeted factory-core command | 33 tests, 0 failures, 0 errors, 0 skipped |
+| `ReadinessGuardTest.java` | the targeted factory-core command | 13 tests, 0 failures, 0 errors, 0 skipped |
+| `GoldenSetTest.java` | the targeted factory-core command | 3 tests, 0 failures, 0 errors, 0 skipped |
+| `retries.feature`, `WorkflowSteps.java`, `ReadinessSteps.java` | the targeted factory-app command | `RunCucumberTest` 51, 0 failures, 0 errors, 0 skipped |
+| `AgentBenchTest` and `agent-bench/requirements.catalog` | the targeted factory-app command | 82 tests, 0 failures, 0 errors, 0 skipped |
+| `FactoryApplicationTest.java` | the targeted factory-app command | 10 tests, 0 failures, 0 errors, 0 skipped |
+| `application.yml`, `CloudFoundryProfileTest.java` | the targeted factory-app command | `CloudFoundryProfileTest` 17, 0 failures, 0 errors, 0 skipped |
+| `A2aServerTest.java` | the targeted factory-app command | 16 tests, 0 failures, 0 errors, 0 skipped |
+| `RunControllerTest.java` | the targeted factory-app command | 8 tests, 0 failures, 0 errors, 0 skipped |
+| `AgentWiringTest.java` | the targeted factory-app command | 7 tests, 0 failures, 0 errors, 0 skipped |
+| `A2aServerIT.java` | the A2A verify above | 2 tests, 0 failures, 0 errors, 0 skipped |
+| `GitWorkspaceTest.java`, `GitTools.java` | the factory-git-mcp command | 14 tests, 0 failures, 0 errors, 0 skipped |
+| `FactoryStackE2EIT.java` | the Cloud Foundry verify, second run | 13 tests, 0 failures, 0 errors, 1 skipped |
+| `factory-admin-ui` | `npx playwright test` | 13 passed |
+| `docs/asdlc-human-review.md`, `Chapters.java`, generated chapters | the chapter write and check | 631 pages match |
+| `ReviewOllamaIT.java`, `ReviewModelJarsIT.java`, `RoutingScenarioOllamaIT.java` | not run | live judge and model jars |
+
+## 7 Dec 2026, the git jar
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). `ops/local/run.sh` stopped before the admin URL because the git jar lookup matched both `factory-git-mcp-0.0.16.jar` and `factory-git-mcp-0.0.17.jar`. It now uses the version from the parent POM, the same way it finds the factory jar. That file is `factory-git-mcp/target/factory-git-mcp-0.0.17.jar`, and it is on disk.
+
+```bash
+bash -n ops/local/run.sh
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java check .
+```
+
+`bash -n` passed. The Cloud Foundry stack on Redis 7.0 passed: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 25.13 s. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core, factory-test-contracts, factory-app, and factory-git-mcp. Surefire was skipped, so those lines re-checked execution data already on disk. The chapter check printed `chapters: all 627 generated pages match the code`.
+
+## 7 Dec 2026, the admin URL
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). `ops/local/run.sh` prints `Admin: http://127.0.0.1:5173` as soon as the admin UI answers, before the requirements event. The summary at the end of the run still prints that URL.
+
+```bash
+bash -n ops/local/run.sh
+shellcheck ops/local/run.sh
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+`bash -n` passed. shellcheck reported one warning, SC2155, on the existing `SPEC_MCP_COMMAND` assignment. The chapter write printed `chapters: 1 written, 0 removed, 626 unchanged`, and the check printed `chapters: all 627 generated pages match the code`. The Cloud Foundry stack on Redis 7.0 passed: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 24.97 s, and `ModelProvidersE2EIT` 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The verify printed `All coverage checks have been met.` for factory-core, factory-test-contracts, factory-app, and factory-git-mcp. Surefire was skipped, so those lines re-checked execution data already on disk.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `docs/chapters/files/local/run-sh.md` | the chapter write and check above | 1 page written, 627 pages match |
+
+## 7 Dec 2026, a session checkout
+
+JDK 25.0.1 (Amazon Corretto 25.0.1.8.1). The readiness judge asks for a public https repository URL before any other gap. Once the board has one, the factory checks the repository out under the sandbox session folder through the local git server and starts a spec server on that checkout for the readiness pass. `ops/local/run.sh` starts the git and spec profiles with the sandbox at `/Users/davidparry/code/docker_mnt/agent-sandbox`. The Cloud Foundry laptop script leaves the spec root unset.
+
+```bash
+mvn -B -pl factory-core,factory-git-mcp test -DskipITs -Dchapters.skip=true
+mvn -B -pl factory-app,factory-git-mcp -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=RunCucumberTest,GitWorkspaceTest -Dsurefire.failIfNoSpecifiedTests=false
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true
+mvn -B -pl factory-app -am test -DskipITs -Dchapters.skip=true -Djacoco.check.skip=true -Dtest=CloudFoundryProfileTest,GoldenSetTest,AgentBenchTest,AgentWiringTest -Dsurefire.failIfNoSpecifiedTests=false
+cd factory-admin-ui && npx playwright test
+mvn -B verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
+java factory-app/src/docs/Chapters.java write .
+java factory-app/src/docs/Chapters.java check .
+```
+
+`factory-core` ran 1337 tests, 0 failures, 0 errors, 1 skipped. Its coverage gate passed: 493 classes, and the check printed `All coverage checks have been met.` `factory-git-mcp` ran 21 tests, 0 failures, 0 errors, 0 skipped, and its coverage gate passed on 7 classes. Cucumber (`RunCucumberTest`, `not @wip`) ran 51 tests, 0 failures, 0 errors, 0 skipped. `GitWorkspaceTest` in that same command ran 14 tests, 0 failures. The factory-app suite ran 276 tests, 0 failures, 0 errors, 0 skipped, with the JaCoCo check skipped on that command. The later Cloud Foundry verify printed `All coverage checks have been met.` for factory-core, factory-test-contracts, factory-app, and factory-git-mcp. Surefire was skipped on that verify, so those four lines re-checked execution data already on disk.
+
+The first Cloud Foundry run failed. `FactoryStackE2EIT` ran 13 tests, 4 failures, 0 errors, 1 skipped, and `ModelProvidersE2EIT` ran 4 tests, all skipped. The four failures were stories whose board had no repository URL, so the guard asked for one and the scripted `READY` verdict did not stand. The stories now carry `https://github.com/davidparry/petstore-factory`. The same verify command then passed: `FactoryStackE2EIT` 13 tests, 0 failures, 0 errors, 1 skipped, in 25.01 s, and `ModelProvidersE2EIT` 4 tests, all skipped. Failsafe's combined line was 17 tests, 0 failures, 0 errors, 5 skipped. The other fourteen stacks were not run.
+
+The mocked admin suite passed 13 tests in 1.6 s. `live.spec.ts` answers a repository question with that same public URL. The live project was not executed. `ReviewOllamaIT` and `ReviewModelJarsIT` post the requirements onto the board before the judge runs. Neither integration test was executed.
+
+The first chapter write stopped because `CheckoutSessions` imports `io.modelcontextprotocol.client.McpSyncClient` and the book had no entry for that package. The MCP Java SDK entry was added. The write then printed `chapters: 30 written, 0 removed, 597 unchanged`, and the check printed `chapters: all 627 generated pages match the code`.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `WorkflowSteps.java` | the Cucumber command above | `RunCucumberTest` 51, 0 failures, 0 errors, 0 skipped |
+| `FactoryStackE2EIT.java` | the Cloud Foundry verify, second run | 13 tests, 0 failures, 0 errors, 1 skipped |
+| `CloudFoundryProfileTest.java`, the profile YAML, `ops/cloudfoundry/local/run.sh` | the targeted factory-app command | `CloudFoundryProfileTest` 17, 0 failures |
+| `AgentWiringTest.java` | the targeted factory-app command | 7 tests, 0 failures |
+| `AgentBenchTest` and the six bench stories | the targeted factory-app command | 78 tests, 0 failures |
+| `GoldenSetTest` and `ready-cited.json` | the targeted factory-app command, executed in factory-core | 3 tests, 0 failures |
+| `ReviewOllamaIT.java`, `ReviewModelJarsIT.java` | not run | live judge and model jars |
+| `docs/factory-gaps.md`, `docs/asdlc-readiness.md`, `Chapters.java` | the chapter write and check | 627 pages match |
 
 ## 6 Dec 2026, version 0.0.17
 

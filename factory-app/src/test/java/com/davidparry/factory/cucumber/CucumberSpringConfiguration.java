@@ -20,6 +20,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.Sleeper;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
 import com.davidparry.factory.testsupport.MutableClock;
+import com.davidparry.factory.testsupport.NoCheckout;
 import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.factory.testsupport.ScriptedScreenModel;
 
@@ -39,7 +40,7 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
 @Import({ ScriptedModels.class, CucumberSpringConfiguration.NoBackoff.class,
         CucumberSpringConfiguration.FreshRouting.class, CucumberSpringConfiguration.UnlistedTools.class,
         CucumberSpringConfiguration.CappedTools.class, CucumberSpringConfiguration.ScriptedScreen.class,
-        FixtureHumanRules.Beans.class })
+        FixtureHumanRules.Beans.class, NoCheckout.class })
 public class CucumberSpringConfiguration {
 
     /**

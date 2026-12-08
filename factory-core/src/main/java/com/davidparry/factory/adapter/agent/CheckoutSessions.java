@@ -1,0 +1,285 @@
+package com.davidparry.factory.adapter.agent;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+import com.davidparry.factory.adapter.readiness.ClientCalls;
+import com.davidparry.factory.adapter.readiness.GitCalls;
+import com.davidparry.factory.adapter.readiness.SpecMemory;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepFailureException;
+import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.longterm.PropositionRepository;
+import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.ContextLocks;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.RepositoryUrls;
+import com.davidparry.factory.domain.run.SessionIndex;
+import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
+import com.davidparry.factory.domain.readiness.SpecCheckpoint;
+
+import io.modelcontextprotocol.client.McpSyncClient;
+import io.modelcontextprotocol.spec.McpSchema.Tool;
+
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
+
+/**
+ * At the start of {@code requirements.catalog}, creates the sandbox directory and checks the
+ * work's projects out under {@code factory.sandbox.root/<session>/<name>} through the git MCP
+ * server. The projects are the URLs {@code repositories_for_client} returns for the work's client
+ * id. A board URL is used only when that call returns none. The catalog agent is given this
+ * factory's catalog tools for each checkout,
+ * which write and check {@code requirements/requirements.json}. Other agents are not.
+ */
+@Component
+public final class CheckoutSessions implements SessionRepositories, SpecTools {
+
+    private final List<McpSyncClient> clients;
+
+    private final String sandbox;
+
+    private final SpecMemory memory;
+
+    /** The store the session directory is kept in. Null in a checkout that does not look up clients. */
+    private final MemoryStore directory;
+
+    private final Map<String, List<ToolCallback>> tools = new ConcurrentHashMap<>();
+
+    private final Map<String, List<Path>> checkouts = new ConcurrentHashMap<>();
+
+    private McpSyncClient git;
+
+    private boolean gitLookedUp;
+
+    private McpSyncClient clientServer;
+
+    private boolean clientLookedUp;
+
+    @Autowired
+    public CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients,
+            @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox, PropositionRepository propositions,
+            AdmissionGates gates, ContextLocks locks, Clock clock, MemoryStore directory) {
+        this(flatten(clients), sandbox, new SpecMemory(propositions, gates, locks, clock), directory);
+    }
+
+    CheckoutSessions(List<McpSyncClient> clients, String sandbox) {
+        this(clients, sandbox, SpecMemory.none());
+    }
+
+    CheckoutSessions(List<McpSyncClient> clients, String sandbox, SpecMemory memory) {
+        this(clients, sandbox, memory, null);
+    }
+
+    CheckoutSessions(List<McpSyncClient> clients, String sandbox, SpecMemory memory, MemoryStore directory) {
+        this.clients = List.copyOf(Objects.requireNonNull(clients, "clients"));
+        if (sandbox == null || sandbox.isBlank()) {
+            throw new IllegalArgumentException("A sandbox directory is required.");
+        }
+        this.sandbox = sandbox.strip();
+        this.memory = Objects.requireNonNull(memory, "memory");
+        this.directory = directory;
+    }
+
+    @Override
+    public Optional<String> prepare(BoardView board) {
+        sandbox();
+        List<Found> repositories = repositories(board);
+        if (repositories.isEmpty()) {
+            return Optional.empty();
+        }
+        String session = board.work().value();
+        if (session.equals(".") || session.equals("..") || session.indexOf('/') >= 0 || session.indexOf('\\') >= 0) {
+            return Optional.of("The session id has to be one path segment.");
+        }
+        McpSyncClient gitServer = git();
+        if (gitServer == null) {
+            return Optional.of("The git server is not configured.");
+        }
+        List<Path> opened = new ArrayList<>();
+        for (Found repository : repositories) {
+            try {
+                GitCalls.clone(gitServer, repository.url(), session);
+            }
+            catch (RuntimeException ex) {
+                String message = ex.getMessage();
+                return Optional.of(message == null || message.isBlank() ? "The repository could not be checked out."
+                        : message);
+            }
+            Path checkout = Path.of(this.sandbox).resolve(session).resolve(repository.name());
+            Optional<String> drift = this.memory.drift(repository.name(), catalog(checkout));
+            if (drift.isPresent()) {
+                return drift;
+            }
+            opened.add(checkout);
+        }
+        this.checkouts.put(session, List.copyOf(opened));
+        this.tools.put(session, catalogTools(opened));
+        return Optional.empty();
+    }
+
+    @Override
+    public List<String> criteria(BoardView board) {
+        List<String> lines = new ArrayList<>();
+        for (Path checkout : this.checkouts.getOrDefault(board.work().value(), List.of())) {
+            lines.addAll(SpecCheckpoint.lines(catalog(checkout)));
+        }
+        return List.copyOf(lines);
+    }
+
+    @Override
+    public void remember(BoardView board) {
+        for (Found repository : repositories(board)) {
+            Path checkout = Path.of(this.sandbox).resolve(board.work().value()).resolve(repository.name());
+            this.memory.pin(board, checkout, repository.url(), repository.name());
+        }
+    }
+
+    @Override
+    public List<ToolCallback> forAgent(AgentId agent, WorkId work) {
+        if (!AgentId.REQUIREMENTS_CATALOG.equals(agent)) {
+            return List.of();
+        }
+        return this.tools.getOrDefault(work.value(), List.of());
+    }
+
+    private void sandbox() {
+        Path root = Path.of(this.sandbox);
+        if (Files.isDirectory(root)) {
+            if (!Files.isWritable(root)) {
+                throw unavailable(root);
+            }
+            return;
+        }
+        if (Files.exists(root)) {
+            throw unavailable(root);
+        }
+        try {
+            Files.createDirectories(root);
+        }
+        catch (IOException ex) {
+            throw unavailable(root);
+        }
+    }
+
+    private static StepFailureException unavailable(Path root) {
+        return new StepFailureException(new StepFailure.Fatal(ReasonCode.SANDBOX_UNAVAILABLE,
+                "The sandbox " + root + " could not be created."));
+    }
+
+    private static Path catalog(Path checkout) {
+        return checkout.resolve("requirements").resolve("requirements.json");
+    }
+
+    private static List<ToolCallback> catalogTools(List<Path> opened) {
+        boolean prefix = opened.size() > 1;
+        List<ToolCallback> callbacks = new ArrayList<>();
+        for (Path checkout : opened) {
+            String repository = checkout.getFileName().toString();
+            for (ToolCallback callback : ToolCallbacks.from(new CatalogTools(checkout))) {
+                callbacks.add(prefix ? new PrefixedToolCallback(repository, callback) : callback);
+            }
+        }
+        return List.copyOf(callbacks);
+    }
+
+    /**
+     * The project URLs {@code repositories_for_client} returned for this work's client id. Empty
+     * when the work has no client id, the client server is not configured, or the reply names no
+     * https project.
+     */
+    public List<Found> projects(BoardView board) {
+        Objects.requireNonNull(board, "board");
+        if (this.directory == null) {
+            return List.of();
+        }
+        Optional<String> clientId = new SessionIndex(this.directory).find(board.work().value()).map(ref -> ref.clientId());
+        if (clientId.isEmpty()) {
+            return List.of();
+        }
+        McpSyncClient server = client();
+        if (server == null) {
+            return List.of();
+        }
+        try {
+            return RepositoryUrls.find(ClientCalls.repositories(server, clientId.get()));
+        }
+        catch (RuntimeException ex) {
+            return List.of();
+        }
+    }
+
+    private List<Found> repositories(BoardView board) {
+        List<Found> mapped = projects(board);
+        return mapped.isEmpty() ? RepositoryUrls.in(board) : mapped;
+    }
+
+    private McpSyncClient git() {
+        if (this.gitLookedUp) {
+            return this.git;
+        }
+        this.gitLookedUp = true;
+        for (McpSyncClient client : this.clients) {
+            try {
+                boolean clones = client.listTools().tools().stream().map(Tool::name)
+                        .anyMatch("clone_repository"::equals);
+                if (clones) {
+                    this.git = client;
+                    return client;
+                }
+            }
+            catch (RuntimeException ex) {
+                // A client that is not the git server, or one that is not up, is skipped.
+            }
+        }
+        return null;
+    }
+
+    private McpSyncClient client() {
+        if (this.clientLookedUp) {
+            return this.clientServer;
+        }
+        this.clientLookedUp = true;
+        for (McpSyncClient candidate : this.clients) {
+            try {
+                boolean maps = candidate.listTools().tools().stream().map(Tool::name)
+                        .anyMatch("repositories_for_client"::equals);
+                if (maps) {
+                    this.clientServer = candidate;
+                    return candidate;
+                }
+            }
+            catch (RuntimeException ex) {
+                // A client that is not the client server, or one that is not up, is skipped.
+            }
+        }
+        return null;
+    }
+
+    private static List<McpSyncClient> flatten(ObjectProvider<List<McpSyncClient>> clients) {
+        List<McpSyncClient> found = new ArrayList<>();
+        for (List<McpSyncClient> list : clients.orderedStream().toList()) {
+            if (list != null) {
+                found.addAll(list);
+            }
+        }
+        return List.copyOf(found);
+    }
+}

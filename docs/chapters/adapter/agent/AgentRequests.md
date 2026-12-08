@@ -16,6 +16,7 @@ Package-private and protected members:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
+- **Spring AI `ToolCallback`, `ToolDefinition`, and `ToolMetadata`.** One tool the model may call. The factory wraps callbacks to cap results, count pack-tool calls, and trace MCP calls. MCP callbacks stay uncounted. AgentRequests uses `ToolCallback` in this file.
 - **Spring AI `ChatClient`.** Sends one prompt and returns a reply, including the tool loop. This project builds one client per model an agent may run on, instead of using Spring AI's single auto-configured builder. AgentRequests uses `ChatClient` in this file.
 - **Spring AI `ResponseEntity`.** A reply already parsed into a Java type, paired with the ChatResponse it came from. AgentRequests uses `ResponseEntity` in this file.
 - **Spring AI `ChatResponse`.** The raw reply, including metadata such as usage and finish reason. AgentRequests uses `ChatResponse` in this file.

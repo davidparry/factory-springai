@@ -16,13 +16,17 @@ import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ReadinessGuardTest {
 
     private static final WorkId WORK = new WorkId("REQ-9");
 
+    private static final String REPOSITORY = "https://github.com/davidparry/petstore-factory";
+
     private static final String CONTRADICTORY = """
             REQ-9: Refund window
+            Repository: https://github.com/davidparry/petstore-factory
             AC-1: A card payment can be refunded within 30 days of the payment.
             AC-2: A card payment can be refunded within 14 days of the payment.
             """;
@@ -67,11 +71,132 @@ class ReadinessGuardTest {
     @Test
     void theCitationRuleIsNamedWhenItDowngrades() {
         Checked<ReadinessVerdict> checked = this.guard.check(ready(List.of("cited acceptance criterion"), List.of()),
-                board("AC-1: Refunds are audited."));
+                board("AC-1: Refunds are audited. " + REPOSITORY));
 
         assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
         assertThat(checked.output().missing()).as("listed once").containsExactly("cited acceptance criterion");
         assertThat(checked.corrections()).containsExactly(ReasonCode.READY_WITHOUT_CITATION);
+    }
+
+    @Test
+    void readyWithoutARepositoryAsksForOneFirst() {
+        Checked<ReadinessVerdict> checked = this.guard.check(
+                ready(List.of("retention period", "  ", ReadinessGuard.REPOSITORY_MISSING), List.of("AC-1")),
+                board("AC-1: Refunds are audited."));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly(ReadinessGuard.REPOSITORY_MISSING, "retention period");
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_REQUIRED);
+    }
+
+    @Test
+    void aClarificationThatAlreadyAsksForTheRepositoryIsUnchanged() {
+        ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4,
+                List.of(ReadinessGuard.REPOSITORY_MISSING), List.of(), "no repository");
+
+        assertThat(this.guard.check(verdict, board("AC-1: Refunds are audited.")))
+                .isEqualTo(new Checked<>(verdict, List.of()));
+    }
+
+    @Test
+    void aMappedProjectSatisfiesTheRepositoryQuestion() {
+        ReadinessGuard guard = new ReadinessGuard(
+                board -> List.of(new RepositoryUrls.Found(REPOSITORY, "petstore-factory")));
+        ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
+
+        assertThat(guard.check(verdict, board("""
+                Create a web API that retrieves a joke from https://api.chucknorris.io/jokes/random.
+                AC-1: The name is not empty.
+                """))).isEqualTo(new Checked<>(verdict, List.of()));
+        assertThatThrownBy(() -> new ReadinessGuard(null)).isInstanceOf(NullPointerException.class)
+                .hasMessage("projects");
+    }
+
+    @Test
+    void aMappedProjectTakesTheJudgesRepositoryQuestionOutAndLeavesItReady() {
+        ReadinessGuard guard = new ReadinessGuard(
+                board -> List.of(new RepositoryUrls.Found(REPOSITORY, "petstore-factory")));
+        Checked<ReadinessVerdict> checked = guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.9,
+                List.of("public https repository URL"), List.of("AC-1"), "scripted"), board("AC-1: The name is not empty."));
+
+        assertThat(checked.output().status()).as("the factory holds the URL, so there is nothing to ask")
+                .isEqualTo(ReadinessStatus.READY);
+        assertThat(checked.output().missing()).isEmpty();
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_KNOWN);
+    }
+
+    @Test
+    void aMappedProjectLeavesTheOtherQuestionsOfARoundStanding() {
+        ReadinessGuard guard = new ReadinessGuard(
+                board -> List.of(new RepositoryUrls.Found(REPOSITORY, "petstore-factory")));
+        Checked<ReadinessVerdict> checked = guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4,
+                List.of("the repository link", "  ", "retention period"), List.of(), "scripted"),
+                board("AC-1: The name is not empty."));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly("retention period");
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_KNOWN);
+    }
+
+    @Test
+    void aRepositoryOnTheBoardTakesTheJudgesRepositoryQuestionOut() {
+        Checked<ReadinessVerdict> checked = this.guard.check(
+                ready(List.of(ReadinessGuard.REPOSITORY_MISSING), List.of("AC-1")),
+                board("AC-1: Refunds are audited. " + REPOSITORY));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.READY);
+        assertThat(checked.output().missing()).isEmpty();
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_KNOWN);
+    }
+
+    @Test
+    void aMappedProjectCarriesAReadyVerdictOnABoardWithoutRequirements() {
+        ReadinessGuard guard = new ReadinessGuard(
+                board -> List.of(new RepositoryUrls.Found(REPOSITORY, "petstore-factory")));
+        ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
+
+        assertThat(guard.check(verdict, new BoardView(this.memory, this.codec, WORK)))
+                .as("there are no criteria to read for a conflict").isEqualTo(new Checked<>(verdict, List.of()));
+    }
+
+    @Test
+    void aQuestionAboutARepositoryThatIsNotItsUrlStands() {
+        ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4,
+                List.of("which repository branch to read"), List.of(), "scripted");
+
+        assertThat(this.guard.check(verdict, board("AC-1: Refunds are audited. " + REPOSITORY)))
+                .as("only a question for a URL is one the factory can answer itself")
+                .isEqualTo(new Checked<>(verdict, List.of()));
+    }
+
+    @Test
+    void anApiUrlInTheStoryDoesNotSatisfyTheRepositoryQuestion() {
+        Checked<ReadinessVerdict> checked = this.guard.check(ready(List.of(), List.of("AC-1")), board("""
+                Create a web API that retrieves a joke from https://api.chucknorris.io/jokes/random.
+                AC-1: The name is not empty.
+                """));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly(ReadinessGuard.REPOSITORY_MISSING);
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_REQUIRED);
+    }
+
+    @Test
+    void aRepositoryNamedInAnAnswerIsEnough() {
+        BoardView board = board("AC-1: Refunds are audited.");
+        this.memory.append(WORK, this.memory.head(WORK), Producer.human(),
+                List.of(this.codec.entry(MemoryId.PRIOR_QA, "Use " + REPOSITORY)));
+        ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
+
+        assertThat(this.guard.check(verdict, board)).isEqualTo(new Checked<>(verdict, List.of()));
+    }
+
+    @Test
+    void aVerdictWithoutAStatusOnABoardIsLeftForThePolicy() {
+        ReadinessVerdict verdict = new ReadinessVerdict(null, 0.4, List.of(), List.of(), "no status");
+
+        assertThat(this.guard.check(verdict, board("AC-1: Refunds are audited.")))
+                .isEqualTo(new Checked<>(verdict, List.of()));
     }
 
     @Test
@@ -89,7 +214,7 @@ class ReadinessGuardTest {
     void readyOnCriteriaThatHoldTogetherIsKept() {
         ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
 
-        assertThat(this.guard.check(verdict, board("AC-1: Refunds are audited.\nAC-2: Refunds are fast.")))
+        assertThat(this.guard.check(verdict, board("AC-1: Refunds are audited.\nAC-2: Refunds are fast.\n" + REPOSITORY)))
                 .isEqualTo(new Checked<>(verdict, List.of()));
     }
 
@@ -97,18 +222,22 @@ class ReadinessGuardTest {
     void onlyTheNewestRequirementsAreRead() {
         BoardView board = board(CONTRADICTORY);
         this.memory.append(WORK, this.memory.head(WORK), Producer.source("requirements-fetcher"),
-                List.of(this.codec.entry(MemoryId.REQUIREMENTS, "AC-1: A card payment can be refunded within 30 days.")));
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS,
+                        "AC-1: A card payment can be refunded within 30 days. " + REPOSITORY)));
         ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
 
         assertThat(this.guard.check(verdict, board).corrections()).isEmpty();
     }
 
     @Test
-    void aBoardWithoutRequirementsHasNoCriteriaToContradict() {
+    void aBoardWithoutRequirementsAsksForARepository() {
         ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
 
-        assertThat(this.guard.check(verdict, new BoardView(this.memory, this.codec, WORK)))
-                .isEqualTo(new Checked<>(verdict, List.of()));
+        Checked<ReadinessVerdict> checked = this.guard.check(verdict, new BoardView(this.memory, this.codec, WORK));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly(ReadinessGuard.REPOSITORY_MISSING);
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_REQUIRED);
     }
 
     private BoardView board(String requirements) {

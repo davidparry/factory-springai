@@ -43,6 +43,7 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
@@ -156,13 +157,15 @@ class RunDriverTest {
         RunResult result = driver(RunLimits.defaults()).run(RunRequest.of(WORK, new ContextId("product:billing")));
 
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(result.stepsRun()).isEqualTo(5);
+        assertThat(result.stepsRun()).isEqualTo(6);
         assertThat(board().attempts()).extracting(recorded -> recorded.attempt().step() + ":" + recorded.attempt().result())
-                .containsExactly("readiness#1:SUCCEEDED", "design.components#1:SUCCEEDED", "design.risks#1:SUCCEEDED",
+                .containsExactly("readiness#1:SUCCEEDED", "requirements.catalog#1:SUCCEEDED",
+                        "design.components#1:SUCCEEDED", "design.risks#1:SUCCEEDED",
                         "design.task-plan#1:SUCCEEDED", "traceability#1:SUCCEEDED");
         assertThat(this.heard).as("the pass wraps its steps, and each step its attempts").containsExactly(
                 "pass REQ-1", "running",
                 "step readiness", "readiness/succeeded", "step ended readiness",
+                "step requirements.catalog", "requirements.catalog/succeeded", "step ended requirements.catalog",
                 "step design.components", "design.components/succeeded", "step ended design.components",
                 "step design.risks", "design.risks/succeeded", "step ended design.risks",
                 "step design.task-plan", "design.task-plan/succeeded", "step ended design.task-plan",
@@ -170,7 +173,7 @@ class RunDriverTest {
                 "completed", "pass ended completed");
         assertThat(this.memoryCalls).containsExactly("started [product:billing]", "completed [product:billing]");
         assertThat(this.compacted).as("once the contexts are copied in, then after each step").containsExactly(WORK,
-                WORK, WORK, WORK, WORK, WORK);
+                WORK, WORK, WORK, WORK, WORK, WORK);
         assertThat(board().state().orElseThrow().contexts()).containsExactly("product:billing");
     }
 
@@ -777,6 +780,8 @@ class RunDriverTest {
     private AgentCatalog catalog() {
         Map<AgentId, Agent<?, ?>> agents = new HashMap<>();
         agents.put(AgentId.READINESS, scripted(AgentId.READINESS, ReadinessVerdict.class, this.readiness));
+        agents.put(AgentId.REQUIREMENTS_CATALOG, constant(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class,
+                CatalogDraft.class, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens")))));
         agents.put(AgentId.DESIGN_COMPONENTS, scripted(AgentId.DESIGN_COMPONENTS, ComponentDraft.class, this.design));
         agents.put(AgentId.DESIGN_RISKS, constant(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
                 new RiskList(List.of("scope"))));

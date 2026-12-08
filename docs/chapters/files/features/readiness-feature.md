@@ -4,7 +4,7 @@ Cucumber feature in `factory-app`. Source: [factory-app/src/test/resources/featu
 
 ## The file
 
-The decision model proposes a verdict; code decides. READY needs a cited acceptance criterion and no open blocking questions, and anything ambiguous falls back to NEEDS\_CLARIFICATION.
+The decision model proposes a verdict; code decides. READY needs a cited acceptance criterion, no open blocking questions, and a public https repository. Anything ambiguous, or a story that names no repository, falls back to NEEDS\_CLARIFICATION.
 
 Tags: `@phase3`.
 
@@ -13,6 +13,7 @@ Scenarios:
 - complete requirements are ready
 - ambiguous requirements need clarification
 - contradictory requirements never return READY
+- requirements that name no repository ask for one first
 - READY without a citation is downgraded by code, not by the model
 
 ## Training
@@ -24,5 +25,5 @@ Scenarios:
 ### Answers
 
 1. The decision model proposes a verdict; code decides.
-2. "complete requirements are ready", "ambiguous requirements need clarification", "contradictory requirements never return READY" and "READY without a citation is downgraded by code, not by the model".
+2. "complete requirements are ready", "ambiguous requirements need clarification", "contradictory requirements never return READY", "requirements that name no repository ask for one first" and "READY without a citation is downgraded by code, not by the model".
 3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java) and [ReadinessSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/ReadinessSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it.

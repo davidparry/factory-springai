@@ -151,9 +151,11 @@ class ReviewOllamaIT {
         long callsBefore = modelCalls(DECISION_MODEL);
         double tokensBefore = tokens(DECISION_MODEL);
 
+        GoldenSet.posted(this.memory, session.workId(), COMPLETE_STORY);
         ReadinessVerdict verdict = readiness().run(new RequirementsDocument(COMPLETE_STORY), session);
 
-        assertThat(this.memory.history(session.workId())).singleElement().satisfies(entry -> {
+        assertThat(this.memory.history(session.workId())).filteredOn(entry -> entry.slice().equals(MemoryId.DECISIONS))
+                .singleElement().satisfies(entry -> {
             assertThat(entry.slice()).isEqualTo(MemoryId.DECISIONS);
             assertThat(entry.producer()).isEqualTo(Producer.agent(AgentId.READINESS.value()));
             assertThat(this.codec.decode(entry, ReadinessVerdict.class)).isEqualTo(verdict);
@@ -207,7 +209,9 @@ class ReviewOllamaIT {
     }
 
     private ReadinessVerdict review(String requirements) {
-        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(requirements), Sessions.fresh());
+        AgentSession session = Sessions.fresh();
+        GoldenSet.posted(this.memory, session.workId(), requirements);
+        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(requirements), session);
         log.info("readiness on {} judged {} as {} (confidence {}, missing {}, cited {}): {}", DECISION_MODEL,
                 requirements.lines().findFirst().orElse(""), verdict.status(), verdict.confidence(), verdict.missing(),
                 verdict.criteriaChecklist(), verdict.rationale());

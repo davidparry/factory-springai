@@ -126,7 +126,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
         properties = "factory.hitl.inboxes.local.type=memory")
 @ActiveProfiles(resolver = E2EStack.Profiles.class)
 @Import({ ScriptedModels.class, E2EStack.Beans.class, FactoryStackE2EIT.ScriptedScreen.class,
-        FixtureHumanRules.Beans.class })
+        FixtureHumanRules.Beans.class, com.davidparry.factory.testsupport.NoCheckout.class })
 @DirtiesContext
 @Timeout(value = 3, unit = TimeUnit.MINUTES)
 class FactoryStackE2EIT {
@@ -154,6 +154,8 @@ class FactoryStackE2EIT {
 
     private static final String VERDICT = "{\"status\":\"READY\",\"confidence\":0.91,\"missing\":[],"
             + "\"criteriaChecklist\":[\"AC-1\"],\"rationale\":\"cited\"}";
+
+    private static final String REPOSITORY = "\n\nRepository: https://github.com/davidparry/petstore-factory";
 
     private static GenericContainer<?> prometheus;
 
@@ -342,7 +344,10 @@ class FactoryStackE2EIT {
 
         Agent<RequirementsDocument, ReadinessVerdict> readiness = this.catalog.require(AgentId.READINESS,
                 RequirementsDocument.class, ReadinessVerdict.class);
-        RequirementsDocument requirements = new RequirementsDocument("Must do X. AC-1: X happens.");
+        String text = "Must do X. AC-1: X happens." + REPOSITORY;
+        this.memory.append(work, this.memory.head(work), Producer.source("run-intake"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", text)));
+        RequirementsDocument requirements = new RequirementsDocument(text);
         readiness.run(requirements, new AgentSession(work).withContexts(List.of(billing))
                 .withAttempt(AttemptContext.first(StepKey.of(AgentId.READINESS, 1))));
 
@@ -483,9 +488,12 @@ class FactoryStackE2EIT {
         var golden = GoldenCases.readyCited();
         this.ollama.respondsWith(VERDICT);
 
+        WorkId goldenWork = new WorkId(unique("e2e-golden"));
+        this.memory.append(goldenWork, this.memory.head(goldenWork), Producer.source("run-intake"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", golden.requirements())));
         ReadinessVerdict verdict = this.catalog.require(AgentId.READINESS, RequirementsDocument.class,
                 ReadinessVerdict.class).run(new RequirementsDocument(golden.requirements()),
-                        new AgentSession(new WorkId(unique("e2e-golden"))));
+                        new AgentSession(goldenWork));
 
         assertThat(golden.satisfiedBy(verdict)).isTrue();
     }
@@ -512,8 +520,8 @@ class FactoryStackE2EIT {
         try (NoticeInbox inbox = STACK.openInbox(this.noticeTopic, this.app)) {
             this.ollama.respondsWithUsage("{\"status\":\"NEEDS_CLARIFICATION\",\"confidence\":0.4,"
                     + "\"missing\":[\"currency\"],\"criteriaChecklist\":[],\"rationale\":\"unclear\"}", 700, 40);
-            send(new IntakeMessage(work, IntakeMessage.Kind.START, "Charge the card. AC-1: the charge is in EUR.",
-                    List.of(payments.value())));
+            send(new IntakeMessage(work, IntakeMessage.Kind.START,
+                    "Charge the card. AC-1: the charge is in EUR." + REPOSITORY, List.of(payments.value())));
 
             StatusNotice waiting = inbox.await(work, "waiting");
             assertThat(waiting.reason()).isEqualTo("awaiting-answers");
@@ -521,6 +529,7 @@ class FactoryStackE2EIT {
                     .containsExactly("currency");
 
             this.ollama.respondsWithUsage(VERDICT, 800, 50)
+                    .respondsWithUsage("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"the charge is in EUR\"}]}", 800, 20)
                     .respondsWithUsage("{\"coveredRequirementIds\":[\"AC-1\"]}", 600, 20);
             this.anthropic.respondsWithUsage("{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\","
                     + "\"responsibility\":\"charge\",\"requirementIds\":[\"AC-1\"]}],\"rationale\":\"named\"}", 1200, 300)
@@ -564,8 +573,8 @@ class FactoryStackE2EIT {
             assertThat(this.archive.read(work)).as("a local archive keeps nothing").isEmpty();
         }
 
-        assertThat(spend().rows(DECISION_MODEL)).as("two readiness calls and traceability")
-                .isEqualTo(decisionSpend + 3);
+        assertThat(spend().rows(DECISION_MODEL)).as("two readiness calls, the catalog and traceability")
+                .isEqualTo(decisionSpend + 4);
         assertThat(spend().rows(DESIGN_MODEL)).as("components, risks and the task plan").isEqualTo(designSpend + 3);
         assertThat(spend().rows(AgentId.READINESS.value() + "|" + DECISION_MODEL)).isEqualTo(readinessSpend + 2);
         assertThat(spend().rows(AgentId.DESIGN_COMPONENTS.value() + "|" + DESIGN_MODEL))
@@ -706,9 +715,10 @@ class FactoryStackE2EIT {
         String token;
         try (NoticeInbox inbox = STACK.openInbox(this.noticeTopic, this.app)) {
             this.ollama.respondsWith(VERDICT);
+            this.ollama.respondsWith("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"the charge is in EUR\"}]}");
             this.anthropic.respondsWith(unverified).respondsWith(unverified).respondsWith(unverified);
-            send(new IntakeMessage(work, IntakeMessage.Kind.START, "Charge the card. AC-1: the charge is in EUR.",
-                    List.of()));
+            send(new IntakeMessage(work, IntakeMessage.Kind.START,
+                    "Charge the card. AC-1: the charge is in EUR." + REPOSITORY, List.of()));
 
             assertThat(inbox.await(work, "waiting").reason()).isEqualTo("awaiting-decision");
             assertThat(this.anthropic.callCount()).as("three tries, then the person").isEqualTo(3);

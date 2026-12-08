@@ -85,6 +85,31 @@ class GitWorkspaceTest {
     }
 
     @Test
+    void aSessionIdChecksTheRepositoryOutUnderThatFolderAndReusesIt() throws IOException {
+        ScriptedCommands commands = new ScriptedCommands();
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+        String session = "01b424cf-80d2-4375-ba77-872b87393d5d";
+
+        String checkedOut = tools.cloneRepository(PETSTORE, session);
+
+        Path checkout = root.resolve(session).resolve("petstore-factory");
+        assertThat(checkedOut).isEqualTo("Checked out " + PETSTORE + " at " + checkout + ".");
+        assertThat(tools.cloneRepository(PETSTORE, " " + session + " ")).isEqualTo("Already checked out at " + checkout + ".");
+        assertThat(commands.commands.stream().filter(command -> command.contains("clone")).count()).isEqualTo(1);
+        assertThat(tools.writeFile(PETSTORE, session, "notes/probe.txt", "local only")).contains(checkout.toString());
+        assertThat(Files.readString(checkout.resolve("notes/probe.txt"))).isEqualTo("local only");
+        assertThat(tools.repositoryStatus(PETSTORE, session)).contains("## main");
+        assertThat(tools.commit(PETSTORE, session, "Record the probe")).contains(checkout.toString());
+        assertThat(tools.cloneRepository(PETSTORE, "  ")).contains(root.resolve("davidparry").resolve("petstore-factory").toString());
+        assertThatThrownBy(() -> tools.cloneRepository(PETSTORE, "..")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The session id has to be one path segment.");
+        assertThatThrownBy(() -> tools.cloneRepository(PETSTORE, ".")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The session id has to be one path segment.");
+        assertThatThrownBy(() -> tools.cloneRepository(PETSTORE, "a/b")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The session id has to be one path segment.");
+    }
+
+    @Test
     void aHostThatIsNotGitHubSkipsTheGitHubPayload() {
         ScriptedCommands commands = new ScriptedCommands();
         GitTools tools = tools(commands, uri -> {

@@ -30,4 +30,4 @@ Nested enum `Producer.Kind`:
 
 1. Who put an entry on the board: an agent, a named system source such as the run intake or the board compactor, or a human.
 2. `agent`, `source`, `human`, `toString`.
-3. [AnswerProposer](../longterm/AnswerProposer.md), [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardEventsContract](../../contract/BoardEventsContract.md), [BoardView](BoardView.md), [BoardWriter](../../adapter/agent/BoardWriter.md), [CheckpointStoreContract](../../contract/CheckpointStoreContract.md), [ContextRunMemory](../run/ContextRunMemory.md) and 26 more.
+3. [AnswerProposer](../longterm/AnswerProposer.md), [BoardCheckpointStore](../../adapter/graph/BoardCheckpointStore.md), [BoardCompactor](BoardCompactor.md), [BoardEventsContract](../../contract/BoardEventsContract.md), [BoardView](BoardView.md), [BoardWriter](../../adapter/agent/BoardWriter.md), [CheckpointStoreContract](../../contract/CheckpointStoreContract.md), [ContextRunMemory](../run/ContextRunMemory.md) and 27 more.

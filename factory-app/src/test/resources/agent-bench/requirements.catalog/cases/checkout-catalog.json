@@ -1,0 +1,21 @@
+{
+  "id": "checkout-catalog",
+  "label": "complete",
+  "input": {
+    "text": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nRepository: https://github.com/davidparry/petstore-factory"
+  },
+  "expect": {
+    "output": {
+      "/criteria": { "minSize": 1, "mentions": ["AC-1", "EUR"] }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "criteria": [
+          { "id": "AC-1", "text": "The checkout charges the card for the cart total in EUR." }
+        ]
+      }
+    }
+  ]
+}

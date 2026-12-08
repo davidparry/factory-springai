@@ -486,6 +486,15 @@ main:has(.client-shell) {
   margin-bottom: 0;
 }
 
+.requirement button:disabled,
+.requirement input:disabled,
+.requirement textarea:disabled,
+.composer button:disabled,
+.composer textarea:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
 .sessions {
   display: flex;
   flex-direction: column;

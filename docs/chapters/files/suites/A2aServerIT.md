@@ -6,7 +6,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.a2a`. Source
 
 Another agent's view of the factory, over HTTP with the A2A SDK's own client: it reads the public card, signs its calls with the run token the card asks for, answers the readiness question the task comes back with, and gets the design as the task's artifacts. The run is the one `/api/runs` reports. The models are scripted, so nothing leaves this machine.
 
-Annotations: `@SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = { "factory.a2a.enabled=true", "factory.runs.token=" + A2aServerIT.TOKEN })`, `@ActiveProfiles("local")`, `@Import({ ScriptedModels.class, A2aServerIT.ScriptedScreen.class })`, `@Timeout(value = 2, unit = TimeUnit.MINUTES)`.
+Annotations: `@SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = { "factory.a2a.enabled=true", "factory.runs.token=" + A2aServerIT.TOKEN })`, `@ActiveProfiles("local")`, `@Import({ ScriptedModels.class, A2aServerIT.ScriptedScreen.class, com.davidparry.factory.testsupport.NoCheckout.class })`, `@Timeout(value = 2, unit = TimeUnit.MINUTES)`.
 
 How it runs: every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/*E2EIT.java`, `**/*OllamaIT.java`, `**/*ModelJarsIT.java`, `**/*AnthropicIT.java`.
 

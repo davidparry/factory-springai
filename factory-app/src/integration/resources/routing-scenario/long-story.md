@@ -7,6 +7,8 @@ audited, the customer is told by email, and finance can export each day's refund
 
 This specification is complete for this release. Where it names a value, that value is required.
 
+Repository: https://github.com/davidparry/petstore-factory
+
 Definitions
 - Payment: a card payment taken through the existing PaymentGateway. Each payment has a payment id (a
   UUID), an amount, a currency, a customer id, a settlement timestamp and a status.

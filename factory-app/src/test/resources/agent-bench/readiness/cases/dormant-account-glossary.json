@@ -3,7 +3,7 @@
   "label": "mcp",
   "targets": ["mcp"],
   "input": {
-    "text": "REQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.\nAC-2: Support can restore an archived account within 30 days of archiving it."
+    "text": "REQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.\nAC-2: Support can restore an archived account within 30 days of archiving it.\nRepository: https://github.com/davidparry/petstore-factory"
   },
   "mcp": {
     "lookupTerm": {

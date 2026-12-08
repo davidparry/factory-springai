@@ -12,7 +12,10 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.NewEntry;
+import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.GoldenCase;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
@@ -57,6 +60,9 @@ class GoldenSetTest {
     private static ReadinessVerdict judge(GoldenCase golden, String reply) {
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith(reply);
         MemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
+        WorkId work = new WorkId("golden-" + golden.name());
+        memory.append(work, memory.head(work), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", golden.requirements())));
         var spec = AgentSpec.of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
                 .modelRole(ModelRole.DECISION)
                 .systemPrompt("Judge the requirements.")
@@ -66,8 +72,7 @@ class GoldenSetTest {
         PackAgent<RequirementsDocument, ReadinessVerdict> agent = new PackAgent<>(spec,
                 TestAgents.unprofiled(ChatClient.builder(model).build()), memory, JsonFixtures.codec(),
                 JsonFixtures.MAPPER, TestAgents.runtime(com.davidparry.factory.domain.agent.AgentObserver.none()));
-        return agent.run(new RequirementsDocument(golden.requirements()),
-                new AgentSession(new WorkId("golden-" + golden.name())));
+        return agent.run(new RequirementsDocument(golden.requirements()), new AgentSession(work));
     }
 
     private static String reply(GoldenCase golden, List<String> citations) {

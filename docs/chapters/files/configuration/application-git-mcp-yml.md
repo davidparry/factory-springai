@@ -4,7 +4,7 @@ Spring Boot configuration in `factory-app`. Source: [factory-app/src/main/resour
 
 ## The file
 
-The local Git MCP server as a stdio client. The profile is off unless it is named. No factory agent is given this server's tools. A foundation deploy does not start this process, and the laptop Cloud Foundry script does not add the profile.
+The local Git MCP server as a stdio client. The profile is off unless it is named. No factory agent is given this server's tools. A foundation deploy does not start this process, and the laptop Cloud Foundry script does not add the profile. ops/local/run.sh does.
 
 Settings:
 

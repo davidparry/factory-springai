@@ -2,9 +2,12 @@ package com.davidparry.factory.adapter.agent;
 
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+
+import org.springframework.ai.tool.ToolCallback;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ResponseEntity;
@@ -43,14 +46,23 @@ final class AgentRequests<O> {
 
     private final AgentObserver observer;
 
+    private final SpecTools specTools;
+
     /** {@code converter} is {@code null} for an agent that answers in text. */
     AgentRequests(AgentSpec<?, O> spec, MemoryStore memory, LongTermMemory longTerm,
             StructuredOutputConverter<O> converter, AgentObserver observer) {
+        this(spec, memory, longTerm, converter, observer, SpecTools.NONE);
+    }
+
+    /** {@code specTools} are the catalog tools of this work's checkouts, for the readiness agent. */
+    AgentRequests(AgentSpec<?, O> spec, MemoryStore memory, LongTermMemory longTerm,
+            StructuredOutputConverter<O> converter, AgentObserver observer, SpecTools specTools) {
         this.spec = Objects.requireNonNull(spec, "spec");
         this.memory = Objects.requireNonNull(memory, "memory");
         this.longTerm = Objects.requireNonNull(longTerm, "longTerm");
         this.converter = converter;
         this.observer = Objects.requireNonNull(observer, "observer");
+        this.specTools = Objects.requireNonNull(specTools, "specTools");
     }
 
     /** What fits {@code candidate}'s budget, keeping the {@code prior} selection while its memories are unchanged. */
@@ -74,6 +86,10 @@ final class AgentRequests<O> {
     ResponseEntity<ChatResponse, O> send(ModelCandidate candidate, String user, AgentSession session,
             CallTrace trace) {
         ChatClient.ChatClientRequestSpec request = candidate.client().prompt().user(user);
+        List<ToolCallback> extra = this.specTools.forAgent(this.spec.id(), session.workId());
+        if (!extra.isEmpty()) {
+            request.toolCallbacks(extra);
+        }
         PreparedCall prepared = prepare(session, trace);
         request.advisors(advisors -> prepared.advisorContext().forEach(advisors::param));
         request.toolContext(prepared.toolContext());

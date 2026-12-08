@@ -5,27 +5,13 @@ import java.util.Set;
 import com.davidparry.factory.domain.agent.AgentId;
 
 /**
- * Which tools of the spec harness MCP server the factory attaches. The server itself still exposes
- * every tool. The requirements chat, the readiness agent, gets the ones that write and check
- * {@code requirements/requirements.json}. The rest of that server, including the tools that run
- * tests and commands, stays off every agent. The local Git MCP server's tools, named in
- * {@link #GIT}, stay off every agent too. A tool from any other MCP server is left as it is.
+ * Which MCP tools the factory attaches. The spec harness server is not used. Every tool it
+ * exposes stays off every agent, because the catalog is written by this factory's own tools.
+ * The local Git MCP server's tools, named in {@link #GIT}, stay off every agent. The factory
+ * calls {@code clone_repository} itself. {@link #CLIENT} is {@code repositories_for_client}, and
+ * only the readiness judge is given it. A tool from any other MCP server is left as it is.
  */
 final class SpecMcpTools {
-
-    /** The tools that record a requirement and check it against the catalog format. */
-    static final Set<String> CATALOG = Set.of(
-            "list_requirements",
-            "get_requirement",
-            "validate_spec",
-            "refine_requirement",
-            "requirement_create",
-            "requirement_update",
-            "requirement_delete",
-            "requirement_ask",
-            "requirement_decide",
-            "requirement_reword",
-            "project_root");
 
     /**
      * The tools {@code factory-git-mcp} exposes. They match the {@code @McpTool} names on its
@@ -36,6 +22,12 @@ final class SpecMcpTools {
             "repository_status",
             "write_file",
             "commit");
+
+    /**
+     * The tool {@code factory-client-mcp} exposes. It matches the {@code @McpTool} name on its
+     * {@code ClientTools}. Only {@link AgentId#READINESS} is given it.
+     */
+    static final Set<String> CLIENT = Set.of("repositories_for_client");
 
     /** Every tool {@code spec mcp serve} exposes. A name outside this set is some other server. */
     private static final Set<String> SERVER = Set.of(
@@ -75,9 +67,9 @@ final class SpecMcpTools {
         if (GIT.contains(tool)) {
             return false;
         }
-        if (!SERVER.contains(tool)) {
-            return true;
+        if (CLIENT.contains(tool)) {
+            return AgentId.READINESS.equals(agent);
         }
-        return AgentId.READINESS.equals(agent) && CATALOG.contains(tool);
+        return !SERVER.contains(tool);
     }
 }

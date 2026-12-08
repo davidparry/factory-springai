@@ -54,9 +54,18 @@ public final class GitWorkspace {
 
     /** Checks {@code url} out, or reuses the checkout when it is already that remote. */
     public String cloneRepository(String url) {
+        return cloneRepository(url, null);
+    }
+
+    /**
+     * Checks {@code url} out under {@code session} when that is one path segment, or under the
+     * owner and name when {@code session} is blank. A checkout that is already that remote is
+     * reused.
+     */
+    public String cloneRepository(String url, String session) {
         Repository repository = repository(url);
         requirePublic(repository);
-        Path directory = directory(repository);
+        Path directory = directory(repository, session(session));
         if (Files.isDirectory(directory)) {
             String origin = origin(directory);
             if (origin == null || !canonical(origin).equals(canonical(repository.url()))) {
@@ -86,7 +95,12 @@ public final class GitWorkspace {
 
     /** The branch and porcelain status of the checkout for {@code url}. */
     public String status(String url) {
-        Path directory = checkedOut(url);
+        return status(url, null);
+    }
+
+    /** The branch and porcelain status of the checkout for {@code url} under {@code session}. */
+    public String status(String url, String session) {
+        Path directory = checkedOut(url, session);
         CommandResult status = git("-C", directory.toString(), "status", "--porcelain=v1", "-b");
         if (status.exit() != 0) {
             throw new IllegalArgumentException("The checkout status could not be read.");
@@ -96,13 +110,18 @@ public final class GitWorkspace {
 
     /** Writes {@code contents} at {@code path} inside the checkout. Does not commit. */
     public String writeFile(String url, String path, String contents) {
+        return writeFile(url, null, path, contents);
+    }
+
+    /** Writes {@code contents} at {@code path} inside the checkout under {@code session}. Does not commit. */
+    public String writeFile(String url, String session, String path, String contents) {
         if (path == null || path.isBlank()) {
             throw new IllegalArgumentException("A file path is required.");
         }
         if (contents == null) {
             throw new IllegalArgumentException("The file contents are required.");
         }
-        Path directory = checkedOut(url);
+        Path directory = checkedOut(url, session);
         Path relative = Path.of(path);
         if (relative.isAbsolute()) {
             throw new IllegalArgumentException("The path is outside the checkout.");
@@ -132,11 +151,16 @@ public final class GitWorkspace {
      * user's {@code user.name} and {@code user.email}. Nothing is pushed.
      */
     public String commit(String url, String message) {
+        return commit(url, null, message);
+    }
+
+    /** Commits the checkout under {@code session}. Nothing is pushed. */
+    public String commit(String url, String session, String message) {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("A commit message is required.");
         }
         Repository repository = repository(url);
-        Path directory = checkedOut(url);
+        Path directory = checkedOut(url, session);
         requireSsh(repository);
         requireIdentity();
         CommandResult added = git("-C", directory.toString(), "add", "-A");
@@ -199,12 +223,24 @@ public final class GitWorkspace {
         return result.exit() == 0 ? result.out().strip() : "";
     }
 
-    private Path checkedOut(String url) {
-        Path directory = directory(repository(url));
+    private Path checkedOut(String url, String session) {
+        Path directory = directory(repository(url), session(session));
         if (!Files.isDirectory(directory)) {
             throw new IllegalArgumentException("The repository is not checked out.");
         }
         return directory;
+    }
+
+    /** One path segment, or null when {@code session} is blank. A slash or {@code ..} is refused. */
+    private static String session(String session) {
+        if (session == null || session.isBlank()) {
+            return null;
+        }
+        String value = session.trim();
+        if (value.equals(".") || value.equals("..") || !SAFE.matcher(value).matches()) {
+            throw new IllegalArgumentException("The session id has to be one path segment.");
+        }
+        return value;
     }
 
     private String origin(Path directory) {
@@ -215,8 +251,10 @@ public final class GitWorkspace {
         return result.out().strip();
     }
 
-    private Path directory(Repository repository) {
-        Path directory = this.root.resolve(repository.owner()).resolve(repository.name()).normalize();
+    private Path directory(Repository repository, String session) {
+        Path directory = session == null ? this.root.resolve(repository.owner()).resolve(repository.name())
+                : this.root.resolve(session).resolve(repository.name());
+        directory = directory.normalize();
         if (!directory.startsWith(this.root)) {
             throw new IllegalArgumentException("The checkout is outside the workspace.");
         }

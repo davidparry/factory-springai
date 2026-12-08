@@ -23,4 +23,4 @@ Public surface:
 
 1. Where a proposition stands.
 2. `ACTIVE`, `SUPERSEDED`, `CONTRADICTED`, `STALE`.
-3. [AdminController](../../admin/AdminController.md), [AdmissionGates](AdmissionGates.md), [ConsolidationPass](ConsolidationPass.md), [CosmosPropositionRepository](../../adapter/azure/CosmosPropositionRepository.md), [DynamoPropositionRepository](../../adapter/aws/DynamoPropositionRepository.md), [InMemoryPropositionRepository](../../adapter/memory/InMemoryPropositionRepository.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [LongTermRunMemory](../run/LongTermRunMemory.md) and 7 more.
+3. [AdminController](../../admin/AdminController.md), [AdmissionGates](AdmissionGates.md), [ConsolidationPass](ConsolidationPass.md), [CosmosPropositionRepository](../../adapter/azure/CosmosPropositionRepository.md), [DynamoPropositionRepository](../../adapter/aws/DynamoPropositionRepository.md), [InMemoryPropositionRepository](../../adapter/memory/InMemoryPropositionRepository.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [LongTermRunMemory](../run/LongTermRunMemory.md) and 8 more.

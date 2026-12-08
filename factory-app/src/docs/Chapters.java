@@ -204,6 +204,7 @@ public class Chapters {
             "hitl", "The request page's API",
             "a2a", "The A2A server",
             "gitmcp", "The Git MCP server",
+            "clientmcp", "The client MCP server",
             "intake", "The intake endpoints",
             "observability", "Observability",
             "contract", "Test contracts",
@@ -572,6 +573,10 @@ public class Chapters {
                     "Copies selected tool-context values into an MCP call's params._meta. This factory's converter is"
                             + " the only one, and it copies the agent id and the call's id alone.",
                     "org.springframework.ai.mcp.ToolContextToMcpMetaConverter"),
+            library("MCP Java SDK", "MCP Java SDK",
+                    "The Model Context Protocol client. The factory calls clone_repository on the local git server"
+                            + " for the checkout the catalog tools then write.",
+                    "io.modelcontextprotocol."),
             library("Spring AI `ChatClientBuilderConfigurer`", "Spring AI",
                     "Applies the context's ChatClientCustomizer beans to a ChatClient.Builder. GuardedChatClientFactory"
                             + " runs it on the builder it makes for each model.",

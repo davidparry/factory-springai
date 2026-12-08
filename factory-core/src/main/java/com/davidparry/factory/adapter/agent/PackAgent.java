@@ -50,6 +50,12 @@ public final class PackAgent<I, O> implements Agent<I, O> {
     /** {@code candidates} are the agent's models in its configured order, the primary first. */
     public PackAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
             JsonMapper json, AgentRuntime runtime) {
+        this(spec, candidates, memory, codec, json, runtime, SpecTools.NONE);
+    }
+
+    /** {@code specTools} are attached on a readiness pass after that work's repositories are checked out. */
+    PackAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
+            JsonMapper json, AgentRuntime runtime, SpecTools specTools) {
         this.spec = Objects.requireNonNull(spec, "spec");
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
@@ -59,8 +65,9 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                 : new BeanOutputConverter<>(spec.outputType());
         ReplyParser<O> parser = new ReplyParser<>(spec, converter, json, runtime.observer());
         this.failover = new ModelFailover<>(spec, candidates,
-                new AgentRequests<>(spec, memory, runtime.longTerm(), parser.converter(), runtime.observer()), parser,
-                runtime);
+                new AgentRequests<>(spec, memory, runtime.longTerm(), parser.converter(), runtime.observer(),
+                        specTools),
+                parser, runtime);
         this.board = new BoardWriter(spec, memory, codec);
     }
 

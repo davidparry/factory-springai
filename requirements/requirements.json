@@ -1,0 +1,39 @@
+{
+  "project": "Application",
+  "description": "Create a web API that accepts a name, retrieves a random joke from https://api.chucknorris.io/jokes/random, replaces every occurrence of \"Chuck Norris\" in the joke with the provided name regardless of capitalization, and returns the personalized joke as JSON. Validate that the name is not empty and return a clear error message if the input is invalid or the external API request fails. AC-1: Given a name input AC-2: When the name is empty AC-3: Then return JSON with \"error\" key and message \"Na...",
+  "requirements": [
+    {
+      "id": "REQ-001",
+      "title": "Create a web API that accepts a name, retrieves a random joke from https://api.chucknorris.io/jokes/random, replaces ...",
+      "status": "pending",
+      "story": "Create a web API that accepts a name, retrieves a random joke from https://api.chucknorris.io/jokes/random, replaces every occurrence of \"Chuck Norris\" in the joke with the provided name regardless of capitalization, and returns the personalized joke as JSON. Validate that the name is not empty and return a clear error message if the input is invalid or the external API request fails.",
+      "acceptanceCriteria": [
+        "Given a name input",
+        "When the name is empty",
+        "Then return JSON with \"error\" key and message \"Name cannot be empty\"",
+        "Given a name input",
+        "When the name contains only whitespace",
+        "Then return JSON with \"error\" key and message \"Name cannot be empty\"",
+        "Given the API is accessible",
+        "When the request is successful",
+        "Then return JSON with \"value\" key containing the joke text",
+        "Given the API is unreachable",
+        "When the request fails",
+        "Then return JSON with \"error\" key and message \"Failed to fetch joke\"",
+        "Given a joke containing \"Chuck Norris\"",
+        "When the name is provided",
+        "Then return JSON with \"joke\" key containing the name-replaced text",
+        "Given a joke without \"Chuck Norris\"",
+        "When the name is provided",
+        "Then return JSON with \"joke\" key containing the original text",
+        "Given a valid name input",
+        "When the joke is retrieved and processed",
+        "Then return JSON with \"joke\" key and value",
+        "Given an invalid name input",
+        "When the joke is retrieved and processed",
+        "Then return JSON with \"error\" key and message"
+      ],
+      "featureFile": "src/test/resources/features/requirements.feature"
+    }
+  ]
+}

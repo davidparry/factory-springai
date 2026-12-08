@@ -146,7 +146,25 @@ public enum ReasonCode {
      * A READY verdict was given on acceptance criteria that contradict each other in a form code can
      * read, so code made it NEEDS_CLARIFICATION.
      */
-    CONTRADICTORY_CRITERIA("contradictory-criteria");
+    CONTRADICTORY_CRITERIA("contradictory-criteria"),
+
+    /**
+     * The requirements and the answers name no public https repository, so code asks for one before
+     * READY can stand.
+     */
+    REPOSITORY_REQUIRED("repository-required"),
+
+    /**
+     * A repository is on the board, or mapped to the work's client id, and the verdict asked for one
+     * anyway, so code took that question out rather than send a round back for a URL it holds.
+     */
+    REPOSITORY_KNOWN("repository-known"),
+
+    /**
+     * The sandbox directory could not be created, or the path is not a writable directory. The
+     * catalog step stops before the model is called and before any clone.
+     */
+    SANDBOX_UNAVAILABLE("sandbox-unavailable");
 
     private static final Map<String, ReasonCode> BY_CODE = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(ReasonCode::code, Function.identity()));

@@ -21,5 +21,5 @@ Feature: Retries and resume
     And the design model names the components "Billing"
     When the run for work "RTY-2" is resumed
     Then the run is "completed"
-    And the judge was called 2 times
+    And the judge was called 3 times
     And step "readiness" was attempted 1 time

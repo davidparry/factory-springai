@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,6 +34,7 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.HumanGate;
@@ -48,6 +50,7 @@ import com.davidparry.factory.domain.run.RunObserver;
 import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
@@ -86,6 +89,8 @@ class GraphRunDriverTest {
 
     private final Map<AgentId, Integer> calls = new HashMap<>();
 
+    private final Set<AgentId> ownRecords = new HashSet<>();
+
     private RunArchive archive = RunArchive.none();
 
     private int rounds;
@@ -112,7 +117,7 @@ class GraphRunDriverTest {
         RunResult completed = graph().run(RunRequest.of(WORK));
 
         assertThat(completed.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(completed.stepsRun()).as("the second round and the four steps after it").isEqualTo(5);
+        assertThat(completed.stepsRun()).as("the second round and the five steps after it").isEqualTo(6);
         assertThat(this.checkpoints.getLatestSnapshot(RUN)).isNull();
         assertThat(this.memory.visible(WORK, MemoryId.CHECKPOINTS)).isEmpty();
     }
@@ -129,7 +134,8 @@ class GraphRunDriverTest {
 
         assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
         assertThat(failed.reason()).isEqualTo("unauthorized");
-        assertThat(board().written(MemoryId.CHECKPOINTS)).as("the checkpoint after readiness, now hidden").hasSize(1);
+        assertThat(board().written(MemoryId.CHECKPOINTS)).as("the checkpoints after readiness and the catalog, now hidden")
+                .hasSize(2);
         assertThat(this.memory.visible(WORK, MemoryId.CHECKPOINTS)).isEmpty();
     }
 
@@ -144,7 +150,7 @@ class GraphRunDriverTest {
         assertThatThrownBy(() -> graph().run(RunRequest.of(WORK))).isInstanceOf(Crash.class);
         assertThat(board().state().orElseThrow().status()).isEqualTo(RunStatus.RUNNING);
         assertThat(this.checkpoints.getLatestSnapshot(RUN)).isNotNull()
-                .satisfies(snapshot -> assertThat(snapshot.getName()).isEqualTo("readiness"));
+                .satisfies(snapshot -> assertThat(snapshot.getName()).isEqualTo("requirements.catalog"));
 
         this.design.add(session -> ComponentDraft.named("after the restart", "ledger"));
         RunResult resumed = graph().run(RunRequest.of(WORK));
@@ -201,6 +207,63 @@ class GraphRunDriverTest {
     }
 
     @Test
+    void aRepositoryTheGitServerRefusesIsAClarificationAndTheCatalogModelIsNotCalled() {
+        postRequirements();
+        this.readiness.add(session -> READY);
+        RunDriver driver = new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(),
+                this.clock, this.observer, RunMemory.none(), work -> {
+                }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false),
+                HumanGate.none(this.clock), com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
+                (SessionRepositories) board -> java.util.Optional.of("The repository could not be read."));
+
+        RunResult waiting = driver.run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(waiting.reason()).isEqualTo(RunState.AWAITING_ANSWERS);
+        assertThat(this.calls).containsEntry(AgentId.READINESS, 1);
+        assertThat(this.calls).doesNotContainKey(AgentId.REQUIREMENTS_CATALOG);
+        assertThat(this.codec.decode(this.memory.visible(WORK, MemoryId.DECISIONS).getFirst(), ReadinessVerdict.class)
+                .missing()).containsExactly("The repository could not be read.");
+    }
+
+    @Test
+    void aCatalogPostsAc1AndDesignRunsOnlyAfterThatStep() {
+        this.memory.append(WORK, this.memory.head(WORK), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", "Tell a joke about names.")));
+        this.readiness.add(session -> READY);
+        this.design.add(session -> ComponentDraft.named("one", "jokes"));
+
+        RunResult result = graph().run(RunRequest.of(WORK));
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.calls).containsEntry(AgentId.REQUIREMENTS_CATALOG, 1);
+        assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).extracting(entry -> entry.payload())
+                .anySatisfy(payload -> assertThat(payload).contains("AC-1: X happens"));
+    }
+
+    /**
+     * A pack agent records its own success inside {@code run}, so the board already holds one when
+     * the pass looks. The criteria still have to reach the requirements slice: without them the
+     * design guard cannot find any id a component cites.
+     */
+    @Test
+    void aCatalogThatRecordedItsOwnSuccessStillPostsItsCriteria() {
+        this.memory.append(WORK, this.memory.head(WORK), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", "Tell a joke about names.")));
+        this.ownRecords.add(AgentId.REQUIREMENTS_CATALOG);
+        this.readiness.add(session -> READY);
+        this.design.add(session -> ComponentDraft.named("one", "jokes"));
+
+        RunResult result = graph().run(RunRequest.of(WORK));
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).extracting(entry -> entry.payload())
+                .anySatisfy(payload -> assertThat(payload).contains("AC-1: X happens"));
+        assertThat(board().attempts(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)))
+                .as("the pass leaves the record the agent wrote alone").hasSize(1);
+    }
+
+    @Test
     void aFailureThatIsNotAStopReachesTheCallerAsItWasThrown() {
         postRequirements();
         this.readiness.add(session -> READY);
@@ -219,6 +282,37 @@ class GraphRunDriverTest {
         };
 
         assertThatThrownBy(() -> graph().run(RunRequest.of(WORK))).isSameAs(down);
+    }
+
+    @Test
+    void theCheckoutsOwnCriteriaReplaceTheDraftAndALineAlreadyPostedIsNotPostedTwice() {
+        postRequirements();
+        this.readiness.add(session -> READY);
+        this.design.add(session -> ComponentDraft.named("one", "jokes"));
+        SessionRepositories checkout = new SessionRepositories() {
+
+            @Override
+            public java.util.Optional<String> prepare(com.davidparry.factory.domain.memory.BoardView board) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
+            public List<String> criteria(com.davidparry.factory.domain.memory.BoardView board) {
+                return List.of("AC-7: the catalog file wrote this", "   ", "AC-1: X happens.");
+            }
+        };
+
+        RunResult result = new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(),
+                this.clock, this.observer, RunMemory.none(), work -> {
+                }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false),
+                HumanGate.none(this.clock), com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
+                checkout).run(RunRequest.of(WORK));
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS).getLast().payload())
+                .as("the file's criterion is posted, the blank line is not, and the one already there is left alone")
+                .contains("AC-7: the catalog file wrote this")
+                .doesNotContain("AC-1: X happens.\nAC-1: X happens.");
     }
 
     private RunDriver graph() {
@@ -272,7 +366,9 @@ class GraphRunDriverTest {
                     @Override
                     public O run(I input, AgentSession session) {
                         GraphRunDriverTest.this.calls.merge(id, 1, Integer::sum);
-                        return outputType.cast(answer(id, session));
+                        O value = outputType.cast(answer(id, session));
+                        GraphRunDriverTest.this.recordOwnSuccess(id, session, value);
+                        return value;
                     }
                 };
             }
@@ -285,9 +381,19 @@ class GraphRunDriverTest {
         };
     }
 
+    /** What a pack agent does through its board writer: its success lands before {@code run} returns. */
+    private void recordOwnSuccess(AgentId id, AgentSession session, Object value) {
+        if (this.ownRecords.contains(id) && session.attempt() != null) {
+            board().recordSuccess(session.attempt(), id, value);
+        }
+    }
+
     private Object answer(AgentId id, AgentSession session) {
         if (id.equals(AgentId.READINESS)) {
             return this.readiness.removeFirst().apply(session);
+        }
+        if (id.equals(AgentId.REQUIREMENTS_CATALOG)) {
+            return new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens")));
         }
         if (id.equals(AgentId.DESIGN_COMPONENTS)) {
             return this.design.removeFirst().apply(session);

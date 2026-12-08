@@ -998,8 +998,15 @@ function ClientPage() {
   const [owner, setOwner] = useState("");
   const [requirements, setRequirements] = useState("");
   const [starting, setStarting] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
   async function start(event: FormEvent) {
     event.preventDefault();
+    if (submitLock.current) {
+      return;
+    }
+    submitLock.current = true;
+    setSubmitting(true);
     setStarting("");
     try {
       const session = await postJsonBody<SessionView>("/api/admin/sessions", {
@@ -1008,11 +1015,17 @@ function ClientPage() {
         owner,
       });
       setOpenId(session.serverSessionId);
+      setClientId("");
+      setOwner("");
       setRequirements("");
       list.reload();
     }
     catch (reason: unknown) {
       setStarting(reason instanceof Error ? reason.message : "request failed");
+    }
+    finally {
+      submitLock.current = false;
+      setSubmitting(false);
     }
   }
   return (
@@ -1036,23 +1049,23 @@ function ClientPage() {
           </label>
           <button type="submit">Open</button>
         </form>
-        <form className="requirement" onSubmit={start}>
+        <form className="requirement" onSubmit={start} aria-busy={submitting}>
           <h2>New requirement</h2>
           <label>
             <span className="ask">Client id. What name will you use to open this chat later?</span>
             <span className="hint">A client id needs to be unique. The same name on more than one requirement returns every matching conversation. The server session id is unique and opens one of them.</span>
-            <input aria-label="Client id. What name will you use to open this chat later?" placeholder="for example, billing-cleanup" value={clientId} onChange={(event) => setClientId(event.target.value)} />
+            <input aria-label="Client id. What name will you use to open this chat later?" placeholder="for example, billing-cleanup" value={clientId} onChange={(event) => setClientId(event.target.value)} disabled={submitting} />
           </label>
           <label>
             <span className="ask">Owner. Who is accountable for this requirement?</span>
             <span className="hint">The person who answers for it. A requirement needs an owner.</span>
-            <input aria-label="Owner. Who is accountable for this requirement?" placeholder="for example, Ada Lovelace" value={owner} onChange={(event) => setOwner(event.target.value)} />
+            <input aria-label="Owner. Who is accountable for this requirement?" placeholder="for example, Ada Lovelace" value={owner} onChange={(event) => setOwner(event.target.value)} disabled={submitting} />
           </label>
           <label>
             Requirement
-            <textarea aria-label="Requirements" placeholder="What should be true when this is done" value={requirements} onChange={(event) => setRequirements(event.target.value)} />
+            <textarea aria-label="Requirements" placeholder="What should be true when this is done" value={requirements} onChange={(event) => setRequirements(event.target.value)} disabled={submitting} />
           </label>
-          <button type="submit">Submit requirement</button>
+          <button type="submit" disabled={submitting}>Submit requirement</button>
         </form>
         {starting === "" ? null : <p className="error">{starting}</p>}
         <h2><Tip help={fields.sessions}>Conversations</Tip></h2>
@@ -1095,6 +1108,8 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
   const { data, error, reload } = useLoad<SessionView | SessionView[]>(`/api/admin/sessions/${encodeURIComponent(id)}`, refreshMs);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState("");
+  const [posting, setPosting] = useState(false);
+  const sendLock = useRef(false);
   const threadEnd = useRef<HTMLDivElement>(null);
   const loaded = matchesOf(data);
   const threadLength = loaded.length === 1 ? loaded[0].interactions.length : 0;
@@ -1109,9 +1124,11 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
   }
   async function send(event: FormEvent) {
     event.preventDefault();
-    if (draft.trim() === "") {
+    if (sendLock.current || draft.trim() === "") {
       return;
     }
+    sendLock.current = true;
+    setPosting(true);
     setSending("");
     try {
       const sessionId = matchesOf(data)[0]?.serverSessionId ?? id;
@@ -1121,6 +1138,10 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
     }
     catch (reason: unknown) {
       setSending(reason instanceof Error ? reason.message : "request failed");
+    }
+    finally {
+      sendLock.current = false;
+      setPosting(false);
     }
   }
   if (error !== "") {
@@ -1179,15 +1200,16 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
         ))}
         <div ref={threadEnd} />
       </div>
-      <form className="composer" onSubmit={send}>
+      <form className="composer" onSubmit={send} aria-busy={posting}>
         <textarea
           aria-label="New interaction"
           placeholder="Answer, or add to the requirement. Enter sends."
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={onComposerKey}
+          disabled={posting}
         />
-        <button type="submit">Send</button>
+        <button type="submit" disabled={posting || draft.trim() === ""}>Send</button>
       </form>
       {sending === "" ? null : <p className="error">{sending}</p>}
     </section>

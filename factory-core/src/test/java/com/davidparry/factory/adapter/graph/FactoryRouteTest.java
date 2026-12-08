@@ -19,10 +19,14 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.ProjectCatalog;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
+import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.run.SessionIndex;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
@@ -32,12 +36,57 @@ class FactoryRouteTest {
 
     private static final String STORY = "Must do X. AC-1: X happens.";
 
+    private static final ProjectCatalog NO_PROJECTS = board -> List.of();
+
     private final RunBoard board = new RunBoard(new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
             new WorkId("REQ-7"));
 
     @Test
     void withoutRequirementsTheRunEscalates() {
         assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ESCALATE, "no-requirements"));
+    }
+
+    @Test
+    void theJudgeIsToldTheClientIdAndASessionWithoutOneKeepsTheStory() {
+        InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
+        WorkId work = new WorkId("REQ-7");
+        RunBoard bound = new RunBoard(memory, JsonFixtures.codec(), work);
+        new SessionIndex(memory).bind("CL:01", work);
+        bound.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+
+        assertThat(FactoryRoute.next(bound, RunLimits.defaults(), NO_PROJECTS).step().input())
+                .isEqualTo(new RequirementsDocument("Client id: CL:01\n\n" + STORY));
+
+        InMemoryMemoryStore open = new InMemoryMemoryStore(Clock.systemUTC());
+        RunBoard unbound = new RunBoard(open, JsonFixtures.codec(), work);
+        new SessionIndex(open).record(work);
+        unbound.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+
+        assertThat(FactoryRoute.next(unbound, RunLimits.defaults(), NO_PROJECTS).step().input())
+                .isEqualTo(new RequirementsDocument(STORY));
+    }
+
+    @Test
+    void theJudgeIsGivenTheRepositoriesMappedToTheClientId() {
+        InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
+        WorkId work = new WorkId("REQ-7");
+        RunBoard bound = new RunBoard(memory, JsonFixtures.codec(), work);
+        new SessionIndex(memory).bind("CL:joke", work);
+        bound.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+        ProjectCatalog mapped = board -> List.of(new Found("https://github.com/davidparry/petstore-factory",
+                "petstore-factory"), new Found("https://github.com/davidparry/jokes", "jokes"));
+
+        assertThat(FactoryRoute.next(bound, RunLimits.defaults(), mapped).step().input())
+                .isEqualTo(new RequirementsDocument("""
+                        Client id: CL:joke
+                        Repositories for this client:
+                        https://github.com/davidparry/petstore-factory
+                        https://github.com/davidparry/jokes
+
+                        """ + STORY));
     }
 
     @Test
@@ -50,9 +99,14 @@ class FactoryRouteTest {
     }
 
     @Test
-    void aReadyVerdictRunsDesignRisksTheTaskPlanAndTraceabilityThenCompletes() {
+    void aReadyVerdictRunsTheCatalogThenDesignOnlyAfterThatStepSucceeds() {
         post(STORY);
         judged(1, ReadinessStatus.READY);
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1),
+                AgentId.REQUIREMENTS_CATALOG, new RequirementsDocument(STORY), RequirementsDocument.class,
+                CatalogDraft.class).route());
+
+        recorded(AgentId.REQUIREMENTS_CATALOG, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
         assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_COMPONENTS, 1),
                 AgentId.DESIGN_COMPONENTS, new RequirementsDocument(STORY), RequirementsDocument.class,
                 ComponentDraft.class).route());
@@ -93,8 +147,8 @@ class FactoryRouteTest {
         post(STORY);
         judged(1, ReadinessStatus.NEEDS_CLARIFICATION);
 
-        assertThat(FactoryRoute.next(this.board, new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, 5, List.of())))
-                .isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, "clarification-rounds"));
+        assertThat(FactoryRoute.next(this.board, new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, 5, List.of()),
+                NO_PROJECTS)).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, "clarification-rounds"));
     }
 
     @Test
@@ -106,7 +160,7 @@ class FactoryRouteTest {
     }
 
     private FactoryRoute.Route next() {
-        return FactoryRoute.next(this.board, RunLimits.defaults());
+        return FactoryRoute.next(this.board, RunLimits.defaults(), NO_PROJECTS);
     }
 
     private void post(String requirements) {

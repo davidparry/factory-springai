@@ -1,0 +1,19 @@
+# The local client MCP server. It speaks MCP on standard input and output, so it serves no HTTP
+# port and its log is configured to standard error.
+spring:
+  main:
+    banner-mode: off
+    web-application-type: none
+  ai:
+    mcp:
+      server:
+        stdio: true
+        name: factory-client
+        version: 1.0.0
+        type: SYNC
+        instructions: Return the project URLs mapped to a client id. The letters before the colon in the client id select every project listed for that prefix in client-projects.txt.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false

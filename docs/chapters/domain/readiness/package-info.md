@@ -8,17 +8,23 @@ Whether the requirements are ready to design from. The readiness agent returns a
 
 Types in this package:
 
+- [CatalogDraft](CatalogDraft.md)
 - [CriteriaConflicts](CriteriaConflicts.md)
 - [DecisionProposer](DecisionProposer.md)
 - [GoldenCase](GoldenCase.md)
 - [OpenQuestions](OpenQuestions.md)
+- [ProjectCatalog](ProjectCatalog.md)
 - [ReadinessGuard](ReadinessGuard.md)
 - [ReadinessStatus](ReadinessStatus.md)
 - [ReadinessVerdict](ReadinessVerdict.md)
+- [RepositoryUrls](RepositoryUrls.md)
 - [RequirementsCatalog](RequirementsCatalog.md)
 - [RequirementsDocument](RequirementsDocument.md)
 - [RequirementsOutcome](RequirementsOutcome.md)
 - [RequirementsProposer](RequirementsProposer.md)
+- [SessionRepositories](SessionRepositories.md)
+- [SpecCheckpoint](SpecCheckpoint.md)
+- [SpecDocument](SpecDocument.md)
 
 ## Training
 
@@ -28,4 +34,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from.
-2. `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `OpenQuestions`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`.
+2. `CatalogDraft`, `CriteriaConflicts`, `DecisionProposer`, `GoldenCase`, `OpenQuestions`, `ProjectCatalog`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RepositoryUrls`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`, `SessionRepositories`, `SpecCheckpoint`, `SpecDocument`.

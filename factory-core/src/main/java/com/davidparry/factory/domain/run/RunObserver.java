@@ -54,6 +54,12 @@ public interface RunObserver {
     }
 
     /**
+     * A guardrail stopped one step. {@code step} is the agent id, so the series stays bounded.
+     */
+    default void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
+    }
+
+    /**
      * A readiness verdict asked questions and the run started waiting for their answers: one
      * clarification round. A pass that finds the run still waiting, with no new answer, is not one.
      */
@@ -131,6 +137,11 @@ public interface RunObserver {
             @Override
             public void guardrailViolated(ReasonCode rule) {
                 copy.forEach(observer -> observer.guardrailViolated(rule));
+            }
+
+            @Override
+            public void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
+                copy.forEach(observer -> observer.guardrailViolated(agent, model, rule));
             }
 
             @Override

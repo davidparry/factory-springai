@@ -15,7 +15,10 @@ import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.ProjectCatalog;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
@@ -25,16 +28,18 @@ import com.davidparry.factory.domain.run.RunState;
 /**
  * Where a run on the graph goes next, read from its board alone, so a pass resumed from any
  * checkpoint, or from none, goes where the board says. The readiness agent judges the requirements,
- * the run waits for answers while they need clarification, then the design steps and traceability
- * run, and the run completes. Every step works from the requirements on the board, and the task plan
- * and traceability also from the component draft their answers are checked against. A clarification
- * round is a wait for a prior-qa entry newer than the verdict, not a step.
+ * under the work's client id and the repositories mapped to it, the run waits for answers while they
+ * need clarification, the catalog agent writes their acceptance criteria, then the design steps and
+ * traceability run, and the run completes. Every step works from the requirements on the board, and
+ * the task plan and traceability also from the component draft their answers are checked against. A
+ * clarification round is a wait for a prior-qa entry newer than the verdict, not a step.
  *
  * <ul>
  * <li>No requirements: escalate with {@code no-requirements}.</li>
  * <li>No readiness verdict yet: {@code readiness#1}.</li>
- * <li>READY: {@code design.components}, {@code design.risks}, {@code design.task-plan}, then
- * {@code traceability}, then complete.</li>
+ * <li>READY: {@code requirements.catalog}, then {@code design.components}, {@code design.risks},
+ * {@code design.task-plan}, then {@code traceability}, then complete. Design runs only after the
+ * catalog step has succeeded.</li>
  * <li>NEEDS_CLARIFICATION: wait for answers; answers newer than the verdict start the next round; a
  * verdict on the last allowed round has run out of rounds.</li>
  * <li>A verdict without a status: escalate with {@code unknown-verdict}.</li>
@@ -51,22 +56,24 @@ final class FactoryRoute {
     static final String COMPLETE = "complete";
 
     /** The step nodes, one per agent, in the order a run reaches them. */
-    static final List<String> STEPS = List.of(AgentId.READINESS.value(), AgentId.DESIGN_COMPONENTS.value(),
-            AgentId.DESIGN_RISKS.value(), AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value());
+    static final List<String> STEPS = List.of(AgentId.READINESS.value(), AgentId.REQUIREMENTS_CATALOG.value(),
+            AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(), AgentId.DESIGN_TASK_PLAN.value(),
+            AgentId.TRACEABILITY.value());
 
     private FactoryRoute() {
     }
 
-    static Route next(RunBoard board, RunLimits limits) {
+    static Route next(RunBoard board, RunLimits limits, ProjectCatalog projects) {
         Objects.requireNonNull(board, "board");
         Objects.requireNonNull(limits, "limits");
+        Objects.requireNonNull(projects, "projects");
         Optional<String> requirements = board.requirements();
         if (requirements.isEmpty()) {
             return Route.to(ESCALATE, "no-requirements");
         }
         List<RecordedAttempt> verdicts = verdicts(board);
         if (verdicts.isEmpty()) {
-            return readiness(1, requirements.get());
+            return readiness(board, 1, requirements.get(), projects);
         }
         int round = verdicts.size();
         RecordedAttempt verdictAttempt = verdicts.getLast();
@@ -78,7 +85,7 @@ final class FactoryRoute {
                     yield Route.to(ROUNDS_EXHAUSTED, "clarification-rounds");
                 }
                 boolean answered = board.newestSequence(MemoryId.PRIOR_QA) > verdictAttempt.entry().sequence();
-                yield answered ? readiness(round + 1, requirements.get())
+                yield answered ? readiness(board, round + 1, requirements.get(), projects)
                         : Route.to(AWAIT_ANSWERS, RunState.AWAITING_ANSWERS);
             }
             case null -> Route.to(ESCALATE, "unknown-verdict");
@@ -97,13 +104,32 @@ final class FactoryRoute {
         }
     }
 
-    private static Route readiness(int round, String requirements) {
+    private static Route readiness(RunBoard board, int round, String requirements, ProjectCatalog projects) {
+        String clientId = board.clientId().orElse("");
+        String text = clientId.isEmpty() ? requirements : header(board, clientId, projects) + "\n\n" + requirements;
         return new Step<>(StepKey.of(AgentId.READINESS, round), AgentId.READINESS,
-                new RequirementsDocument(requirements), RequirementsDocument.class, ReadinessVerdict.class).route();
+                new RequirementsDocument(text), RequirementsDocument.class, ReadinessVerdict.class).route();
+    }
+
+    /**
+     * The client id and the repositories mapped to it, so the judge reads them in its message
+     * rather than having to call the client server for them.
+     */
+    private static String header(RunBoard board, String clientId, ProjectCatalog projects) {
+        StringBuilder header = new StringBuilder("Client id: ").append(clientId);
+        List<Found> mapped = projects.projects(board.view());
+        if (!mapped.isEmpty()) {
+            header.append("\nRepositories for this client:");
+            mapped.forEach(found -> header.append('\n').append(found.url()));
+        }
+        return header.toString();
     }
 
     private static Route designChain(RunBoard board, String requirements) {
         RequirementsDocument document = new RequirementsDocument(requirements);
+        if (board.succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).isEmpty()) {
+            return step(AgentId.REQUIREMENTS_CATALOG, document, RequirementsDocument.class, CatalogDraft.class);
+        }
         Optional<RecordedAttempt> components = board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 1));
         if (components.isEmpty()) {
             return step(AgentId.DESIGN_COMPONENTS, document, RequirementsDocument.class, ComponentDraft.class);

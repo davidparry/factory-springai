@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 15. Project types: 509. Agent packs: 9. Project files, suites and build tools: 84.
+Modules: 16. Project types: 526. Agent packs: 10. Project files, suites and build tools: 84.
 
 ## Modules
 
@@ -25,6 +25,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [factory-modeljars](modules/factory-modeljars.md)
 - [factory-app](modules/factory-app.md)
 - [factory-git-mcp](modules/factory-git-mcp.md)
+- [factory-client-mcp](modules/factory-client-mcp.md)
 
 ## Application
 
@@ -162,17 +163,23 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
 
+- [CatalogDraft](domain/readiness/CatalogDraft.md)
 - [CriteriaConflicts](domain/readiness/CriteriaConflicts.md)
 - [DecisionProposer](domain/readiness/DecisionProposer.md)
 - [GoldenCase](domain/readiness/GoldenCase.md)
 - [OpenQuestions](domain/readiness/OpenQuestions.md)
+- [ProjectCatalog](domain/readiness/ProjectCatalog.md)
 - [ReadinessGuard](domain/readiness/ReadinessGuard.md)
 - [ReadinessStatus](domain/readiness/ReadinessStatus.md)
 - [ReadinessVerdict](domain/readiness/ReadinessVerdict.md)
+- [RepositoryUrls](domain/readiness/RepositoryUrls.md)
 - [RequirementsCatalog](domain/readiness/RequirementsCatalog.md)
 - [RequirementsDocument](domain/readiness/RequirementsDocument.md)
 - [RequirementsOutcome](domain/readiness/RequirementsOutcome.md)
 - [RequirementsProposer](domain/readiness/RequirementsProposer.md)
+- [SessionRepositories](domain/readiness/SessionRepositories.md)
+- [SpecCheckpoint](domain/readiness/SpecCheckpoint.md)
+- [SpecDocument](domain/readiness/SpecDocument.md)
 - [package-info](domain/readiness/package-info.md)
 
 ## Domain: board
@@ -267,6 +274,8 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [CallGuardAdvisor](adapter/agent/CallGuardAdvisor.md)
 - [CallTrace](adapter/agent/CallTrace.md)
 - [CappedToolCallback](adapter/agent/CappedToolCallback.md)
+- [CatalogTools](adapter/agent/CatalogTools.md)
+- [CheckoutSessions](adapter/agent/CheckoutSessions.md)
 - [ClasspathAgentPackLoader](adapter/agent/ClasspathAgentPackLoader.md)
 - [ContextSettings](adapter/agent/ContextSettings.md)
 - [CountedToolCallback](adapter/agent/CountedToolCallback.md)
@@ -284,9 +293,11 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [OutputValidator](adapter/agent/OutputValidator.md)
 - [PackAgent](adapter/agent/PackAgent.md)
 - [PackAgentFactory](adapter/agent/PackAgentFactory.md)
+- [PrefixedToolCallback](adapter/agent/PrefixedToolCallback.md)
 - [PromptTokens](adapter/agent/PromptTokens.md)
 - [ReplyParser](adapter/agent/ReplyParser.md)
 - [SpecMcpTools](adapter/agent/SpecMcpTools.md)
+- [SpecTools](adapter/agent/SpecTools.md)
 - [ThreadSleeper](adapter/agent/ThreadSleeper.md)
 - [ToolBinder](adapter/agent/ToolBinder.md)
 - [ToolCallLedger](adapter/agent/ToolCallLedger.md)
@@ -314,7 +325,10 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
+- [ClientCalls](adapter/readiness/ClientCalls.md)
 - [FolderRequirements](adapter/readiness/FolderRequirements.md)
+- [GitCalls](adapter/readiness/GitCalls.md)
+- [SpecMemory](adapter/readiness/SpecMemory.md)
 
 ## Adapter: improvement
 
@@ -686,6 +700,15 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [GitWorkspace](gitmcp/GitWorkspace.md)
 - [ProcessCommands](gitmcp/ProcessCommands.md)
 
+## The client MCP server
+
+`com.davidparry.factory.clientmcp` in `factory-client-mcp`
+
+- [ClientMcpApplication](clientmcp/ClientMcpApplication.md)
+- [ClientMcpConfiguration](clientmcp/ClientMcpConfiguration.md)
+- [ClientProjects](clientmcp/ClientProjects.md)
+- [ClientTools](clientmcp/ClientTools.md)
+
 ## The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -752,6 +775,7 @@ Prompt text owned by this repository.
 - [improvement.triage](agents/improvement.triage.md)
 - [memory-selector](agents/memory-selector.md)
 - [readiness](agents/readiness.md)
+- [requirements.catalog](agents/requirements.catalog.md)
 - [traceability](agents/traceability.md)
 
 ## Configuration files
@@ -760,6 +784,7 @@ The Spring Boot settings: application.yml, the profiles beside it, what the test
 
 - [application.yml](files/configuration/application-yml.md)
 - [application-aws.yml](files/configuration/application-aws-yml.md)
+- [application-client-mcp.yml](files/configuration/application-client-mcp-yml.md)
 - [application-cloudfoundry.yml](files/configuration/application-cloudfoundry-yml.md)
 - [application-gcp.yml](files/configuration/application-gcp-yml.md)
 - [application-git-mcp.yml](files/configuration/application-git-mcp-yml.md)
@@ -768,7 +793,6 @@ The Spring Boot settings: application.yml, the profiles beside it, what the test
 - [application-obsidian.yml](files/configuration/application-obsidian-yml.md)
 - [application-ollama-judge.yml](files/configuration/application-ollama-judge-yml.md)
 - [application-redis.yml](files/configuration/application-redis-yml.md)
-- [application-spec-mcp.yml](files/configuration/application-spec-mcp-yml.md)
 - [config/application.yml](files/configuration/config-application-yml.md)
 - [application-e2e-aws.yml](files/configuration/application-e2e-aws-yml.md)
 - [application-e2e-azure.yml](files/configuration/application-e2e-azure-yml.md)

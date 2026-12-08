@@ -197,13 +197,12 @@ class PackAgentFactoryTest {
     }
 
     @Test
-    void theReadinessAgentKeepsTheCatalogToolAndLeavesTheCommandToolOff() {
+    void theSpecServerStaysOffEveryAgent() {
         McpTool catalog = new McpTool("validate_spec");
         McpTool command = new McpTool("command_run");
         SyncMcpToolCallbackProvider provider = mock(SyncMcpToolCallbackProvider.class);
         when(provider.getToolCallbacks()).thenReturn(new ToolCallback[] { catalog, command });
-        ScriptedChatModel chat = ScriptedChatModel.scripted()
-                .respondsWithToolCall("validate_spec", "{}")
+        ScriptedChatModel chat = ScriptedChatModel.scripted().respondsWithToolCall("validate_spec", "{}")
                 .respondsWith("done");
         GuardedChatClientFactory chatClients = mock(GuardedChatClientFactory.class);
         when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(chat));
@@ -213,17 +212,17 @@ class PackAgentFactoryTest {
                 JsonFixtures.MAPPER, new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(),
                 List.of(), TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
                 new FactoryMcpMetaConverter(), provider);
-        AgentSpec<String, String> readiness = AgentSpec.of(AgentId.READINESS, String.class, String.class)
+        AgentSpec<String, String> catalogAgent = AgentSpec.of(AgentId.REQUIREMENTS_CATALOG, String.class, String.class)
                 .modelRole(ModelRole.DECISION)
-                .systemPrompt("You are the readiness judge.")
+                .systemPrompt("You write the spec catalog.")
                 .userMessage(input -> input)
                 .build();
 
-        String reply = factory.create(readiness, MemorySelector.none())
-                .run("requirement", new AgentSession(new WorkId("REQ-1")));
-
-        assertThat(reply).isEqualTo("done");
-        assertThat(catalog.calls).isEqualTo(1);
+        assertThatThrownBy(() -> factory.create(catalogAgent, MemorySelector.none())
+                .run("requirement", new AgentSession(new WorkId("REQ-1"))))
+                        .isInstanceOf(IllegalStateException.class)
+                        .hasMessageContaining("validate_spec");
+        assertThat(catalog.calls).isZero();
         assertThat(command.calls).isZero();
 
         McpTool withheld = new McpTool("validate_spec");
@@ -231,13 +230,13 @@ class PackAgentFactoryTest {
         ScriptedChatModel designChat = ScriptedChatModel.scripted().respondsWithToolCall("validate_spec", "{}")
                 .respondsWith("done");
         when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(designChat));
-        AgentSpec<String, String> design = AgentSpec.of(new AgentId("design.components"), String.class, String.class)
+        AgentSpec<String, String> readiness = AgentSpec.of(AgentId.READINESS, String.class, String.class)
                 .modelRole(ModelRole.DECISION)
-                .systemPrompt("You are the design judge.")
+                .systemPrompt("You are the readiness judge.")
                 .userMessage(input -> input)
                 .build();
 
-        assertThatThrownBy(() -> factory.create(design, MemorySelector.none())
+        assertThatThrownBy(() -> factory.create(readiness, MemorySelector.none())
                 .run("draft", new AgentSession(new WorkId("REQ-2"))))
                         .isInstanceOf(IllegalStateException.class)
                         .hasMessageContaining("validate_spec");

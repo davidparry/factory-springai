@@ -58,6 +58,11 @@ public final class RunBoard {
         return this.work;
     }
 
+    /** The client id bound to this work, when a poster named one. */
+    public Optional<String> clientId() {
+        return new SessionIndex(this.memory).find(this.work.value()).map(SessionIndex.SessionRef::clientId);
+    }
+
     /** Visible slice payloads, one block per entry. This is what a completed run archives. */
     public String snapshot() {
         StringBuilder body = new StringBuilder();
@@ -305,6 +310,12 @@ public final class RunBoard {
                 .toList();
         return entries.isEmpty() ? Optional.empty()
                 : Optional.of(this.codec.decode(entries.getLast(), RunGovernance.class));
+    }
+
+    /** A verdict code wrote without running the model, such as a checkout the git server refused. */
+    public void recordDecision(AgentId agent, Object output) {
+        appendAtHead(Producer.agent(Objects.requireNonNull(agent, "agent").value()),
+                List.of(this.codec.entry(MemoryId.DECISIONS, Objects.requireNonNull(output, "output"))));
     }
 
     /** Records who owns the run and the tier it started at. */

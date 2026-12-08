@@ -138,9 +138,11 @@ class ReviewModelJarsIT {
         long callsBefore = modelCalls(model);
         double tokensBefore = tokens(model, AiTokenType.TOTAL);
 
+        GoldenSet.posted(this.memory, session.workId(), COMPLETE_STORY);
         ReadinessVerdict verdict = readiness().run(new RequirementsDocument(COMPLETE_STORY), session);
 
-        assertThat(this.memory.history(session.workId())).singleElement().satisfies(entry -> {
+        assertThat(this.memory.history(session.workId())).filteredOn(entry -> entry.slice().equals(MemoryId.DECISIONS))
+                .singleElement().satisfies(entry -> {
             assertThat(entry.slice()).isEqualTo(MemoryId.DECISIONS);
             assertThat(entry.producer()).isEqualTo(Producer.agent(AgentId.READINESS.value()));
             assertThat(this.codec.decode(entry, ReadinessVerdict.class)).isEqualTo(verdict);
@@ -180,7 +182,9 @@ class ReviewModelJarsIT {
         double outputBefore = tokens(judge.model(), AiTokenType.OUTPUT);
         long started = System.nanoTime();
 
-        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(requirements), Sessions.fresh());
+        AgentSession session = Sessions.fresh();
+        GoldenSet.posted(this.memory, session.workId(), requirements);
+        ReadinessVerdict verdict = readiness().run(new RequirementsDocument(requirements), session);
 
         log.info("readiness on {} (think {}, max-tokens {}) judged {} as {} in {} s with {} output tokens "
                 + "(confidence {}, missing {}, cited {}): {}", judge.model(), judge.think(), judge.maxTokens(),

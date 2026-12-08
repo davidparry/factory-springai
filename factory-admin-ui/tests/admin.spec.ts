@@ -447,9 +447,79 @@ test("the client opens a session by either id and posts the next message", async
   await page.getByLabel("Client or server session id").fill("web-1");
   await page.getByRole("button", { name: "Open" }).click();
   await expect(page.getByText("unclear")).toBeVisible();
-  await page.getByLabel("New interaction").fill("EUR is required.");
-  await page.getByRole("button", { name: "Send" }).click();
+  const box = page.getByLabel("New interaction");
+  const send = page.getByRole("button", { name: "Send" });
+  await expect(send).toBeDisabled();
+  await box.fill("EUR is required.");
+  await expect(send).toBeEnabled();
+  await send.click();
   await expect(page.getByText("EUR is required.")).toBeVisible();
+  await expect(box).toHaveValue("");
+  await expect(send).toBeDisabled();
+});
+
+test("Send stays disabled until the answer comes back, then the box is cleared", async ({ page }) => {
+  let posts = 0;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let interactions = [
+    { sequence: 1, side: "posting", kind: "requirements", text: "Charge the card.", questions: [] },
+    { sequence: 2, side: "agent", kind: "verdict", text: "NEEDS_CLARIFICATION\nunclear", questions: ["currency"] },
+  ];
+  const session = () => ({
+    clientId: "web-1",
+    serverSessionId: "REQ-1",
+    status: "waiting",
+    reason: "awaiting-answers",
+    owner: "Ada Lovelace",
+    riskTier: "low",
+    interactions,
+  });
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    if (path === "/api/admin/sessions" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify([{ clientId: "web-1", serverSessionId: "REQ-1", status: "waiting", reason: "awaiting-answers" }]),
+      });
+      return;
+    }
+    if (path === "/api/admin/sessions/REQ-1" && method === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session()]) });
+      return;
+    }
+    if (path === "/api/admin/sessions/REQ-1/interactions" && method === "POST") {
+      posts += 1;
+      await held;
+      interactions = [
+        ...interactions,
+        { sequence: 3, side: "posting", kind: "answer", text: "EUR is required.", questions: [] },
+      ];
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session()) });
+      return;
+    }
+    await route.fulfill({ status: 404, body: "" });
+  });
+
+  await page.goto("/client");
+  await page.getByRole("button", { name: /REQ-1/ }).click();
+  const box = page.getByLabel("New interaction");
+  const send = page.getByRole("button", { name: "Send" });
+  await box.fill("EUR is required.");
+  await send.click();
+  await expect(send).toBeDisabled();
+  await expect(box).toBeDisabled();
+  await expect(box).toHaveValue("EUR is required.");
+  await expect.poll(() => posts).toBe(1);
+  release();
+  await expect(box).toHaveValue("");
+  await expect(box).toBeEnabled();
+  await expect(page.locator(".bubble.posting", { hasText: "EUR is required." })).toBeVisible();
 });
 
 test("the client submits a requirement from the client id, the owner and the requirement", async ({ page }) => {
@@ -491,8 +561,68 @@ test("the client submits a requirement from the client id, the owner and the req
   await page.getByRole("button", { name: "Submit requirement" }).click();
   await expect(page.getByText("Keep invoices for 90 days.")).toBeVisible();
   await expect(page.getByText("which currency")).toBeVisible();
-  await expect(page.getByRole("button", { name: /REQ-2/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /REQ-2/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByLabel("Client id")).toHaveValue("");
+  await expect(page.getByLabel("Owner")).toHaveValue("");
+  await expect(page.getByLabel("Requirements")).toHaveValue("");
   expect(posted).toEqual({ clientId: "web-2", text: "Keep invoices for 90 days.", owner: "Ada Lovelace" });
+});
+
+test("the submit button stays disabled until the session comes back", async ({ page }) => {
+  let posts = 0;
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const session = {
+    clientId: "web-3",
+    serverSessionId: "REQ-3",
+    status: "running",
+    reason: null,
+    owner: "Ada Lovelace",
+    riskTier: "low",
+    interactions: [
+      { sequence: 1, side: "posting", kind: "requirements", text: "Name the currency.", questions: [] },
+    ],
+  };
+  await page.route("**/api/**", async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    if (path === "/api/admin/sessions" && method === "POST") {
+      posts += 1;
+      await held;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session) });
+      return;
+    }
+    if (path === "/api/admin/sessions" && method === "GET") {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(posts === 0 ? [] : [{ clientId: "web-3", serverSessionId: "REQ-3", status: "running", reason: null }]),
+      });
+      return;
+    }
+    if (path === "/api/admin/sessions/REQ-3" && method === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([session]) });
+      return;
+    }
+    await route.fulfill({ status: 404, body: "" });
+  });
+
+  await page.goto("/client");
+  await page.getByLabel("Client id").fill("web-3");
+  await page.getByLabel("Owner").fill("Ada Lovelace");
+  await page.getByLabel("Requirements").fill("Name the currency.");
+  const button = page.getByRole("button", { name: "Submit requirement" });
+  await button.click();
+  await expect(button).toBeDisabled();
+  await expect.poll(() => posts).toBe(1);
+  release();
+  await expect(button).toBeEnabled();
+  await expect(page.getByRole("button", { name: /REQ-3/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByText("Name the currency.")).toBeVisible();
+  await expect(page.getByLabel("Requirements")).toHaveValue("");
 });
 
 test("a reused client id returns every matching conversation and one opens by its server session id", async ({ page }) => {

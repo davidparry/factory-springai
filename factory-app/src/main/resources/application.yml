@@ -89,6 +89,16 @@ factory:
     topic: factory-run-status
   archive:
     bucket: factory-runs
+  # Checkouts for a session live here, one directory per repository: <root>/<session id>/<name>.
+  sandbox:
+    root: ${FACTORY_SANDBOX_ROOT:target/agent-sandbox}
+  # The catalog step asks a person when this directory cannot be created. The notice stays in
+  # this process until an environment names a channel of its own.
+  hitl:
+    default-inboxes: [sandbox]
+    inboxes:
+      sandbox:
+        type: memory
   # A READY verdict is written here, as requirements/requirements.json, and into long-term memory.
   # Each acceptance adds its entries. The file is what the next stage reads.
   requirements:
@@ -378,9 +388,10 @@ factory:
     # token does.
     token: ""
     # Distinct steps one run may start; readiness rounds and design count separately.
-    # A requirement that uses every clarification round and both spec-fix rounds is 14 steps:
-    # 3 readiness, components, risks, task plan, traceability, implement, tests, a spec review,
-    # then two rounds of a fix and another review. 16 lets that loop finish. A bug-report run is shorter.
+    # A requirement that uses every clarification round, the catalog step and both spec-fix rounds
+    # is 15 steps: 3 readiness, catalog, components, risks, task plan, traceability, implement,
+    # tests, a spec review, then two rounds of a fix and another review. 16 lets that loop finish.
+    # A bug-report run is shorter.
     max-steps: 16
     # Prompt and completion tokens over every attempt of every step.
     # That loop is about 400000 tokens with one semantic retry. 600000 covers it, including the

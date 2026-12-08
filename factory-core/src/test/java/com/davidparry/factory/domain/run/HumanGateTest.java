@@ -50,6 +50,7 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
@@ -764,6 +765,8 @@ class HumanGateTest {
     private AgentCatalog catalog() {
         Map<AgentId, Agent<?, ?>> agents = new HashMap<>();
         agents.put(AgentId.READINESS, scripted(AgentId.READINESS, ReadinessVerdict.class, this.readiness, null));
+        agents.put(AgentId.REQUIREMENTS_CATALOG, constant(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class,
+                CatalogDraft.class, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens")))));
         agents.put(AgentId.DESIGN_COMPONENTS, scripted(AgentId.DESIGN_COMPONENTS, ComponentDraft.class, this.design,
                 this.designNotes));
         agents.put(AgentId.DESIGN_RISKS, constant(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,

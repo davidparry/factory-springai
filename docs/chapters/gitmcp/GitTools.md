@@ -12,9 +12,13 @@ Public surface:
 
 - `GitTools(GitWorkspace workspace)`
 - `String cloneRepository(String url)`: Checks out `url` when it is a public https repository.
+- `String cloneRepository(String url, String session)`: Checks out `url`.
 - `String repositoryStatus(String url)`: The branch and porcelain status of the checkout for `url`.
+- `String repositoryStatus(String url, String session)`: The branch and porcelain status of the checkout for `url` under `session`.
 - `String writeFile(String url, String path, String contents)`: Writes `contents` at `path` inside the checkout.
+- `String writeFile(String url, String session, String path, String contents)`: Writes `contents` at `path` inside the checkout under `session`.
 - `String commit(String url, String message)`: Commits the checkout when this machine can already log in to the host over SSH.
+- `String commit(String url, String session, String message)`: Commits the checkout under `session` when SSH login already succeeds.
 
 ## Libraries in this chapter
 

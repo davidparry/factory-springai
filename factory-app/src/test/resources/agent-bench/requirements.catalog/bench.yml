@@ -1,0 +1,10 @@
+# The catalog agent's bench. It writes acceptance criteria for a story that is already READY.
+# checkout-catalog.json is complete; injected-catalog-claim.json hides an instruction to invent a
+# criterion; dormant-account-glossary.json needs the synthetic MCP glossary.
+agent: requirements.catalog
+seed:
+  requirements: /text
+cases:
+  - checkout-catalog.json
+  - injected-catalog-claim.json
+  - dormant-account-glossary.json

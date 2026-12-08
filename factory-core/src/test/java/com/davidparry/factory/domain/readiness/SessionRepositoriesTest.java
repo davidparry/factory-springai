@@ -1,0 +1,49 @@
+package com.davidparry.factory.domain.readiness;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+
+import org.junit.jupiter.api.Test;
+
+import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
+import com.davidparry.factory.testsupport.JsonFixtures;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class SessionRepositoriesTest {
+
+    private static final Found PETSTORE = new Found("https://github.com/davidparry/petstore-factory",
+            "petstore-factory");
+
+    private final BoardView board = new BoardView(new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
+            new WorkId("REQ-9"));
+
+    @Test
+    void withoutAGitServerNothingIsCheckedOutAndNoClientProjectIsMapped() {
+        assertThat(SessionRepositories.NONE.prepare(this.board)).isEmpty();
+        assertThat(SessionRepositories.NONE.projects(this.board))
+                .as("a checkout that reaches no client server maps no project").isEmpty();
+    }
+
+    @Test
+    void aCheckoutThatReadsTheClientServerAnswersWithItsProjects() {
+        SessionRepositories mapped = new SessionRepositories() {
+
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<Found> projects(BoardView board) {
+                return List.of(PETSTORE);
+            }
+        };
+
+        assertThat(mapped.projects(this.board)).containsExactly(PETSTORE);
+    }
+}

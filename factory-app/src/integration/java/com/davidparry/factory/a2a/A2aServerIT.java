@@ -61,7 +61,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = { "factory.a2a.enabled=true", "factory.runs.token=" + A2aServerIT.TOKEN })
 @ActiveProfiles("local")
-@Import({ ScriptedModels.class, A2aServerIT.ScriptedScreen.class })
+@Import({ ScriptedModels.class, A2aServerIT.ScriptedScreen.class,
+        com.davidparry.factory.testsupport.NoCheckout.class })
 @Timeout(value = 2, unit = TimeUnit.MINUTES)
 class A2aServerIT {
 
@@ -120,7 +121,7 @@ class A2aServerIT {
             .build()) {
             this.judge.respondsWith(NEEDS_CLARIFICATION);
             client.sendMessage(message("A2A-IT-1", null, new TextPart(
-                    "Invoices are charged monthly. AC-1: an invoice is charged each month."),
+                    "Invoices are charged monthly. AC-1: an invoice is charged each month.\n\nRepository: https://github.com/davidparry/petstore-factory"),
                     new DataPart(Map.of("owner", "Ada Lovelace", "contexts", List.of("billing")))), signed);
 
             Task waiting = tasks.getLast();
@@ -131,6 +132,7 @@ class A2aServerIT {
             assertThat(run("A2A-IT-1").get("status").asString()).isEqualTo("waiting");
 
             this.judge.respondsWith(READY);
+            this.judge.respondsWith("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"an invoice is charged each month\"}]}");
             this.design.respondsWith(COMPONENTS);
             this.design.respondsWith("{\"risks\":[\"scope\"]}");
             this.design.respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}");

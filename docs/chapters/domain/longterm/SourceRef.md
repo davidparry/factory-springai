@@ -20,4 +20,4 @@ Public surface:
 
 1. The board entry a proposition was drawn from.
 2. `SourceRef(WorkId work, long sequence)`
-3. [AnswerProposer](AnswerProposer.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md), [Proposition](Proposition.md), [PropositionRepositoryContract](../../contract/PropositionRepositoryContract.md) and 1 more.
+3. [AnswerProposer](AnswerProposer.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md), [Proposition](Proposition.md), [PropositionRepositoryContract](../../contract/PropositionRepositoryContract.md) and 2 more.

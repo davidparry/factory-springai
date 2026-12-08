@@ -36,6 +36,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -114,6 +115,8 @@ class RoutingScenarioOllamaIT {
             AC-3: Every refund writes an audit record with the agent id, the amount and the time.
 
             Out of scope: refunds of bank transfers.
+
+            Repository: https://github.com/davidparry/petstore-factory
             """;
 
     /** The same feature specified in full: about 3,300 estimated tokens, more than the 4B has room for. */
@@ -231,6 +234,7 @@ class RoutingScenarioOllamaIT {
      */
     @SpringBootTest
     @ActiveProfiles("local")
+    @Import(com.davidparry.factory.testsupport.NoCheckout.class)
     abstract static class Scenario {
 
         @Autowired
@@ -287,8 +291,8 @@ class RoutingScenarioOllamaIT {
             // Effort is Claude's.
             registry.add("factory.models.design.effort", () -> "");
             registry.add("factory.models.design.max-tokens", CODER::maxTokens);
-            // Readiness and design.components.
-            registry.add("factory.runs.max-steps", () -> 2);
+            // Readiness, the catalog and design.components.
+            registry.add("factory.runs.max-steps", () -> 3);
             List<Model> fallbacks = CHAIN.subList(1, CHAIN.size());
             for (int i = 0; i < fallbacks.size(); i++) {
                 Model fallback = fallbacks.get(i);

@@ -11,6 +11,7 @@ Public surface:
 - `ObservedWorkflowObserver(ObservationRegistry registry)`
 - `RunResult observeRun(WorkId work, Supplier<RunResult> pass)`
 - `<O> StepOutcome<O> observeStep(AgentId agent, Supplier<StepOutcome<O>> attempts)`
+- `void guardrailViolated(AgentId agent, String model, ReasonCode rule)`
 - `<T> T observeCall(AgentId agent, String model, Supplier<T> call)`
 
 ## Libraries in this chapter
@@ -28,5 +29,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Observes each pass of a run, its steps and each call on a model with Micrometer, so they share one trace.
-2. `observeRun`, `observeStep`, `observeCall`.
+2. `observeRun`, `observeStep`, `guardrailViolated`, `observeCall`.
 3. `springAisChatClientObservationNestsUnderTheCallTheStepAndTheRun` in [factory-core/src/test/java/com/davidparry/factory/observability/ObservedWorkflowObserverTest.java](../../../factory-core/src/test/java/com/davidparry/factory/observability/ObservedWorkflowObserverTest.java) is the first test of `ObservedWorkflowObserver`. It exercises the behavior named by that method: spring ais chat client observation nests under the call the step and the run. Other tests in that file: `eachObservationCarriesItsCodesAndOnlyTheSpanGetsTheWorkId`, `aTerminatedStepAndACallWithABlankModelAreNamedToo`, `aStepThatThrowsStopsWithItsError`, `withoutARegistryTheWorkStillRuns`.

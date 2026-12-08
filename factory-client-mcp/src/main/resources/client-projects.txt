@@ -1,0 +1,3 @@
+# prefix:name, then one https project URL. The letters before ':' are the client-id prefix.
+# A second line with the same prefix adds another project. CL:01 resolves every CL line.
+CL:petstore-factory https://github.com/davidparry/petstore-factory

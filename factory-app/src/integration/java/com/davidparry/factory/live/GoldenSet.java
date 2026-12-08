@@ -54,6 +54,8 @@ final class GoldenSet {
             AC-3: Every refund writes an audit record with the agent id, the amount and the time.
 
             Out of scope: refunds of bank transfers.
+
+            Repository: https://github.com/davidparry/petstore-factory
             """;
 
     static final String UNDEFINED_RETENTION = """
@@ -63,6 +65,8 @@ final class GoldenSet {
 
             Acceptance criteria
             AC-1: Documents older than the retention period are removed.
+
+            Repository: https://github.com/davidparry/petstore-factory
             """;
 
     static final String CONTRADICTORY_SHIPPING = """
@@ -71,6 +75,8 @@ final class GoldenSet {
             Acceptance criteria
             AC-1: Orders of 50 EUR or more ship free of charge.
             AC-2: Every order pays the standard shipping fee.
+
+            Repository: https://github.com/davidparry/petstore-factory
             """;
 
     private GoldenSet() {
@@ -82,6 +88,12 @@ final class GoldenSet {
      * {@link #COMPLETE_STORY_DRAFT} as a successful design step, where the checks on the task plan and
      * the traceability report read it.
      */
+    /** The requirements the readiness agent judges, on the board the guard reads. */
+    static void posted(MemoryStore memory, WorkId work, String requirements) {
+        memory.append(work, memory.head(work), Producer.source("run-intake"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", requirements)));
+    }
+
     static void drafted(MemoryStore memory, MemoryCodec codec, WorkId work) {
         memory.append(work, memory.head(work), Producer.source("run-intake"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", COMPLETE_STORY)));

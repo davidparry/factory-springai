@@ -11,6 +11,7 @@ Public surface:
 - `Producer COORDINATOR = Producer.source("run-coordinator")`
 - `RunBoard(MemoryStore memory, MemoryCodec codec, WorkId work)`
 - `WorkId work()`
+- `Optional<String> clientId()`: The client id bound to this work, when a poster named one.
 - `String snapshot()`: Visible slice payloads, one block per entry.
 - `BoardView view()`: The same board, read-only, for code that learns from a run without writing to it.
 - `List<MemoryEntry> written(MemoryId slice)`: Every entry ever written to the slice, hidden ones included and the compactor's summaries left out, oldest first.
@@ -39,6 +40,7 @@ Public surface:
 - `Optional<RunState> state()`
 - `void record(RunState state)`
 - `Optional<RunGovernance> governance()`: The newest governance record, if a start wrote one.
+- `void recordDecision(AgentId agent, Object output)`: A verdict code wrote without running the model, such as a checkout the git server refused.
 - `void record(RunGovernance governance)`: Records who owns the run and the tier it started at.
 - `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`
 - `void recordSuccess(AttemptContext attempt, AgentId agent, Object output)`: For agents that do not write their own record; the output lands in the record alone.
@@ -53,5 +55,5 @@ Public surface:
 ### Answers
 
 1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
-2. `work`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordFailure`, `recordSuccess`, `appendAtHead`.
+2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordDecision`, `recordFailure`, `recordSuccess`, `appendAtHead`.
 3. `blankRequirementsAreNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java) is the first test of `RunBoard`. It exercises the behavior named by that method: blank requirements are none. Other tests in that file: `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.

@@ -303,22 +303,13 @@ class CloudFoundryProfileTest {
     }
 
     @Test
-    void theLaptopStartsTheSpecHarnessAsAStdioMcpServer() throws IOException {
-        Environment off = environment(Map.of("VCAP_SERVICES", laptopBindings()));
-        Environment on = environment(Map.of("VCAP_SERVICES", laptopBindings()),
-                Map.of("SPEC_MCP_COMMAND", "/usr/local/bin/spec", "SPEC_MCP_ROOT", "/work/factory"),
-                "jdbc,redis,cloudfoundry,spec-mcp");
+    void theLaptopDoesNotStartTheSpecHarness() throws IOException {
+        Environment environment = environment(Map.of("VCAP_SERVICES", laptopBindings()));
         String script = Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "run.sh"));
 
-        assertThat(off.getProperty("spring.ai.mcp.client.stdio.connections.spec.command")).isNull();
-        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.command"))
-                .isEqualTo("/usr/local/bin/spec");
-        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[0]")).isEqualTo("mcp");
-        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[1]")).isEqualTo("serve");
-        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[2]")).isEqualTo("--root");
-        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.spec.args[3]")).isEqualTo("/work/factory");
-        assertThat(on.getProperty("spring.ai.mcp.client.request-timeout")).isEqualTo("60s");
-        assertThat(script).contains("spec-mcp").contains("spec-binary.sh").contains("SPEC_MCP_COMMAND");
+        assertThat(environment.getProperty("factory.spec.command")).isNull();
+        assertThat(environment.getProperty("spring.ai.mcp.client.stdio.connections.spec.command")).isNull();
+        assertThat(script).doesNotContain("spec-mcp").doesNotContain("spec-binary.sh").doesNotContain("SPEC_MCP_COMMAND");
     }
 
     @Test
@@ -335,7 +326,28 @@ class CloudFoundryProfileTest {
         assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.git.args[1]"))
                 .isEqualTo("/work/factory-git-mcp.jar");
         assertThat(on.getProperty("spring.ai.mcp.client.request-timeout")).isEqualTo("120s");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.git.env.GIT_MCP_ROOT"))
+                .isEqualTo("target/agent-sandbox");
         assertThat(script).doesNotContain("git-mcp");
+        String local = Files.readString(Path.of("..", "ops", "local", "run.sh"));
+        assertThat(local).contains("git-mcp").contains("FACTORY_SANDBOX_ROOT").contains("GIT_MCP_JAR");
+        assertThat(local).doesNotContain("spec-mcp").doesNotContain("SPEC_MCP_COMMAND");
+    }
+
+    @Test
+    void theClientMcpProfilePointsAtTheLocalServerAndTheCloudScriptDoesNotStartIt() throws IOException {
+        Environment on = environment(Map.of("VCAP_SERVICES", laptopBindings()),
+                Map.of("CLIENT_MCP_COMMAND", "/usr/bin/java", "CLIENT_MCP_JAR", "/work/factory-client-mcp.jar"),
+                "jdbc,redis,cloudfoundry,client-mcp");
+        String cloud = Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "run.sh"));
+        String local = Files.readString(Path.of("..", "ops", "local", "run.sh"));
+
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.client.command")).isEqualTo("/usr/bin/java");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.client.args[0]")).isEqualTo("-jar");
+        assertThat(on.getProperty("spring.ai.mcp.client.stdio.connections.client.args[1]"))
+                .isEqualTo("/work/factory-client-mcp.jar");
+        assertThat(cloud).doesNotContain("client-mcp").doesNotContain("CLIENT_MCP_JAR");
+        assertThat(local).contains("client-mcp").contains("CLIENT_MCP_JAR");
     }
 
     /** The file ops/cloudfoundry/local/run.sh starts the app with, beside the containers its compose file runs. */

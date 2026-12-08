@@ -133,6 +133,9 @@ async function nextTurn(page: Page, agents: number): Promise<"verdict" | "escala
 /** A concrete answer for one qualifying question. A duration does not settle a boundary question. */
 function answerFor(question: string): string {
   const q = question.toLowerCase();
+  if (q.includes("repository") || q.includes("repo") || q.includes("git") || q.includes("url")) {
+    return "https://github.com/davidparry/petstore-factory";
+  }
   if (q.includes("retention") || q.includes("how long") || q.includes("period") || q.includes("days")) {
     return "The retention period is 90 days.";
   }

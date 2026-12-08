@@ -1,0 +1,166 @@
+package com.davidparry.factory.domain.readiness;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class SpecDocumentTest {
+
+    private static final String CLEAN = """
+            As an auditor, I want the refund recorded, so that the ledger stays correct.
+            """;
+
+    private static final String CRITERIA = """
+            Given a refund, when it is audited, then the result is 1
+            Given an empty refund, when it is audited, then it is refused
+            """;
+
+    @Test
+    void anAskIsSplitIntoACleanRequirementAndASecondPassChangesNothing() throws Exception {
+        Path catalog = Files.createTempDirectory("spec-doc").resolve("requirements").resolve("requirements.json");
+        SpecDocument document = SpecDocument.load(catalog, "petstore-factory");
+
+        assertThat(document.changed()).isFalse();
+        assertThat(document.ask("  ")).isEqualTo("The request is empty.");
+        assertThat(document.ask(null)).isEqualTo("The request is empty.");
+        assertThat(document.create("Refunds", CLEAN, CRITERIA)).isEqualTo("Call requirement_ask before requirement_create.");
+        assertThat(document.list()).isEqualTo("The catalog has no requirements.");
+        assertThat(document.validate()).isEqualTo("spec: the requirements array is missing or empty");
+
+        assertThat(document.ask("1. refunds are audited. Later the ledger closes.")).isEqualTo("ASK-001 recorded.");
+        assertThat(document.decide()).isEqualTo("ASK-001 has no derived requirement.");
+        assertThat(document.ask("1. refunds are audited. Later the ledger closes.")).isEqualTo("ASK-001 recorded.");
+        assertThat(document.ask("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"))
+                .contains("ASK-002 recorded.");
+        assertThat(document.ask("word ".repeat(20))).contains("ASK-003 recorded.");
+        assertThat(document.ask("1.")).contains("ASK-004 recorded.");
+        assertThat(document.create(null, null, null))
+                .isEqualTo("A requirement needs a title, a story, and at least one acceptance criterion.");
+        assertThat(document.create(" ", CLEAN, CRITERIA))
+                .isEqualTo("A requirement needs a title, a story, and at least one acceptance criterion.");
+        assertThat(document.create("Refunds", " ", CRITERIA))
+                .isEqualTo("A requirement needs a title, a story, and at least one acceptance criterion.");
+        assertThat(document.create("Refunds", CLEAN, " \n "))
+                .isEqualTo("A requirement needs a title, a story, and at least one acceptance criterion.");
+
+        String created = document.create("Refunds", CLEAN.strip(), CRITERIA);
+        assertThat(created).startsWith("REQ-001 recorded.").contains("clean");
+        assertThat(document.validate()).isEqualTo("valid");
+        assertThat(document.refine("REQ-001")).isEqualTo("clean");
+        assertThat(document.decide()).isEqualTo("ASK-004 is ready.");
+        assertThat(document.decide()).isEqualTo("ASK-004 is ready.");
+        assertThat(document.ask("A later request names another capability.")).contains("ASK-005 recorded.");
+        assertThat(document.list()).contains("ASK-001 ask pending").contains("REQ-001 requirement pending Refunds");
+
+        document.store(catalog);
+        String text = Files.readString(catalog);
+        assertThat(text).contains("\"project\" : \"petstore-factory\"").contains("ask_requirement")
+                .contains("actionable_requirement").contains("\"by\" : \"user\"");
+        SpecDocument again = SpecDocument.load(catalog, "petstore-factory");
+        assertThat(again.list()).isEqualTo(document.list());
+        assertThat(again.validate()).isEqualTo("valid");
+    }
+
+    @Test
+    void wordingAndStructureAreReportedUntilTheyAreFixed() throws Exception {
+        Path catalog = Files.createTempDirectory("spec-broken").resolve("requirements.json");
+        Files.writeString(catalog, """
+                {"requirements":[
+                  {"id":"nope","title":"","status":"draft","story":"","acceptanceCriteria":[],"type":"note","parent":"REQ-2"},
+                  {"id":"REQ-","title":"T","status":"pending","story":"As a clerk, I want it, so that it is done",
+                    "acceptanceCriteria":["when it happens"]},
+                  {"id":"PHRASE","title":"P","status":"pending","story":"As a clerk, I want it, so that it is done",
+                    "acceptanceCriteria":["when it is saved, then the result is 1","Given a start, then the result is 1","Given a start, when saved, the result is 1"]},
+                  {"id":"REQ-x","title":"Vague","status":"pending","story":"It should should work",
+                    "acceptanceCriteria":["Given a start, when it runs, then it should finish","Given \\"\\", when saved, then 0"]},
+                  {"id":"REQ-0007","title":"T","status":"PENDING","story":"As a clerk, I want it, so that it is done",
+                    "acceptanceCriteria":["Given a, when b, then it happens","Given a, when b and when c, then 1"]},
+                  {"id":"REQ-0007","title":"T","status":"implemented","story":"should should",
+                    "acceptanceCriteria":["Given \\"\\", when saved, then the result is 3"],"derived":["REQ-9"],
+                    "featureFile":"features/x.feature","parent":"REQ-1"},
+                  {"id":"ASK-009","type":"ask_requirement","title":"Ask","status":"pending",
+                    "story":"As a requester, I want it, so that it is delivered",
+                    "acceptanceCriteria":["Given a, when b, then 1"],"request":"","derived":["GONE","REQ-0007"]},
+                  {"id":"REQ-2","title":"Child","status":"implemented","story":"As a clerk, I want it, so that it is done",
+                    "acceptanceCriteria":["Given a value, when parsed, then NumberFormatException"],"parent":"ASK-009"},
+                  {"id":"ASK-001","type":"ask_requirement","title":"Ask","status":"pending",
+                    "story":"As a requester, I want it, so that it is delivered",
+                    "acceptanceCriteria":["Given a, when b, then 1"],"request":"the words",
+                    "derived":["REQ-3"],
+                    "decomposition":{"mode":"automatic","state":"open","fingerprint":"abc","ready":false}},
+                  {"id":"REQ-3","title":"Linked","status":"pending","story":"As a clerk, I want it, so that it is done",
+                    "acceptanceCriteria":["Given a, when b, then 1"],"parent":"ASK-001"}
+                ]}
+                """);
+        SpecDocument document = SpecDocument.load(catalog, "petstore-factory");
+
+        assertThat(document.refine(null)).isEqualTo("No requirement with id ''.");
+        assertThat(document.refine("missing")).contains("No requirement");
+        assertThat(document.reword(null, "", "", "")).contains("No requirement");
+        assertThat(document.reword("missing", "T", "", "")).contains("No requirement");
+        assertThat(document.reword("REQ-0007", "", "", "")).isEqualTo("Name the title, the story, or the criteria to change.");
+        assertThat(document.reword("REQ-0007", null, null, null)).isEqualTo("Name the title, the story, or the criteria to change.");
+        assertThat(document.reword("REQ-0007", "Title", "", "")).contains("REQ-0007 reworded");
+        assertThat(document.reword("REQ-", "", "",
+                "Given a, when saved, then the result is 1\n \nGiven an empty value, when saved, then it is refused"))
+                        .contains("REQ- reworded");
+        assertThat(document.refine("REQ-0007")).contains("covers more than one action").contains("not concrete")
+                .contains("only happy paths");
+        assertThat(document.refine("REQ-")).isEqualTo("clean");
+        assertThat(document.refine("nope")).contains("missing the actor");
+        String issues = document.validate();
+        assertThat(issues).contains("id must look like REQ-007").contains("title is missing").contains("user story is missing")
+                .contains("at least one acceptance criterion").contains("status must be").contains("type must be")
+                .contains("duplicate id").contains("derived, proposals, and questions")
+                .contains("parent REQ-1 is not in the spec").contains("parent REQ-2 is not an ask_requirement")
+                .contains("an ask must keep its original request text").contains("must name their featureFile")
+                .contains("does not list it under derived").contains("derived requirement GONE")
+                .contains("does not name it as parent").contains("must be phrased Given/When/Then");
+        assertThat(document.refine("REQ-x")).contains("story: 'should'").contains("criterion").contains("state exactly what happens");
+        assertThat(document.refine("PHRASE")).contains("only happy paths");
+
+        assertThat(document.reword("REQ-2", "Renamed", "", "")).contains("REQ-2 reworded");
+        assertThat(document.reword("ASK-009", "", "As a requester, I want the words, so that they stay", ""))
+                .contains("ASK-009 reworded");
+        assertThat(document.decide()).contains("derived requirement GONE");
+        assertThat(document.create("Another", "As a clerk, I want another, so that it is counted",
+                "Given a, when counted, then the result is 2")).contains("REQ-0008 recorded");
+        document.store(catalog);
+        assertThat(Files.readString(catalog)).contains("featureFile").doesNotContain("\"description\"");
+    }
+
+    @Test
+    void aCatalogThatIsNotAnObjectAndABlankProjectAreRefused() throws Exception {
+        Path directory = Files.createTempDirectory("spec-empty");
+        Path catalog = directory.resolve("requirements.json");
+        Files.writeString(catalog, "[]");
+
+        assertThatThrownBy(() -> SpecDocument.load(catalog, "petstore-factory")).isInstanceOf(IOException.class);
+
+        SpecDocument unnamed = SpecDocument.load(directory.resolve("missing.json"), null);
+        assertThat(unnamed.validate()).contains("the project name is missing");
+        SpecDocument blank = SpecDocument.load(directory.resolve("missing.json"), " ");
+        assertThat(blank.validate()).contains("the project name is missing")
+                .contains("the requirements array is missing or empty");
+        assertThat(blank.decide()).isEqualTo("Call requirement_ask before requirement_decide.");
+        blank.ask("refunds are audited");
+        assertThat(blank.create("Refunds", "story", "Given a, when b, then 1")).contains("REQ-001 recorded")
+                .contains("missing the actor").contains("only happy paths");
+        assertThat(blank.reword("REQ-001", "", "As a clerk I want the refund", "Given a, when b, then the result is 1\n"
+                + "Given an error, when b, then it is refused")).contains("missing the why");
+        assertThat(blank.decide()).contains("the project name is missing");
+
+        Path ready = Files.createTempDirectory("spec-wording").resolve("requirements.json");
+        SpecDocument wording = SpecDocument.load(ready, "petstore-factory");
+        wording.ask("refunds are audited");
+        wording.create("Refunds", "As a clerk, I want the refund recorded, so that the ledger stays correct.",
+                "Given a refund, when it is audited, then it should be 1\nGiven an empty refund, when it is audited, then it is refused");
+        assertThat(wording.validate()).isEqualTo("valid");
+        assertThat(wording.decide()).contains("'should'");
+    }
+}

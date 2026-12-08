@@ -346,17 +346,23 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
 
+- **CatalogDraft**. Structured output of the requirements catalog agent: the acceptance criteria it wrote into the checkout's `requirements/requirements.json`. Library: none.
 - **CriteriaConflicts**. Finds acceptance criteria that contradict each other in a form code can read, so a READY verdict on them is not kept whatever the judge says. Library: none.
 - **DecisionProposer**. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on. Library: none.
 - **GoldenCase**. One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite. Library: none.
 - **OpenQuestions**. What a run waiting for answers asks: its newest verdict's missing items that no earlier round asked, in the verdict's order, at most a round's limit. Library: none.
+- **ProjectCatalog**. The project URLs mapped to the client id of a board's work. Library: none.
 - **ReadinessGuard**. Rules the judge cannot override from the prompt. Library: none.
 - **ReadinessStatus**. The readiness judge's call on a requirements document. Library: none.
 - **ReadinessVerdict**. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why. Library: none.
+- **RepositoryUrls**. Public https repository URLs in the shape `factory-git-mcp` checks out: `https` with a host, an owner and a name, and no user, query or fragment. Library: none.
 - **RequirementsCatalog**. The requirements file the next stage reads. Library: none.
 - **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
 - **RequirementsOutcome**. What happens when a requirements verdict is READY. Library: none.
 - **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
+- **SessionRepositories**. Checks the repositories named on a board out under that work's session folder, before the catalog agent runs. Library: none.
+- **SpecCheckpoint**. The restore point of one checkout's spec catalog: the SHA-256 of `requirements/requirements.json`, and the local branch and commit that hold those bytes. Library: Jackson.
+- **SpecDocument**. The requirements catalog a checkout holds at `requirements/requirements.json`. Library: Jackson.
 - **package-info**. Whether the requirements are ready to design from. Library: Spring Modulith.
 
 ### Domain: board
@@ -451,6 +457,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CallGuardAdvisor**. Guards every request the model receives, not just the first: it sits inside the tool-call loop and inside schema repairs, so tool results and repair notes that pile up are budgeted too. Library: Spring AI, Spring Framework.
 - **CallTrace**. One attempt's record of its model calls, which also refuses a call over the prompt ceiling, the run's remaining tokens or a dollar limit, and fails a reply that read a cut prompt or did not stop normally. Library: Spring AI.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
+- **CatalogTools**. The catalog tools for one checkout. Library: Spring AI.
+- **CheckoutSessions**. At the start of `requirements.catalog`, creates the sandbox directory and checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. Library: Spring Framework, MCP Java SDK, Spring AI.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
 - **CountedToolCallback**. Counts each execution of one pack tool, and refuses a call past the pack's maximum for it. Library: Spring AI.
@@ -467,10 +475,12 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **NamedTool**. One tool the application can attach to an agent: a domain id and an object whose `@Tool` methods the model may call. Library: none.
 - **OutputValidator**. Checks the final reply against the output's JSON schema once schema repairs are over. Library: JSON Schema Validator, Spring AI, Jackson.
 - **PackAgent**. The `Agent` an agent pack describes, on Spring AI's `ChatClient`: it reads the board's head, has the agent's models answer, verifies the answer, writes the gated memories and then reports each rule of the output guard that corrected the answer, and the output it kept. Library: Spring AI, Jackson.
-- **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring AI, Spring Framework, Jackson.
+- **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring Framework, Spring AI, Jackson.
+- **PrefixedToolCallback**. The same tool, named for the repository it belongs to, so two checkouts can both expose `list_requirements` on one catalog pass. Library: Spring AI.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
-- **SpecMcpTools**. Which tools of the spec harness MCP server the factory attaches. Library: none.
+- **SpecMcpTools**. Which MCP tools the factory attaches. Library: none.
+- **SpecTools**. Spec catalog tools for one catalog pass. Library: Spring AI.
 - **ThreadSleeper**. The `Sleeper` behind the step runner's retry pauses and the intake poller's waits: it pauses the calling thread. Library: none.
 - **ToolBinder**. Resolves the tool ids an agent's pack lists to the objects whose `@Tool` methods that agent may call. Library: none.
 - **ToolCallLedger**. How many times each pack tool ran during one attempt. Library: none.
@@ -498,7 +508,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
+- **ClientCalls**. Calls `repositories_for_client` on the local client MCP server. Library: MCP Java SDK.
 - **FolderRequirements**. Writes the accepted requirements into `requirements/requirements.json` and into long-term memory. Library: Jackson.
+- **GitCalls**. Calls `clone_repository` on the local git MCP server. Library: MCP Java SDK.
+- **SpecMemory**. The long-term record of a checkout's spec catalog. Library: none.
 
 ### Adapter: improvement
 
@@ -870,6 +883,15 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **GitWorkspace**. Checks a public https repository out under a workspace directory and can change files there. Library: SLF4J.
 - **ProcessCommands**. Runs `git` and `ssh` as the local user. Library: none.
 
+### The client MCP server
+
+`com.davidparry.factory.clientmcp` in `factory-client-mcp`
+
+- **ClientMcpApplication**. Starts the local client MCP server. Library: Spring Boot.
+- **ClientMcpConfiguration**. The project map the client tool reads. Library: Spring Framework.
+- **ClientProjects**. The project URLs for a client. Library: none.
+- **ClientTools**. The client MCP tool. Library: Spring AI, Spring Framework.
+
 ### The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -907,5 +929,6 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.draft**. You draft one allowlisted file change for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.draft/agent.md` and `system.md`.
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
+- **requirements.catalog**. You write the spec catalog for a story that is already READY. Model role decision. Files: `factory-core/src/main/resources/agents/requirements.catalog/agent.md` and `system.md`.
 
-Project types cataloged: 489.
+Project types cataloged: 506.

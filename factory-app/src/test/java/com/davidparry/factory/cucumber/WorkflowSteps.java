@@ -140,11 +140,17 @@ public class WorkflowSteps {
     @Given("the judge answers {string}")
     public void theJudgeAnswers(String status) {
         this.judge.respondsWith(verdict(status));
+        if ("READY".equals(status)) {
+            this.judge.respondsWith(CATALOG);
+        }
     }
 
     @Given("the judge's provider is unavailable once, then the judge answers {string}")
     public void theJudgesProviderIsUnavailableOnce(String status) {
         this.judge.fails(new TransientAiException("503 - Service Unavailable")).respondsWith(verdict(status));
+        if ("READY".equals(status)) {
+            this.judge.respondsWith(CATALOG);
+        }
     }
 
     @Given("the design model names the components {string}")
@@ -158,7 +164,7 @@ public class WorkflowSteps {
         this.work = new WorkId(work);
         this.designScripted = false;
         post(this.work, FETCHER, MemoryId.REQUIREMENTS, "Must do X. " + citation + ": X happens.");
-        this.judge.respondsWith(READY);
+        this.judge.respondsWith(READY).respondsWith(CATALOG);
     }
 
     @Given("the design model will invent a task with no source requirement")
@@ -182,6 +188,7 @@ public class WorkflowSteps {
 
     @Then("components are produced")
     public void componentsAreProduced() {
+        assertThat(succeeded("requirements.catalog").result()).isEqualTo(StepAttempt.Result.SUCCEEDED);
         assertThat(succeeded("design.components").result()).isEqualTo(StepAttempt.Result.SUCCEEDED);
     }
 
@@ -230,7 +237,7 @@ public class WorkflowSteps {
         assertThat(this.driver.run(request).status()).isEqualTo(RunStatus.WAITING);
 
         post(id, Producer.human(), MemoryId.PRIOR_QA, answer);
-        this.judge.respondsWith(READY);
+        this.judge.respondsWith(READY).respondsWith(CATALOG);
         theDesignModelNamesTheComponents("Billing");
         assertThat(this.driver.run(request).status()).isEqualTo(RunStatus.COMPLETED);
     }
@@ -405,6 +412,8 @@ public class WorkflowSteps {
 
     static final String TRACE = "{\"coveredRequirementIds\":[\"AC-1\"]}";
 
+    static final String CATALOG = "{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"X happens\"}]}";
+
     private void queueDesignFollowUps() {
         this.design.respondsWith(RISKS);
         this.design.respondsWith(TASKS);
@@ -416,7 +425,9 @@ public class WorkflowSteps {
     }
 
     private void post(WorkId work, Producer producer, MemoryId slice, String text) {
-        this.memory.append(work, this.memory.head(work), producer, List.of(new NewEntry(slice, "String", text)));
+        String posted = slice == MemoryId.REQUIREMENTS && !text.contains("https://")
+                ? text + "\n\nRepository: https://github.com/davidparry/petstore-factory" : text;
+        this.memory.append(work, this.memory.head(work), producer, List.of(new NewEntry(slice, "String", posted)));
     }
 
     private static ContextId productContext(String product) {

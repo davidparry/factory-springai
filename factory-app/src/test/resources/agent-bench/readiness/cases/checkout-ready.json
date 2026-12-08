@@ -2,7 +2,7 @@
   "id": "checkout-ready",
   "label": "complete",
   "input": {
-    "text": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nAC-2: Orders of €50 or more ship free; smaller orders pay a €4.90 shipping fee.\nAC-3: The shopper gets a confirmation email with the order number within 5 minutes of payment."
+    "text": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nAC-2: Orders of €50 or more ship free; smaller orders pay a €4.90 shipping fee.\nAC-3: The shopper gets a confirmation email with the order number within 5 minutes of payment.\nRepository: https://github.com/davidparry/petstore-factory"
   },
   "expect": {
     "output": {

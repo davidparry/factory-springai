@@ -23,4 +23,4 @@ Public surface:
 
 1. What kind of knowledge a proposition holds, after DICE's `KnowledgeType`.
 2. `SEMANTIC`, `EPISODIC`, `PROCEDURAL`, `WORKING`.
-3. [AnswerProposer](AnswerProposer.md), [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [LongTermReference](LongTermReference.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md) and 5 more.
+3. [AnswerProposer](AnswerProposer.md), [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [LongTermReference](LongTermReference.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md) and 6 more.

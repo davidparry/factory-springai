@@ -63,6 +63,20 @@ class DesignGuardTest {
         refused(() -> this.guard.verify(citing(" "), board()), "  is not in the requirements");
     }
 
+    @Test
+    void aCatalogThatPostsAc1LetsADesignDraftCiteIt() {
+        String paragraph = "The service replaces a name inside a joke.";
+        this.memory.append(WORK, 0, Producer.human(),
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS, paragraph)));
+        refused(() -> this.guard.verify(citing("AC-1"), board()), "AC-1 is not in the requirements");
+
+        this.memory.append(WORK, 1, Producer.agent("requirements.catalog"),
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS, paragraph + "\nAC-1: the name in the joke is replaced.")));
+        ComponentDraft draft = citing("AC-1");
+
+        assertThat(this.guard.verify(draft, board())).isSameAs(draft);
+    }
+
     private BoardView board() {
         return new BoardView(this.memory, this.codec, WORK);
     }

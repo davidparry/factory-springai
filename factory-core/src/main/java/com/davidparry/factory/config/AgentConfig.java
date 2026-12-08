@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.davidparry.factory.adapter.agent.AgentComposer;
+import com.davidparry.factory.adapter.agent.CheckoutSessions;
 import com.davidparry.factory.adapter.agent.BoardTools;
 import com.davidparry.factory.adapter.agent.DefaultAgentCatalog;
 import com.davidparry.factory.adapter.agent.MemorySearchTools;
@@ -26,6 +27,7 @@ import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
@@ -40,9 +42,15 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
 public class AgentConfig {
 
     @Bean
-    AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding() {
+    AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding(CheckoutSessions sessions) {
         return AgentBinding.of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class,
-                RequirementsDocument::text, new ReadinessGuard());
+                RequirementsDocument::text, new ReadinessGuard(sessions::projects));
+    }
+
+    @Bean
+    AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding() {
+        return AgentBinding.of(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class, CatalogDraft.class,
+                RequirementsDocument::text);
     }
 
     @Bean

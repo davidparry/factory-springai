@@ -8,6 +8,7 @@ import io.micrometer.observation.ObservationRegistry;
 
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunObserver;
@@ -54,6 +55,11 @@ public class ObservedWorkflowObserver implements RunObserver, AgentObserver {
             observation.lowCardinalityKeyValue("outcome", outcome(outcome));
             return outcome;
         });
+    }
+
+    @Override
+    public void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
+        AgentObserver.super.guardrailViolated(agent, model, rule);
     }
 
     @Override

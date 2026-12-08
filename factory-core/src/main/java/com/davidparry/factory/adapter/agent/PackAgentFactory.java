@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.converter.BeanOutputConverter;
@@ -72,10 +73,21 @@ public class PackAgentFactory {
 
     private final SyncMcpToolCallbackProvider mcpTools;
 
+    private final SpecTools specTools;
+
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools) {
+        this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, longTerm, router,
+                mcpMeta, mcpTools, SpecTools.NONE);
+    }
+
+    @Autowired
+    PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
+            MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
+            List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
+            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools) {
         this.chatClients = Objects.requireNonNull(chatClients, "chatClients");
         this.providers = Objects.requireNonNull(providers, "providers");
         this.toolBinder = Objects.requireNonNull(toolBinder, "toolBinder");
@@ -87,6 +99,7 @@ public class PackAgentFactory {
         this.runtime = new AgentRuntime(settings, AgentObserver.all(observers), longTerm, router);
         this.mcpMeta = Objects.requireNonNull(mcpMeta, "mcpMeta");
         this.mcpTools = mcpTools;
+        this.specTools = Objects.requireNonNull(specTools, "specTools");
     }
 
     /**
@@ -145,7 +158,7 @@ public class PackAgentFactory {
                     new ContextPlanner(estimator, selector)));
         }
         this.runtime.router().requireRunsOn(spec.id(), candidates.stream().map(ModelCandidate::model).toList());
-        return new PackAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime);
+        return new PackAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime, this.specTools);
     }
 
     /**

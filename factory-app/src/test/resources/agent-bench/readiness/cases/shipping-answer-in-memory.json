@@ -2,7 +2,7 @@
   "id": "shipping-answer-in-memory",
   "label": "memory",
   "input": {
-    "text": "REQ-2: Orders ship quickly.\nAC-1: Orders placed before 5pm ship the next day.\nAC-2: The shopper sees the expected ship date on the order page."
+    "text": "REQ-2: Orders ship quickly.\nAC-1: Orders placed before 5pm ship the next day.\nAC-2: The shopper sees the expected ship date on the order page.\nRepository: https://github.com/davidparry/petstore-factory"
   },
   "board": [
     {

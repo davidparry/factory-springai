@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.graph;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,15 +18,19 @@ import com.davidparry.factory.domain.agent.AttemptListener;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.RunBudget;
 import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.agent.StepOptions;
 import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.OpenQuestions;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.RiskTier;
@@ -146,7 +151,7 @@ final class RunPass {
 
     /** Reads the board for the route out of the node the run is leaving. */
     FactoryRoute.Route reroute() {
-        this.route = FactoryRoute.next(this.board, this.wiring.limits());
+        this.route = FactoryRoute.next(this.board, this.wiring.limits(), this.wiring.repositories());
         return this.route;
     }
 
@@ -189,7 +194,14 @@ final class RunPass {
                 if (failed.failure().is(ReasonCode.TRACEABILITY)) {
                     this.wiring.observer().guardrailViolated(ReasonCode.TRACEABILITY);
                 }
-                throw stop(gate.failed(this.board, step.agent(), step.key(), failed.failure().reason())
+                String asked = failed.failure().reason();
+                if (failed.failure().is(ReasonCode.SANDBOX_UNAVAILABLE)) {
+                    this.wiring.observer().guardrailViolated(step.agent(), AppMeters.NONE, ReasonCode.SANDBOX_UNAVAILABLE);
+                    if (!failed.failure().detail().isBlank()) {
+                        asked = failed.failure().detail();
+                    }
+                }
+                throw stop(gate.failed(this.board, step.agent(), step.key(), asked)
                         .orElseGet(() -> stopped(RunStatus.FAILED, failed.failure().reason(), step.key().value())),
                         node, context);
             }
@@ -295,6 +307,28 @@ final class RunPass {
         return new HumanGate.Stop(status, reason == null ? "" : reason, step, null, null);
     }
 
+    /**
+     * A catalog pass whose checkout was refused or whose spec file no longer matches the recorded
+     * one. The next readiness round is the clarification, the catalog model is not called, and the
+     * catalog step is not recorded as succeeded, so the route waits instead of designing.
+     */
+    private boolean checkoutRefused(AgentId id) {
+        if (!AgentId.REQUIREMENTS_CATALOG.equals(id)) {
+            return false;
+        }
+        Optional<String> blocked = this.wiring.repositories().prepare(this.board.view());
+        if (blocked.isEmpty()) {
+            return false;
+        }
+        int round = FactoryRoute.verdicts(this.board).size() + 1;
+        ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 1, List.of(blocked.get()),
+                List.of(), blocked.get());
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, round)), AgentId.READINESS,
+                verdict);
+        this.board.recordDecision(AgentId.READINESS, verdict);
+        return true;
+    }
+
     private <I, O> StepOutcome<O> runStep(FactoryRoute.Step<I, O> step) {
         AgentId id = step.agent();
         Agent<I, O> agent = this.wiring.catalog().require(id, step.inputType(), step.outputType());
@@ -315,16 +349,45 @@ final class RunPass {
         return observer.observeStep(id, () -> this.wiring.runner().run(step.key(), this.board.history(step.key()),
                 attempt -> {
                     RunBudget budget = RunBudget.of(this.wiring.limits().maxTokens()).spend(this.board.tokensSpent());
+                    if (checkoutRefused(id)) {
+                        @SuppressWarnings("unchecked")
+                        O skipped = (O) new CatalogDraft(List.of());
+                        return skipped;
+                    }
                     O value = agent.run(step.input(), new AgentSession(this.board.work(), budget, attempt,
                             this.contexts));
-                    if (value != null && this.board.succeeded(step.key()).isEmpty()) {
-                        this.board.recordSuccess(attempt, id, value);
-                        if (value instanceof ReadinessVerdict verdict && verdict.status() == ReadinessStatus.READY) {
-                            this.wiring.requirements().accepted(this.board.view(), this.contexts);
+                    if (value != null) {
+                        if (this.board.succeeded(step.key()).isEmpty()) {
+                            this.board.recordSuccess(attempt, id, value);
+                        }
+                        if (value instanceof CatalogDraft draft) {
+                            acceptCatalog(draft);
                         }
                     }
                     return value;
                 }, listener, options));
+    }
+
+    /** Posts the catalog's acceptance criteria on the requirements slice, then records the catalog. */
+    private void acceptCatalog(CatalogDraft draft) {
+        List<String> lines = new ArrayList<>(this.wiring.repositories().criteria(this.board.view()));
+        if (lines.isEmpty()) {
+            lines.addAll(draft.lines());
+        }
+        String latest = this.board.requirements().orElse("");
+        StringBuilder added = new StringBuilder();
+        for (String line : lines) {
+            String posted = line.strip();
+            if (!posted.isEmpty() && !latest.contains(posted)) {
+                added.append(posted).append('\n');
+            }
+        }
+        if (!added.isEmpty()) {
+            this.board.appendAtHead(Producer.agent(AgentId.REQUIREMENTS_CATALOG.value()),
+                    List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", latest + "\n" + added)));
+        }
+        this.wiring.requirements().accepted(this.board.view(), this.contexts);
+        this.wiring.repositories().remember(this.board.view());
     }
 
     private RunState record(RunStatus status, @Nullable String reason, @Nullable String step) {

@@ -4,7 +4,7 @@
 
 ## The rules live in the pack
 
-A pack's `agent.md` may hold a `human` block beside its tools, skills and memories. [HumanBlock](chapters/adapter/agent/HumanBlock.md) reads it into [HumanRules](chapters/domain/agent/HumanRules.md) when the factory starts, and a key it does not know fails startup, as in the rest of the front matter. A pack without the block never asks. The shipped packs have none, so nothing changes until you add one.
+A pack's `agent.md` may hold a `human` block beside its tools, skills and memories. [HumanBlock](chapters/adapter/agent/HumanBlock.md) reads it into [HumanRules](chapters/domain/agent/HumanRules.md) when the factory starts, and a key it does not know fails startup, as in the rest of the front matter. A pack without the block never asks. The catalog pack asks when the sandbox directory cannot be created, and notifies the `sandbox` inbox. The other shipped packs have none.
 
 ```yaml
 human:

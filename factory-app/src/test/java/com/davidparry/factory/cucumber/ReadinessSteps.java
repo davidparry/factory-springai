@@ -60,6 +60,8 @@ public class ReadinessSteps {
 
     private static final String RETENTION = "Records are retained. AC-1: records are deleted after the retention period.";
 
+    private static final String REPOSITORY = "\n\nRepository: https://github.com/davidparry/petstore-factory";
+
     /** A scraped sample of one of the application's own meters: its name and its labels. */
     private static final Pattern APP_SAMPLE = Pattern.compile("^(app_ai_\\w*)\\{([^}]*)}", Pattern.MULTILINE);
 
@@ -135,6 +137,13 @@ public class ReadinessSteps {
                 .map(criterion -> criterion + ": the outcome " + criterion + " describes happens.")
                 .collect(Collectors.joining(" ", "Requirement " + requirement + ". ", ""));
         post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS, text);
+    }
+
+    @Given("requirements {string} with no repository")
+    public void requirementsWithNoRepository(String requirement) {
+        WorkId work = newWork(requirement);
+        this.memory.append(work, this.memory.head(work), FETCHER, List.of(new NewEntry(MemoryId.REQUIREMENTS, "String",
+                "Requirement " + requirement + ". AC-1: the outcome AC-1 describes happens.")));
     }
 
     /** Two criteria that set the same refund window to different lengths. */
@@ -282,6 +291,11 @@ public class ReadinessSteps {
         assertThat(this.verdict.missing()).contains(missing);
     }
 
+    @Then("the first missing item is {string}")
+    public void theFirstMissingItemIs(String item) {
+        assertThat(this.verdict.missing()).first().isEqualTo(item);
+    }
+
     @Then("{string} is never called")
     public void isNeverCalled(String tool) {
         assertThat(tool).isEqualTo(this.unlistedTool.name());
@@ -367,6 +381,7 @@ public class ReadinessSteps {
         post(newWork(requirement), FETCHER, MemoryId.REQUIREMENTS,
                 "Invoices are charged monthly. AC-1: an invoice is charged each month.");
         theDecisionModelWillAnswerReadyCiting("AC-1");
+        this.judge.respondsWith(WorkflowSteps.CATALOG);
         this.design.respondsWith(WorkflowSteps.componentDraft("Billing"))
                 .respondsWith(WorkflowSteps.RISKS)
                 .respondsWith(WorkflowSteps.TASKS);
@@ -407,7 +422,8 @@ public class ReadinessSteps {
     }
 
     private void post(WorkId work, Producer producer, MemoryId slice, String text) {
-        this.memory.append(work, this.memory.head(work), producer, List.of(new NewEntry(slice, "String", text)));
+        String posted = slice == MemoryId.REQUIREMENTS && !text.contains("https://") ? text + REPOSITORY : text;
+        this.memory.append(work, this.memory.head(work), producer, List.of(new NewEntry(slice, "String", posted)));
     }
 
     private static Map<String, Object> verdict(String status, List<String> missing, List<String> cited) {

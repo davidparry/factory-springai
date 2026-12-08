@@ -16,4 +16,4 @@ The spec harness release binary the laptop run includes. When the harness source
 
 1. The spec harness release binary the laptop run includes.
 2. None.
-3. [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java) and [local/run.sh](local-run-sh.md).
+3. [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java).

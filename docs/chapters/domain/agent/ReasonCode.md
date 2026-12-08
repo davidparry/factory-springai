@@ -54,6 +54,9 @@ Public surface:
 - `TRACEABILITY("traceability")`: The traceability report does not cover exactly the component draft's requirement ids, a task cites an id the draft lacks, or there is no draft.
 - `READY_WITHOUT_CITATION("ready-without-citation")`: A READY verdict cited no acceptance criterion, so code made it NEEDS_CLARIFICATION.
 - `CONTRADICTORY_CRITERIA("contradictory-criteria")`: A READY verdict was given on acceptance criteria that contradict each other in a form code can read, so code made it NEEDS_CLARIFICATION.
+- `REPOSITORY_REQUIRED("repository-required")`: The requirements and the answers name no public https repository, so code asks for one before READY can stand.
+- `REPOSITORY_KNOWN("repository-known")`: A repository is on the board, or mapped to the work's client id, and the verdict asked for one anyway, so code took that question out rather than send a round back for a URL it holds.
+- `SANDBOX_UNAVAILABLE("sandbox-unavailable")`: The sandbox directory could not be created, or the path is not a writable directory.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
 - `static Optional<ReasonCode> of(String code)`: The reason `code` spells; empty for an `http-<status>` code or one an older build stored.
 - `String toString()`

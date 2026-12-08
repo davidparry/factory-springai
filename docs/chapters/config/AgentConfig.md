@@ -10,7 +10,8 @@ Annotations: `@Configuration(proxyBeanMethods = false)`.
 
 Beans:
 
-- `AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding()`
+- `AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding(CheckoutSessions sessions)`
+- `AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding()`
 - `AgentBinding<RequirementsDocument, ComponentDraft> designComponentsBinding()`
 - `AgentBinding<RequirementsDocument, RiskList> designRisksBinding()`
 - `AgentBinding<RequirementsAndDraft, TaskPlan> designTaskPlanBinding(MemoryCodec codec)`
@@ -35,5 +36,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The Java side of each agent: its binding of typed input and output and any output guard, the `AgentCatalog` that joins every binding to its pack, and the board and memory-search tools a pack can ask for.
-2. `readinessBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `memorySelectorBinding`, `agentCatalog`, `boardTool`, `memorySearchTool`.
+2. `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `memorySelectorBinding`, `agentCatalog`, `boardTool`, `memorySearchTool`.
 3. `agentCatalog` takes `bindings` (`List<AgentBinding<?, ?>>`) and `composer` (`AgentComposer`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java).

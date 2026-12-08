@@ -83,8 +83,8 @@ class AgentWiringTest {
                 RequirementsDocument.class, ReadinessVerdict.class);
         int anthropicBefore = this.anthropic.callCount();
 
-        ReadinessVerdict verdict = readiness.run(new RequirementsDocument("Must do X. AC-1: X happens."),
-                Sessions.fresh());
+        AgentSession session = Sessions.fresh();
+        ReadinessVerdict verdict = readiness.run(posted(session, "Must do X. AC-1: X happens."), session);
 
         assertThat(verdict.status()).isEqualTo(ReadinessStatus.READY);
         assertThat(verdict.criteriaChecklist()).containsExactly("AC-1");
@@ -103,9 +103,10 @@ class AgentWiringTest {
         this.ollama.respondsWith(
                 "{\"status\":\"READY\",\"confidence\":0.9,\"missing\":[],\"criteriaChecklist\":[],\"rationale\":\"looks fine\"}");
 
+        AgentSession session = Sessions.fresh();
         ReadinessVerdict verdict = this.catalog
                 .require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
-                .run(new RequirementsDocument("Vague stuff without a criterion."), Sessions.fresh());
+                .run(posted(session, "Vague stuff without a criterion."), session);
 
         assertThat(verdict.status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
         assertThat(verdict.missing()).contains("cited acceptance criterion");
@@ -122,13 +123,15 @@ class AgentWiringTest {
         AgentSession session = new AgentSession(new WorkId("wiring-two-runs"));
         double appendedBefore = appendedByReadiness();
 
-        readiness.run(new RequirementsDocument("Must charge in EUR. AC-1: the charge is in EUR."), session);
-        readiness.run(new RequirementsDocument("Must charge in EUR. AC-1: the charge is in EUR."), session);
+        RequirementsDocument requirements = posted(session, "Must charge in EUR. AC-1: the charge is in EUR.");
+        readiness.run(requirements, session);
+        readiness.run(requirements, session);
 
         assertThat(this.ollama.lastPrompt().getUserMessage().getText()).as("the second run drew the first decision")
                 .contains("## Memory: decisions")
                 .contains("first pass");
-        assertThat(this.memory.history(session.workId())).hasSize(2)
+        assertThat(this.memory.history(session.workId()))
+                .filteredOn(entry -> entry.slice().equals(MemoryId.DECISIONS)).hasSize(2)
                 .allSatisfy(entry -> {
                     assertThat(entry.slice()).isEqualTo(MemoryId.DECISIONS);
                     assertThat(entry.producer()).isEqualTo(Producer.agent(AgentId.READINESS.value()));
@@ -225,7 +228,7 @@ class AgentWiringTest {
 
         ReadinessVerdict verdict = this.catalog
                 .require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
-                .run(new RequirementsDocument("Must do X. AC-1: X happens."), session);
+                .run(posted(session, "Must do X. AC-1: X happens."), session);
 
         assertThat(verdict.status()).isEqualTo(ReadinessStatus.READY);
         assertThat(this.catalog.registered()).contains(AgentId.MEMORY_SELECTOR);
@@ -252,6 +255,15 @@ class AgentWiringTest {
                 .tag("outcome", "appended")
                 .counter();
         return counter == null ? 0 : counter.count();
+    }
+
+    /** The guard reads the board, so the requirements the agent judges are posted there, with a repository. */
+    private RequirementsDocument posted(AgentSession session, String text) {
+        String requirements = text.contains("https://") ? text
+                : text + "\n\nRepository: https://github.com/davidparry/petstore-factory";
+        this.memory.append(session.workId(), this.memory.head(session.workId()), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", requirements)));
+        return new RequirementsDocument(requirements);
     }
 
     private static String componentJson() {

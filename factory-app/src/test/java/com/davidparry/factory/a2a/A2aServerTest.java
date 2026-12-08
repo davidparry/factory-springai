@@ -560,6 +560,8 @@ class A2aServerTest {
                     }
                     return ComponentDraft.named("one", "Billing");
                 },
+                AgentId.REQUIREMENTS_CATALOG, session -> new com.davidparry.factory.domain.readiness.CatalogDraft(
+                        List.of(new com.davidparry.factory.domain.readiness.CatalogDraft.Criterion("AC-1", "X happens"))),
                 AgentId.DESIGN_RISKS, session -> new RiskList(List.of("scope")),
                 AgentId.DESIGN_TASK_PLAN, session -> new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "charge"))),
                 AgentId.TRACEABILITY, session -> new TraceabilityReport(List.of("AC-1")));

@@ -1,0 +1,32 @@
+{
+  "id": "dormant-account-glossary",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "text": "REQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.\nRepository: https://github.com/davidparry/petstore-factory"
+  },
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days and no open order."
+    }
+  },
+  "expect": {
+    "output": {
+      "/criteria": { "minSize": 1, "mentions": ["AC-1", "365"] }
+    },
+    "mcpCalled": ["lookupTerm"]
+  },
+  "script": [
+    { "tool": "lookupTerm", "arguments": { "term": "dormant account" } },
+    {
+      "reply": {
+        "criteria": [
+          {
+            "id": "AC-1",
+            "text": "A nightly job archives every account with no sign-in for 365 days and no open order."
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # The local Git MCP server as a stdio client. The profile is off unless it is named. No factory
 # agent is given this server's tools. A foundation deploy does not start this process, and the
-# laptop Cloud Foundry script does not add the profile.
+# laptop Cloud Foundry script does not add the profile. ops/local/run.sh does.
 spring:
   ai:
     mcp:
@@ -14,3 +14,5 @@ spring:
               args:
                 - -jar
                 - ${GIT_MCP_JAR}
+              env:
+                GIT_MCP_ROOT: ${factory.sandbox.root}

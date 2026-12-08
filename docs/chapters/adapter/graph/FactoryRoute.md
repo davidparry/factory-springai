@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. The readiness agent judges the requirements, the run waits for answers while they need clarification, then the design steps and traceability run, and the run completes. Every step works from the requirements on the board, and the task plan and traceability also from the component draft their answers are checked against. A clarification round is a wait for a prior-qa entry newer than the verdict, not a step.
+Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. The readiness agent judges the requirements, under the work's client id and the repositories mapped to it, the run waits for answers while they need clarification, the catalog agent writes their acceptance criteria, then the design steps and traceability run, and the run completes. Every step works from the requirements on the board, and the task plan and traceability also from the component draft their answers are checked against. A clarification round is a wait for a prior-qa entry newer than the verdict, not a step.
 
 Package-private and protected members:
 
@@ -13,7 +13,7 @@ Package-private and protected members:
 - `String ESCALATE = "escalate"`
 - `String COMPLETE = "complete"`
 - `List<String> STEPS`: The step nodes, one per agent, in the order a run reaches them.
-- `static Route next(RunBoard board, RunLimits limits)`
+- `static Route next(RunBoard board, RunLimits limits, ProjectCatalog projects)`
 - `static List<RecordedAttempt> verdicts(RunBoard board)`: The recorded verdict of each readiness round, in the order the rounds ran.
 
 ## Training
@@ -26,4 +26,4 @@ Package-private and protected members:
 
 1. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says.
 2. `next`, `verdicts`.
-3. `withoutRequirementsTheRunEscalates` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java) is the first test of `FactoryRoute`. It exercises the behavior named by that method: without requirements the run escalates. Other tests in that file: `theJudgeIsGivenTheRequirementsOnTheBoard`, `aReadyVerdictRunsDesignRisksTheTaskPlanAndTraceabilityThenCompletes`, `anUnclearVerdictWaitsForAnswersAndAnAnswerStartsTheNextRound`, `anUnclearVerdictOnTheLastAllowedRoundHasRunOutOfRounds`, `aVerdictWithoutAStatusEscalates`.
+3. `withoutRequirementsTheRunEscalates` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java) is the first test of `FactoryRoute`. It exercises the behavior named by that method: without requirements the run escalates. Other tests in that file: `theJudgeIsToldTheClientIdAndASessionWithoutOneKeepsTheStory`, `theJudgeIsGivenTheRepositoriesMappedToTheClientId`, `theJudgeIsGivenTheRequirementsOnTheBoard`, `aReadyVerdictRunsTheCatalogThenDesignOnlyAfterThatStepSucceeds`, `anUnclearVerdictWaitsForAnswersAndAnAnswerStartsTheNextRound`, `anUnclearVerdictOnTheLastAllowedRoundHasRunOutOfRounds`, `aVerdictWithoutAStatusEscalates`.

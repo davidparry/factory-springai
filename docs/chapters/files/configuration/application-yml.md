@@ -19,6 +19,8 @@ Settings:
 - `factory.spend`
 - `factory.messages`
 - `factory.archive`
+- `factory.sandbox`: Checkouts for a session live here, one directory per repository: \<root>/\<session id>/\<name>.
+- `factory.hitl`: The catalog step asks a person when this directory cannot be created. Bound to [HitlProperties](../../config/HitlProperties.md).
 - `factory.requirements`: A READY verdict is written here, as requirements/requirements.json, and into long-term memory.
 - `factory.secrets`
 - `factory.improvement`: The replay of every finished pass. Bound to [ImprovementProperties](../../config/ImprovementProperties.md).
@@ -88,5 +90,5 @@ Settings:
 ### Answers
 
 1. The factory's defaults, which every profile starts from: Spring AI's providers and their retries, the backend each component uses, the models each agent category runs on with their budgets and routing, the input screen, context budgets, memory, run limits, and what actuator exposes.
-2. `spring.application`, `spring.profiles`, `spring.http`, `spring.ai`, `factory.cloud`, `factory.spend`, `factory.messages`, `factory.archive`, `factory.requirements`, `factory.secrets`, `factory.improvement`, `factory.admin`, `factory.governance`, `factory.aws`, `factory.gcp`, `factory.models` and 11 more.
+2. `spring.application`, `spring.profiles`, `spring.http`, `spring.ai`, `factory.cloud`, `factory.spend`, `factory.messages`, `factory.archive`, `factory.sandbox`, `factory.hitl`, `factory.requirements`, `factory.secrets`, `factory.improvement`, `factory.admin`, `factory.governance`, `factory.aws` and 13 more.
 3. [CloudProperties](../../config/CloudProperties.md) binds `factory`, [AwsProperties](../../adapter/aws/AwsProperties.md) binds `factory.aws`, [ContextProperties](../../config/ContextProperties.md) binds `factory.context`, [CosmosMemoryProperties](../../adapter/azure/CosmosMemoryProperties.md) binds `factory.cosmos`, [DynamoMemoryProperties](../../adapter/aws/DynamoMemoryProperties.md) binds `factory.dynamodb`, [GcpProperties](../../adapter/gcp/GcpProperties.md) binds `factory.gcp`, [GovernanceProperties](../../config/GovernanceProperties.md) binds `factory.governance`, [HitlProperties](../../config/HitlProperties.md) binds `factory.hitl`, [ImprovementProperties](../../config/ImprovementProperties.md) binds `factory.improvement`, [KafkaBackendProperties](../../adapter/kafka/KafkaBackendProperties.md) binds `factory.kafka`, [MemoryProperties](../../config/MemoryProperties.md) binds `factory.memory`, [ModelJarsProperties](../../adapter/modeljars/ModelJarsProperties.md) binds `factory.modeljars`, [ModelsProperties](../../config/ModelsProperties.md) binds `factory.models`, [MongoBackendProperties](../../adapter/mongodb/MongoBackendProperties.md) binds `factory.mongodb`, [ObsidianBackendProperties](../../adapter/obsidian/ObsidianBackendProperties.md) binds `factory.obsidian`, [RedisBackendProperties](../../adapter/redis/RedisBackendProperties.md) binds `factory.redis`, [RunProperties](../../config/RunProperties.md) binds `factory.runs` and [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md) binds `factory.screen`.

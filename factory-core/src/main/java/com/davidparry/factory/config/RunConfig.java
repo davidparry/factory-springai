@@ -35,6 +35,7 @@ import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.domain.run.RunNotice;
 import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.run.ScreenOverride;
 
 /**
@@ -94,11 +95,12 @@ public class RunConfig {
     RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
             RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
-            RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements) {
+            RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements,
+            SessionRepositories repositories) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
         return new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer, runMemory,
-                compactor, screen, notice, archive, killSwitch, gate, requirements);
+                compactor, screen, notice, archive, killSwitch, gate, requirements, repositories);
     }
 
     /** The requirements file and the long-term record of every accepted requirement. */

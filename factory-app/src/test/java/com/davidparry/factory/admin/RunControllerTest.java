@@ -248,6 +248,8 @@ class RunControllerTest {
                 RetryPolicy.defaults(), Clock.systemUTC(), pause -> {
                 });
         Map<AgentId, Function<AgentSession, Object>> answers = Map.of(
+                AgentId.REQUIREMENTS_CATALOG, session -> new com.davidparry.factory.domain.readiness.CatalogDraft(
+                        List.of(new com.davidparry.factory.domain.readiness.CatalogDraft.Criterion("AC-1", "X happens"))),
                 AgentId.READINESS, session -> this.memory.visible(session.workId(), MemoryId.PRIOR_QA).isEmpty()
                         ? new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4, List.of("currency"),
                                 List.of(), "unclear")
