@@ -98,6 +98,8 @@ class ModelProvidersE2EIT {
             AC-1: Given a valid card, when the agent charges it, the charge is recorded in EUR.
             """;
 
+    private static final String REPOSITORY = "\n\nRepository: https://github.com/davidparry/petstore-factory";
+
     private static final String VERDICT = "{\"status\":\"READY\",\"confidence\":0.91,\"missing\":[],"
             + "\"criteriaChecklist\":[\"AC-1\"],\"rationale\":\"cited\"}";
 
@@ -202,7 +204,7 @@ class ModelProvidersE2EIT {
 
         ReadinessVerdict verdict = this.catalog
                 .require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
-                .run(new RequirementsDocument(STORY), Sessions.fresh());
+                .run(new RequirementsDocument(STORY + REPOSITORY), sourced());
         TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class)
                 .run(new RequirementsAndDraft(STORY, DRAFT), drafted());
         RiskList risks = this.catalog.require(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class)
@@ -259,6 +261,14 @@ class ModelProvidersE2EIT {
         assertThat(routed(AgentId.DESIGN_TASK_PLAN, DESIGN_FALLBACK, "served") - servedBefore)
                 .as("the Ollama fallback answered").isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/api/chat", surge)).isEqualTo(1);
+    }
+
+    /** A fresh session whose board holds the story as intake leaves it, so the readiness guard reads its repository. */
+    private AgentSession sourced() {
+        AgentSession session = Sessions.fresh();
+        this.memory.append(session.workId(), this.memory.head(session.workId()), Producer.source("run-intake"),
+                List.of(this.codec.entry(MemoryId.REQUIREMENTS, STORY + REPOSITORY)));
+        return session;
     }
 
     /** A fresh session whose board holds {@link #DRAFT} as design leaves it, which the task plan's guard reads. */
