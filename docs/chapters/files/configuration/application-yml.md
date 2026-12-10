@@ -21,7 +21,7 @@ Settings:
 - `factory.archive`
 - `factory.sandbox`: Checkouts for a session live here, one directory per repository: \<root>/\<session id>/\<name>.
 - `factory.hitl`: The catalog step asks a person when this directory cannot be created. Bound to [HitlProperties](../../config/HitlProperties.md).
-- `factory.requirements`: A READY verdict is written here, as requirements/requirements.json, and into long-term memory.
+- `factory.requirements`: A READY verdict is written here, as target/requirements/requirements.json, and into long-term memory.
 - `factory.secrets`
 - `factory.improvement`: The replay of every finished pass. Bound to [ImprovementProperties](../../config/ImprovementProperties.md).
 - `factory.admin`: Required when the local profile is not active.

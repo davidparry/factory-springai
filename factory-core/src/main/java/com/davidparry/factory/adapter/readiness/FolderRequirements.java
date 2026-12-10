@@ -23,10 +23,12 @@ import com.davidparry.factory.domain.readiness.RequirementsOutcome;
 import com.davidparry.factory.domain.readiness.RequirementsProposer;
 
 /**
- * Writes the accepted requirements into {@code requirements/requirements.json} and into long-term
+ * Writes the accepted requirements into {@code requirements.json} under
+ * {@code factory.requirements.directory}, {@code target/requirements} by default, and into long-term
  * memory. The file is the application's catalog: each acceptance adds its entries, and a later
  * acceptance of the same id replaces that entry. The merged file is one pinned proposition on the
- * application context. Each run context also keeps that work's own entries.
+ * application context. Each run context also keeps that work's own entries. {@code target/} is not
+ * tracked, so a run does not put the catalog in the working tree.
  */
 public final class FolderRequirements implements RequirementsOutcome {
 

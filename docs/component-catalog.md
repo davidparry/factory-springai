@@ -511,7 +511,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
 - **ClientCalls**. Calls `repositories_for_client` on the local client MCP server. Library: MCP Java SDK.
-- **FolderRequirements**. Writes the accepted requirements into `requirements/requirements.json` and into long-term memory. Library: Jackson.
+- **FolderRequirements**. Writes the accepted requirements into `requirements.json` under `factory.requirements.directory`, `target/requirements` by default, and into long-term memory. Library: Jackson.
 - **GitCalls**. Calls `clone_repository` on the local git MCP server. Library: MCP Java SDK.
 - **SpecMemory**. The long-term record of a checkout's spec catalog. Library: none.
 

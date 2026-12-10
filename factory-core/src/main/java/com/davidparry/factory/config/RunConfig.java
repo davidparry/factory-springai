@@ -113,7 +113,7 @@ public class RunConfig {
     /** The requirements file and the long-term record of every accepted requirement. */
     @Bean
     FolderRequirements requirements(AdmissionGates gates, ContextLocks locks, Clock clock,
-            @Value("${factory.requirements.directory:requirements}") String directory,
+            @Value("${factory.requirements.directory:target/requirements}") String directory,
             @Value("${factory.requirements.project:Application}") String project) {
         return new FolderRequirements(Path.of(directory), project, gates, locks, clock);
     }

@@ -99,10 +99,11 @@ factory:
     inboxes:
       sandbox:
         type: memory
-  # A READY verdict is written here, as requirements/requirements.json, and into long-term memory.
+  # A READY verdict is written here, as target/requirements/requirements.json, and into long-term
+  # memory. target/ is not tracked, so a run does not put the catalog in the working tree.
   # Each acceptance adds its entries. The file is what the next stage reads.
   requirements:
-    directory: requirements
+    directory: target/requirements
     project: Application
   secrets:
     name: factory-model-key

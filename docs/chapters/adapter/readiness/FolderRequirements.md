@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.readiness`. Source: [factory-core/src/ma
 
 ## The type
 
-Writes the accepted requirements into `requirements/requirements.json` and into long-term memory. The file is the application's catalog: each acceptance adds its entries, and a later acceptance of the same id replaces that entry. The merged file is one pinned proposition on the application context. Each run context also keeps that work's own entries.
+Writes the accepted requirements into `requirements.json` under `factory.requirements.directory`, `target/requirements` by default, and into long-term memory. The file is the application's catalog: each acceptance adds its entries, and a later acceptance of the same id replaces that entry. The merged file is one pinned proposition on the application context. Each run context also keeps that work's own entries. `target/` is not tracked, so a run does not put the catalog in the working tree.
 
 Public surface:
 
@@ -26,6 +26,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Writes the accepted requirements into `requirements/requirements.json` and into long-term memory.
+1. Writes the accepted requirements into `requirements.json` under `factory.requirements.directory`, `target/requirements` by default, and into long-term memory.
 2. `accepted`, `store`.
 3. `twoAcceptancesAreOneFileAndOneApplicationMemory` in [factory-core/src/test/java/com/davidparry/factory/adapter/readiness/FolderRequirementsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/readiness/FolderRequirementsTest.java) is the first test of `FolderRequirements`. It exercises the behavior named by that method: two acceptances are one file and one application memory. Other tests in that file: `aVerdictThatIsNotReadyWritesNothing`, `theApplicationContextIsNotAdmittedASecondTime`, `aFileThatCannotBeReadOrWrittenFails`, `aBlankProjectIsRefused`.
