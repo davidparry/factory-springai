@@ -232,6 +232,7 @@
     - [package-info](/docs/chapters/domain/improvement/package-info.md)
   - Adapter: agents and Spring AI
     - [AgentComposer](/docs/chapters/adapter/agent/AgentComposer.md)
+    - [AgentDirectory](/docs/chapters/adapter/agent/AgentDirectory.md)
     - [AgentMemorySelector](/docs/chapters/adapter/agent/AgentMemorySelector.md)
     - [AgentRequests](/docs/chapters/adapter/agent/AgentRequests.md)
     - [AgentRuntime](/docs/chapters/adapter/agent/AgentRuntime.md)
@@ -282,6 +283,7 @@
     - [RunPass](/docs/chapters/adapter/graph/RunPass.md)
     - [RunStop](/docs/chapters/adapter/graph/RunStop.md)
     - [ScreenHook](/docs/chapters/adapter/graph/ScreenHook.md)
+    - [WorkflowView](/docs/chapters/adapter/graph/WorkflowView.md)
   - Adapter: accepted requirements
     - [ClientCalls](/docs/chapters/adapter/readiness/ClientCalls.md)
     - [FolderRequirements](/docs/chapters/adapter/readiness/FolderRequirements.md)
@@ -542,6 +544,7 @@
     - [RunTokenFilter](/docs/chapters/admin/RunTokenFilter.md)
     - [ScreenOverrideController](/docs/chapters/admin/ScreenOverrideController.md)
     - [SessionController](/docs/chapters/admin/SessionController.md)
+    - [WorkflowController](/docs/chapters/admin/WorkflowController.md)
   - The request page's API
     - [HitlApiConfig](/docs/chapters/hitl/HitlApiConfig.md)
     - [HitlController](/docs/chapters/hitl/HitlController.md)

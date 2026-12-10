@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Link, Route, Routes } from "react-router-dom";
-import { deleteJson, getJson, postJson, postJsonBody, saveToken, token, type ContextView, type HumanRequestView, type Improvement, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type WorkView, type FactoryEvent } from "./api";
-import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
+import { Link, Route, Routes, useParams } from "react-router-dom";
+import { deleteJson, getJson, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
+import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, nodeHelp, nodeStateHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
 import { harnessPrompt } from "./harness";
 import { ChapterPage, Tip } from "./help";
 
@@ -15,6 +15,7 @@ export function App() {
         <strong>Factory</strong>
         <Tip help={fields.overview}><Link to="/">Overview</Link></Tip>
         <Tip help={fields.runs}><Link to="/runs">Runs</Link></Tip>
+        <Tip help={fields.workflow}><Link to="/workflow">Workflow</Link></Tip>
         <Tip help={fields.client}><Link to="/client">Requirements</Link></Tip>
         <Tip help={fields.improvements}><Link to="/improvements">Improvements</Link></Tip>
         <Tip help={fields.events}><Link to="/events">Events</Link></Tip>
@@ -35,6 +36,8 @@ export function App() {
         <Routes>
           <Route path="/" element={<OverviewPage />} />
           <Route path="/runs" element={<RunsPage />} />
+          <Route path="/workflow" element={<WorkflowsPage />} />
+          <Route path="/workflow/*" element={<WorkflowPage />} />
           <Route path="/client" element={<ClientPage />} />
           <Route path="/runs/:id" element={<RunPage />} />
           <Route path="/works/*" element={<WorkPage />} />
@@ -1229,5 +1232,462 @@ function RunLinks({ runs }: { runs: RunLink[] }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+const livePollMs = 3000;
+
+function WorkflowsPage() {
+  const { data, error } = useLoad<WorkflowListing>("/api/admin/workflows", livePollMs);
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the workflows.</p>;
+  }
+  return (
+    <>
+      <h1><Tip help={fields.workflow}>Workflow</Tip></h1>
+      <p>The workflow every run walks. Open a session to see the node it is on, what its agents are made of, and the memory they are working from.</p>
+      <WorkflowGraph shape={data.shape} states={new Map()} />
+      <h2><Tip help={fields.sessions}>Sessions</Tip></h2>
+      {data.workflows.length === 0 ? <p>No requirement has been posted yet.</p> : (
+        <table>
+          <thead>
+            <tr>
+              <th><Tip help={fields.sessionId}>Session</Tip></th>
+              <th>Client id</th>
+              <th><Tip help={fields.status}>Status</Tip></th>
+              <th><Tip help={fields.workflowGraph}>On</Tip></th>
+              <th><Tip help={fields.workflowProgress}>Steps done</Tip></th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.workflows.map((workflow) => (
+              <tr key={workflow.work}>
+                <td><Link to={`/workflow/${encodeURIComponent(workflow.work)}`}>{workflow.work}</Link></td>
+                <td>{workflow.clientId ?? "none"}</td>
+                <td><Tip help={statusHelp(workflow.status)}>{workflow.status ?? "running"}</Tip></td>
+                <td>
+                  <Tip help={nodeHelp(workflow.active)}>{workflow.active}</Tip>
+                  {" · "}
+                  <Tip help={nodeStateHelp(workflow.activeState)}>{workflow.activeState}</Tip>
+                </td>
+                <td>{`${workflow.done} of ${workflow.steps}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <AgentDirectoryView />
+    </>
+  );
+}
+
+function WorkflowPage() {
+  const params = useParams();
+  const work = decodeURIComponent(params["*"] ?? "");
+  const path = `/api/admin/workflows/${encodeURIComponent(work)}`;
+  const { data, error } = useLoad<Workflow>(path, livePollMs);
+  const shape = useLoad<WorkflowListing>("/api/admin/workflows", 0);
+  const [picked, setPicked] = useState("");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null || shape.data === null) {
+    return <p>Loading the workflow.</p>;
+  }
+  const states = new Map(data.nodes.map((node) => [node.id, node.state]));
+  const selected = picked === "" ? data.active : picked;
+  const node = data.nodes.find((item) => item.id === selected) ?? null;
+  return (
+    <>
+      <h1><Tip help={fields.workflow}>{data.clientId ?? data.work}</Tip></h1>
+      <WorkflowFacts workflow={data} />
+      <WorkflowGraph shape={shape.data.shape} states={states} active={data.active} selected={selected} onPick={setPicked} />
+      {node === null ? null : <NodePanel node={node} active={data.active === node.id} />}
+      <WorkflowMemory work={data.work} />
+    </>
+  );
+}
+
+function WorkflowFacts({ workflow }: { workflow: Workflow }) {
+  return (
+    <table className="pairs">
+      <tbody>
+        <tr>
+          <th><Tip help={fields.workflowGraph}>On</Tip></th>
+          <td>
+            <Tip help={nodeHelp(workflow.active)}>{workflow.active}</Tip>
+            {" · "}
+            <Tip help={nodeStateHelp(workflow.activeState)}>{workflow.activeState}</Tip>
+            {workflow.activeReason === "" ? "" : ` · ${workflow.activeReason}`}
+          </td>
+        </tr>
+        <tr>
+          <th><Tip help={fields.status}>Status</Tip></th>
+          <td>
+            <Tip help={statusHelp(workflow.status)}>{workflow.status ?? "running"}</Tip>
+            {workflow.reason === null || workflow.reason === "" ? "" : ` · ${workflow.reason}`}
+          </td>
+        </tr>
+        <tr><th><Tip help={fields.work}>Work</Tip></th><td><Link to={`/works/${encodeURIComponent(workflow.work)}`}>{workflow.work}</Link></td></tr>
+        <tr><th><Tip help={fields.sessionTokens}>Session tokens</Tip></th><td>{workflow.tokensSpent}</td></tr>
+        <tr><th><Tip help={fields.workflowProgress}>Steps started</Tip></th><td>{workflow.stepsRun}</td></tr>
+        <tr><th><Tip help={fields.workflowCheckpoints}>Checkpoints</Tip></th><td>{workflow.checkpoints}</td></tr>
+        <tr>
+          <th><Tip help={fields.contextMemory}>Contexts</Tip></th>
+          <td>{workflow.contexts.length === 0 ? "none" : workflow.contexts.map((context) => (
+            <span key={context}>
+              <Link to={`/contexts/${encodeURIComponent(context)}`}>{context}</Link>
+              {" "}
+            </span>
+          ))}</td>
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+const nodeWidth = 132;
+const nodeHeight = 46;
+const columnGap = 26;
+const rowGap = 124;
+const graphPad = 14;
+const labelBand = 28;
+
+type Spot = { x: number; y: number };
+type Placed = { node: WorkflowNode; spot: Spot };
+
+/** Steps run left to right; a node a run can stop on sits under the node that routes to it. */
+function placeNodes(shape: WorkflowShape): Placed[] {
+  const main = shape.nodes.filter((node) => node.id === "start" || node.kind === "step" || node.id === "complete");
+  const column = new Map<string, number>();
+  main.forEach((node, index) => column.set(node.id, index));
+  const below = new Set<number>();
+  for (const node of shape.nodes) {
+    if (column.has(node.id)) {
+      continue;
+    }
+    const from = shape.edges.find((edge) => edge.to === node.id && column.has(edge.from));
+    let slot = from === undefined ? 0 : (column.get(from.from) ?? 0);
+    while (below.has(slot)) {
+      slot += 1;
+    }
+    below.add(slot);
+    column.set(node.id, slot);
+  }
+  return shape.nodes.map((node) => {
+    const index = column.get(node.id) ?? 0;
+    const second = !main.some((item) => item.id === node.id);
+    return {
+      node,
+      spot: {
+        x: graphPad + index * (nodeWidth + columnGap) + nodeWidth / 2,
+        y: labelBand + (second ? rowGap : 0) + nodeHeight / 2,
+      },
+    };
+  });
+}
+
+function money(value: number): string {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 })
+    .format(value);
+}
+
+/** A point part of the way along the curve between two nodes. */
+function along(from: Spot, bend: Spot, to: Spot, at: number): Spot {
+  const rest = 1 - at;
+  return {
+    x: rest * rest * from.x + 2 * rest * at * bend.x + at * at * to.x,
+    y: rest * rest * from.y + 2 * rest * at * bend.y + at * at * to.y,
+  };
+}
+
+/** Where the line between two nodes meets the second one's box. */
+function onBorder(from: Spot, to: Spot): Spot {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const byX = dx === 0 ? Number.POSITIVE_INFINITY : (nodeWidth / 2 + 5) / Math.abs(dx);
+  const byY = dy === 0 ? Number.POSITIVE_INFINITY : (nodeHeight / 2 + 5) / Math.abs(dy);
+  const scale = Math.min(byX, byY, 0.5);
+  return { x: to.x - dx * scale, y: to.y - dy * scale };
+}
+
+/** Labels on the routes off the main line are set at different heights so they do not collide. */
+const labelAt = [0.3, 0.52, 0.74];
+
+function WorkflowGraph({ shape, states, active, selected, onPick }: {
+  shape: WorkflowShape;
+  states: Map<string, string>;
+  active?: string;
+  selected?: string;
+  onPick?: (id: string) => void;
+}) {
+  const placed = placeNodes(shape);
+  const spots = new Map(placed.map((item) => [item.node.id, item.spot]));
+  const columns = Math.max(...placed.map((item) => item.spot.x)) + nodeWidth / 2 + graphPad;
+  const rows = labelBand + rowGap + nodeHeight + graphPad;
+  const leaving = shape.edges.filter((edge) => (spots.get(edge.from)?.y ?? 0) !== (spots.get(edge.to)?.y ?? 0));
+  return (
+    <svg className="workflow" viewBox={`0 0 ${columns} ${rows}`} role="group" aria-label="Workflow">
+      {shape.edges.map((edge) => {
+        const from = spots.get(edge.from);
+        const to = spots.get(edge.to);
+        if (from === undefined || to === undefined) {
+          return null;
+        }
+        const head = onBorder(to, from);
+        const tail = onBorder(from, to);
+        const back = shape.edges.some((other) => other.from === edge.to && other.to === edge.from);
+        const bow = back ? 18 : 0;
+        const span = Math.hypot(tail.x - head.x, tail.y - head.y);
+        const bend = {
+          x: (head.x + tail.x) / 2 + ((tail.y - head.y) / span) * bow,
+          y: (head.y + tail.y) / 2 - ((tail.x - head.x) / span) * bow,
+        };
+        const off = leaving.indexOf(edge);
+        const label = off < 0
+          ? { x: (head.x + tail.x) / 2, y: from.y - nodeHeight / 2 - 8 }
+          : along(head, bend, tail, labelAt[off % labelAt.length]);
+        const side = !back ? "middle" : bend.x >= (head.x + tail.x) / 2 ? "start" : "end";
+        return (
+          <g className="edge" key={`${edge.from}-${edge.to}`}>
+            <path d={`M ${head.x} ${head.y} Q ${bend.x} ${bend.y} ${tail.x} ${tail.y}`} fill="none" />
+            <circle cx={tail.x} cy={tail.y} r="3" />
+            {edge.label === "" ? null : (
+              <text className="edge-label" x={label.x} y={label.y} textAnchor={side}>{edge.label}</text>
+            )}
+          </g>
+        );
+      })}
+      {placed.map(({ node, spot }) => {
+        const state = states.get(node.id) ?? "pending";
+        const lines = nodeLines(node.title);
+        return (
+          <g
+            key={node.id}
+            className={`node ${state}${node.id === active ? " on" : ""}`}
+            role={onPick === undefined ? undefined : "button"}
+            tabIndex={onPick === undefined ? undefined : 0}
+            aria-current={node.id === selected ? "true" : undefined}
+            aria-label={`${node.id} ${state}`}
+            onClick={onPick === undefined ? undefined : () => onPick(node.id)}
+            onKeyDown={onPick === undefined ? undefined : (event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onPick(node.id);
+              }
+            }}
+          >
+            <rect
+              x={spot.x - nodeWidth / 2}
+              y={spot.y - nodeHeight / 2}
+              width={nodeWidth}
+              height={nodeHeight}
+              rx="7"
+            />
+            {lines.map((line, index) => (
+              <text key={line} x={spot.x} y={spot.y + (lines.length === 1 ? 4 : index * 13 - 2)} textAnchor="middle">
+                {line}
+              </text>
+            ))}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+function nodeLines(title: string): string[] {
+  if (title.length <= 14) {
+    return [title];
+  }
+  const dot = title.indexOf(".");
+  if (dot > 0) {
+    return [title.slice(0, dot + 1), title.slice(dot + 1)];
+  }
+  const space = title.indexOf(" ");
+  return space > 0 ? [title.slice(0, space), title.slice(space + 1)] : [title];
+}
+
+function NodePanel({ node, active }: { node: WorkflowNodeState; active: boolean }) {
+  return (
+    <section className="level" aria-label={`Node ${node.id}`}>
+      <h2>
+        <Tip help={nodeHelp(node.id)}>{node.id}</Tip>
+        {" · "}
+        <Tip help={nodeStateHelp(node.state)}>{node.state}</Tip>
+        {active ? " · the run is here" : ""}
+      </h2>
+      <AgentCard id={node.id} />
+      <h3><Tip help={fields.attempts}>Attempts</Tip></h3>
+      {node.attempts.length === 0 ? <p>No attempt has been recorded on this node.</p> : (
+        <table>
+          <thead>
+            <tr>
+              <th>Step</th>
+              <th>Result</th>
+              <th>Model</th>
+              <th>Calls</th>
+              <th>Tokens</th>
+              <th>Cost</th>
+              <th>Failure</th>
+            </tr>
+          </thead>
+          <tbody>
+            {node.attempts.map((attempt) => (
+              <tr key={`${attempt.step}-${attempt.number}`}>
+                <td>{`${attempt.step}, try ${attempt.number}`}</td>
+                <td>{attempt.result}</td>
+                <td>{attempt.model ?? "none"}</td>
+                <td>{`${attempt.modelCalls}${attempt.repairs === 0 ? "" : `, ${attempt.repairs} repaired`}`}</td>
+                <td>{`${attempt.promptTokens} in, ${attempt.completionTokens} out`}</td>
+                <td>{money(attempt.costUsd)}</td>
+                <td>{attempt.failureKind === null || attempt.failureKind === "" ? "none" : `${attempt.failureKind}: ${attempt.reason ?? ""}`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {node.attempts.filter((attempt) => attempt.routing.length > 0).map((attempt) => (
+        <p key={`${attempt.step}-${attempt.number}-routing`}>
+          {`${attempt.step}, try ${attempt.number}, chose its model: ${attempt.routing.join(", ")}`}
+        </p>
+      ))}
+    </section>
+  );
+}
+
+function AgentCard({ id }: { id: string }) {
+  const { data, error } = useLoad<AgentDirectory>("/api/admin/workflows/agents");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the agent.</p>;
+  }
+  const agent = data.agents.find((item) => item.id === id);
+  if (agent === undefined) {
+    return <p>No agent runs on this node; it only routes.</p>;
+  }
+  return <AgentPack agent={agent} servers={data.servers} />;
+}
+
+function AgentPack({ agent, servers }: { agent: AgentView; servers: McpServerView[] }) {
+  const offered = new Map<string, string>();
+  for (const server of servers) {
+    for (const tool of server.tools) {
+      offered.set(tool, server.name);
+    }
+  }
+  return (
+    <>
+      <table className="pairs">
+        <tbody>
+          <tr><th><Tip help={fields.agentPack}>Model role</Tip></th><td>{agent.modelRole}</td></tr>
+          <tr><th>Scope</th><td>{agent.scope === null || agent.scope === "" ? "none" : agent.scope}</td></tr>
+          <tr>
+            <th><Tip help={fields.agentGuard}>Guard</Tip></th>
+            <td>{agent.guard === null ? "none, the output is taken as it comes" : agent.guard}</td>
+          </tr>
+          <tr><th>Tools</th><td>{agent.tools.length === 0 ? "none" : agent.tools.join(", ")}</td></tr>
+          <tr>
+            <th><Tip help={fields.mcpServers}>MCP tools</Tip></th>
+            <td>{agent.mcpTools.length === 0 ? "none" : agent.mcpTools.map((tool) => `${tool} (${offered.get(tool) ?? "unknown server"})`).join(", ")}</td>
+          </tr>
+          <tr>
+            <th><Tip help={fields.board}>Reads</Tip></th>
+            <td>{agent.reads.length === 0 ? "nothing" : agent.reads.map((read) => `${read.slice} ${read.mode}/${read.priority}`).join(", ")}</td>
+          </tr>
+          <tr><th><Tip help={fields.board}>Writes</Tip></th><td>{agent.writes.length === 0 ? "nothing" : agent.writes.join(", ")}</td></tr>
+          <tr>
+            <th><Tip help={fields.longTerm}>Long-term</Tip></th>
+            <td>{agent.longTermTopic === null || agent.longTermTopic === "" ? "no topic" : agent.longTermTopic}{agent.memorySearch ? ", may search memory" : ""}</td>
+          </tr>
+        </tbody>
+      </table>
+      <h3><Tip help={fields.agentSkills}>Skills</Tip></h3>
+      {agent.skills.length === 0 ? <p>No skill is appended to this prompt.</p> : agent.skills.map((skill) => (
+        <pre key={skill.id}>{`${skill.title}\n${skill.body}`}</pre>
+      ))}
+      <h3>System prompt</h3>
+      <pre>{agent.systemPrompt}</pre>
+    </>
+  );
+}
+
+function AgentDirectoryView() {
+  const { data, error } = useLoad<AgentDirectory>("/api/admin/workflows/agents");
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the agents.</p>;
+  }
+  return (
+    <>
+      <h2><Tip help={fields.mcpServers}>MCP servers</Tip></h2>
+      {data.servers.length === 0 ? <p>This process is connected to no MCP server.</p> : (
+        <table>
+          <thead>
+            <tr><th>Server</th><th>Version</th><th>Tools</th></tr>
+          </thead>
+          <tbody>
+            {data.servers.map((server) => (
+              <tr key={server.name}>
+                <td>{server.name}</td>
+                <td>{server.version}</td>
+                <td>{server.tools.length === 0 ? "none" : server.tools.join(", ")}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <h2><Tip help={fields.agentPack}>Agents</Tip></h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Agent</th>
+            <th>Model role</th>
+            <th><Tip help={fields.agentGuard}>Guard</Tip></th>
+            <th><Tip help={fields.agentSkills}>Skills</Tip></th>
+            <th>Tools</th>
+            <th>On the workflow</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.agents.map((agent) => (
+            <tr key={agent.id}>
+              <td><Tip help={agentHelp(agent.id)}>{agent.id}</Tip></td>
+              <td>{agent.modelRole}</td>
+              <td>{agent.guard ?? "none"}</td>
+              <td>{agent.skills.length === 0 ? "none" : agent.skills.map((skill) => skill.id).join(", ")}</td>
+              <td>{[...agent.tools, ...agent.mcpTools].join(", ") || "none"}</td>
+              <td>{agent.improvement ? "no, it judges finished passes" : "yes"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  );
+}
+
+function WorkflowMemory({ work }: { work: string }) {
+  const { data, error } = useLoad<WorkView>(`/api/admin/works/${encodeURIComponent(work)}`, livePollMs);
+  if (error !== "") {
+    return <p className="error">{error}</p>;
+  }
+  if (data === null) {
+    return <p>Loading the memory.</p>;
+  }
+  return (
+    <>
+      <h2>Memory</h2>
+      <p>What this work's agents can read: the board they share now, the contexts that outlive it, and the long-term propositions drawn from both.</p>
+      <RunLinks runs={data.runs} />
+      <HumanRequests work={data.work} />
+      <MemoryView memory={data.memory} />
+    </>
   );
 }

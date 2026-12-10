@@ -251,6 +251,96 @@ pre {
   border-color: #1c1917;
 }
 
+.workflow {
+  display: block;
+  width: 100%;
+  margin: 1rem 0 1.5rem;
+  background: white;
+  border: 1px solid #e7e5e4;
+}
+
+.workflow .edge path {
+  stroke: #a8a29e;
+  stroke-width: 1.4;
+}
+
+.workflow .edge circle {
+  fill: #a8a29e;
+}
+
+.workflow .edge-label {
+  font-family: ui-monospace, monospace;
+  font-size: 8.5px;
+  fill: #78716c;
+  stroke: white;
+  stroke-width: 3px;
+  paint-order: stroke;
+}
+
+.workflow .node rect {
+  fill: #f5f5f4;
+  stroke: #d6d3d1;
+  stroke-width: 1.2;
+}
+
+.workflow .node text {
+  font-family: ui-monospace, monospace;
+  font-size: 10.5px;
+  fill: #57534e;
+}
+
+.workflow .node.done rect {
+  fill: #dcfce7;
+  stroke: #86efac;
+}
+
+.workflow .node.done text {
+  fill: #166534;
+}
+
+.workflow .node.active rect,
+.workflow .node.waiting rect {
+  fill: #ffedd5;
+  stroke: #fdba74;
+}
+
+.workflow .node.active text,
+.workflow .node.waiting text {
+  fill: #9a3412;
+}
+
+.workflow .node.failed rect {
+  fill: #ffe4e6;
+  stroke: #fda4af;
+}
+
+.workflow .node.failed text {
+  fill: #9f1239;
+}
+
+.workflow .node.on rect {
+  stroke: #1c1917;
+  stroke-width: 2.2;
+}
+
+.workflow .node[role="button"] {
+  cursor: pointer;
+}
+
+.workflow .node[aria-current="true"] rect {
+  stroke: #c2410c;
+  stroke-width: 2.6;
+}
+
+.workflow .node[role="button"]:focus {
+  outline: none;
+}
+
+.workflow .node[role="button"]:focus rect {
+  stroke: #c2410c;
+  stroke-width: 2.6;
+}
+
 .metric-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr));

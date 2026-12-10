@@ -24,6 +24,7 @@ const dossier = "adapter/improvement/ImprovementRunObserver";
 const meters = "observability/AppMeters";
 const agent = "domain/agent/AgentId";
 const screen = "domain/run/PromptScreen";
+const route = "adapter/graph/FactoryRoute";
 
 /** Column and page labels. */
 export const fields = {
@@ -231,7 +232,56 @@ export const fields = {
     text: "Makes a new link for an open request and sends it to the request's inboxes. The old link stops working. Copy the new one to the person if no inbox reaches them.",
     chapter: humanRequests,
   },
+  workflow: {
+    text: "The workflow every run walks: readiness judges the requirements, the catalog agent writes them up, then the design steps and traceability. Each run is shown on the node it is on.",
+    chapter: route,
+  },
+  workflowGraph: {
+    text: "Where this run is. The node it is on is read from its board, so the graph says the same thing after a restart. Pick a node to see its agent and every attempt it made.",
+    chapter: "adapter/graph/WorkflowView",
+  },
+  workflowProgress: {
+    text: "How many of the workflow's steps have succeeded on this run. A clarification round runs readiness again and does not add a step.",
+    chapter: route,
+  },
+  workflowCheckpoints: {
+    text: "Resume points the run engine kept on the board. They are deleted when the run reaches a final status, and the board slice is left out of the memory below.",
+    chapter: "adapter/graph/BoardCheckpointStore",
+  },
+  agentPack: {
+    text: "What the agent is made of: the model role it asks for, the prompt and skills it is sent, the tools it may call, and the board slices it reads and writes.",
+    chapter: "domain/agent/AgentPack",
+  },
+  agentGuard: {
+    text: "Code that checks the agent's output after the model returns it. The prompt cannot talk it out of its rules; it corrects the output or fails the step.",
+    chapter: "domain/agent/OutputGuard",
+  },
+  agentSkills: {
+    text: "Blocks of instructions from the pack's skills folder, appended to the system prompt under their own heading.",
+    chapter: "domain/agent/Skill",
+  },
+  mcpServers: {
+    text: "The MCP servers this process is connected to and the tools each one offers. Which agent is given which tool is decided in code, not in a pack.",
+    chapter: "adapter/agent/SpecMcpTools",
+  },
+  attempts: {
+    text: "Every attempt at this step, oldest first, with the model that answered, what the call cost, and the failure when one was recorded.",
+    chapter: "domain/agent/StepAttempt",
+  },
 } satisfies Record<string, Help>;
+
+const nodeStates: Record<string, Help> = {
+  active: { text: "The run is on this node now and a pass is driving it.", chapter: status },
+  waiting: { text: "The run is on this node and cannot go on until answers or a person's decision arrive.", chapter: status },
+  done: { text: "This step succeeded, or the run completed here.", chapter: route },
+  failed: { text: "Every attempt at this step failed, or the run stopped on this node.", chapter: status },
+  pending: { text: "The run has not reached this node.", chapter: route },
+};
+
+/** What a node of the workflow graph is doing. */
+export function nodeStateHelp(state: string): Help {
+  return nodeStates[state] ?? { text: `State ${state}.`, chapter: route };
+}
 
 const requestStatuses: Record<string, Help> = {
   open: { text: "Waiting for the person. The run stays waiting until they answer or the link expires.", chapter: humanRequest },
@@ -473,6 +523,7 @@ const meterNames: Record<string, string> = {
 
 const agents: Record<string, Help> = {
   readiness: { text: "Reads the requirements and people's answers and decides whether the work is ready.", chapter: "agents/readiness" },
+  "requirements.catalog": { text: "Writes the spec catalog into the checked-out project once the story is ready. Design runs only after it succeeds.", chapter: "agents/requirements.catalog" },
   "design.components": { text: "Designs the components for work the readiness judge has accepted.", chapter: "agents/design-components" },
   "design.risks": { text: "Names the risks in the design.", chapter: "agents/design.risks" },
   "design.task-plan": { text: "Turns the design into a task plan.", chapter: "agents/design.task-plan" },
@@ -540,4 +591,17 @@ export function deliveryHelp(value: string): Help {
 
 export function agentHelp(value: string): Help {
   return agents[value] ?? { text: `Agent ${value}. Its pack snapshot is what the judgment measures it against.`, chapter: agent };
+}
+
+const controls: Record<string, Help> = {
+  start: { text: "Where a run picks up. The requirements already on the board decide whether readiness runs or the run escalates.", chapter: route },
+  "await-answers": { text: "The readiness judge asked the client something. The run waits here until an answer is posted, then readiness runs again.", chapter: route },
+  "rounds-exhausted": { text: "The judge has asked as many rounds as the limits allow and the story is still not ready, so the run stops for a person.", chapter: "domain/run/RunLimits" },
+  escalate: { text: "The run stopped for a person: no requirements were posted, the judge gave no verdict, or the rounds ran out.", chapter: status },
+  complete: { text: "Traceability passed, so the workflow is finished and the run's checkpoints are dropped.", chapter: status },
+};
+
+/** A node of the workflow graph, whether it runs an agent or only routes. */
+export function nodeHelp(value: string): Help {
+  return controls[value] ?? agentHelp(value);
 }

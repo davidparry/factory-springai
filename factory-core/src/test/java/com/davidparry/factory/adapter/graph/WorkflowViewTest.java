@@ -1,0 +1,254 @@
+package com.davidparry.factory.adapter.graph;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.RiskList;
+import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.NewEntry;
+import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.ReadinessStatus;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.run.RunLimits;
+import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.run.SessionIndex;
+import com.davidparry.factory.testsupport.JsonFixtures;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+class WorkflowViewTest {
+
+    private static final String STORY = "Must do X. AC-1: X happens.";
+
+    private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
+
+    private final WorkId work = new WorkId("REQ-7");
+
+    private final RunBoard board = new RunBoard(this.memory, JsonFixtures.codec(), this.work);
+
+    private final WorkflowView view = new WorkflowView(this.memory, JsonFixtures.codec(), RunLimits.defaults());
+
+    @Test
+    void theShapeIsEveryNodeARunCanBeOnAndTheRoutesBetweenThem() {
+        WorkflowView.Shape shape = WorkflowView.shape();
+
+        assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
+                .containsExactly("start", "readiness", "requirements.catalog", "design.components", "design.risks",
+                        "design.task-plan", "traceability", "await-answers", "rounds-exhausted", "escalate",
+                        "complete");
+        assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
+                .extracting(WorkflowView.Node::id)
+                .containsExactlyElementsOf(FactoryRoute.STEPS);
+        assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to, WorkflowView.Edge::label)
+                .contains(tuple("start", "readiness", "requirements posted"),
+                        tuple("start", "escalate", "no requirements"),
+                        tuple("readiness", "await-answers", "needs clarification"),
+                        tuple("await-answers", "readiness", "answer posted"),
+                        tuple("readiness", "requirements.catalog", "ready"),
+                        tuple("traceability", "complete", ""));
+        assertThat(shape.edges()).as("every route names nodes the shape draws")
+                .allSatisfy(edge -> assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
+                        .contains(edge.from(), edge.to()));
+    }
+
+    @Test
+    void aWorkNobodyHasWrittenToHasNoWorkflow() {
+        assertThat(this.view.of(this.work)).isEmpty();
+        assertThat(this.view.list()).isEmpty();
+    }
+
+    @Test
+    void aPostedRequirementPutsTheRunOnReadinessWithEveryOtherNodePending() {
+        new SessionIndex(this.memory).bind("CL:01", this.work);
+        post();
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.work()).isEqualTo("REQ-7");
+        assertThat(workflow.clientId()).isEqualTo("CL:01");
+        assertThat(workflow.active()).isEqualTo("readiness");
+        assertThat(workflow.activeState()).isEqualTo("active");
+        assertThat(workflow.activeReason()).isEmpty();
+        assertThat(workflow.status()).as("nothing has recorded a status yet").isNull();
+        assertThat(workflow.checkpoints()).isZero();
+        assertThat(states(workflow, "readiness")).isEqualTo("active");
+        assertThat(workflow.nodes()).filteredOn(node -> !node.id().equals("readiness"))
+                .allSatisfy(node -> assertThat(node.state()).isEqualTo("pending"));
+    }
+
+    @Test
+    void aStepThatSucceededIsDoneAndItsAttemptsAreOnItsNode() {
+        post();
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "clear"));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(states(workflow, "readiness")).isEqualTo("done");
+        assertThat(workflow.active()).isEqualTo("requirements.catalog");
+        assertThat(workflow.nodes()).filteredOn(node -> node.id().equals("readiness")).singleElement()
+                .satisfies(node -> {
+                    assertThat(node.attempts()).singleElement()
+                            .satisfies(attempt -> {
+                                assertThat(attempt.step()).isEqualTo("readiness#1");
+                                assertThat(attempt.number()).isEqualTo(1);
+                                assertThat(attempt.result()).isEqualTo("SUCCEEDED");
+                            });
+                });
+    }
+
+    @Test
+    void aStepThatOnlyFailedIsFailedAndTheFailureIsOnTheAttempt() {
+        post();
+        this.board.recordFailure(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new StepFailure.Semantic("no-reply", "the model returned nothing"));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).as("a failed attempt does not move the run off the step").isEqualTo("readiness");
+        assertThat(this.view.of(this.work).orElseThrow().nodes())
+                .filteredOn(node -> node.id().equals("design.risks")).singleElement()
+                .satisfies(node -> assertThat(node.state()).isEqualTo("pending"));
+
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "clear"));
+        this.board.recordFailure(AttemptContext.first(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)),
+                AgentId.REQUIREMENTS_CATALOG, new StepFailure.Fatal("no-criteria", "the catalog was empty"));
+
+        WorkflowView.Workflow failed = this.view.of(this.work).orElseThrow();
+
+        assertThat(failed.active()).isEqualTo("requirements.catalog");
+        assertThat(failed.nodes()).filteredOn(node -> node.id().equals("requirements.catalog")).singleElement()
+                .satisfies(node -> assertThat(node.attempts()).singleElement()
+                        .satisfies(attempt -> {
+                            assertThat(attempt.result()).isEqualTo("FAILED");
+                            assertThat(attempt.failureKind()).isEqualTo("fatal");
+                            assertThat(attempt.reason()).isEqualTo("no-criteria");
+                            assertThat(attempt.detail()).isEqualTo("the catalog was empty");
+                        }));
+    }
+
+    @Test
+    void aRunWaitingForAnswersIsWaitingOnTheAwaitNode() {
+        post();
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.3, List.of("how long?"), List.of(),
+                        "unclear"));
+        this.board.record(new RunState(RunStatus.WAITING, RunState.AWAITING_ANSWERS, "readiness#1", List.of("ctx-1"),
+                10L, 20L, 450L, 1));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).isEqualTo("await-answers");
+        assertThat(workflow.activeState()).isEqualTo("waiting");
+        assertThat(workflow.activeReason()).isEqualTo(RunState.AWAITING_ANSWERS);
+        assertThat(workflow.status()).isEqualTo("waiting");
+        assertThat(workflow.reason()).isEqualTo(RunState.AWAITING_ANSWERS);
+        assertThat(workflow.contexts()).containsExactly("ctx-1");
+        assertThat(workflow.tokensSpent()).as("the board's own total, not the recorded state's").isZero();
+        assertThat(states(workflow, "readiness")).as("the round that ran is still done").isEqualTo("done");
+    }
+
+    @Test
+    void aRunThatCompletedIsDoneOnTheCompleteNode() {
+        complete();
+        this.board.record(new RunState(RunStatus.COMPLETED, "complete", null, List.of(), 10L, 20L, 900L, 5));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).isEqualTo("complete");
+        assertThat(workflow.activeState()).isEqualTo("done");
+        assertThat(states(workflow, "traceability")).isEqualTo("done");
+    }
+
+    @Test
+    void aRunThatEscalatedIsFailedOnTheNodeItStoppedOn() {
+        this.board.record(new RunState(RunStatus.ESCALATED, "no-requirements", null, List.of(), 10L, 20L, 0L, 0));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).isEqualTo("escalate");
+        assertThat(workflow.activeState()).isEqualTo("failed");
+        assertThat(workflow.status()).isEqualTo("escalated");
+    }
+
+    @Test
+    void theRoundsAreSpentWhenTheLimitsAllowNoMore() {
+        post();
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.3, List.of("how long?"), List.of(), "ask"));
+        WorkflowView spent = new WorkflowView(this.memory, JsonFixtures.codec(),
+                new RunLimits(16, 600_000, Duration.ofMinutes(30), 1, 5, List.of()));
+
+        assertThat(spent.of(this.work).orElseThrow().active()).isEqualTo("rounds-exhausted");
+    }
+
+    @Test
+    void checkpointsAreCountedAndTheListNamesEverySession() {
+        new SessionIndex(this.memory).bind("CL:01", this.work);
+        post();
+        this.board.appendAtHead(Producer.source("checkpoints"),
+                List.of(new NewEntry(MemoryId.CHECKPOINTS, "String", "{\"node\":\"readiness\"}")));
+
+        assertThat(this.view.of(this.work).orElseThrow().checkpoints()).isEqualTo(1);
+        assertThat(this.view.list()).singleElement().satisfies(summary -> {
+            assertThat(summary.work()).isEqualTo("REQ-7");
+            assertThat(summary.clientId()).isEqualTo("CL:01");
+            assertThat(summary.active()).isEqualTo("readiness");
+            assertThat(summary.done()).isZero();
+            assertThat(summary.steps()).isEqualTo(FactoryRoute.STEPS.size());
+        });
+    }
+
+    @Test
+    void aSessionWithoutABoardIsLeftOutOfTheList() {
+        new SessionIndex(this.memory).bind("CL:empty", new WorkId("REQ-nothing"));
+        new SessionIndex(this.memory).bind("CL:01", this.work);
+        complete();
+
+        assertThat(this.view.list()).singleElement()
+                .satisfies(summary -> assertThat(summary.done()).isEqualTo(FactoryRoute.STEPS.size()));
+    }
+
+    private String states(WorkflowView.Workflow workflow, String node) {
+        return workflow.nodes().stream().filter(item -> item.id().equals(node)).findFirst().orElseThrow().state();
+    }
+
+    private void post() {
+        this.board.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+    }
+
+    private void complete() {
+        post();
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "clear"));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)),
+                AgentId.REQUIREMENTS_CATALOG,
+                new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.DESIGN_COMPONENTS, 1)),
+                AgentId.DESIGN_COMPONENTS, ComponentDraft.named("one", "Billing"));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.DESIGN_RISKS, 1)), AgentId.DESIGN_RISKS,
+                new RiskList(List.of("scope")));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.DESIGN_TASK_PLAN, 1)),
+                AgentId.DESIGN_TASK_PLAN, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill"))));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TRACEABILITY, 1)), AgentId.TRACEABILITY,
+                new TraceabilityReport(List.of("AC-1")));
+    }
+}

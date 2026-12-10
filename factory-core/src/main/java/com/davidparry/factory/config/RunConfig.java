@@ -12,6 +12,7 @@ import org.springframework.core.annotation.Order;
 
 import com.davidparry.factory.adapter.agent.ThreadSleeper;
 import com.davidparry.factory.adapter.graph.GraphRunDriver;
+import com.davidparry.factory.adapter.graph.WorkflowView;
 import com.davidparry.factory.adapter.llm.ProviderFailureClassifier;
 import com.davidparry.factory.adapter.llm.Providers;
 import com.davidparry.factory.domain.agent.AgentCatalog;
@@ -101,6 +102,12 @@ public class RunConfig {
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
         return new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer, runMemory,
                 compactor, screen, notice, archive, killSwitch, gate, requirements, repositories);
+    }
+
+    /** The same graph, read-only, so the admin API can show where a run is without driving it. */
+    @Bean
+    WorkflowView workflowView(MemoryStore memory, MemoryCodec codec, RunProperties properties) {
+        return new WorkflowView(memory, codec, properties.toLimits());
     }
 
     /** The requirements file and the long-term record of every accepted requirement. */

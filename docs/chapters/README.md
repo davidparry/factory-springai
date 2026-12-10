@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 16. Project types: 526. Agent packs: 10. Project files, suites and build tools: 84.
+Modules: 16. Project types: 529. Agent packs: 10. Project files, suites and build tools: 84.
 
 ## Modules
 
@@ -266,6 +266,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.adapter.agent` in `factory-core`
 
 - [AgentComposer](adapter/agent/AgentComposer.md)
+- [AgentDirectory](adapter/agent/AgentDirectory.md)
 - [AgentMemorySelector](adapter/agent/AgentMemorySelector.md)
 - [AgentRequests](adapter/agent/AgentRequests.md)
 - [AgentRuntime](adapter/agent/AgentRuntime.md)
@@ -320,6 +321,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunPass](adapter/graph/RunPass.md)
 - [RunStop](adapter/graph/RunStop.md)
 - [ScreenHook](adapter/graph/ScreenHook.md)
+- [WorkflowView](adapter/graph/WorkflowView.md)
 
 ## Adapter: accepted requirements
 
@@ -668,6 +670,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunTokenFilter](admin/RunTokenFilter.md)
 - [ScreenOverrideController](admin/ScreenOverrideController.md)
 - [SessionController](admin/SessionController.md)
+- [WorkflowController](admin/WorkflowController.md)
 
 ## The request page's API
 

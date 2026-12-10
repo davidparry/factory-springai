@@ -225,6 +225,117 @@ export type NewLink = {
   link: string | null;
 };
 
+export type WorkflowNode = {
+  id: string;
+  kind: string;
+  title: string;
+};
+
+export type WorkflowEdge = {
+  from: string;
+  to: string;
+  label: string;
+};
+
+export type WorkflowShape = {
+  nodes: WorkflowNode[];
+  edges: WorkflowEdge[];
+};
+
+export type WorkflowSummary = {
+  work: string;
+  clientId: string | null;
+  status: string | null;
+  reason: string | null;
+  active: string;
+  activeState: string;
+  done: number;
+  steps: number;
+};
+
+export type WorkflowListing = {
+  shape: WorkflowShape;
+  workflows: WorkflowSummary[];
+};
+
+export type WorkflowAttempt = {
+  step: string;
+  number: number;
+  result: string;
+  failureKind: string | null;
+  reason: string | null;
+  detail: string | null;
+  promptTokens: number;
+  completionTokens: number;
+  modelCalls: number;
+  repairs: number;
+  costUsd: number;
+  model: string | null;
+  routing: string[];
+};
+
+export type WorkflowNodeState = {
+  id: string;
+  state: string;
+  attempts: WorkflowAttempt[];
+};
+
+export type Workflow = {
+  work: string;
+  clientId: string | null;
+  status: string | null;
+  reason: string | null;
+  active: string;
+  activeState: string;
+  activeReason: string;
+  startedAtMillis: number;
+  updatedAtMillis: number;
+  tokensSpent: number;
+  stepsRun: number;
+  checkpoints: number;
+  contexts: string[];
+  nodes: WorkflowNodeState[];
+};
+
+export type AgentSkill = {
+  id: string;
+  title: string;
+  body: string;
+};
+
+export type AgentRead = {
+  slice: string;
+  mode: string;
+  priority: string;
+};
+
+export type AgentView = {
+  id: string;
+  modelRole: string;
+  scope: string | null;
+  systemPrompt: string;
+  skills: AgentSkill[];
+  tools: string[];
+  reads: AgentRead[];
+  writes: string[];
+  longTermTopic: string | null;
+  memorySearch: boolean;
+  guard: string | null;
+  improvement: boolean;
+  mcpTools: string[];
+};
+
+export type McpServerView = {
+  name: string;
+  version: string;
+  tools: string[];
+};
+
+export type AgentDirectory = {
+  agents: AgentView[];
+  servers: McpServerView[];
+};
+
 const tokenKey = "factory.admin.token";
 
 export function token(): string {

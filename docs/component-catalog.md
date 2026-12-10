@@ -449,6 +449,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.agent` in `factory-core`
 
 - **AgentComposer**. Joins each classpath pack to its Java binding and has `PackAgentFactory` build the agent. Library: Spring Framework.
+- **AgentDirectory**. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, and the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to. Library: Spring Framework, MCP Java SDK.
 - **AgentMemorySelector**. Asks the `memory-selector` agent, on the decision model, which of the entries that overflow another agent's budget go into that agent's prompt. Library: SLF4J.
 - **AgentRequests**. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
 - **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one. Library: none.
@@ -503,6 +504,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunPass**. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped. Library: Spring AI Agent.
 - **RunStop**. Ends a pass on the graph in a final status. Library: none.
 - **ScreenHook**. Screens the requirements, every answer a person gave and every decision note when a pass starts, after the run is recorded running. Library: Spring AI Agent.
+- **WorkflowView**. A run's workflow as a graph someone can look at: the nodes `FactoryRoute` routes between, the node the run is on, the state of every other node, and the attempts each step recorded. Library: none.
 
 ### Adapter: accepted requirements
 
@@ -851,6 +853,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs`, on the intake's `/api/intake` and on the A2A server's `/a2a`. Library: Spring Boot, Spring Framework.
 - **ScreenOverrideController**. A person overrules the texts on one work that the screen still refuses, and the run is driven again. Library: Spring Framework.
 - **SessionController**. The requirements conversation on this server. Library: Spring Framework.
+- **WorkflowController**. The workflow a run walks: the graph itself, where each run is on it, and what every agent on it is made of. Library: Spring Framework.
 
 ### The request page's API
 
@@ -931,4 +934,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 - **requirements.catalog**. You write the spec catalog for a story that is already READY. Model role decision. Files: `factory-core/src/main/resources/agents/requirements.catalog/agent.md` and `system.md`.
 
-Project types cataloged: 506.
+Project types cataloged: 509.
