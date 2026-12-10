@@ -371,7 +371,7 @@ class RoutingScenarioOllamaIT {
             long planned = answeredBy == null ? 0 : Math.round(
                     plannedAfter.getOrDefault(answeredBy, 0.0) - plannedBefore.getOrDefault(answeredBy, 0.0));
             return new Outcome(result.status(), result.reason(), verdict, attemptsAt(attempts, AgentId.READINESS),
-                    design, components, planned);
+                    design, attempts.stream().map(RecordedAttempt::attempt).toList(), components, planned);
         }
 
         private static void ranAsExpected(SoftAssertions softly, Expected expected, Outcome outcome) {
@@ -426,9 +426,7 @@ class RoutingScenarioOllamaIT {
 
         /** Every call's tokens land in the ledger the budgets are checked against, the judge's included. */
         private void theLedgerHoldsWhatOllamaReported(SoftAssertions softly, List<Outcome> outcomes, Instant since) {
-            List<StepAttempt> calls = outcomes.stream()
-                    .flatMap(outcome -> Stream.concat(outcome.readiness().stream(), outcome.design().stream()))
-                    .toList();
+            List<StepAttempt> calls = outcomes.stream().flatMap(outcome -> outcome.calls().stream()).toList();
             long tokens = 0;
             long cost = 0;
             for (Model model : CHAIN) {
@@ -515,8 +513,13 @@ class RoutingScenarioOllamaIT {
     private record Expected(Request request, Model answeredBy, List<String> routing, String why) {
     }
 
+    /**
+     * {@code calls} is every attempt the run recorded, which is what the ledger counts: a step added
+     * to the run reaches it without being named, where {@code readiness} and {@code design} hold one
+     * agent each. {@code requirements.catalog} runs between them and spends on the judge's model.
+     */
     private record Outcome(RunStatus status, String reason, String verdict, List<StepAttempt> readiness,
-            List<StepAttempt> design, int components, long plannedPromptTokens) {
+            List<StepAttempt> design, List<StepAttempt> calls, int components, long plannedPromptTokens) {
 
         /** The design attempt that ended the step. */
         StepAttempt answered() {

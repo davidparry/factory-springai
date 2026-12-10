@@ -11,3 +11,7 @@ target/
 *.log
 /.qodo/
 /_site/
+/Agent_Review_Driver.md
+/Qwen4_Model_Research_and_Upgrade.md
+/Spring_AI_Graph_Agent_Review_Plan.md
+/requirements/

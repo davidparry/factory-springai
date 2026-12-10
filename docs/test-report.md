@@ -1,6 +1,251 @@
 # Test report
 
-The latest validation is [8 Dec 2026, the coverage gate at full again](#8-dec-2026-the-coverage-gate-at-full-again). Before it, [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds). Before it, [8 Dec 2026, the catalog criteria on the board](#8-dec-2026-the-catalog-criteria-on-the-board). Before it, [8 Dec 2026, the client checkout](#8-dec-2026-the-client-checkout). Before it, [8 Dec 2026, the client server](#8-dec-2026-the-client-server). Before it, [7 Dec 2026, the catalog tools](#7-dec-2026-the-catalog-tools). Before it, [7 Dec 2026, the latest answer](#7-dec-2026-the-latest-answer). Before it, [7 Dec 2026, an API URL](#7-dec-2026-an-api-url). Before it, [7 Dec 2026, the catalog agent](#7-dec-2026-the-catalog-agent). Before it, [7 Dec 2026, the git jar](#7-dec-2026-the-git-jar). Before it, [7 Dec 2026, the admin URL](#7-dec-2026-the-admin-url). Before it, [7 Dec 2026, a session checkout](#7-dec-2026-a-session-checkout). Before it, [6 Dec 2026, version 0.0.17](#6-dec-2026-version-0017). Before it, [6 Dec 2026, every suite](#6-dec-2026-every-suite) ran the reactor, both mocked UI suites and all 15 end-to-end stacks. Before it, [6 Dec 2026, a local Git server](#6-dec-2026-a-local-git-server) checks out a public repository the caller names and commits only when SSH already works. Before it, [6 Dec 2026, a current spec binary](#6-dec-2026-a-current-spec-binary) rebuilds the spec harness before the laptop run includes it. Before it, [6 Dec 2026, the spec harness on the laptop](#6-dec-2026-the-spec-harness-on-the-laptop) wired the spec MCP server into the laptop's Cloud Foundry run. Before it, [6 Dec 2026, a reused client id](#6-dec-2026-a-reused-client-id) ran the session tests and the mocked admin suite. Before it, [6 Dec 2026, the requirement chat](#6-dec-2026-the-requirement-chat) ran both UI suites and the live judge, then moved the version to 0.0.16. Before it, [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before that, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+The latest validation is [9 Dec 2026, the line the judge was reading](#9-dec-2026-the-line-the-judge-was-reading), which puts back the sentence describing a finished requirement that 8 Dec deleted as dead text, teaches the routing suite's ledger check about the catalog step that 8 Dec added, and finds that the Anthropic 401 recorded since 4 Dec was a stale `SPRING_AI_ANTHROPIC_API_KEY` overriding a working key rather than the key the error names. Every suite on this page passes on it. Before it, [9 Dec 2026, the Qwen4 research document](#9-dec-2026-the-qwen4-research-document) ran the reactor, all 15 end-to-end stacks, the mocked admin suite and every live model suite, and recorded the four failures that entry repairs two of. Before it, [8 Dec 2026, the coverage gate at full again](#8-dec-2026-the-coverage-gate-at-full-again). Before it, [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds). Before it, [8 Dec 2026, the catalog criteria on the board](#8-dec-2026-the-catalog-criteria-on-the-board). Before it, [8 Dec 2026, the client checkout](#8-dec-2026-the-client-checkout). Before it, [8 Dec 2026, the client server](#8-dec-2026-the-client-server). Before it, [7 Dec 2026, the catalog tools](#7-dec-2026-the-catalog-tools). Before it, [7 Dec 2026, the latest answer](#7-dec-2026-the-latest-answer). Before it, [7 Dec 2026, an API URL](#7-dec-2026-an-api-url). Before it, [7 Dec 2026, the catalog agent](#7-dec-2026-the-catalog-agent). Before it, [7 Dec 2026, the git jar](#7-dec-2026-the-git-jar). Before it, [7 Dec 2026, the admin URL](#7-dec-2026-the-admin-url). Before it, [7 Dec 2026, a session checkout](#7-dec-2026-a-session-checkout). Before it, [6 Dec 2026, version 0.0.17](#6-dec-2026-version-0017). Before it, [6 Dec 2026, every suite](#6-dec-2026-every-suite) ran the reactor, both mocked UI suites and all 15 end-to-end stacks. Before it, [6 Dec 2026, a local Git server](#6-dec-2026-a-local-git-server) checks out a public repository the caller names and commits only when SSH already works. Before it, [6 Dec 2026, a current spec binary](#6-dec-2026-a-current-spec-binary) rebuilds the spec harness before the laptop run includes it. Before it, [6 Dec 2026, the spec harness on the laptop](#6-dec-2026-the-spec-harness-on-the-laptop) wired the spec MCP server into the laptop's Cloud Foundry run. Before it, [6 Dec 2026, a reused client id](#6-dec-2026-a-reused-client-id) ran the session tests and the mocked admin suite. Before it, [6 Dec 2026, the requirement chat](#6-dec-2026-the-requirement-chat) ran both UI suites and the live judge, then moved the version to 0.0.16. Before it, [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) removed this project's containers and images, rebuilt, and ran every suite, every end-to-end stack, and a live stack on Redis, Kafka, Floci and Ollama. Before that, [5 Dec 2026, every suite and the live UI](#5-dec-2026-every-suite-and-the-live-ui) ran the reactor, the Cloud Foundry stack, the mocked admin suite and the live judge again. Before it, [5 Dec 2026, qualifying questions on this machine](#5-dec-2026-qualifying-questions-on-this-machine) answers the live judge's questions from the admin UI until a later round accepts the requirements. Before that, [5 Dec 2026, the admin client on the judge](#5-dec-2026-the-admin-client-on-the-judge) types a session into the running admin UI and waits for the Ollama judge. Before that, [5 Dec 2026, the requirements session client](#5-dec-2026-the-requirements-session-client) lists a requirements session by a client id or its server session id and shows the thread in the admin UI. Before that, [5 Dec 2026, the Maven cache and the published release](#5-dec-2026-the-maven-cache-and-the-published-release) has CI's `verify` save the one Maven cache the other Maven jobs restore, and has the release job start Pages on the release commit. CI passed on the commit of [5 Dec 2026, the retry the contract forces](#5-dec-2026-the-retry-the-contract-forces) on its third attempt and released 0.0.14. That commit makes the memory-store contract's retry run on every store, after CI failed the coverage check of `factory-test-contracts` on the commit of [5 Dec 2026, the Spring AI Agent callout](#5-dec-2026-the-spring-ai-agent-callout), which brings the README, the book and the project site up to the move onto Spring AI Agent 0.8.0. Before it, [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) ran every suite and check again after the eleven changes that close what [4 Dec 2026, every suite again](#4-dec-2026-every-suite-again) left open: [5 Dec 2026, the guides](#5-dec-2026-the-guides), [5 Dec 2026, the scans clean](#5-dec-2026-the-scans-clean), [5 Dec 2026, factory-app and the contracts at full coverage](#5-dec-2026-factory-app-and-the-contracts-at-full-coverage), [5 Dec 2026, the backends at full coverage](#5-dec-2026-the-backends-at-full-coverage), [5 Dec 2026, factory-core at full coverage](#5-dec-2026-factory-core-at-full-coverage), [4 Dec 2026, the intake](#4-dec-2026-the-intake), [4 Dec 2026, the questions](#4-dec-2026-the-questions), [4 Dec 2026, the meters](#4-dec-2026-the-meters), [4 Dec 2026, the per-tool cap](#4-dec-2026-the-per-tool-cap), [4 Dec 2026, the readiness guard](#4-dec-2026-the-readiness-guard) and [4 Dec 2026, the live judges](#4-dec-2026-the-live-judges). The run of 4 Dec ran every suite and check again on the commit of [4 Dec 2026, the A2A server](#4-dec-2026-the-a2a-server), which validated the seventh and last change of the move onto Spring AI Agent 0.8.0. Before it, [4 Dec 2026, the cutover](#4-dec-2026-the-cutover) validated the sixth, [4 Dec 2026, the pack agent](#4-dec-2026-the-pack-agent) validated the fifth, [4 Dec 2026, the graph engine](#4-dec-2026-the-graph-engine) validated the fourth, [3 Dec 2026, the improvement graph](#3-dec-2026-the-improvement-graph) validated the third, [3 Dec 2026, the checkpoint store](#3-dec-2026-the-checkpoint-store) validated the second, [3 Dec 2026, finish reasons by category](#3-dec-2026-finish-reasons-by-category) validated the first, [1 Dec 2026, version 0.0.13](#1-dec-2026-version-0013) validated the release, and [1 Dec 2026, one local command](#1-dec-2026-one-local-command) started the local stack, and [30 Nov 2026, asking a person](#30-nov-2026-asking-a-person) validated the change that lets a run wait for a person's decision. Before it, [30 Nov 2026, version 0.0.12](#30-nov-2026-version-0012) validated the pipeline and the project site. Its last five runs took the `cloudfoundry` stack out of CI, in [The cloudfoundry stack leaves CI](#the-cloudfoundry-stack-leaves-ci), found what had failed it, Kafka's native image, which [Kafka starts from the JVM image](#kafka-starts-from-the-jvm-image) replaces, put the stack back, in [The cloudfoundry stack returns to CI](#the-cloudfoundry-stack-returns-to-ci), made the guides' walkthroughs run as written, in [The walkthroughs run as written](#the-walkthroughs-run-as-written), and gave a foundation its admin token, in [The admin token on a foundation](#the-admin-token-on-a-foundation). That follows [29 Nov 2026](#29-nov-2026-version-0012), and the rest of this page is the record through 28 Nov.
+
+## 9 Dec 2026, the line the judge was reading
+
+JDK 25.0.5 (Temurin-25.0.5+8), Maven 3.9.16, Docker 29.10.1, and Ollama 0.40.21 on the Mac's GPU, an Apple M4 Max with 128 GiB. The change path is `factory-core/src/main/resources/agents/readiness/system.md` alone. It repairs the judge that [9 Dec 2026, the Qwen4 research document](#9-dec-2026-the-qwen4-research-document) found calling two golden stories `READY`.
+
+The cause was not the repository rules that [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds) added. It was the line that commit deleted. The prompt had ended with an instruction for spec tools, naming what a catalog entry holds: an id, a title, a status, a story, acceptance criteria, and a feature file. The readiness agent carries `tools: []`, so the line looked like dead text and went. It was not dead: it was the only place the prompt said what a finished requirement looks like, and without it the judge checks that criteria are present rather than reading them.
+
+Isolated by running one case, `anUndefinedRetentionPeriodNeedsClarificationAndIsNamedAsMissing`, against four prompts on the same `qwen3:8b-q4_K_M`:
+
+| Prompt | Verdict | Time |
+| --- | --- | --- |
+| 7 Dec, with the spec-tools line | `NEEDS_CLARIFICATION`, missing `Definition of 'retention period'` | 11.4 s |
+| 7 Dec, spec-tools line deleted, nothing added | `READY`, confidence 1.0 | 11.4 s |
+| 8 Dec, as shipped | `READY`, confidence 1.0 | 7.4 s |
+| this change | `NEEDS_CLARIFICATION`, missing `Retention period duration is not defined` | 8.1 s |
+
+The second row is the finding: deleting that one line and adding nothing breaks the case. Four intermediate prompts were tried and rejected on evidence. Spelling the ambiguity rule out in full worked on the two failing cases but made the judge demand definitions of `settled card payment` and `REFUND_EXCEEDS_BALANCE`, so `aCompleteStoryIsReady` failed; tightening that rule pushed the judge past `max-tokens: 2048`, and two runs died on `semantic: output-truncated` instead, the budget `application.yml` sized when "the golden cases needed at most 597 tokens". Naming the repository as a third `READY` condition was enough on its own to re-frame the task as checking a list, and `READY` came back on the retention story at confidence 1.0. Phrasing it as a prohibition, `do not ask for a git URL`, did the same.
+
+What shipped keeps the 7 Dec `READY` rule word for word, restores the description of a finished requirement without the tool instruction for tools that are not attached, and states the repository position as a fact rather than a rule or a ban. `ReadinessGuard` and `RepositoryUrls` already decide repositories in both directions, the api-host exclusion and latest-answer-first among them, so the prompt does not need to teach any of it. Output tokens came back at 600, 392 and 516, inside the budget it was sized for.
+
+```bash
+mvn -B clean verify -Pall-modules -Dchapters.mode=check
+mvn -B verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=<redis|valkey|redis-7.0> -Dchapters.skip=true -DskipTests -DskipITs=false
+mvn -B verify -P<ollama|modeljars|anthropic> -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true
+cd factory-admin-ui && npx playwright test
+ops/local/live-ui.sh
+```
+
+The reactor passed in 4 min 14 s: 2,287 unit tests, 0 failures, 0 errors, 3 skipped, and 473 integration tests, 0 failures, 0 errors, 2 skipped. Cucumber passed 51 scenarios and 758 steps. The chapter check printed `chapters: all 639 generated pages match the code`, so no generated page renders this prompt and none went stale. All 11 modules printed 100.0% line and 100.0% branch.
+
+One environment fault was found and is written up below the table: `DesignAnthropicIT` had been failing on a stale `SPRING_AI_ANTHROPIC_API_KEY` that overrides the working key, not on the key the message names.
+
+All fifteen stacks ran, one at a time, 17 tests each and no failure anywhere. `cloudfoundry` used Redis 7.0 and `obsidian` used Valkey; the rest used Redis 8. Every skip count matches the previous entry stack for stack: 5 on `cloudfoundry`, 0 on `aws`, 5 on `gcp`, 4 on `azure`, `redis`, `mongodb` and `obsidian`, and 5 on `local`, `local-jdbc`, `local-jdbc-redis`, `local-jdbc-obsidian`, `local-redis-obsidian`, `local-redis`, `local-obsidian` and `mix`. `ModelProvidersE2EIT` asserts the prompt's first line, which this change leaves untouched.
+
+Every live suite ran, not only the two that were failing:
+
+| Profile | Suite | Tests | Failures | Time |
+| --- | --- | ---: | ---: | --- |
+| `ollama` | `ReviewOllamaIT` | 8 | 0 | 39.6 s |
+| `ollama` | `ReviewOllamaIT`, repeated | 8 | 0 | 38.5 s |
+| `ollama` | `ReviewOllamaIT`, in the full profile | 8 | 0 | 36.4 s |
+| `ollama` | `PinnedBuildOllamaIT` | 3 | 0 | — |
+| `ollama` | `DisabledModelOllamaIT` | 4 | 0 | — |
+| `ollama` | `ModelLimitsOllamaIT` | 2 | 0 | — |
+| `ollama` | `PromptCacheOllamaIT` | 1 | 0 | — |
+| `ollama` | `DesignFallbackOllamaIT` | 1 | 0 | — |
+| `ollama` | `RoutingScenarioOllamaIT` | 3 | 3 | — |
+| `modeljars` | `ReviewModelJarsIT` | 6 | 0 | 248.0 s |
+| `modeljars` | `ScreenModelJarsIT` | 2 | 0 | 1,074 s |
+| `modeljars` | `TokenizerModelJarsIT` | 2 | 0 | 11.8 s |
+| `anthropic` | `DesignAnthropicIT`, as the environment stood | 1 | 1 error | 3.7 s |
+| `anthropic` | `DesignAnthropicIT`, without the stale override | 3 | 0 | 29.3 s |
+| `anthropic` | `DesignAnthropicIT`, repeated | 3 | 0 | 29.6 s |
+
+The `modeljars` profile passed end to end in 22 min 18 s. The `ollama` profile failed in 6 min 28 s on `RoutingScenarioOllamaIT` alone. `ReviewOllamaIT` is recorded three times because the judge decides at temperature 0 with no seed pinned, so one green run is not evidence that it is stable.
+
+Playwright passed both projects. The mocked admin suite ran 13 tests in 1.8 s. The `live` project, which types an incomplete story into the running admin UI and answers the judge's questions until a round accepts or the run escalates, passed three times out of three, in 19.2 s, 17.6 s and 30.7 s, against the factory on 8080 on the `local,ollama-judge` profiles. This is the suite [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds) relied on as the only check of this prompt, and recorded as flaky after it escalated and then timed out at 3.5 min.
+
+`DesignAnthropicIT` was never a bad key. The message it prints, `Anthropic refused ANTHROPIC_API_KEY (HTTP 401). Check the key.`, names the wrong variable, which is why the same 401 was recorded on 4, 5 and 9 Dec and read each time as an expired credential. Two variables were set on this machine. `ANTHROPIC_API_KEY`, the one `application.yml` resolves as `${ANTHROPIC_API_KEY:not-set}`, answers HTTP 200 on `/v1/models` and on `claude-sonnet-5-5`. `SPRING_AI_ANTHROPIC_API_KEY` was also set, holding a different and now revoked key that answers `authentication_error: invalid x-api-key`. That name is the relaxed-binding form of `spring.ai.anthropic.api-key`, and an environment variable outranks `application.yml`, so the working key was never consulted. The stale one is registered with `launchctl` rather than any shell profile, which is why it reached every build and survived restarts.
+
+With that one variable removed and nothing else changed, the suite passes, twice:
+
+```bash
+env -u SPRING_AI_ANTHROPIC_API_KEY mvn -B verify -Panthropic -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true
+```
+
+Both runs were `Tests run: 3, Failures: 0, Errors: 0` against `claude-sonnet-5-5`, in 29.3 s and 29.6 s, `BUILD SUCCESS`. The three tests only run at all once `anthropicIsUp` passes, so the earlier entries recording one error were the probe failing before any test started. No key value is recorded here, and none was printed while diagnosing it: the two were told apart by length, prefix class and SHA-256 fingerprint, and passed to `curl` over stdin so neither reached the process list. `launchctl unsetenv SPRING_AI_ANTHROPIC_API_KEY` clears it for new processes; a LaunchAgent that re-sets it on login would need removing too.
+
+### The whole suite again, on a repaired environment
+
+Everything above was then run once more from clean, after `SPRING_AI_ANTHROPIC_API_KEY` was gone from the environment, so that no result depends on a prefix or a workaround. The first attempt failed in 0.9 s with `error: release version 25 not supported`: restarting the editor had left `JAVA_HOME` on `~/.jenv/versions/21` while the `jenv` shim still answered 25, and Maven follows `JAVA_HOME`. The repository's `.java-version` asks for 25.0.5, and every run below sets `JAVA_HOME=~/.jenv/versions/25.0.5`, which is the Temurin 25.0.5+8 the earlier runs used.
+
+| Run | Result |
+| --- | --- |
+| Reactor, `-Dchapters.mode=check` | 2,287 unit, 0 failures, 3 skipped; 473 integration, 0 failures, 2 skipped; 51 Cucumber scenarios; 11 modules at 100.0% line and branch; `chapters: all 639 generated pages match the code`; 4 min 10 s |
+| All 15 E2E stacks | 17 tests each, 0 failures, 0 errors; every skip count unchanged |
+| `-Pollama` | 22 tests; `RoutingScenarioOllamaIT` 3 failures, every other suite 0; 6 min 46 s. Fixed below, and green on the re-run |
+| `-Pmodeljars` | `BUILD SUCCESS`, 10 tests, 0 failures; 22 min 50 s |
+| `-Panthropic`, no prefix | `BUILD SUCCESS`, 3 tests, 0 failures, 29.0 s |
+| Playwright, mocked | 13 passed, 1.8 s |
+| Playwright, `live` | 3 of 3 passed, 18.8 s, 23.8 s, 36.8 s |
+
+`ReviewOllamaIT` has now passed 8 of 8 on five separate runs and `ReviewModelJarsIT` 6 of 6 on three, across both runtimes.
+
+### The ledger was counting a step the assertion did not
+
+`RoutingScenarioOllamaIT` is fixed, and Ollama 0.40.21 was not the cause. Attributing it to the runtime upgrade, as the paragraph above this section first did, was wrong: the upgrade was the only thing on the machine known to have moved, and that was taken for a cause without a test to connect it.
+
+The suite asserts that its own `TokenLedger` holds what its `StepAttempt` records hold, summed over `CHAIN`. The ledger counted 40,601 tokens against 22,726 recorded, about 1.8 times, and the cost in the same proportion. Every other assertion in the suite passed on every run: all nine scenarios reached `TERMINATED` on `STEP_LIMIT` with a `READY` verdict, design ran once, and the routes were the ones each strategy should pick.
+
+The gap is a third agent. `requirements.catalog` carries `model-role: decision`, which this suite pins to `qwen3.6:35b-a3b-nvfp4`, a member of `CHAIN`, so the ledger counts its calls. The assertion collected `AgentId.READINESS` and `AgentId.DESIGN_COMPONENTS` and nothing else, so the catalog's tokens were on one side of the comparison only. Both the agent and the `factory.runs.max-steps` of 3 that lets it run arrived in [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds), the same commit as the prompt regression; its comment on that property already reads `// Readiness, the catalog and design.components.`, so the step was counted there and not here.
+
+The fix follows the assertion's own documented intent, "Every call's tokens land in the ledger the budgets are checked against, the judge's included". `Outcome` gains a `calls` component holding every attempt the run recorded, and the ledger check reads that instead of concatenating two named agents, so a step added later is counted without being named. `readiness` and `design` stay, because `judgeTokens` and the routing assertions want one agent each. The suite passed, 3 tests, 0 failures, 357.7 s, and `-Pollama` is `BUILD SUCCESS` for the first time on this page since the catalog was added: 22 tests, 0 failures, 6 min 21 s.
+
+Re-run after the test change, with the three scratch documents moved out of the root:
+
+| Run | Result |
+| --- | --- |
+| Reactor, `-Dchapters.mode=check` | 2,287 unit, 0 failures, 3 skipped; 473 integration, 0 failures, 2 skipped; `chapters: all 639 generated pages match the code`; 4 min 18 s |
+| `-Pollama` | `BUILD SUCCESS`, 22 tests, 0 failures, 6 min 21 s |
+| `cloudfoundry` on `redis-7.0` | `BUILD SUCCESS`, 17 tests, 0 failures, 5 skipped |
+
+Nothing is failing now in the reactor, the fifteen stacks, the three live profiles or either Playwright project.
+
+| Collateral | Command | Result |
+| --- | --- | --- |
+| `RoutingScenarioOllamaIT.java`, outside the prompt's change path | `mvn -q verify -Pollama -pl factory-core,factory-app -am -Dit.test=RoutingScenarioOllamaIT` | 3 tests, 0 failures, 357.7 s |
+
+### Collateral files
+
+| File | Command | Result |
+| --- | --- | --- |
+| none | — | The change path is `agents/readiness/system.md` alone. `docs/test-report.md` is this record, and `.gitignore` carries the three untracked scratch documents, which are not this change's. |
+
+The book check is green only while those three scratch documents are out of the root. `Chapters.scanned` walks the filesystem and does not read `.gitignore`, so gitignoring them does not satisfy it; the reactor above ran with them moved aside, and the gate clears for good when they are deleted.
+
+## 9 Dec 2026, the Qwen4 research document
+
+JDK 25.0.5 (Temurin-25.0.5+8), Maven 3.9.16, Docker 29.10.1, and Ollama 0.40.21 on the Mac's GPU, an Apple M4 Max with 128 GiB. The change rewrote `Qwen4_Model_Research_and_Upgrade.md`, a root-level research document, against the tree at 0.0.19. No Java, YAML, POM or UI source changed, so there is no collateral file to test on its own: `git status` lists that document and the two planning documents, `Agent_Review_Driver.md` and `Spring_AI_Graph_Agent_Review_Plan.md`, that were already untracked before this change.
+
+Four things failed. None of them is reachable from a root-level Markdown file, and each is recorded below with the evidence that places it outside this change.
+
+### The reactor
+
+```bash
+mvn clean verify -Pall-modules -Dchapters.skip=true
+```
+
+It passed in 4 min 04 s. Surefire and Failsafe together ran 2,760 tests, with 0 failures, 0 errors and 6 skipped: one in `factory-core`, three in `factory-test-contracts`, the unreachable-backend tests, and two in `factory-obsidian`. `RunCucumberTest` ran 51 scenarios and all 51 passed. Every one of the 14 JaCoCo checks printed `All coverage checks have been met`.
+
+| Module | Surefire | Failsafe |
+| --- | ---: | ---: |
+| `factory-core` | 1,384 (1 skipped) | — |
+| `factory-test-contracts` | 127 (3 skipped) | — |
+| `factory-jdbc` | 12 | 69 |
+| `factory-aws` | 59 | 106 |
+| `factory-gcp` | 44 | 29 |
+| `factory-kafka` | 25 | 18 |
+| `factory-redis` | 26 | 66 |
+| `factory-mongodb` | 13 | 62 |
+| `factory-azure` | 65 | 76 |
+| `factory-obsidian` | 136 | 13 (2 skipped) |
+| `factory-modeljars` | 88 | — |
+| `factory-app` | 281 | 33 |
+| `factory-git-mcp` | 21 | 1 |
+| `factory-client-mcp` | 6 | — |
+
+**Failure 1, the book check.** The first run of this reactor used `-Dchapters.mode=check` and failed at the `chapters` goal, before `factory-app`'s Failsafe ran:
+
+```
+chapters: these files belong to no chapter. Give each a header comment and match it with a
+FILE_SECTIONS entry in factory-app/src/docs/Chapters.java:
+  Agent_Review_Driver.md
+  Qwen4_Model_Research_and_Upgrade.md
+  Spring_AI_Graph_Agent_Review_Plan.md
+```
+
+`Chapters.scanned` takes every regular file at the repository root except hidden files and `README.md`, so a root-level document that `FILE_SECTIONS` does not claim fails the book. The check was run again with `Qwen4_Model_Research_and_Upgrade.md` moved aside and still named the other two, so the gate was already red before this change; this change adds a third file to a list of two. It is not resolved here, because claiming these documents would publish them as book pages and moving or deleting two of them is not this change's to decide.
+
+**Failure 2, a stale jar.** With the book check skipped, `PackagedJarIT.theModelCheckAsksEveryProviderFromThePackagedJar` failed: `factory-app/target` held both `factory-app-0.0.18.jar` and `factory-app-0.0.19.jar`, and the test requires exactly one. The 0.0.18 jar was left over from an earlier build. `mvn clean verify` passed, and the counts above are that run.
+
+### Every end-to-end stack
+
+```bash
+mvn verify -Pe2e -Pall-modules -Dstack=<id> -Dredis.server=<redis|valkey|redis-7.0> -Dchapters.skip=true -DskipTests -DskipITs=false
+```
+
+The fifteen stacks ran one at a time, from 12:12 to 12:18. Each ran 17 tests and failed none. `cloudfoundry` used Redis 7.0 and `obsidian` used Valkey; the rest used Redis 8. The skip counts match [6 Dec 2026, the live stack](#6-dec-2026-the-live-stack) stack for stack.
+
+| Stack | Redis server | Tests | Failures | Skipped |
+| --- | --- | ---: | ---: | ---: |
+| `cloudfoundry` | `redis-7.0` | 17 | 0 | 5 |
+| `aws` | `redis` | 17 | 0 | 0 |
+| `gcp` | `redis` | 17 | 0 | 5 |
+| `azure` | `redis` | 17 | 0 | 4 |
+| `redis` | `redis` | 17 | 0 | 4 |
+| `mongodb` | `redis` | 17 | 0 | 4 |
+| `obsidian` | `valkey` | 17 | 0 | 4 |
+| `local` | `redis` | 17 | 0 | 5 |
+| `local-jdbc` | `redis` | 17 | 0 | 5 |
+| `local-jdbc-redis` | `redis` | 17 | 0 | 5 |
+| `local-jdbc-obsidian` | `redis` | 17 | 0 | 5 |
+| `local-redis-obsidian` | `redis` | 17 | 0 | 5 |
+| `local-redis` | `redis` | 17 | 0 | 5 |
+| `local-obsidian` | `redis` | 17 | 0 | 5 |
+| `mix` | `redis` | 17 | 0 | 5 |
+
+### Playwright
+
+```bash
+cd factory-admin-ui && npx playwright test
+```
+
+13 tests passed in 2.0 s, on Vite at `http://127.0.0.1:4173`. The live file is not in that run, and the admin UI did not change.
+
+### The live model suites
+
+```bash
+mvn verify -P<ollama|modeljars|anthropic> -Pall-modules -pl factory-app -am -Dchapters.skip=true -DskipTests -DskipITs=false -Djacoco.check.skip=true
+```
+
+**Failure 3, the live judges.** Both judge runtimes called the same two golden stories `READY` where the suite requires `NEEDS_CLARIFICATION`: the story with no retention period, and the story with contradictory criteria.
+
+| Suite | Tests | Failures | Time |
+| --- | ---: | ---: | --- |
+| `PinnedBuildOllamaIT` | 3 | 0 | 4.8 s |
+| `ModelLimitsOllamaIT` | 2 | 0 | 1.4 s |
+| `PromptCacheOllamaIT` | 1 | 0 | 5.8 s |
+| `DisabledModelOllamaIT` | 4 | 0 | 1.9 s |
+| `DesignFallbackOllamaIT` | 1 | 0 | 2.7 s |
+| `RoutingScenarioOllamaIT` | 3 | 3 | 338.3 s |
+| `ReviewOllamaIT` | 8 | 2 | 33.4 s |
+| `TokenizerModelJarsIT` | 2 | 0 | 12.4 s |
+| `ScreenModelJarsIT` | 2 | 0 | 1,050 s |
+| `ReviewModelJarsIT` | 6 | 2 | 260.9 s |
+
+The Ollama run took 6 min 32 s and the ModelJars run 22 min 08 s. `PinnedBuildOllamaIT` passed, so every Ollama model served the build `models/profiles.yml` pins: the weights are the pinned ones and the verdicts still changed.
+
+`ReviewOllamaIT` judges on `qwen3:8b-q4_K_M` and `ReviewModelJarsIT` on the ModelJars build of the same Qwen3 8B Q4_K_M, one on the GPU through Ollama and one on the CPU inside the test JVM. The same two cases failed on both, which rules out either runtime and leaves what they share: `agents/readiness/system.md`.
+
+The cause is the prompt that [8 Dec 2026, the repository the factory already holds](#8-dec-2026-the-repository-the-factory-already-holds) wrote. That commit turned a three-clause `READY` rule into a seven-line prompt whose middle four lines are all about repository URLs, and in the same commit it gave all three golden stories a `Repository:` line so the guard's repository rule would stop firing on them. The 8B judge now answers the prompt's rule list instead of reading the document: on `REQ-1` it returned the three rules themselves as its cited criteria, `[At least one cited acceptance criterion (AC-1, AC-2, AC-3), No open blocking questions identified, Public https repository URL provided]`, and on every story its rationale recites criteria present, no blocking questions, repository supplied, therefore `READY`. `ReadinessGuard` cannot catch either case: its own Javadoc reserves free shipping from 50 EUR beside a fee on every order as "the judge's to find", and nothing in `CriteriaConflicts` reads an undefined term.
+
+Proven by reverting the prompt alone. With `agents/readiness/system.md` restored to its 7 Dec text and nothing else changed, the same three stories on the same `qwen3:8b-q4_K_M`, the same pinned digest, the same fixtures with their `Repository:` lines and the same Ollama 0.40.21:
+
+```bash
+mvn -q verify -Pollama -pl factory-core,factory-app -am -DskipTests -DskipITs=false \
+  -Dchapters.skip=true -Djacoco.skip=true \
+  -Dit.test='ReviewOllamaIT#anUndefinedRetentionPeriodNeedsClarificationAndIsNamedAsMissing+contradictoryCriteriaAreNeverReady+aCompleteStoryIsReady'
+```
+
+`Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 25.89 s`. The judge returned `NEEDS_CLARIFICATION` on the shipping story, naming AC-1 and AC-2 as contradictory, and `NEEDS_CLARIFICATION` on the retention story with `Definition of 'retention period'` as the missing item, and kept `READY` on the complete story. The prompt was restored to `HEAD` after the run.
+
+This shipped unnoticed because the 8 Dec validation ran no live model profile. That entry lists `agents/readiness/system.md` as a collateral file checked by one `ops/local/live-ui.sh` Playwright test, and records that project as flaky against the 8B judge. This run is the first `-Pollama` or `-Pmodeljars` since the prompt changed.
+
+`RoutingScenarioOllamaIT` failed on its ledger and its routing. Ollama reported 38,299 prompt and completion tokens where the suite expects 20,728, and a simulated cost of 95,982 against 32,932. With the counts that far out the budgets fall differently, so the short story was served by `qwen3:4b-instruct-2507-q4_K_M` instead of being refused for `cost-budget`, and the long story by `qwen3.6:35b-a3b-coding-mtp-q4_K_M` instead of `qwen3.6:35b-a3b-nvfp4`. Ollama.app on this machine is dated 6 Dec 2026 20:22 and reports 0.40.21; every green live run on this page ran on 0.40.20, so the runtime moved after the last one.
+
+This one is not the prompt. The same revert that fixed the two review cases was run against this suite as well, and it failed identically: 3 tests, 3 failures, 372.7 s, with the ledger holding 40,690 tokens against the 21,191 the step attempts recorded, 38,100 against 21,803, and 38,938 against 21,190. The assertion compares the factory's own ledger with the sum of its `StepAttempt` tokens for the same calls, so the two counts of one run disagree by a factor near two. The prompt is not the variable; Ollama 0.40.21 is the only thing on this machine that moved.
+
+**Failure 4, the Anthropic key.** `DesignAnthropicIT` errored in 3.4 s: `Anthropic refused ANTHROPIC_API_KEY (HTTP 401). Check the key.` The key is set in the environment and the provider rejects it. The same test failed the same way on [5 Dec 2026, every suite with the gaps closed](#5-dec-2026-every-suite-with-the-gaps-closed) and on 4 Dec.
+
+### Collateral files
+
+| File | Command | Result |
+| --- | --- | --- |
+| none | — | The change path is `Qwen4_Model_Research_and_Upgrade.md` alone. No file outside it changed; `docs/test-report.md` is this record. |
 
 ## 8 Dec 2026, the coverage gate at full again
 
