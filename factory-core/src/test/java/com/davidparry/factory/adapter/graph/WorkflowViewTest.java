@@ -166,6 +166,34 @@ class WorkflowViewTest {
     }
 
     @Test
+    void aRunInFlightIsActiveOnTheStepItIsOn() {
+        new SessionIndex(this.memory).bind("CL:01", this.work);
+        post();
+        this.board.record(new RunState(RunStatus.RUNNING, null, "readiness#1", List.of("ctx-1"), 10L, 20L, 450L, 1));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).isEqualTo("readiness");
+        assertThat(workflow.activeState()).isEqualTo("active");
+        assertThat(workflow.status()).isEqualTo("running");
+        assertThat(this.view.list()).singleElement()
+                .satisfies(summary -> assertThat(summary.activeState()).isEqualTo("active"));
+    }
+
+    @Test
+    void aNodeTheRunIsNoLongerOnWithNothingButFailuresReadsAsFailed() {
+        this.board.recordFailure(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
+                new StepFailure.Transient("no-model", "the provider refused the key"));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).as("the requirements are gone, so the run escalates").isEqualTo("escalate");
+        assertThat(states(workflow, "readiness")).isEqualTo("failed");
+        assertThat(states(workflow, "design.components")).as("a node nothing ran on is still pending")
+                .isEqualTo("pending");
+    }
+
+    @Test
     void aRunThatCompletedIsDoneOnTheCompleteNode() {
         complete();
         this.board.record(new RunState(RunStatus.COMPLETED, "complete", null, List.of(), 10L, 20L, 900L, 5));
