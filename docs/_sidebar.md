@@ -18,6 +18,7 @@
   - [Judging readiness](/docs/asdlc-readiness.md)
   - [The screen and the person accountable](/docs/asdlc-screen-and-governance.md)
   - [The agentic lifecycle](/docs/asdlc.md)
+  - [Spring AI graph plan for factory-springai](/docs/spring-ai-graph-agent-plan.md)
 - [Chapters](/docs/chapters/README.md)
   - Modules
     - [factory-springai](/docs/chapters/modules/factory-springai.md)
