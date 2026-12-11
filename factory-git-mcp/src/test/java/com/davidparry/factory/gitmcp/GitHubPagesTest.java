@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 
 import com.sun.net.httpserver.HttpServer;
@@ -39,6 +40,19 @@ class GitHubPagesTest {
         }
         finally {
             server.stop(0);
+        }
+    }
+
+    @Test
+    void anInterruptedReadRefusesTheRepository() {
+        Thread.currentThread().interrupt();
+        try {
+            assertThatThrownBy(() -> GitHubPages.fetch(HttpClient.newHttpClient(), URI.create("http://127.0.0.1:1/")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("The repository's visibility could not be read.");
+        }
+        finally {
+            Thread.interrupted();
         }
     }
 

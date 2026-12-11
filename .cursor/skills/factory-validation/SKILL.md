@@ -2,17 +2,16 @@
 name: factory-validation
 description: >-
   After tests finish on factory-springai, run and report every change that is
-  not on the requested change or addition path, update the doc book
-  (docs/test-report.md and generated chapters) with the latest tests and what
-  was run to validate the factory, and commit without signing as the Cursor
-  agent. Use when a change is implemented, when tests complete, when
-  committing, when coverage or E2E or Playwright or Cucumber is discussed, or
-  when the user asks to validate, record, or update the test report or doc book.
+  not on the requested change or addition path, and update the generated
+  chapters when a page is stale. The build fails when a test fails or coverage
+  is short. Do not write a test report. Use when a change is implemented, when
+  tests complete, when committing, or when coverage or E2E or Playwright or
+  Cucumber is discussed.
 ---
 
 # Factory validation
 
-JDK 25 (`JAVA_HOME=$HOME/.jenv/versions/25`). Do not claim a run you did not execute. Record a failure as a failure.
+JDK 25 (`JAVA_HOME=$HOME/.jenv/versions/25`). Do not claim a run you did not execute. A failing test or a coverage miss fails the build. Do not write a test report.
 
 ## Change path
 
@@ -27,7 +26,7 @@ A full reactor verify can be the factory-wide run. It does not stand in for the 
 
 ## The cloudfoundry stack
 
-Run the `cloudfoundry` stack locally after every change, whatever the change path, and record it in the report. CI runs it too, on Redis 7.0, but a local run finds a failure before the push:
+Run the `cloudfoundry` stack locally after every change, whatever the change path. CI runs it too, on Redis 7.0, but a local run finds a failure before the push:
 
 ```bash
 mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false
@@ -35,14 +34,7 @@ mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dc
 
 ## Doc book
 
-`docs/test-report.md` is the validation record. After the runs, add a dated section at the top and point the page's first paragraph at it. Keep older sections. Include:
-
-- JDK and the commands, copied as run
-- unit, integration, Cucumber (`not @wip` passed, `@wip` skipped), and Failsafe counts
-- the coverage-gate lines and whether the gate passed
-- E2E once per `E2EStack` id (`obsidian` on Valkey, `cloudfoundry` on Redis 7.0)
-- Playwright when `factory-admin-ui` changed (`npx playwright test`, Vite on 4173)
-- the collateral table
+Do not write `docs/test-report.md` or any other record of passes and failures. `mvn verify` fails the build when a test fails or coverage is short of its floor.
 
 When source, config, or a guide the book renders has changed, regenerate and check:
 

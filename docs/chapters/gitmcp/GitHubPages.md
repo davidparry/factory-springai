@@ -27,4 +27,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Reads whether a GitHub repository is public.
 2. `isPublic`, `network`.
-3. `aPrivatePayloadIsNotPublicAndAPublicOneIs` in [factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/GitHubPagesTest.java](../../../factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/GitHubPagesTest.java) is the first test of `GitHubPages`. It exercises the behavior named by that method: a private payload is not public and a public one is. Other tests in that file: `theNetworkReaderKeepsAPublicBodyAndRefusesAnythingElse`.
+3. `aPrivatePayloadIsNotPublicAndAPublicOneIs` in [factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/GitHubPagesTest.java](../../../factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/GitHubPagesTest.java) is the first test of `GitHubPages`. It exercises the behavior named by that method: a private payload is not public and a public one is. Other tests in that file: `theNetworkReaderKeepsAPublicBodyAndRefusesAnythingElse`, `anInterruptedReadRefusesTheRepository`.

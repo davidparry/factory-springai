@@ -21,4 +21,4 @@ Public surface:
 
 1. Runs `git` and `ssh` as the local user.
 2. `run`.
-3. `anAnonymousCommandTurnsPromptingOff` in [factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/ProcessCommandsTest.java](../../../factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/ProcessCommandsTest.java) is the first test of `ProcessCommands`. It exercises the behavior named by that method: an anonymous command turns prompting off. Other tests in that file: `aFailingCommandKeepsItsErrorText`, `aMissingCommandIsRefused`, `aCommandThatRunsTooLongIsStopped`.
+3. `anAnonymousCommandTurnsPromptingOff` in [factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/ProcessCommandsTest.java](../../../factory-git-mcp/src/test/java/com/davidparry/factory/gitmcp/ProcessCommandsTest.java) is the first test of `ProcessCommands`. It exercises the behavior named by that method: an anonymous command turns prompting off. Other tests in that file: `aFailingCommandKeepsItsErrorText`, `aMissingCommandIsRefused`, `aCommandThatRunsTooLongIsStopped`, `anInterruptedCommandIsRefused`, `aStreamThatCannotBeReadIsRefused`.

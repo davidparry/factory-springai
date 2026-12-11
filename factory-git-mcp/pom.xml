@@ -14,6 +14,12 @@
     <name>factory-git-mcp</name>
     <description>Local stdio MCP server that checks out a public HTTPS repository the caller names and commits only when this machine can already log in over SSH</description>
 
+    <properties>
+        <!-- Not in factory-app's aggregate, so this module's own check holds every line and branch. -->
+        <jacoco.line.coverage>1.00</jacoco.line.coverage>
+        <jacoco.branch.coverage>1.00</jacoco.branch.coverage>
+    </properties>
+
     <!--
         A separate process, the same idea as the spec harness. It is not a backend and it is not
         packaged into factory-app. Standard output is the MCP channel, so the log goes to standard error.

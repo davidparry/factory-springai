@@ -265,6 +265,153 @@ class GitWorkspaceTest {
                 .hasMessage("The checkout already belongs to a different repository.");
     }
 
+    @Test
+    void aBlankWorkspaceRootUsesTheHomeDirectory() {
+        Path home = Path.of("/home/dev");
+
+        assertThat(GitWorkspace.local(null, home.toString()).root())
+                .isEqualTo(home.resolve(".factory").resolve("git-mcp").toAbsolutePath().normalize());
+        assertThat(GitWorkspace.local("  ", home.toString()).root())
+                .isEqualTo(home.resolve(".factory").resolve("git-mcp").toAbsolutePath().normalize());
+        assertThat(GitWorkspace.local("/tmp/git-root", home.toString()).root())
+                .isEqualTo(Path.of("/tmp/git-root").toAbsolutePath().normalize());
+    }
+
+    @Test
+    void aUrlWithAQueryAFragmentOrNoHostIsRefused() {
+        GitTools tools = tools(new ScriptedCommands(), uri -> "{\"private\": false}");
+
+        assertThatThrownBy(() -> tools.cloneRepository("https://github.com/davidparry/petstore-factory?ref=1"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("The repository url has to be https.");
+        assertThatThrownBy(() -> tools.cloneRepository("https://github.com/davidparry/petstore-factory#readme"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("The repository url has to be https.");
+        assertThatThrownBy(() -> tools.cloneRepository("https:///davidparry/petstore-factory"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("The repository url has to be https.");
+        assertThatThrownBy(() -> tools.cloneRepository("https://[::1]/davidparry/petstore-factory"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The repository url needs a host and an owner and a name.");
+        assertThatThrownBy(() -> tools.cloneRepository("https://github.com"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The repository url needs a host and an owner and a name.");
+        assertThatThrownBy(() -> tools.cloneRepository("https://github.com/../petstore-factory"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("The checkout is outside the workspace.");
+    }
+
+    @Test
+    void aCheckoutDirectoryThatCannotBeCreatedIsRefused() throws IOException {
+        Files.writeString(this.root.resolve("davidparry"), "not a directory");
+        GitTools tools = tools(new ScriptedCommands(), uri -> "{\"private\": false}");
+
+        assertThatThrownBy(() -> tools.cloneRepository(PETSTORE)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The checkout directory could not be created.");
+    }
+
+    @Test
+    void aFailedCloneLeavesAnExistingFileInPlace() throws IOException {
+        Path file = this.root.resolve("davidparry").resolve("petstore-factory");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "not a checkout");
+        ScriptedCommands commands = new ScriptedCommands();
+        commands.cloneExit = 128;
+        commands.materialize = false;
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+
+        assertThatThrownBy(() -> tools.cloneRepository(PETSTORE)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The repository could not be read without logging in.");
+        assertThat(Files.readString(file)).isEqualTo("not a checkout");
+    }
+
+    @Test
+    void aFailedCloneWithNothingWrittenHasNothingToRemove() {
+        ScriptedCommands commands = new ScriptedCommands();
+        commands.cloneExit = 128;
+        commands.materialize = false;
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+
+        assertThatThrownBy(() -> tools.cloneRepository(PETSTORE)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The repository could not be read without logging in.");
+        assertThat(this.root.resolve("davidparry").resolve("petstore-factory")).doesNotExist();
+    }
+
+    @Test
+    void aFileThatCannotBeWrittenIsRefused() throws IOException {
+        ScriptedCommands commands = new ScriptedCommands();
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+        tools.cloneRepository(PETSTORE);
+        Path checkout = this.root.resolve("davidparry").resolve("petstore-factory");
+        Files.writeString(checkout.resolve("blocked"), "not a directory");
+
+        assertThatThrownBy(() -> tools.writeFile(PETSTORE, "blocked/probe.txt", "local"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("The file could not be written.");
+    }
+
+    @Test
+    void aNullPathAndANullCommitMessageAreRefused() {
+        ScriptedCommands commands = new ScriptedCommands();
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+        tools.cloneRepository(PETSTORE);
+
+        assertThatThrownBy(() -> tools.writeFile(PETSTORE, null, "local")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A file path is required.");
+        assertThatThrownBy(() -> tools.commit(PETSTORE, null)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A commit message is required.");
+    }
+
+    @Test
+    void theSingleArgumentCallsUseNoSession() {
+        ScriptedCommands commands = new ScriptedCommands();
+        GitWorkspace workspace = new GitWorkspace(this.root, commands, uri -> "{\"private\": false}");
+
+        assertThat(workspace.cloneRepository(PETSTORE)).contains("Checked out");
+        assertThat(workspace.writeFile(PETSTORE, "probe.txt", "local")).contains("Wrote");
+        assertThat(workspace.status(PETSTORE)).contains("## main");
+        assertThat(workspace.commit(PETSTORE, "Record the probe")).startsWith("Committed");
+    }
+
+    @Test
+    void aFailedCloneThatCannotBeRemovedIsRefused() throws Exception {
+        ScriptedCommands commands = new ScriptedCommands();
+        commands.cloneExit = 128;
+        commands.lockPartial = true;
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+        Path partial = this.root.resolve("davidparry").resolve("petstore-factory").resolve("partial");
+        try {
+            assertThatThrownBy(() -> tools.cloneRepository(PETSTORE)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("The failed checkout could not be removed.");
+        }
+        finally {
+            new ProcessBuilder("chflags", "nouchg", partial.toString()).start().waitFor();
+        }
+    }
+
+    @Test
+    void aFailedCloneWhoseDirectoryCannotBeListedIsRefused() throws Exception {
+        ScriptedCommands commands = new ScriptedCommands();
+        commands.cloneExit = 128;
+        commands.hideDirectory = true;
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+        Path directory = this.root.resolve("davidparry").resolve("petstore-factory");
+        try {
+            assertThatThrownBy(() -> tools.cloneRepository(PETSTORE)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("The failed checkout could not be removed.");
+        }
+        finally {
+            directory.toFile().setReadable(true, false);
+            directory.toFile().setExecutable(true, false);
+        }
+    }
+
+    @Test
+    void commitAcceptsAnSshLoginThatExitsZero() {
+        ScriptedCommands commands = new ScriptedCommands();
+        commands.sshExitZero = true;
+        GitTools tools = tools(commands, uri -> "{\"private\": false}");
+        tools.cloneRepository(PETSTORE);
+        tools.writeFile(PETSTORE, "probe.txt", "local");
+
+        assertThat(tools.commit(PETSTORE, "Record the probe")).startsWith("Committed in ");
+    }
+
     private GitTools tools(ScriptedCommands commands, GitWorkspace.Pages pages) {
         return new GitTools(new GitWorkspace(this.root, commands, pages));
     }
@@ -279,6 +426,14 @@ class GitWorkspaceTest {
         private final Map<String, String> origins = new java.util.HashMap<>();
 
         private boolean sshAuthenticated = true;
+
+        private boolean sshExitZero;
+
+        private boolean materialize = true;
+
+        private boolean lockPartial;
+
+        private boolean hideDirectory;
 
         private String userName = "davidparry";
 
@@ -301,6 +456,9 @@ class GitWorkspaceTest {
             this.commands.add(List.copyOf(command));
             this.anonymous.add(anonymousGit);
             if ("ssh".equals(command.get(0))) {
+                if (this.sshExitZero) {
+                    return new GitWorkspace.CommandResult(0, "", "");
+                }
                 if (this.sshAuthenticated) {
                     return new GitWorkspace.CommandResult(1, "",
                             "Hi davidparry! You've successfully authenticated, but GitHub does not provide shell access.");
@@ -313,7 +471,7 @@ class GitWorkspaceTest {
             }
             if (command.contains("clone")) {
                 String destination = command.get(command.size() - 1);
-                if (this.cloneExit == 0) {
+                if (this.materialize && this.cloneExit == 0) {
                     this.origins.put(destination, command.get(command.size() - 2));
                     try {
                         Files.createDirectories(Path.of(destination));
@@ -322,12 +480,23 @@ class GitWorkspaceTest {
                         throw new IllegalStateException(ex);
                     }
                 }
-                else {
+                else if (this.materialize) {
                     try {
-                        Files.createDirectories(Path.of(destination));
-                        Files.writeString(Path.of(destination, "partial"), "x");
+                        Path directory = Path.of(destination);
+                        Files.createDirectories(directory);
+                        if (this.hideDirectory) {
+                            directory.toFile().setReadable(false, false);
+                            directory.toFile().setExecutable(false, false);
+                        }
+                        else {
+                            Path partial = directory.resolve("partial");
+                            Files.writeString(partial, "x");
+                            if (this.lockPartial) {
+                                new ProcessBuilder("chflags", "uchg", partial.toString()).start().waitFor();
+                            }
+                        }
                     }
-                    catch (IOException ex) {
+                    catch (IOException | InterruptedException ex) {
                         throw new IllegalStateException(ex);
                     }
                 }

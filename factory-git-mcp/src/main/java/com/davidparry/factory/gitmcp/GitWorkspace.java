@@ -278,10 +278,10 @@ public final class GitWorkspace {
             throw new IllegalArgumentException("The repository url has to be https.");
         }
         String host = uri.getHost().toLowerCase(Locale.ROOT);
-        if (!SAFE.matcher(host).matches() || host.startsWith("-") || host.startsWith(".")) {
+        if (!SAFE.matcher(host).matches()) {
             throw new IllegalArgumentException("The repository url needs a host and an owner and a name.");
         }
-        String raw = uri.getPath() == null ? "" : uri.getPath();
+        String raw = uri.getPath();
         List<String> segments = Stream.of(raw.split("/")).filter(segment -> !segment.isEmpty()).toList();
         if (segments.size() != 2) {
             throw new IllegalArgumentException("The repository url needs a host and an owner and a name.");
@@ -291,7 +291,7 @@ public final class GitWorkspace {
         if (name.endsWith(".git")) {
             name = name.substring(0, name.length() - 4);
         }
-        if (!SAFE.matcher(owner).matches() || !SAFE.matcher(name).matches() || name.isEmpty()) {
+        if (!SAFE.matcher(owner).matches() || !SAFE.matcher(name).matches()) {
             throw new IllegalArgumentException("The repository url needs a host and an owner and a name.");
         }
         return new Repository(canonical(trimmed), host, owner, name);

@@ -14,6 +14,12 @@
     <name>factory-client-mcp</name>
     <description>Local stdio MCP server that returns the project URLs mapped to a client id's prefix</description>
 
+    <properties>
+        <!-- Not in factory-app's aggregate, so this module's own check holds every line and branch. -->
+        <jacoco.line.coverage>1.00</jacoco.line.coverage>
+        <jacoco.branch.coverage>1.00</jacoco.branch.coverage>
+    </properties>
+
     <!--
         A separate process, the same idea as the git server. It is not a backend and it is not
         packaged into factory-app. Standard output is the MCP channel, so the log goes to standard error.

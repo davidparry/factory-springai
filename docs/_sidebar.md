@@ -7,7 +7,6 @@
   - [Adding a backend](/docs/adding-a-backend.md)
   - [Component catalog](/docs/component-catalog.md)
   - [Domain modules](/docs/domain-modules.md)
-  - [Test report](/docs/test-report.md)
   - [Factory gaps and library replacements](/docs/factory-gaps.md)
   - [Designing from a ready verdict](/docs/asdlc-design.md)
   - [One factory pass](/docs/asdlc-factory-run.md)

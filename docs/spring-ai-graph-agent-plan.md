@@ -132,6 +132,6 @@ Compare a model change on the harnesses that already exist: `GoldenSetTest`, `De
 
 ## Standing limits
 
-Leave Java, YAML, the POMs, and the admin UI alone when the task is to follow this page. A change that does edit them is a separate task, with the suites that cover the files it touches, and with the validation record in [test-report.md](test-report.md).
+Leave Java, YAML, the POMs, and the admin UI alone when the task is to follow this page. A change that does edit them is a separate task, with the suites that cover the files it touches. A failing test or a coverage miss fails that build.
 
 This page lives under `docs/` so `Chapters.scanned` does not treat it as an unclaimed root file. A markdown file at the repository root, other than `README.md`, fails `java factory-app/src/docs/Chapters.java check .`.

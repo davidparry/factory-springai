@@ -26,8 +26,8 @@ public class CoverageGate {
         }
         Path report = Path.of(args[0]);
         if (Files.notExists(report)) {
-            System.out.println("coverage gate: no report at " + report + ", as no tests ran; nothing to check");
-            return;
+            System.err.println("coverage gate: no report at " + report);
+            System.exit(1);
         }
         List<String> rows = Files.readAllLines(report);
         double moduleLine = Double.parseDouble(args[1]);

@@ -10,7 +10,8 @@ After the tests for a change have finished, before you call the work done:
 1. Diff the tree against the path you were asked to change or add. A file outside that path is collateral.
 2. Run the tests that cover each collateral file, on their own. Name the command, the counts, and the result. A reactor run that happened to include them does not replace that report.
 3. Run the `cloudfoundry` E2E stack on Redis 7.0, whatever the change, before you push. `mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0 -Dchapters.skip=true -DskipTests -DskipITs=false`
-4. Update `docs/test-report.md` with this run: date, JDK, commands, pass and fail counts, coverage the gate printed, Cucumber, each E2E stack with the `cloudfoundry` run among them, and Playwright when the admin UI was in the change. Record failures as failures.
-5. Regenerate the book when a generated page is stale: `java factory-app/src/docs/Chapters.java write .` then `check .`, from the repo root, with JDK 25.
+4. Regenerate the book when a generated page is stale: `java factory-app/src/docs/Chapters.java write .` then `check .`, from the repo root, with JDK 25.
+
+A failing test or a coverage miss fails the build. Do not write a test report.
 
 The procedure is `.cursor/skills/factory-validation/SKILL.md`.

@@ -6,8 +6,6 @@ Maven module `com.davidparry:factory-git-mcp`, packaged as a jar. Source: [facto
 
 Local stdio MCP server that checks out a public HTTPS repository the caller names and commits only when this machine can already log in over SSH.
 
-A separate process, the same idea as the spec harness. It is not a backend and it is not packaged into factory-app. Standard output is the MCP channel, so the log goes to standard error.
-
 Parent: [factory-springai](factory-springai.md).
 
 Libraries: `org.springframework.ai:spring-ai-starter-mcp-server` and `org.springframework.boot:spring-boot-starter-test` (test).

@@ -149,8 +149,7 @@ public class Chapters {
 
     /** Guides in the order the sidebar lists them; any other page under docs follows. */
     private static final List<String> GUIDES = List.of("docs/running-configurations.md", "docs/cloud-foundry.md",
-            "docs/adding-a-backend.md", CATALOG, "docs/domain-modules.md", "docs/test-report.md",
-            "docs/factory-gaps.md");
+            "docs/adding-a-backend.md", CATALOG, "docs/domain-modules.md", "docs/factory-gaps.md");
 
     private static final Set<String> TEST_ANNOTATIONS = Set.of("Test", "ParameterizedTest", "RepeatedTest",
             "TestFactory", "TestTemplate");

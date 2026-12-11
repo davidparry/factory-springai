@@ -17,12 +17,20 @@ public final class ProcessCommands implements GitWorkspace.Commands {
 
     private final Duration timeout;
 
+    private final Start start;
+
     public ProcessCommands() {
         this(Duration.ofSeconds(120));
     }
 
     ProcessCommands(Duration timeout) {
+        this(timeout, ProcessBuilder::start);
+    }
+
+    /** {@code start} replaces {@link ProcessBuilder#start()} in tests of a failed or interrupted read. */
+    ProcessCommands(Duration timeout, Start start) {
         this.timeout = timeout;
+        this.start = start;
     }
 
     @Override
@@ -40,7 +48,7 @@ public final class ProcessCommands implements GitWorkspace.Commands {
         builder.redirectErrorStream(false);
         Process process;
         try {
-            process = builder.start();
+            process = this.start.start(builder);
         }
         catch (IOException ex) {
             throw new IllegalArgumentException(command.get(0) + " could not be run.");
@@ -72,12 +80,19 @@ public final class ProcessCommands implements GitWorkspace.Commands {
         return new GitWorkspace.CommandResult(process.exitValue(), output.get(), error.get());
     }
 
-    private static void readInto(InputStream stream, AtomicReference<String> into, AtomicReference<IOException> failure) {
+    static void readInto(InputStream stream, AtomicReference<String> into, AtomicReference<IOException> failure) {
         try {
             into.set(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
         }
         catch (IOException ex) {
             failure.set(ex);
         }
+    }
+
+    /** Starts the process a command built. */
+    @FunctionalInterface
+    interface Start {
+
+        Process start(ProcessBuilder builder) throws IOException;
     }
 }

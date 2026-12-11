@@ -396,7 +396,7 @@ mvn verify -Pe2e -Pall-modules -Dstack=local-redis-obsidian -Dredis.server=valke
 
 The Kafka example under [Giving it work](#giving-it-work) has no stack of its own, but its parts are covered. The `obsidian` stack keeps memory as `local,redis,obsidian` does, with run messages on Kafka, and the `mix` stack runs Kafka messages with spend, the archive and secrets kept local. The README's [End-to-end](../README.md#end-to-end-one-suite-per-stack) section lists all 15 stacks, among them the README's mix and the Cloud Foundry deployment.
 
-`-Dredis.server=valkey` and `-Dredis.server=redis-7.0` work with every command that starts a Redis container. An architecture rule, `TestCodeArchitecture`, refuses a test that starts Redis from its own image instead of `TestImages.redisServer()`, so no Redis test misses the switch. The [test report](test-report.md) has the latest results.
+`-Dredis.server=valkey` and `-Dredis.server=redis-7.0` work with every command that starts a Redis container. An architecture rule, `TestCodeArchitecture`, refuses a test that starts Redis from its own image instead of `TestImages.redisServer()`, so no Redis test misses the switch.
 
 ## Troubleshooting
 

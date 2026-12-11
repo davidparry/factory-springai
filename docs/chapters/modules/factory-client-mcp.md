@@ -6,8 +6,6 @@ Maven module `com.davidparry:factory-client-mcp`, packaged as a jar. Source: [fa
 
 Local stdio MCP server that returns the project URLs mapped to a client id's prefix.
 
-A separate process, the same idea as the git server. It is not a backend and it is not packaged into factory-app. Standard output is the MCP channel, so the log goes to standard error.
-
 Parent: [factory-springai](factory-springai.md).
 
 Libraries: `org.springframework.ai:spring-ai-starter-mcp-server` and `org.springframework.boot:spring-boot-starter-test` (test).
