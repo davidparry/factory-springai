@@ -15,8 +15,11 @@ import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ProjectCatalog;
+import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
@@ -27,21 +30,25 @@ import com.davidparry.factory.domain.run.RunState;
 
 /**
  * Where a run on the graph goes next, read from its board alone, so a pass resumed from any
- * checkpoint, or from none, goes where the board says. The readiness agent judges the requirements,
- * under the work's client id and the repositories mapped to it, the run waits for answers while they
- * need clarification, the catalog agent writes their acceptance criteria, then the design steps and
- * traceability run, and the run completes. Every step works from the requirements on the board, and
- * the task plan and traceability also from the component draft their answers are checked against. A
- * clarification round is a wait for a prior-qa entry newer than the verdict, not a step.
+ * checkpoint, or from none, goes where the board says. The architecture survey reads the
+ * repository before the requirements are refined. The readiness agent then judges them, under the
+ * work's client id, the repositories mapped to it and that picture, the run waits for answers
+ * while they need clarification, the catalog agent writes their acceptance criteria, then the
+ * design steps and traceability run, and the run completes. Every step works from the requirements
+ * on the board, and the task plan and traceability also from the component draft their answers are
+ * checked against. A clarification round is a wait for a prior-qa entry newer than the verdict,
+ * not a step.
  *
  * <ul>
  * <li>No requirements: escalate with {@code no-requirements}.</li>
+ * <li>No architecture survey yet, and no unanswered clarification: {@code architecture.survey#1}.</li>
  * <li>No readiness verdict yet: {@code readiness#1}.</li>
  * <li>READY: {@code requirements.catalog}, then {@code design.components}, {@code design.risks},
  * {@code design.task-plan}, then {@code traceability}, then complete. Design runs only after the
  * catalog step has succeeded.</li>
- * <li>NEEDS_CLARIFICATION: wait for answers; answers newer than the verdict start the next round; a
- * verdict on the last allowed round has run out of rounds.</li>
+ * <li>NEEDS_CLARIFICATION: wait for answers; answers newer than the verdict start the survey again
+ * when it has not succeeded, and otherwise the next readiness round; a verdict on the last allowed
+ * round has run out of rounds.</li>
  * <li>A verdict without a status: escalate with {@code unknown-verdict}.</li>
  * </ul>
  */
@@ -56,9 +63,9 @@ final class FactoryRoute {
     static final String COMPLETE = "complete";
 
     /** The step nodes, one per agent, in the order a run reaches them. */
-    static final List<String> STEPS = List.of(AgentId.READINESS.value(), AgentId.REQUIREMENTS_CATALOG.value(),
-            AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(), AgentId.DESIGN_TASK_PLAN.value(),
-            AgentId.TRACEABILITY.value());
+    static final List<String> STEPS = List.of(AgentId.ARCHITECTURE_SURVEY.value(), AgentId.READINESS.value(),
+            AgentId.REQUIREMENTS_CATALOG.value(), AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(),
+            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value());
 
     private FactoryRoute() {
     }
@@ -72,24 +79,52 @@ final class FactoryRoute {
             return Route.to(ESCALATE, "no-requirements");
         }
         List<RecordedAttempt> verdicts = verdicts(board);
+        if (!surveyed(board)) {
+            if (!verdicts.isEmpty() && waiting(board, limits, verdicts)) {
+                return clarification(board, limits, verdicts, requirements.get(), projects);
+            }
+            return step(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.WHEN_THE_STEP_RUNS, ArchitectureSurvey.class,
+                    ArchitectureBrief.class);
+        }
         if (verdicts.isEmpty()) {
             return readiness(board, 1, requirements.get(), projects);
         }
-        int round = verdicts.size();
-        RecordedAttempt verdictAttempt = verdicts.getLast();
-        ReadinessVerdict verdict = board.output(verdictAttempt, ReadinessVerdict.class);
+        ReadinessVerdict verdict = board.output(verdicts.getLast(), ReadinessVerdict.class);
         return switch (verdict.status()) {
             case READY -> designChain(board, requirements.get());
-            case NEEDS_CLARIFICATION -> {
-                if (round >= limits.maxClarificationRounds()) {
-                    yield Route.to(ROUNDS_EXHAUSTED, "clarification-rounds");
-                }
-                boolean answered = board.newestSequence(MemoryId.PRIOR_QA) > verdictAttempt.entry().sequence();
-                yield answered ? readiness(board, round + 1, requirements.get(), projects)
-                        : Route.to(AWAIT_ANSWERS, RunState.AWAITING_ANSWERS);
-            }
+            case NEEDS_CLARIFICATION -> clarification(board, limits, verdicts, requirements.get(), projects);
             case null -> Route.to(ESCALATE, "unknown-verdict");
         };
+    }
+
+    private static boolean surveyed(RunBoard board) {
+        return board.succeeded(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1)).isPresent();
+    }
+
+    /** Whether the newest verdict is still waiting on an answer, or the rounds are already spent. */
+    private static boolean waiting(RunBoard board, RunLimits limits, List<RecordedAttempt> verdicts) {
+        ReadinessVerdict verdict = board.output(verdicts.getLast(), ReadinessVerdict.class);
+        if (verdict.status() != ReadinessStatus.NEEDS_CLARIFICATION) {
+            return false;
+        }
+        if (verdicts.size() >= limits.maxClarificationRounds()) {
+            return true;
+        }
+        return board.newestSequence(MemoryId.PRIOR_QA) <= verdicts.getLast().entry().sequence();
+    }
+
+    private static Route clarification(RunBoard board, RunLimits limits, List<RecordedAttempt> verdicts,
+            String requirements, ProjectCatalog projects) {
+        int round = verdicts.size();
+        RecordedAttempt verdictAttempt = verdicts.getLast();
+        if (round >= limits.maxClarificationRounds()) {
+            return Route.to(ROUNDS_EXHAUSTED, "clarification-rounds");
+        }
+        boolean answered = board.newestSequence(MemoryId.PRIOR_QA) > verdictAttempt.entry().sequence();
+        if (!answered) {
+            return Route.to(AWAIT_ANSWERS, RunState.AWAITING_ANSWERS);
+        }
+        return readiness(board, round + 1, requirements, projects);
     }
 
     /** The recorded verdict of each readiness round, in the order the rounds ran. */
@@ -105,10 +140,21 @@ final class FactoryRoute {
     }
 
     private static Route readiness(RunBoard board, int round, String requirements, ProjectCatalog projects) {
+        String story = withArchitecture(board, requirements);
         String clientId = board.clientId().orElse("");
-        String text = clientId.isEmpty() ? requirements : header(board, clientId, projects) + "\n\n" + requirements;
+        String text = clientId.isEmpty() ? story : header(board, clientId, projects) + "\n\n" + story;
         return new Step<>(StepKey.of(AgentId.READINESS, round), AgentId.READINESS,
                 new RequirementsDocument(text), RequirementsDocument.class, ReadinessVerdict.class).route();
+    }
+
+    /** The survey's picture ahead of the requirements, when this run recorded one. */
+    private static String withArchitecture(RunBoard board, String requirements) {
+        Optional<RecordedAttempt> survey = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1));
+        if (survey.isEmpty()) {
+            return requirements;
+        }
+        String narrative = board.output(survey.get(), ArchitectureBrief.class).narrative().strip();
+        return narrative.isEmpty() ? requirements : narrative + "\n\n" + requirements;
     }
 
     /**
@@ -126,7 +172,8 @@ final class FactoryRoute {
     }
 
     private static Route designChain(RunBoard board, String requirements) {
-        RequirementsDocument document = new RequirementsDocument(requirements);
+        String story = withArchitecture(board, requirements);
+        RequirementsDocument document = new RequirementsDocument(story);
         if (board.succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).isEmpty()) {
             return step(AgentId.REQUIREMENTS_CATALOG, document, RequirementsDocument.class, CatalogDraft.class);
         }
@@ -137,7 +184,7 @@ final class FactoryRoute {
         if (board.succeeded(StepKey.of(AgentId.DESIGN_RISKS, 1)).isEmpty()) {
             return step(AgentId.DESIGN_RISKS, document, RequirementsDocument.class, RiskList.class);
         }
-        RequirementsAndDraft drafted = new RequirementsAndDraft(requirements,
+        RequirementsAndDraft drafted = new RequirementsAndDraft(story,
                 board.output(components.get(), ComponentDraft.class));
         if (board.succeeded(StepKey.of(AgentId.DESIGN_TASK_PLAN, 1)).isEmpty()) {
             return step(AgentId.DESIGN_TASK_PLAN, drafted, RequirementsAndDraft.class, TaskPlan.class);

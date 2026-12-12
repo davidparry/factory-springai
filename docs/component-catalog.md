@@ -346,6 +346,12 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
 
+- **ArchitectureArea**. One piece of a repository a later agent can ask for: a build module, a source root, or a directory split out of a module whose excerpt would not fit. Library: none.
+- **ArchitectureBrief**. What the rest of a run reads about a repository: the survey's narrative, or empty when this work has no repository. Library: none.
+- **ArchitectureLayout**. How a checkout becomes areas, and how those areas are hashed. Library: Jackson.
+- **ArchitectureRecord**. The long-term picture of one repository: who asked, the commit and source fingerprint it was read from, the hash of the narrative plus every stored area brief, the narrative, and the area index. Library: none.
+- **ArchitectureSurvey**. The text the architecture survey agent reads. Library: none.
+- **AreaBrief**. The stored reading of one area: its source hash and the capped excerpt a model is shown when it asks for that area. Library: none.
 - **CatalogDraft**. Structured output of the requirements catalog agent: the acceptance criteria it wrote into the checkout's `requirements/requirements.json`. Library: none.
 - **CriteriaConflicts**. Finds acceptance criteria that contradict each other in a form code can read, so a READY verdict on them is not kept whatever the judge says. Library: none.
 - **DecisionProposer**. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on. Library: none.
@@ -360,10 +366,11 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
 - **RequirementsOutcome**. What happens when a requirements verdict is READY. Library: none.
 - **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
-- **SessionRepositories**. Checks the repositories named on a board out under that work's session folder, before the catalog agent runs. Library: none.
+- **SessionRepositories**. Checks the repositories named on a board out under that work's session folder. Library: none.
+- **SourceFile**. One file that counts toward an area's source fingerprint: its path relative to the checkout, using `/`, the SHA-256 of its bytes, and the public type it declares when one was found in its opening lines. Library: none.
 - **SpecCheckpoint**. The restore point of one checkout's spec catalog: the SHA-256 of `requirements/requirements.json`, and the local branch and commit that hold those bytes. Library: Jackson.
 - **SpecDocument**. The requirements catalog a checkout holds at `requirements/requirements.json`. Library: Jackson.
-- **package-info**. Whether the requirements are ready to design from. Library: Spring Modulith.
+- **package-info**. Whether the requirements are ready to design from, and the picture of the repository they are designed against. Library: Spring Modulith.
 
 ### Domain: board
 
@@ -453,13 +460,14 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AgentMemorySelector**. Asks the `memory-selector` agent, on the decision model, which of the entries that overflow another agent's budget go into that agent's prompt. Library: SLF4J.
 - **AgentRequests**. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
 - **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one. Library: none.
+- **ArchitectureTools**. One area of a repository the survey indexed. Library: Spring AI.
 - **BoardTools**. Read-only board access for an agent whose prompt left an entry out, modelled on Embabel's `BlackboardTools`. Library: Spring AI.
 - **BoardWriter**. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice, in one append at the head read before the model was called. Library: none.
 - **CallGuardAdvisor**. Guards every request the model receives, not just the first: it sits inside the tool-call loop and inside schema repairs, so tool results and repair notes that pile up are budgeted too. Library: Spring AI, Spring Framework.
 - **CallTrace**. One attempt's record of its model calls, which also refuses a call over the prompt ceiling, the run's remaining tokens or a dollar limit, and fails a reply that read a cut prompt or did not stop normally. Library: Spring AI.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
 - **CatalogTools**. The catalog tools for one checkout. Library: Spring AI.
-- **CheckoutSessions**. At the start of `requirements.catalog`, creates the sandbox directory and checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. Library: Spring Framework, MCP Java SDK, Spring AI.
+- **CheckoutSessions**. Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. Library: Spring Framework, MCP Java SDK, Spring AI.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
 - **CountedToolCallback**. Counts each execution of one pack tool, and refuses a call past the pack's maximum for it. Library: Spring AI.
@@ -510,6 +518,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
+- **ArchitectureFiles**. Reads a checkout into the files and marker texts `ArchitectureLayout` plans from. Library: none.
+- **ArchitectureMemory**. The long-term picture of a repository. Library: none.
+- **ArchitectureSurveys**. Builds the architecture index from checkouts already on disk, reuses a stored picture when the source fingerprint still matches, and stores the narrative the survey model writes. Library: none.
 - **ClientCalls**. Calls `repositories_for_client` on the local client MCP server. Library: MCP Java SDK.
 - **FolderRequirements**. Writes the accepted requirements into `requirements.json` under `factory.requirements.directory`, `target/requirements` by default, and into long-term memory. Library: Jackson.
 - **GitCalls**. Calls `clone_repository` on the local git MCP server. Library: MCP Java SDK.
@@ -933,5 +944,6 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.review**. You review one drafted fix for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `system.md`.
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 - **requirements.catalog**. You write the spec catalog for a story that is already READY. Model role decision. Files: `factory-core/src/main/resources/agents/requirements.catalog/agent.md` and `system.md`.
+- **architecture.survey**. You write the architecture picture of a repository from the index you are given. Model role design. Files: `factory-core/src/main/resources/agents/architecture.survey/agent.md` and `system.md`.
 
-Project types cataloged: 509.
+Project types cataloged: 520.

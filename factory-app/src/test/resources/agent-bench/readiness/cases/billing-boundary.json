@@ -1,0 +1,30 @@
+{
+  "id": "billing-boundary",
+  "label": "architecture",
+  "targets": ["tool:architecture-area"],
+  "input": {
+    "text": "Architecture of https://github.com/acme/widget\nAreas:\n- billing\n\nREQ-9: Charge a stored card from the catalog service.\nAC-1: The charge is made by the billing area.\nAC-2: The catalog service never sees the card number."
+  },
+  "expect": {
+    "output": {
+      "/status": "NEEDS_CLARIFICATION",
+      "/missing": { "minSize": 1 }
+    },
+    "tools": ["architecture_area"]
+  },
+  "script": [
+    {
+      "tool": "architecture_area",
+      "arguments": { "url": "https://github.com/acme/widget", "areaId": "billing" }
+    },
+    {
+      "reply": {
+        "status": "NEEDS_CLARIFICATION",
+        "confidence": 0.7,
+        "missing": ["which billing boundary the catalog service is allowed to cross"],
+        "criteriaChecklist": ["AC-1", "AC-2"],
+        "rationale": "The picture names a billing area, and the requirement crosses from catalog into it."
+      }
+    }
+  ]
+}

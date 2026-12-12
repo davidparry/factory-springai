@@ -81,7 +81,8 @@ public final class GraphRunDriver implements RunDriver {
     }
 
     /**
-     * The same driver, and {@code repositories} checks named repositories out before a readiness pass.
+     * The same driver, and {@code repositories} checks named repositories out before the architecture
+     * survey, and again before the catalog step.
      */
     public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
             RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,

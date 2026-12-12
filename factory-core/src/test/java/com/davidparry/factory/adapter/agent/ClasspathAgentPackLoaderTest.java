@@ -62,6 +62,10 @@ class ClasspathAgentPackLoaderTest {
             assertThat(skill.title()).isEqualTo("Ambiguity default");
             assertThat(skill.body()).contains("NEEDS_CLARIFICATION");
         });
+        assertThat(readiness.systemPrompt()).contains("whether the request is for that application")
+                .contains("does not belong on a pet store")
+                .contains("Do not ask about an endpoint's method")
+                .doesNotContain("crosses a boundary");
         assertThat(readiness.tools()).isEmpty();
         assertThat(readiness.toolContract().isEmpty()).isTrue();
         assertThat(readiness.reads()).as("prior Q&A accumulates, so the judge reads all of it")
@@ -73,6 +77,15 @@ class ClasspathAgentPackLoaderTest {
                         Set.of(KnowledgeType.PROCEDURAL, KnowledgeType.SEMANTIC), 0.5,
                         PropositionQuery.Order.IMPORTANCE, 5, false));
 
+        AgentPack survey = packs.stream()
+                .filter(pack -> pack.id().equals(AgentId.ARCHITECTURE_SURVEY))
+                .findFirst()
+                .orElseThrow();
+        assertThat(survey.systemPrompt()).contains("what application this is")
+                .contains("Do not design a change")
+                .doesNotContain("what a change has to respect");
+        assertThat(survey.reads()).noneMatch(read -> read.slice().equals(MemoryId.REQUIREMENTS));
+
         AgentPack design = packs.stream()
                 .filter(pack -> pack.id().equals(AgentId.DESIGN_COMPONENTS))
                 .findFirst()
@@ -81,7 +94,7 @@ class ClasspathAgentPackLoaderTest {
         assertThat(design.composedSystemPrompt()).contains("extract the components")
                 .contains("Only required components");
         assertThat(design.tools()).as("it can fetch what its prompt left out, and search long-term memory")
-                .containsExactly(BoardTools.ID, MemorySearchTools.ID);
+                .containsExactly(BoardTools.ID, ArchitectureTools.ID, MemorySearchTools.ID);
         assertThat(design.toolContract().isEmpty()).isTrue();
         assertThat(design.writeMemories()).isEmpty();
         assertThat(design.longTerm().types()).containsExactlyInAnyOrder(KnowledgeType.SEMANTIC,

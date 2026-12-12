@@ -522,6 +522,7 @@ const meterNames: Record<string, string> = {
 };
 
 const agents: Record<string, Help> = {
+  "architecture.survey": { text: "Reads the repository and records a hashed picture of its architecture before the requirements are refined. A later run for the same repository reuses what has not changed.", chapter: "agents/architecture.survey" },
   readiness: { text: "Reads the requirements and people's answers and decides whether the work is ready.", chapter: "agents/readiness" },
   "requirements.catalog": { text: "Writes the spec catalog into the checked-out project once the story is ready. Design runs only after it succeeds.", chapter: "agents/requirements.catalog" },
   "design.components": { text: "Designs the components for work the readiness judge has accepted.", chapter: "agents/design-components" },

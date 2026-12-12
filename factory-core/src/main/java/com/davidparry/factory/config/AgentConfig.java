@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.davidparry.factory.adapter.agent.AgentComposer;
+import com.davidparry.factory.adapter.agent.ArchitectureTools;
 import com.davidparry.factory.adapter.agent.CheckoutSessions;
 import com.davidparry.factory.adapter.agent.BoardTools;
 import com.davidparry.factory.adapter.agent.DefaultAgentCatalog;
@@ -27,6 +28,8 @@ import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -40,6 +43,12 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
  */
 @Configuration(proxyBeanMethods = false)
 public class AgentConfig {
+
+    @Bean
+    AgentBinding<ArchitectureSurvey, ArchitectureBrief> architectureSurveyBinding() {
+        return AgentBinding.of(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class,
+                ArchitectureSurvey::text);
+    }
 
     @Bean
     AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding(CheckoutSessions sessions) {
@@ -90,6 +99,12 @@ public class AgentConfig {
     @Bean
     AgentCatalog agentCatalog(List<AgentBinding<?, ?>> bindings, AgentComposer composer) {
         return new DefaultAgentCatalog(composer.compose(bindings));
+    }
+
+    /** One stored area of a surveyed repository, for packs that list {@code architecture-area}. */
+    @Bean
+    NamedTool architectureAreaTool(CheckoutSessions checkouts, MemoryStore memory, MemoryCodec codec) {
+        return new NamedTool(ArchitectureTools.ID, new ArchitectureTools(checkouts, memory, codec));
     }
 
     /** Read-only board access for packs that list the {@code board} tool. */

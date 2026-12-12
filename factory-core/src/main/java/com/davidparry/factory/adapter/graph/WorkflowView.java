@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
+import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -74,15 +75,19 @@ public final class WorkflowView {
         nodes.add(new Node(FactoryRoute.ROUNDS_EXHAUSTED, "control", "Rounds spent"));
         nodes.add(new Node(FactoryRoute.ESCALATE, "control", "Escalated"));
         nodes.add(new Node(FactoryRoute.COMPLETE, "control", "Complete"));
+        String survey = AgentId.ARCHITECTURE_SURVEY.value();
+        String readiness = AgentId.READINESS.value();
         List<Edge> edges = new ArrayList<>();
-        edges.add(new Edge(START, FactoryRoute.STEPS.getFirst(), "requirements posted"));
+        edges.add(new Edge(START, survey, "requirements posted"));
         edges.add(new Edge(START, FactoryRoute.ESCALATE, "no requirements"));
-        edges.add(new Edge(FactoryRoute.STEPS.getFirst(), FactoryRoute.AWAIT_ANSWERS, "needs clarification"));
-        edges.add(new Edge(FactoryRoute.AWAIT_ANSWERS, FactoryRoute.STEPS.getFirst(), "answer posted"));
-        edges.add(new Edge(FactoryRoute.STEPS.getFirst(), FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
-        edges.add(new Edge(FactoryRoute.STEPS.getFirst(), FactoryRoute.ESCALATE, "no verdict"));
-        edges.add(new Edge(FactoryRoute.STEPS.getFirst(), FactoryRoute.STEPS.get(1), "ready"));
-        for (int index = 1; index < FactoryRoute.STEPS.size() - 1; index++) {
+        edges.add(new Edge(survey, readiness, "survey recorded"));
+        edges.add(new Edge(readiness, FactoryRoute.AWAIT_ANSWERS, "needs clarification"));
+        edges.add(new Edge(FactoryRoute.AWAIT_ANSWERS, readiness, "answer posted"));
+        edges.add(new Edge(readiness, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
+        edges.add(new Edge(readiness, FactoryRoute.ESCALATE, "no verdict"));
+        edges.add(new Edge(readiness, AgentId.REQUIREMENTS_CATALOG.value(), "ready"));
+        int catalog = FactoryRoute.STEPS.indexOf(AgentId.REQUIREMENTS_CATALOG.value());
+        for (int index = catalog; index < FactoryRoute.STEPS.size() - 1; index++) {
             edges.add(new Edge(FactoryRoute.STEPS.get(index), FactoryRoute.STEPS.get(index + 1), ""));
         }
         edges.add(new Edge(FactoryRoute.STEPS.getLast(), FactoryRoute.COMPLETE, ""));

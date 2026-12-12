@@ -10,6 +10,7 @@ Public surface:
 
 - `AgentId(String value)`
 - `AgentId READINESS = new AgentId("readiness")`
+- `AgentId ARCHITECTURE_SURVEY = new AgentId("architecture.survey")`: Reads the repository's architecture before readiness refines the requirements, and records it so a later run for the same repository reuses what has not changed.
 - `AgentId REQUIREMENTS_CATALOG = new AgentId("requirements.catalog")`: Writes the spec catalog from a READY story.
 - `AgentId CLARIFICATION = new AgentId("clarification")`
 - `AgentId DESIGN_COMPONENTS = new AgentId("design.components")`

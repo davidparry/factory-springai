@@ -2,6 +2,7 @@ package com.davidparry.factory.adapter.graph;
 
 import java.time.Instant;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -30,11 +31,15 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.HumanGate;
@@ -89,6 +94,12 @@ class GraphRunDriverTest {
 
     private final Map<AgentId, Integer> calls = new HashMap<>();
 
+    private final List<Object> seen = new ArrayList<>();
+
+    private ArchitectureBrief surveyAnswer;
+
+    private boolean surveyNull;
+
     private final Set<AgentId> ownRecords = new HashSet<>();
 
     private RunArchive archive = RunArchive.none();
@@ -134,8 +145,8 @@ class GraphRunDriverTest {
 
         assertThat(failed.status()).isEqualTo(RunStatus.FAILED);
         assertThat(failed.reason()).isEqualTo("unauthorized");
-        assertThat(board().written(MemoryId.CHECKPOINTS)).as("the checkpoints after readiness and the catalog, now hidden")
-                .hasSize(2);
+        assertThat(board().written(MemoryId.CHECKPOINTS)).as("the checkpoints after the survey, readiness and the catalog, now hidden")
+                .hasSize(3);
         assertThat(this.memory.visible(WORK, MemoryId.CHECKPOINTS)).isEmpty();
     }
 
@@ -224,6 +235,140 @@ class GraphRunDriverTest {
         assertThat(this.calls).doesNotContainKey(AgentId.REQUIREMENTS_CATALOG);
         assertThat(this.codec.decode(this.memory.visible(WORK, MemoryId.DECISIONS).getFirst(), ReadinessVerdict.class)
                 .missing()).containsExactly("The repository could not be read.");
+    }
+
+    @Test
+    void aCheckoutTheSurveyCannotOpenAsksAndDoesNotRecordThePicture() {
+        postRequirements();
+        RunDriver driver = driver(new SessionRepositories() {
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> open(BoardView board) {
+                return Optional.of("The repository could not be checked out.");
+            }
+        });
+
+        RunResult waiting = driver.run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).doesNotContainKey(AgentId.ARCHITECTURE_SURVEY);
+        assertThat(this.calls).doesNotContainKey(AgentId.READINESS);
+        assertThat(board().succeeded(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1))).isEmpty();
+        assertThat(this.codec.decode(this.memory.visible(WORK, MemoryId.DECISIONS).getFirst(), ReadinessVerdict.class)
+                .missing()).containsExactly("The repository could not be checked out.");
+        assertThat(this.rounds).isEqualTo(1);
+    }
+
+    @Test
+    void aStoredPictureIsReusedAndLeadsTheRequirementsWithoutCallingTheSurveyModel() {
+        postRequirements();
+        this.readiness.add(session -> UNCLEAR);
+        RunResult waiting = driver(new SessionRepositories() {
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<ArchitectureBrief> surveyed(BoardView board) {
+                return Optional.of(new ArchitectureBrief("billing is a module"));
+            }
+        }).run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).doesNotContainKey(AgentId.ARCHITECTURE_SURVEY);
+        assertThat(this.calls).containsEntry(AgentId.READINESS, 1);
+        assertThat(this.seen).anySatisfy(input -> assertThat(input).isInstanceOfSatisfying(RequirementsDocument.class,
+                document -> assertThat(document.text()).contains("billing is a module").contains("Must do X")));
+        assertThat(this.seen).noneMatch(ArchitectureSurvey.class::isInstance);
+    }
+
+    @Test
+    void aChangedCheckoutIsTheIndexTheSurveyModelReadsAndANullNarrativeStoresNothing() {
+        postRequirements();
+        this.surveyAnswer = new ArchitectureBrief("billing owns invoices");
+        this.readiness.add(session -> UNCLEAR);
+        List<String> accepted = new ArrayList<>();
+        RunResult written = driver(new SessionRepositories() {
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> surveyInput(BoardView board) {
+                return Optional.of("Areas:\n- billing");
+            }
+
+            @Override
+            public ArchitectureBrief acceptSurvey(BoardView board, String narrative) {
+                accepted.add(narrative);
+                return new ArchitectureBrief("pinned " + narrative);
+            }
+        }).run(RunRequest.of(WORK));
+
+        assertThat(written.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).containsEntry(AgentId.ARCHITECTURE_SURVEY, 1);
+        assertThat(accepted).containsExactly("billing owns invoices");
+        assertThat(this.seen).anySatisfy(input -> assertThat(input).isInstanceOfSatisfying(ArchitectureSurvey.class,
+                survey -> assertThat(survey.text()).isEqualTo("Areas:\n- billing")));
+        assertThat(this.seen).anySatisfy(input -> assertThat(input).isInstanceOfSatisfying(RequirementsDocument.class,
+                document -> assertThat(document.text()).contains("pinned billing owns invoices")));
+    }
+
+    @Test
+    void theSurveyNarrativeIsWhatLaterStepsReadWhenAcceptanceIsLeftToThePort() {
+        postRequirements();
+        this.surveyAnswer = new ArchitectureBrief("billing owns invoices");
+        this.readiness.add(session -> UNCLEAR);
+        driver(new SessionRepositories() {
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> surveyInput(BoardView board) {
+                return Optional.of("Areas:\n- billing");
+            }
+        }).run(RunRequest.of(WORK));
+
+        assertThat(this.seen).anySatisfy(input -> assertThat(input).isInstanceOfSatisfying(RequirementsDocument.class,
+                document -> assertThat(document.text()).startsWith("billing owns invoices")));
+    }
+
+    @Test
+    void aNullSurveyNarrativeStoresAnEmptyPicture() {
+        postRequirements();
+        this.surveyNull = true;
+        this.readiness.add(session -> UNCLEAR);
+        List<String> accepted = new ArrayList<>();
+        driver(new SessionRepositories() {
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> surveyInput(BoardView board) {
+                return Optional.of("Areas:\n- billing");
+            }
+
+            @Override
+            public ArchitectureBrief acceptSurvey(BoardView board, String narrative) {
+                accepted.add(narrative);
+                return new ArchitectureBrief(narrative);
+            }
+        }).run(RunRequest.of(WORK));
+
+        assertThat(this.calls).containsEntry(AgentId.ARCHITECTURE_SURVEY, 1);
+        assertThat(accepted).containsExactly("");
+        assertThat(this.seen).anySatisfy(input -> assertThat(input).isInstanceOfSatisfying(RequirementsDocument.class,
+                document -> assertThat(document.text()).isEqualTo("Must do X. AC-1: X happens.")));
     }
 
     @Test
@@ -322,6 +467,14 @@ class GraphRunDriverTest {
                 HumanGate.none(this.clock));
     }
 
+    private RunDriver driver(SessionRepositories repositories) {
+        return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(), this.clock,
+                this.observer, RunMemory.none(), work -> {
+                }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false),
+                HumanGate.none(this.clock), com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
+                repositories);
+    }
+
     private StepRunner runner() {
         return new StepRunner(error -> error instanceof StepFailureException step ? step.failure()
                 : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
@@ -365,6 +518,7 @@ class GraphRunDriverTest {
 
                     @Override
                     public O run(I input, AgentSession session) {
+                        GraphRunDriverTest.this.seen.add(input);
                         GraphRunDriverTest.this.calls.merge(id, 1, Integer::sum);
                         O value = outputType.cast(answer(id, session));
                         GraphRunDriverTest.this.recordOwnSuccess(id, session, value);
@@ -375,7 +529,8 @@ class GraphRunDriverTest {
 
             @Override
             public Set<AgentId> registered() {
-                return Set.of(AgentId.READINESS, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS,
+                return Set.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS, AgentId.DESIGN_COMPONENTS,
+                        AgentId.DESIGN_RISKS,
                         AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY);
             }
         };
@@ -389,6 +544,9 @@ class GraphRunDriverTest {
     }
 
     private Object answer(AgentId id, AgentSession session) {
+        if (id.equals(AgentId.ARCHITECTURE_SURVEY)) {
+            return this.surveyNull ? null : this.surveyAnswer;
+        }
         if (id.equals(AgentId.READINESS)) {
             return this.readiness.removeFirst().apply(session);
         }

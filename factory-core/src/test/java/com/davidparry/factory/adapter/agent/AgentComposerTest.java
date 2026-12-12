@@ -22,6 +22,8 @@ import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -78,6 +80,8 @@ class AgentComposerTest {
         return List.of(
                 AgentBinding.of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class,
                         RequirementsDocument::text, new ReadinessGuard()),
+                AgentBinding.of(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class,
+                        ArchitectureSurvey::text),
                 AgentBinding.of(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class, CatalogDraft.class,
                         RequirementsDocument::text),
                 AgentBinding.of(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class,

@@ -157,13 +157,14 @@ class RunDriverTest {
         RunResult result = driver(RunLimits.defaults()).run(RunRequest.of(WORK, new ContextId("product:billing")));
 
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(result.stepsRun()).isEqualTo(6);
+        assertThat(result.stepsRun()).isEqualTo(7);
         assertThat(board().attempts()).extracting(recorded -> recorded.attempt().step() + ":" + recorded.attempt().result())
-                .containsExactly("readiness#1:SUCCEEDED", "requirements.catalog#1:SUCCEEDED",
-                        "design.components#1:SUCCEEDED", "design.risks#1:SUCCEEDED",
-                        "design.task-plan#1:SUCCEEDED", "traceability#1:SUCCEEDED");
+                .containsExactly("architecture.survey#1:SUCCEEDED", "readiness#1:SUCCEEDED",
+                        "requirements.catalog#1:SUCCEEDED", "design.components#1:SUCCEEDED",
+                        "design.risks#1:SUCCEEDED", "design.task-plan#1:SUCCEEDED", "traceability#1:SUCCEEDED");
         assertThat(this.heard).as("the pass wraps its steps, and each step its attempts").containsExactly(
                 "pass REQ-1", "running",
+                "step architecture.survey", "architecture.survey/succeeded", "step ended architecture.survey",
                 "step readiness", "readiness/succeeded", "step ended readiness",
                 "step requirements.catalog", "requirements.catalog/succeeded", "step ended requirements.catalog",
                 "step design.components", "design.components/succeeded", "step ended design.components",
@@ -173,7 +174,7 @@ class RunDriverTest {
                 "completed", "pass ended completed");
         assertThat(this.memoryCalls).containsExactly("started [product:billing]", "completed [product:billing]");
         assertThat(this.compacted).as("once the contexts are copied in, then after each step").containsExactly(WORK,
-                WORK, WORK, WORK, WORK, WORK, WORK);
+                WORK, WORK, WORK, WORK, WORK, WORK, WORK);
         assertThat(board().state().orElseThrow().contexts()).containsExactly("product:billing");
     }
 
@@ -414,7 +415,7 @@ class RunDriverTest {
 
         assertThat(result.status()).isEqualTo(RunStatus.WAITING);
         assertThat(board().attempts()).extracting(recorded -> recorded.attempt().result() + ":"
-                + recorded.attempt().number()).containsExactly("FAILED:1", "SUCCEEDED:2");
+                + recorded.attempt().number()).containsExactly("SUCCEEDED:1", "FAILED:1", "SUCCEEDED:2");
         assertThat(this.pauses).containsExactly(Duration.ofSeconds(1));
         assertThat(this.heard).contains("readiness/transient", "readiness/succeeded");
     }
@@ -432,7 +433,7 @@ class RunDriverTest {
 
         assertThat(escalated.status()).isEqualTo(RunStatus.ESCALATED);
         assertThat(escalated.reason()).isEqualTo("consecutive-failures");
-        assertThat(board().attempts()).hasSize(3);
+        assertThat(board().attempts()).hasSize(4);
 
         WorkId other = new WorkId("REQ-9");
         this.memory.append(other, 0, Producer.source("requirements-fetcher"),
@@ -466,7 +467,7 @@ class RunDriverTest {
         this.memory.append(capped, 0, Producer.source("requirements-fetcher"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", "Must do X. AC-1: X happens.")));
         this.readiness.add(session -> READY);
-        assertThat(driver(new RunLimits(1, 200_000, Duration.ofMinutes(30), 3, 5, List.of()))
+        assertThat(driver(new RunLimits(2, 200_000, Duration.ofMinutes(30), 3, 5, List.of()))
                 .run(RunRequest.of(capped)).reason()).isEqualTo("step-limit");
 
         WorkId slow = new WorkId("REQ-3");

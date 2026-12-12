@@ -4,11 +4,15 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-Checks the repositories named on a board out under that work's session folder, before the catalog agent runs. Empty when there is nothing to check out or every checkout succeeded. A value is the clarification to ask because a repository could not be read, or the catalog file no longer matches the recorded one.
+Checks the repositories named on a board out under that work's session folder. `open` does that before the architecture survey. `prepare` does it again before the catalog agent, and also refuses when the spec file no longer matches the recorded one. Empty when there is nothing to check out or every checkout succeeded. A value is the clarification to ask.
 
 Public surface:
 
 - `Optional<String> prepare(BoardView board)`
+- `default Optional<String> open(BoardView board)`: Checks the work's repositories out without comparing the spec catalog.
+- `default Optional<ArchitectureBrief> surveyed(BoardView board)`: The stored architecture picture when every checkout's source fingerprint still matches.
+- `default Optional<String> surveyInput(BoardView board)`: The area index the survey model reads.
+- `default ArchitectureBrief acceptSurvey(BoardView board, String narrative)`: Pins `narrative` and returns the picture later steps are shown.
 - `default List<RepositoryUrls.Found> projects(BoardView board)`: The projects mapped to the work's client id; none without a client server.
 - `default List<String> criteria(BoardView board)`: Acceptance-criterion lines read from a checkout's catalog file.
 - `default void remember(BoardView board)`: Pins the catalog file's content hash, branch, version and commit.
@@ -24,6 +28,6 @@ Implemented by [CheckoutSessions](../../adapter/agent/CheckoutSessions.md).
 
 ### Answers
 
-1. Checks the repositories named on a board out under that work's session folder, before the catalog agent runs.
-2. `prepare`, `projects`, `criteria`, `remember`.
+1. Checks the repositories named on a board out under that work's session folder.
+2. `prepare`, `open`, `surveyed`, `surveyInput`, `acceptSurvey`, `projects`, `criteria`, `remember`.
 3. `withoutAGitServerNothingIsCheckedOutAndNoClientProjectIsMapped` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SessionRepositoriesTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SessionRepositoriesTest.java) is the first test of `SessionRepositories`. It exercises the behavior named by that method: without a git server nothing is checked out and no client project is mapped. Other tests in that file: `aCheckoutThatReadsTheClientServerAnswersWithItsProjects`.

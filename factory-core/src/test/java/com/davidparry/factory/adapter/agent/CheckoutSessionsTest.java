@@ -15,6 +15,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import com.davidparry.factory.adapter.memory.InMemoryContextLocks;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.InMemoryPropositionRepository;
+import com.davidparry.factory.adapter.readiness.ArchitectureMemory;
 import com.davidparry.factory.adapter.readiness.SpecMemory;
 import com.davidparry.factory.domain.longterm.AdmissionGates;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
@@ -75,6 +76,7 @@ class CheckoutSessionsTest {
                 .inputSchema(Map.of("type", "object")).build()), null));
         CheckoutSessions sessions = new CheckoutSessions(List.of(down, other), "target/agent-sandbox");
 
+        assertThat(sessions.open(board("Use " + URL))).contains("The git server is not configured.");
         assertThat(sessions.prepare(board("Use " + URL))).contains("The git server is not configured.");
         assertThat(sessions.prepare(board("Use " + URL))).contains("The git server is not configured.");
 
@@ -121,6 +123,60 @@ class CheckoutSessionsTest {
         CheckoutSessions again = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
         assertThat(again.prepare(board("Use " + URL)).orElseThrow()).contains("no longer matches")
                 .contains("branch: factory/" + WORK.value());
+    }
+
+    @Test
+    void openingForTheSurveyDoesNotCompareTheCatalog() throws Exception {
+        Path sandbox = Files.createTempDirectory("survey-open");
+        Path checkout = sandbox.resolve(WORK.value()).resolve("petstore-factory");
+        Files.createDirectories(checkout.resolve("requirements"));
+        Path catalog = checkout.resolve("requirements").resolve("requirements.json");
+        Files.writeString(catalog, "{\"requirements\":[{\"acceptanceCriteria\":[\"the name is replaced\"]}]}");
+        Process init = new ProcessBuilder("git", "init").directory(checkout.toFile()).start();
+        assertThat(init.waitFor()).isZero();
+        InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
+        SpecMemory recorded = new SpecMemory(propositions, new AdmissionGates(propositions, LongTermSettings.defaults()),
+                new InMemoryContextLocks(), Clock.systemUTC());
+        CheckoutSessions sessions = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
+        sessions.prepare(board("Use " + URL));
+        sessions.remember(board("Use " + URL));
+        Files.writeString(catalog, "{\"requirements\":[]}");
+        CheckoutSessions again = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
+
+        assertThat(again.open(board("Use " + URL))).isEmpty();
+        assertThat(again.prepare(board("Use " + URL)).orElseThrow()).contains("no longer matches");
+    }
+
+    @Test
+    void theSurveyReadsTheCheckoutAndOneArea() throws Exception {
+        Path sandbox = Files.createTempDirectory("survey-checkout");
+        Path checkout = sandbox.resolve(WORK.value()).resolve("petstore-factory");
+        Files.createDirectories(checkout);
+        Files.writeString(checkout.resolve("Bill.java"), "public record Bill(String id) {}");
+        InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
+        ArchitectureMemory architectures = new ArchitectureMemory(propositions,
+                new AdmissionGates(propositions, LongTermSettings.defaults()), new InMemoryContextLocks(), Clock.systemUTC());
+        InMemoryMemoryStore directory = new InMemoryMemoryStore(Clock.systemUTC());
+        new SessionIndex(directory).bind("CL:01", WORK);
+        CheckoutSessions sessions = new CheckoutSessions(List.of(), sandbox.toString(), SpecMemory.none(), directory,
+                architectures);
+        BoardView board = board("Use " + URL);
+
+        assertThat(sessions.surveyed(board)).isEmpty();
+        assertThat(sessions.surveyInput(board).orElseThrow()).contains(URL).contains("root");
+        assertThat(sessions.acceptSurvey(board, "a shop").narrative()).contains("a shop").contains("client: CL:01");
+        InMemoryMemoryStore unbound = new InMemoryMemoryStore(Clock.systemUTC());
+        CheckoutSessions unnamed = new CheckoutSessions(List.of(), sandbox.toString(), SpecMemory.none(), unbound,
+                architectures);
+        assertThat(unnamed.acceptSurvey(board, "a shop").narrative()).doesNotContain("client:");
+        CheckoutSessions withoutDirectory = new CheckoutSessions(List.of(), sandbox.toString(), SpecMemory.none(), null,
+                architectures);
+        assertThat(withoutDirectory.acceptSurvey(board, "a shop").narrative()).doesNotContain("client:");
+        assertThat(sessions.surveyed(board).orElseThrow().narrative()).contains("a shop");
+        assertThat(sessions.architectureArea(board, URL, "root")).contains("Bill");
+        assertThat(sessions.architectureArea(board, URL, null)).contains("There is no area");
+        assertThat(sessions.architectureArea(board, "not a url", "root")).contains("not a repository");
+        assertThat(sessions.architectureArea(board, null, null)).contains("not a repository");
     }
 
     @Test

@@ -33,7 +33,7 @@ The running split is:
 
 ## The run graph
 
-The run is one board-routed sequence. `FactoryRoute.STEPS` is `readiness`, `requirements.catalog`, `design.components`, `design.risks`, `design.task-plan`, `traceability`, then `complete`. Clarification is a wait for a `prior-qa` entry newer than the verdict (`await-answers`). It is not a pack. `rounds-exhausted` and `escalate` are terminal side nodes. The `clarification` agent id is reserved and unused.
+The run is one board-routed sequence. `FactoryRoute.STEPS` is `architecture.survey`, `readiness`, `requirements.catalog`, `design.components`, `design.risks`, `design.task-plan`, `traceability`, then `complete`. The survey reads the repository and records a hashed picture before readiness refines the requirements. Clarification is a wait for a `prior-qa` entry newer than the verdict (`await-answers`). It is not a pack. `rounds-exhausted` and `escalate` are terminal side nodes. The `clarification` agent id is reserved and unused.
 
 `FactoryGraph` gives every node a conditional edge to every node, so a pass resumed after any node goes where the board says. The walker tries a node's edges in order and re-runs predicates. The first predicate calls `RunPass.reroute()`, which caches `FactoryRoute.next` from the board. Later predicates test that cache. That cache write is the one effect an edge predicate is allowed to have. Further predicates stay free of writes, tool calls, and authorization changes. Leave the single board read on the first edge: reading the board again on every predicate, or moving the read into a write somewhere else, changes the resume behavior the walker depends on.
 
@@ -41,7 +41,8 @@ The improvement graph is the same kind of sequence: triage, prior judgments, dra
 
 ```mermaid
 flowchart TD
-    startNode[start] --> readiness
+    startNode[start] --> survey[architecture.survey]
+    survey --> readiness
     readiness -->|needs clarification| awaitAnswers[await-answers]
     awaitAnswers -->|newer answer| readiness
     readiness -->|rounds spent| roundsExhausted[rounds-exhausted]

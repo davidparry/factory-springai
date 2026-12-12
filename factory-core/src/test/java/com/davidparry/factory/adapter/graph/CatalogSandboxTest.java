@@ -180,7 +180,7 @@ class CatalogSandboxTest {
 
             @Override
             public Set<AgentId> registered() {
-                return Set.of(AgentId.READINESS, AgentId.REQUIREMENTS_CATALOG);
+                return Set.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS, AgentId.REQUIREMENTS_CATALOG);
             }
         };
     }

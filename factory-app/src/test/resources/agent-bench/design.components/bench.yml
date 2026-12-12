@@ -20,6 +20,7 @@ cases:
   - admin-console-injection.json
   - dormant-account-components.json
   - component-cites-unknown-id.json
+  - billing-area-components.json
 variants:
   - rule: renumber-ids
     from: [complete]

@@ -25,6 +25,7 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.RunBoard;
@@ -68,15 +69,17 @@ class WorkflowControllerTest {
         JsonNode session = listing.get("workflows").get(0);
         assertThat(session.get("work").asString()).isEqualTo("REQ-7");
         assertThat(session.get("clientId").asString()).isEqualTo("CL:01");
-        assertThat(session.get("active").asString()).isEqualTo("readiness");
+        assertThat(session.get("active").asString()).isEqualTo("architecture.survey");
         assertThat(session.get("activeState").asString()).isEqualTo("active");
         assertThat(session.get("done").asInt()).isZero();
-        assertThat(session.get("steps").asInt()).isEqualTo(6);
+        assertThat(session.get("steps").asInt()).isEqualTo(7);
     }
 
     @Test
     void oneWorkflowNamesTheNodeTheRunIsOnAndTheAttemptsBehindIt() throws Exception {
         post();
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1)),
+                AgentId.ARCHITECTURE_SURVEY, new ArchitectureBrief(""));
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
                 new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "clear"));
 
@@ -85,7 +88,7 @@ class WorkflowControllerTest {
         assertThat(workflow.get("work").asString()).isEqualTo("REQ-7");
         assertThat(workflow.get("active").asString()).isEqualTo("requirements.catalog");
         assertThat(workflow.get("checkpoints").asInt()).isZero();
-        JsonNode readiness = workflow.get("nodes").get(1);
+        JsonNode readiness = workflow.get("nodes").get(2);
         assertThat(readiness.get("id").asString()).isEqualTo("readiness");
         assertThat(readiness.get("state").asString()).isEqualTo("done");
         assertThat(readiness.get("attempts").get(0).get("step").asString()).isEqualTo("readiness#1");

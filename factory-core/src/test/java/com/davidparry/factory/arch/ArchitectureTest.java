@@ -1,17 +1,27 @@
 package com.davidparry.factory.arch;
 
+import java.lang.reflect.Field;
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
+import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchCondition;
 import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.lang.ConditionEvents;
+import com.tngtech.archunit.lang.SimpleConditionEvent;
 
+import com.davidparry.factory.adapter.agent.ArchitectureTools;
+import com.davidparry.factory.adapter.graph.WorkflowView;
 import com.davidparry.factory.adapter.llm.ModelLimitsSource;
 import com.davidparry.factory.adapter.llm.ProviderSupport;
 import com.davidparry.factory.config.ProviderConfig;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -156,4 +166,126 @@ class ArchitectureTest {
             .accessClassesThat()
             .resideInAPackage("java.util.logging..")
             .because("logging goes through SLF4J so content masking stays in one place");
+
+    /**
+     * The repository picture is part of readiness. The graph records it and does not read the
+     * checkout. Design is shown the narrative and asks for one area through the tool.
+     */
+    private static final List<String> RUN_STEPS = List.of("architecture.survey", "readiness", "requirements.catalog",
+            "design.components", "design.risks", "design.task-plan", "traceability");
+
+    @ArchTest
+    static final ArchRule theRepositoryPictureLivesWithReadiness = classes()
+            .that()
+            .haveSimpleNameStartingWith("Architecture")
+            .or()
+            .haveSimpleName("AreaBrief")
+            .or()
+            .haveSimpleName("SourceFile")
+            .should()
+            .resideInAnyPackage("com.davidparry.factory.domain.readiness", "com.davidparry.factory.adapter.readiness",
+                    "com.davidparry.factory.adapter.agent")
+            .because("the picture, its memory, and the one-area tool belong to the survey");
+
+    @ArchTest
+    static final ArchRule designDoesNotReadTheRepositoryPicture = noClasses()
+            .that()
+            .resideInAPackage("..domain.design..")
+            .should()
+            .dependOnClassesThat()
+            .haveSimpleNameStartingWith("Architecture")
+            .orShould()
+            .dependOnClassesThat()
+            .haveSimpleName("AreaBrief")
+            .orShould()
+            .dependOnClassesThat()
+            .haveSimpleName("SourceFile")
+            .because("design is shown the picture as text and does not take the types that store it");
+
+    @ArchTest
+    static final ArchRule theGraphDoesNotReadTheCheckout = noClasses()
+            .that()
+            .resideInAPackage("..adapter.graph..")
+            .should()
+            .dependOnClassesThat()
+            .resideInAPackage("..adapter.readiness..")
+            .because("the survey step asks SessionRepositories, and the readiness adapter reads the checkout");
+
+    @ArchTest
+    static final ArchRule onlyTheReadinessAdapterReadsACheckout = noClasses()
+            .that()
+            .resideOutsideOfPackage("..adapter.readiness..")
+            .should()
+            .dependOnClassesThat()
+            .haveFullyQualifiedName("com.davidparry.factory.adapter.readiness.ArchitectureFiles")
+            .because("hashing a checkout stays behind the survey");
+
+    @ArchTest
+    static final ArchRule theAreaToolIsOnlyArchitectureTools = methods()
+            .that()
+            .haveName("architecture_area")
+            .should()
+            .beDeclaredInClassesThat()
+            .haveFullyQualifiedName(ArchitectureTools.class.getName())
+            .allowEmptyShould(false)
+            .because("a monolith is read one area at a time, and that read is one tool");
+
+    @ArchTest
+    static final ArchRule aRunSurveysTheRepositoryBeforeItRefinesRequirements = classes()
+            .that()
+            .haveFullyQualifiedName("com.davidparry.factory.adapter.graph.FactoryRoute")
+            .should(surveyFirst())
+            .because("the repository picture is recorded before requirements are refined, and the later steps stay in order");
+
+    @ArchTest
+    static final ArchRule theWorkflowShapeStartsAtTheSurvey = classes()
+            .that()
+            .haveFullyQualifiedName("com.davidparry.factory.adapter.graph.WorkflowView")
+            .should(shapeStartsAtTheSurvey())
+            .because("the admin graph shows the survey before readiness, on the edge the run actually takes");
+
+    private static ArchCondition<JavaClass> surveyFirst() {
+        return new ArchCondition<>("list architecture.survey before readiness and the design steps") {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                try {
+                    Class<?> type = Class.forName(item.getName());
+                    Field field = type.getDeclaredField("STEPS");
+                    field.setAccessible(true);
+                    @SuppressWarnings("unchecked")
+                    List<String> steps = (List<String>) field.get(null);
+                    if (steps.equals(RUN_STEPS)) {
+                        events.add(SimpleConditionEvent.satisfied(item, "FactoryRoute.STEPS surveys the repository first"));
+                    }
+                    else {
+                        events.add(SimpleConditionEvent.violated(item, "FactoryRoute.STEPS is " + steps));
+                    }
+                }
+                catch (ReflectiveOperationException ex) {
+                    events.add(SimpleConditionEvent.violated(item, ex.toString()));
+                }
+            }
+        };
+    }
+
+    private static ArchCondition<JavaClass> shapeStartsAtTheSurvey() {
+        return new ArchCondition<>("start at architecture.survey and record that survey before readiness") {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                WorkflowView.Shape shape = WorkflowView.shape();
+                List<String> ids = shape.nodes().stream().map(node -> node.id()).toList();
+                boolean order = ids.size() > RUN_STEPS.size() && ids.subList(1, 1 + RUN_STEPS.size()).equals(RUN_STEPS);
+                boolean recorded = shape.edges().stream()
+                        .anyMatch(edge -> edge.from().equals("architecture.survey") && edge.to().equals("readiness")
+                                && edge.label().equals("survey recorded"));
+                if (order && recorded) {
+                    events.add(SimpleConditionEvent.satisfied(item, "the workflow shape surveys the repository first"));
+                }
+                else {
+                    events.add(SimpleConditionEvent.violated(item,
+                            "the workflow shape does not survey the repository before readiness"));
+                }
+            }
+        };
+    }
 }

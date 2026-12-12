@@ -4,14 +4,19 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-At the start of `requirements.catalog`, creates the sandbox directory and checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. The projects are the URLs `repositories_for_client` returns for the work's client id. A board URL is used only when that call returns none. The catalog agent is given this factory's catalog tools for each checkout, which write and check `requirements/requirements.json`. Other agents are not.
+Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. The architecture survey opens them first. `requirements.catalog` opens them again, reusing a checkout that is already there, and then compares the spec catalog. The projects are the URLs `repositories_for_client` returns for the work's client id. A board URL is used only when that call returns none. The catalog agent is given this factory's catalog tools for each checkout, which write and check `requirements/requirements.json`. Other agents are not.
 
 Annotations: `@Component`.
 
 Public surface:
 
 - `CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients, String sandbox, PropositionRepository propositions, AdmissionGates gates, ContextLocks locks, Clock clock, MemoryStore directory)`
+- `Optional<String> open(BoardView board)`
 - `Optional<String> prepare(BoardView board)`
+- `Optional<ArchitectureBrief> surveyed(BoardView board)`
+- `Optional<String> surveyInput(BoardView board)`
+- `ArchitectureBrief acceptSurvey(BoardView board, String narrative)`
+- `String architectureArea(BoardView board, String url, String areaId)`: The stored brief of one area of `url`, or a fresh excerpt of that area when its files changed.
 - `List<String> criteria(BoardView board)`
 - `void remember(BoardView board)`
 - `List<ToolCallback> forAgent(AgentId agent, WorkId work)`
@@ -34,6 +39,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. At the start of `requirements.catalog`, creates the sandbox directory and checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server.
-2. `prepare`, `criteria`, `remember`, `forAgent`, `projects`.
-3. `aBlankSandboxIsRefusedAndABoardWithoutARepositoryDoesNothing` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutSessionsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutSessionsTest.java) is the first test of `CheckoutSessions`. It exercises the behavior named by that method: a blank sandbox is refused and a board without a repository does nothing. Other tests in that file: `anEmptyClientListWithAUrlOnTheBoardIsAClarification`, `theSpringListBeanIsTheGitClient`, `aChangedCatalogIsAClarificationAndTheSpecServerIsNotStartedAgain`, `aRefusedCloneBecomesTheClarification`, `aCloneFailureKeepsTheServersMessage`, `anApiUrlInTheStoryIsNotCheckedOutWhenTheAnswerNamesTheRepository`, `eachCheckoutGetsItsOwnCatalogTools`, `oneCheckoutKeepsTheCatalogNameAndWritesTheAsk`, `aSessionIdChecksTheRepositoryOutUnderTheSandboxAndAParentSegmentIsRefused`, `aCheckoutThatFailsWithoutSayingWhyStillAsksTheQuestion`, `aSandboxThatCannotBeCreatedFailsBeforeTheModelAndBeforeAnyClone`, `aClientIdChecksOutTheProjectsTheClientServerReturns`.
+1. Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server.
+2. `open`, `prepare`, `surveyed`, `surveyInput`, `acceptSurvey`, `architectureArea`, `criteria`, `remember`, `forAgent`, `projects`.
+3. `aBlankSandboxIsRefusedAndABoardWithoutARepositoryDoesNothing` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutSessionsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutSessionsTest.java) is the first test of `CheckoutSessions`. It exercises the behavior named by that method: a blank sandbox is refused and a board without a repository does nothing. Other tests in that file: `anEmptyClientListWithAUrlOnTheBoardIsAClarification`, `theSpringListBeanIsTheGitClient`, `aChangedCatalogIsAClarificationAndTheSpecServerIsNotStartedAgain`, `openingForTheSurveyDoesNotCompareTheCatalog`, `theSurveyReadsTheCheckoutAndOneArea`, `aRefusedCloneBecomesTheClarification`, `aCloneFailureKeepsTheServersMessage`, `anApiUrlInTheStoryIsNotCheckedOutWhenTheAnswerNamesTheRepository`, `eachCheckoutGetsItsOwnCatalogTools`, `oneCheckoutKeepsTheCatalogNameAndWritesTheAsk`, `aSessionIdChecksTheRepositoryOutUnderTheSandboxAndAParentSegmentIsRefused`, `aCheckoutThatFailsWithoutSayingWhyStillAsksTheQuestion`, `aSandboxThatCannotBeCreatedFailsBeforeTheModelAndBeforeAnyClone`, `aClientIdChecksOutTheProjectsTheClientServerReturns`.

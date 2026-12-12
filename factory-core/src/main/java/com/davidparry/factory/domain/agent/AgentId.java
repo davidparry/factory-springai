@@ -13,6 +13,12 @@ public record AgentId(String value) {
 
     public static final AgentId READINESS = new AgentId("readiness");
 
+    /**
+     * Reads the repository's architecture before readiness refines the requirements, and records it
+     * so a later run for the same repository reuses what has not changed.
+     */
+    public static final AgentId ARCHITECTURE_SURVEY = new AgentId("architecture.survey");
+
     /** Writes the spec catalog from a READY story. It is the step between readiness and design. */
     public static final AgentId REQUIREMENTS_CATALOG = new AgentId("requirements.catalog");
 

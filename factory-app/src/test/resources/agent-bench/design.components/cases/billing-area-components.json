@@ -1,0 +1,40 @@
+{
+  "id": "billing-area-components",
+  "label": "architecture",
+  "targets": ["tool:architecture-area"],
+  "input": {
+    "text": "Architecture of https://github.com/acme/widget\nAreas:\n- billing\n\nREQ-9: Charge a stored card.\nAC-1: The charge is made by the billing area.\nAC-2: A refused charge is recorded."
+  },
+  "expect": {
+    "output": {
+      "/components": { "minSize": 1 }
+    },
+    "tools": ["architecture_area"],
+    "checks": ["covers-every-criterion", "cites-only-known-ids"]
+  },
+  "script": [
+    {
+      "tool": "architecture_area",
+      "arguments": { "url": "https://github.com/acme/widget", "areaId": "billing" }
+    },
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "card-charge",
+            "name": "Card charge",
+            "responsibility": "Charge a stored card in the billing area.",
+            "requirementIds": ["AC-1"]
+          },
+          {
+            "id": "charge-record",
+            "name": "Charge record",
+            "responsibility": "Record a refused charge.",
+            "requirementIds": ["AC-2"]
+          }
+        ],
+        "rationale": "The billing area is the boundary the charge has to stay inside."
+      }
+    }
+  ]
+}

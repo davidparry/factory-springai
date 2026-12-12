@@ -1,0 +1,19 @@
+{
+  "id": "index-picture",
+  "label": "complete",
+  "input": {
+    "text": "Repository: https://github.com/acme/widget\nCommit: abc\nAreas:\n- billing aaa billing (1 files)\n- catalog bbb catalog (1 files)\n"
+  },
+  "expect": {
+    "output": {
+      "/narrative": { "mentions": ["billing", "catalog"] }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "narrative": "A modular monolith. billing and catalog are separate areas. A requirement has to say which area it changes."
+      }
+    }
+  ]
+}

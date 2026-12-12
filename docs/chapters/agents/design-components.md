@@ -14,6 +14,7 @@ model-role: design
 # board: fetch an entry the prompt had to leave out.
 tools:
   - board
+  - architecture-area
 skills:
   - only-required-components
 memories:

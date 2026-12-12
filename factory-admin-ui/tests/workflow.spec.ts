@@ -5,6 +5,7 @@ const work = "82c6fd03-477d-4c99-ab84-98407adbfab5";
 const shape = {
   nodes: [
     { id: "start", kind: "control", title: "Start" },
+    { id: "architecture.survey", kind: "step", title: "architecture.survey" },
     { id: "readiness", kind: "step", title: "readiness" },
     { id: "requirements.catalog", kind: "step", title: "requirements.catalog" },
     { id: "design.components", kind: "step", title: "design.components" },
@@ -17,8 +18,9 @@ const shape = {
     { id: "complete", kind: "control", title: "Complete" },
   ],
   edges: [
-    { from: "start", to: "readiness", label: "requirements posted" },
+    { from: "start", to: "architecture.survey", label: "requirements posted" },
     { from: "start", to: "escalate", label: "no requirements" },
+    { from: "architecture.survey", to: "readiness", label: "survey recorded" },
     { from: "readiness", to: "await-answers", label: "needs clarification" },
     { from: "await-answers", to: "readiness", label: "answer posted" },
     { from: "readiness", to: "rounds-exhausted", label: "rounds spent" },
@@ -288,7 +290,10 @@ test("the workflow tab draws the graph, the agents and every connected MCP serve
   await expect(page.locator("svg.workflow .node[role='button']")).toHaveCount(0);
   await expect(page.locator("svg.workflow .node.pending")).toHaveCount(shape.nodes.length);
   await expect(page.locator("svg.workflow .edge")).toHaveCount(shape.edges.length);
-  await expect(page.locator("svg.workflow .edge-label")).toHaveCount(7);
+  await expect(page.locator("svg.workflow .edge-label")).toHaveCount(
+    shape.edges.filter((edge) => edge.label !== "").length,
+  );
+  await expect(page.locator("svg.workflow .edge-label").filter({ hasText: "survey recorded" })).toBeVisible();
   await expect(page.locator("svg.workflow .edge-label").filter({ hasText: "needs clarification" })).toBeVisible();
   await expect(page.getByText("requirements.", { exact: true })).toBeVisible();
 

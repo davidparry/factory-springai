@@ -19,6 +19,8 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ProjectCatalog;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
@@ -55,6 +57,7 @@ class FactoryRouteTest {
         bound.appendAtHead(Producer.source("requirements-fetcher"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
 
+        surveyed(bound);
         assertThat(FactoryRoute.next(bound, RunLimits.defaults(), NO_PROJECTS).step().input())
                 .isEqualTo(new RequirementsDocument("Client id: CL:01\n\n" + STORY));
 
@@ -63,6 +66,7 @@ class FactoryRouteTest {
         new SessionIndex(open).record(work);
         unbound.appendAtHead(Producer.source("requirements-fetcher"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+        surveyed(unbound);
 
         assertThat(FactoryRoute.next(unbound, RunLimits.defaults(), NO_PROJECTS).step().input())
                 .isEqualTo(new RequirementsDocument(STORY));
@@ -78,6 +82,7 @@ class FactoryRouteTest {
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
         ProjectCatalog mapped = board -> List.of(new Found("https://github.com/davidparry/petstore-factory",
                 "petstore-factory"), new Found("https://github.com/davidparry/jokes", "jokes"));
+        surveyed(bound);
 
         assertThat(FactoryRoute.next(bound, RunLimits.defaults(), mapped).step().input())
                 .isEqualTo(new RequirementsDocument("""
@@ -87,6 +92,37 @@ class FactoryRouteTest {
                         https://github.com/davidparry/jokes
 
                         """ + STORY));
+    }
+
+    @Test
+    void aNewRequirementIsSurveyedBeforeTheJudgeRuns() {
+        this.board.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1),
+                AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.WHEN_THE_STEP_RUNS, ArchitectureSurvey.class,
+                ArchitectureBrief.class).route());
+    }
+
+    @Test
+    void aRecordedSurveyIsNotRepeatedAndItsPictureLeadsTheRequirements() {
+        this.board.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1)),
+                AgentId.ARCHITECTURE_SURVEY, new ArchitectureBrief("A modular monolith. Areas:\n- billing"));
+
+        assertThat(next().step().input()).isEqualTo(new RequirementsDocument("""
+                A modular monolith. Areas:
+                - billing
+
+                """ + STORY));
+        judged(1, ReadinessStatus.READY);
+        assertThat(next().step().agent()).isEqualTo(AgentId.REQUIREMENTS_CATALOG);
+        assertThat(next().step().input()).isEqualTo(new RequirementsDocument("""
+                A modular monolith. Areas:
+                - billing
+
+                """ + STORY));
     }
 
     @Test
@@ -152,6 +188,23 @@ class FactoryRouteTest {
     }
 
     @Test
+    void aReadyVerdictWithoutAPictureGoesBackToTheSurvey() {
+        this.board.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+        judged(1, ReadinessStatus.READY);
+
+        assertThat(next().step()).isNotNull().extracting(step -> step.agent()).isEqualTo(AgentId.ARCHITECTURE_SURVEY);
+    }
+
+    @Test
+    void requirementsStandAloneWhenNoPictureWasRecorded() throws Exception {
+        var method = FactoryRoute.class.getDeclaredMethod("withArchitecture", RunBoard.class, String.class);
+        method.setAccessible(true);
+
+        assertThat(method.invoke(null, this.board, STORY)).isEqualTo(STORY);
+    }
+
+    @Test
     void aVerdictWithoutAStatusEscalates() {
         post(STORY);
         judged(1, null);
@@ -166,6 +219,12 @@ class FactoryRouteTest {
     private void post(String requirements) {
         this.board.appendAtHead(Producer.source("requirements-fetcher"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", requirements)));
+        surveyed(this.board);
+    }
+
+    private static void surveyed(RunBoard board) {
+        board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1)),
+                AgentId.ARCHITECTURE_SURVEY, new ArchitectureBrief(""));
     }
 
     private void judged(int round, ReadinessStatus status) {

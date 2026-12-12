@@ -11,8 +11,8 @@ import org.springframework.ai.graph.Graph;
 import org.springframework.ai.graph.Node;
 
 /**
- * The graph a run's pass walks. It has a step node for each agent, from {@code readiness} to
- * {@code traceability}, and nodes that wait for answers, handle readiness running out of
+ * The graph a run's pass walks. It has a step node for each agent, from {@code architecture.survey}
+ * to {@code traceability}, and nodes that wait for answers, handle readiness running out of
  * clarification rounds, escalate, and complete the run. The start and each step node have an edge to
  * every one of those nodes, and {@link FactoryRoute} picks the one the board calls for, so a pass
  * resumed after any node goes where the board says. The first edge out of a node reads the board, and

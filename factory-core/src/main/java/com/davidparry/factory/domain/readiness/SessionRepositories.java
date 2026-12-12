@@ -6,14 +6,42 @@ import java.util.Optional;
 import com.davidparry.factory.domain.memory.BoardView;
 
 /**
- * Checks the repositories named on a board out under that work's session folder, before the
- * catalog agent runs. Empty when there is nothing to check out or every checkout succeeded. A
- * value is the clarification to ask because a repository could not be read, or the catalog file
- * no longer matches the recorded one.
+ * Checks the repositories named on a board out under that work's session folder. {@link #open}
+ * does that before the architecture survey. {@link #prepare} does it again before the catalog
+ * agent, and also refuses when the spec file no longer matches the recorded one. Empty when there
+ * is nothing to check out or every checkout succeeded. A value is the clarification to ask.
  */
 public interface SessionRepositories extends ProjectCatalog {
 
     Optional<String> prepare(BoardView board);
+
+    /**
+     * Checks the work's repositories out without comparing the spec catalog. Empty when there is
+     * nothing to check out or every checkout succeeded.
+     */
+    default Optional<String> open(BoardView board) {
+        return Optional.empty();
+    }
+
+    /**
+     * The stored architecture picture when every checkout's source fingerprint still matches.
+     * Empty when nothing is checked out, or any repository changed.
+     */
+    default Optional<ArchitectureBrief> surveyed(BoardView board) {
+        return Optional.empty();
+    }
+
+    /**
+     * The area index the survey model reads. Empty when nothing is checked out.
+     */
+    default Optional<String> surveyInput(BoardView board) {
+        return Optional.empty();
+    }
+
+    /** Pins {@code narrative} and returns the picture later steps are shown. */
+    default ArchitectureBrief acceptSurvey(BoardView board, String narrative) {
+        return new ArchitectureBrief(narrative);
+    }
 
     /** The projects mapped to the work's client id; none without a client server. */
     @Override

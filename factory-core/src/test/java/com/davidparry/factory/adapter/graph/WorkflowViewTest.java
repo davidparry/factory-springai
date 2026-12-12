@@ -19,6 +19,7 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -49,14 +50,15 @@ class WorkflowViewTest {
         WorkflowView.Shape shape = WorkflowView.shape();
 
         assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
-                .containsExactly("start", "readiness", "requirements.catalog", "design.components", "design.risks",
-                        "design.task-plan", "traceability", "await-answers", "rounds-exhausted", "escalate",
-                        "complete");
+                .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
+                        "design.risks", "design.task-plan", "traceability", "await-answers", "rounds-exhausted",
+                        "escalate", "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
                 .containsExactlyElementsOf(FactoryRoute.STEPS);
         assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to, WorkflowView.Edge::label)
-                .contains(tuple("start", "readiness", "requirements posted"),
+                .contains(tuple("start", "architecture.survey", "requirements posted"),
+                        tuple("architecture.survey", "readiness", "survey recorded"),
                         tuple("start", "escalate", "no requirements"),
                         tuple("readiness", "await-answers", "needs clarification"),
                         tuple("await-answers", "readiness", "answer posted"),
@@ -82,19 +84,20 @@ class WorkflowViewTest {
 
         assertThat(workflow.work()).isEqualTo("REQ-7");
         assertThat(workflow.clientId()).isEqualTo("CL:01");
-        assertThat(workflow.active()).isEqualTo("readiness");
+        assertThat(workflow.active()).isEqualTo("architecture.survey");
         assertThat(workflow.activeState()).isEqualTo("active");
         assertThat(workflow.activeReason()).isEmpty();
         assertThat(workflow.status()).as("nothing has recorded a status yet").isNull();
         assertThat(workflow.checkpoints()).isZero();
-        assertThat(states(workflow, "readiness")).isEqualTo("active");
-        assertThat(workflow.nodes()).filteredOn(node -> !node.id().equals("readiness"))
+        assertThat(states(workflow, "architecture.survey")).isEqualTo("active");
+        assertThat(workflow.nodes()).filteredOn(node -> !node.id().equals("architecture.survey"))
                 .allSatisfy(node -> assertThat(node.state()).isEqualTo("pending"));
     }
 
     @Test
     void aStepThatSucceededIsDoneAndItsAttemptsAreOnItsNode() {
         post();
+        surveyed();
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
                 new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "clear"));
 
@@ -116,6 +119,7 @@ class WorkflowViewTest {
     @Test
     void aStepThatOnlyFailedIsFailedAndTheFailureIsOnTheAttempt() {
         post();
+        surveyed();
         this.board.recordFailure(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
                 new StepFailure.Semantic("no-reply", "the model returned nothing"));
 
@@ -169,6 +173,7 @@ class WorkflowViewTest {
     void aRunInFlightIsActiveOnTheStepItIsOn() {
         new SessionIndex(this.memory).bind("CL:01", this.work);
         post();
+        surveyed();
         this.board.record(new RunState(RunStatus.RUNNING, null, "readiness#1", List.of("ctx-1"), 10L, 20L, 450L, 1));
 
         WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
@@ -238,7 +243,7 @@ class WorkflowViewTest {
         assertThat(this.view.list()).singleElement().satisfies(summary -> {
             assertThat(summary.work()).isEqualTo("REQ-7");
             assertThat(summary.clientId()).isEqualTo("CL:01");
-            assertThat(summary.active()).isEqualTo("readiness");
+            assertThat(summary.active()).isEqualTo("architecture.survey");
             assertThat(summary.done()).isZero();
             assertThat(summary.steps()).isEqualTo(FactoryRoute.STEPS.size());
         });
@@ -263,8 +268,14 @@ class WorkflowViewTest {
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
     }
 
+    private void surveyed() {
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1)),
+                AgentId.ARCHITECTURE_SURVEY, new ArchitectureBrief(""));
+    }
+
     private void complete() {
         post();
+        surveyed();
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
                 new ReadinessVerdict(ReadinessStatus.READY, 0.9, List.of(), List.of("AC-1"), "clear"));
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)),

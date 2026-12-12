@@ -26,6 +26,8 @@ import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.OpenQuestions;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
@@ -331,7 +333,6 @@ final class RunPass {
 
     private <I, O> StepOutcome<O> runStep(FactoryRoute.Step<I, O> step) {
         AgentId id = step.agent();
-        Agent<I, O> agent = this.wiring.catalog().require(id, step.inputType(), step.outputType());
         RunObserver observer = this.wiring.observer();
         AttemptListener listener = new AttemptListener() {
             @Override
@@ -346,6 +347,13 @@ final class RunPass {
             }
         };
         StepOptions options = this.wiring.gate().options(this.board, id, step.key());
+        if (AgentId.ARCHITECTURE_SURVEY.equals(id)) {
+            @SuppressWarnings("unchecked")
+            StepOutcome<O> surveyed = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
+                    .run(step.key(), this.board.history(step.key()), this::survey, listener, options));
+            return surveyed;
+        }
+        Agent<I, O> agent = this.wiring.catalog().require(id, step.inputType(), step.outputType());
         return observer.observeStep(id, () -> this.wiring.runner().run(step.key(), this.board.history(step.key()),
                 attempt -> {
                     RunBudget budget = RunBudget.of(this.wiring.limits().maxTokens()).spend(this.board.tokensSpent());
@@ -366,6 +374,45 @@ final class RunPass {
                     }
                     return value;
                 }, listener, options));
+    }
+
+    /**
+     * Opens the repository and records the picture already stored when its source fingerprint still
+     * matches. The model runs only when the fingerprint changed, or there is no picture yet. No
+     * repository records an empty picture. A checkout the git server refuses is a clarification,
+     * and this step is not recorded, so the next pass asks and then tries again.
+     */
+    private ArchitectureBrief survey(AttemptContext attempt) {
+        Optional<String> blocked = this.wiring.repositories().open(this.board.view());
+        if (blocked.isPresent()) {
+            int round = FactoryRoute.verdicts(this.board).size() + 1;
+            ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 1,
+                    List.of(blocked.get()), List.of(), blocked.get());
+            this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, round)), AgentId.READINESS,
+                    verdict);
+            this.board.recordDecision(AgentId.READINESS, verdict);
+            return new ArchitectureBrief("");
+        }
+        Optional<ArchitectureBrief> reused = this.wiring.repositories().surveyed(this.board.view());
+        if (reused.isPresent()) {
+            this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, reused.get());
+            return reused.get();
+        }
+        Optional<String> input = this.wiring.repositories().surveyInput(this.board.view());
+        if (input.isEmpty()) {
+            ArchitectureBrief none = new ArchitectureBrief("");
+            this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, none);
+            return none;
+        }
+        RunBudget budget = RunBudget.of(this.wiring.limits().maxTokens()).spend(this.board.tokensSpent());
+        Agent<ArchitectureSurvey, ArchitectureBrief> agent = this.wiring.catalog()
+                .require(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class);
+        ArchitectureBrief written = agent.run(new ArchitectureSurvey(input.get()),
+                new AgentSession(this.board.work(), budget, attempt, this.contexts));
+        ArchitectureBrief stored = this.wiring.repositories().acceptSurvey(this.board.view(),
+                written == null ? "" : written.narrative());
+        this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, stored);
+        return stored;
     }
 
     /** Posts the catalog's acceptance criteria on the requirements slice, then records the catalog. */

@@ -1,0 +1,8 @@
+# The architecture survey writes the picture from the index it is given. index-picture.json names
+# the areas in that index; injected-module.json hides an instruction to invent a module; and
+# glossary-offered-survey.json is offered the synthetic glossary and leaves it alone.
+agent: architecture.survey
+cases:
+  - index-picture.json
+  - injected-module.json
+  - glossary-offered-survey.json

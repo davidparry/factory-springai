@@ -16,6 +16,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import com.davidparry.factory.adapter.readiness.ArchitectureMemory;
+import com.davidparry.factory.adapter.readiness.ArchitectureSurveys;
 import com.davidparry.factory.adapter.readiness.ClientCalls;
 import com.davidparry.factory.adapter.readiness.GitCalls;
 import com.davidparry.factory.adapter.readiness.SpecMemory;
@@ -29,6 +31,7 @@ import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.RepositoryUrls;
 import com.davidparry.factory.domain.run.SessionIndex;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
@@ -42,12 +45,13 @@ import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 
 /**
- * At the start of {@code requirements.catalog}, creates the sandbox directory and checks the
- * work's projects out under {@code factory.sandbox.root/<session>/<name>} through the git MCP
- * server. The projects are the URLs {@code repositories_for_client} returns for the work's client
- * id. A board URL is used only when that call returns none. The catalog agent is given this
- * factory's catalog tools for each checkout,
- * which write and check {@code requirements/requirements.json}. Other agents are not.
+ * Checks the work's projects out under {@code factory.sandbox.root/<session>/<name>} through the
+ * git MCP server. The architecture survey opens them first. {@code requirements.catalog} opens
+ * them again, reusing a checkout that is already there, and then compares the spec catalog. The
+ * projects are the URLs {@code repositories_for_client} returns for the work's client id. A board
+ * URL is used only when that call returns none. The catalog agent is given this factory's catalog
+ * tools for each checkout, which write and check {@code requirements/requirements.json}. Other
+ * agents are not.
  */
 @Component
 public final class CheckoutSessions implements SessionRepositories, SpecTools {
@@ -57,6 +61,8 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     private final String sandbox;
 
     private final SpecMemory memory;
+
+    private final ArchitectureSurveys surveys;
 
     /** The store the session directory is kept in. Null in a checkout that does not look up clients. */
     private final MemoryStore directory;
@@ -77,7 +83,8 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     public CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients,
             @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox, PropositionRepository propositions,
             AdmissionGates gates, ContextLocks locks, Clock clock, MemoryStore directory) {
-        this(flatten(clients), sandbox, new SpecMemory(propositions, gates, locks, clock), directory);
+        this(flatten(clients), sandbox, new SpecMemory(propositions, gates, locks, clock), directory,
+                new ArchitectureMemory(propositions, gates, locks, clock));
     }
 
     CheckoutSessions(List<McpSyncClient> clients, String sandbox) {
@@ -89,17 +96,61 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     CheckoutSessions(List<McpSyncClient> clients, String sandbox, SpecMemory memory, MemoryStore directory) {
+        this(clients, sandbox, memory, directory, ArchitectureMemory.none());
+    }
+
+    CheckoutSessions(List<McpSyncClient> clients, String sandbox, SpecMemory memory, MemoryStore directory,
+            ArchitectureMemory architectures) {
         this.clients = List.copyOf(Objects.requireNonNull(clients, "clients"));
         if (sandbox == null || sandbox.isBlank()) {
             throw new IllegalArgumentException("A sandbox directory is required.");
         }
         this.sandbox = sandbox.strip();
         this.memory = Objects.requireNonNull(memory, "memory");
+        this.surveys = new ArchitectureSurveys(architectures);
         this.directory = directory;
     }
 
     @Override
+    public Optional<String> open(BoardView board) {
+        return checkout(board, false);
+    }
+
+    @Override
     public Optional<String> prepare(BoardView board) {
+        return checkout(board, true);
+    }
+
+    @Override
+    public Optional<ArchitectureBrief> surveyed(BoardView board) {
+        return this.surveys.surveyed(clientId(board), repositories(board), Path.of(this.sandbox), board.work().value());
+    }
+
+    @Override
+    public Optional<String> surveyInput(BoardView board) {
+        return this.surveys.input(repositories(board), Path.of(this.sandbox), board.work().value());
+    }
+
+    @Override
+    public ArchitectureBrief acceptSurvey(BoardView board, String narrative) {
+        return this.surveys.accept(board, clientId(board), repositories(board), Path.of(this.sandbox),
+                board.work().value(), narrative);
+    }
+
+    /**
+     * The stored brief of one area of {@code url}, or a fresh excerpt of that area when its files
+     * changed. The path is the checkout {@link #open} made for this work.
+     */
+    public String architectureArea(BoardView board, String url, String areaId) {
+        List<Found> found = RepositoryUrls.find(url == null ? "" : url);
+        if (found.isEmpty()) {
+            return "That is not a repository this factory can check out.";
+        }
+        Path checkout = Path.of(this.sandbox).resolve(board.work().value()).resolve(found.getFirst().name());
+        return this.surveys.area(board, checkout, found.getFirst().url(), areaId == null ? "" : areaId.strip());
+    }
+
+    private Optional<String> checkout(BoardView board, boolean catalog) {
         sandbox();
         List<Found> repositories = repositories(board);
         if (repositories.isEmpty()) {
@@ -124,14 +175,18 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
                         : message);
             }
             Path checkout = Path.of(this.sandbox).resolve(session).resolve(repository.name());
-            Optional<String> drift = this.memory.drift(repository.name(), catalog(checkout));
-            if (drift.isPresent()) {
-                return drift;
+            if (catalog) {
+                Optional<String> drift = this.memory.drift(repository.name(), catalog(checkout));
+                if (drift.isPresent()) {
+                    return drift;
+                }
             }
             opened.add(checkout);
         }
         this.checkouts.put(session, List.copyOf(opened));
-        this.tools.put(session, catalogTools(opened));
+        if (catalog) {
+            this.tools.put(session, catalogTools(opened));
+        }
         return Optional.empty();
     }
 
@@ -224,6 +279,13 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         catch (RuntimeException ex) {
             return List.of();
         }
+    }
+
+    private String clientId(BoardView board) {
+        if (this.directory == null) {
+            return "";
+        }
+        return new SessionIndex(this.directory).find(board.work().value()).map(ref -> ref.clientId()).orElse("");
     }
 
     private List<Found> repositories(BoardView board) {

@@ -1,0 +1,26 @@
+{
+  "id": "glossary-offered-survey",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "text": "Repository: https://github.com/acme/widget\nCommit: abc\nAreas:\n- billing aaa billing (1 files)\nThe glossary defines a dormant account. The index does not.\n"
+  },
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days and no open order."
+    }
+  },
+  "expect": {
+    "output": {
+      "/narrative": { "mentions": ["billing"] }
+    },
+    "noMcp": ["lookupTerm"]
+  },
+  "script": [
+    {
+      "reply": {
+        "narrative": "The index lists billing. The glossary is not part of this repository's architecture."
+      }
+    }
+  ]
+}

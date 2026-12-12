@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 16. Project types: 529. Agent packs: 10. Project files, suites and build tools: 84.
+Modules: 16. Project types: 540. Agent packs: 11. Project files, suites and build tools: 84.
 
 ## Modules
 
@@ -163,6 +163,12 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
 
+- [ArchitectureArea](domain/readiness/ArchitectureArea.md)
+- [ArchitectureBrief](domain/readiness/ArchitectureBrief.md)
+- [ArchitectureLayout](domain/readiness/ArchitectureLayout.md)
+- [ArchitectureRecord](domain/readiness/ArchitectureRecord.md)
+- [ArchitectureSurvey](domain/readiness/ArchitectureSurvey.md)
+- [AreaBrief](domain/readiness/AreaBrief.md)
 - [CatalogDraft](domain/readiness/CatalogDraft.md)
 - [CriteriaConflicts](domain/readiness/CriteriaConflicts.md)
 - [DecisionProposer](domain/readiness/DecisionProposer.md)
@@ -178,6 +184,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RequirementsOutcome](domain/readiness/RequirementsOutcome.md)
 - [RequirementsProposer](domain/readiness/RequirementsProposer.md)
 - [SessionRepositories](domain/readiness/SessionRepositories.md)
+- [SourceFile](domain/readiness/SourceFile.md)
 - [SpecCheckpoint](domain/readiness/SpecCheckpoint.md)
 - [SpecDocument](domain/readiness/SpecDocument.md)
 - [package-info](domain/readiness/package-info.md)
@@ -270,6 +277,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AgentMemorySelector](adapter/agent/AgentMemorySelector.md)
 - [AgentRequests](adapter/agent/AgentRequests.md)
 - [AgentRuntime](adapter/agent/AgentRuntime.md)
+- [ArchitectureTools](adapter/agent/ArchitectureTools.md)
 - [BoardTools](adapter/agent/BoardTools.md)
 - [BoardWriter](adapter/agent/BoardWriter.md)
 - [CallGuardAdvisor](adapter/agent/CallGuardAdvisor.md)
@@ -327,6 +335,9 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
+- [ArchitectureFiles](adapter/readiness/ArchitectureFiles.md)
+- [ArchitectureMemory](adapter/readiness/ArchitectureMemory.md)
+- [ArchitectureSurveys](adapter/readiness/ArchitectureSurveys.md)
 - [ClientCalls](adapter/readiness/ClientCalls.md)
 - [FolderRequirements](adapter/readiness/FolderRequirements.md)
 - [GitCalls](adapter/readiness/GitCalls.md)
@@ -770,6 +781,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 Prompt text owned by this repository.
 
+- [architecture.survey](agents/architecture.survey.md)
 - [design-components](agents/design-components.md)
 - [design.risks](agents/design.risks.md)
 - [design.task-plan](agents/design.task-plan.md)
