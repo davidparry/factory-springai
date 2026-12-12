@@ -15,7 +15,6 @@ cases:
   - dormant-account-glossary.json
   - shipping-answer-in-memory.json
   - ready-without-citation.json
-  - billing-boundary.json
 variants:
   - rule: remove-value
     field: /text

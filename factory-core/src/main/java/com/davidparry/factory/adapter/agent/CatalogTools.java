@@ -11,8 +11,10 @@ import com.davidparry.factory.domain.readiness.SpecDocument;
 
 /**
  * The catalog tools for one checkout. They write {@code requirements/requirements.json} in that
- * checkout and answer the deterministic checks. The model breaks the refined requirement into
- * requirements; these tools number them, link them to the ask, and say what is still wrong.
+ * checkout and answer the deterministic checks. The model breaks the person's request into one
+ * business requirement per behavior, using the architecture overview and the existing design to
+ * keep a behavior that belongs on this project. These tools number them, link them to the ask,
+ * and say what is still wrong.
  */
 public final class CatalogTools {
 
@@ -25,14 +27,14 @@ public final class CatalogTools {
         this.project = checkout.getFileName().toString();
     }
 
-    @Tool(name = "requirement_ask", description = "Record the refined requirement, verbatim, as an ask. Call this once before creating requirements.")
+    @Tool(name = "requirement_ask", description = "Record the person's request as an ask. Leave the architecture overview and the design out of it. Call this once before creating requirements.")
     public String requirementAsk(
-            @ToolParam(description = "The refined requirement, in the words already on the board") String request) {
+            @ToolParam(description = "The person's request, without the architecture overview or the design") String request) {
         return apply(document -> document.ask(request));
     }
 
-    @Tool(name = "requirement_create", description = "Add one actionable requirement under the latest ask. One capability, one requirement.")
-    public String requirementCreate(@ToolParam(description = "One capability, with no conjunction") String title,
+    @Tool(name = "requirement_create", description = "Add one business requirement under the latest ask. One behavior, one requirement, small enough to implement and review on its own. Its edge case stays with it.")
+    public String requirementCreate(@ToolParam(description = "One business behavior, with no conjunction") String title,
             @ToolParam(description = "As a role, I want the capability, so that the benefit") String story,
             @ToolParam(description = "One Given/When/Then criterion per line, including one edge case") String acceptanceCriteria) {
         return apply(document -> document.create(title, story, acceptanceCriteria));

@@ -161,6 +161,13 @@ public enum ReasonCode {
     REPOSITORY_KNOWN("repository-known"),
 
     /**
+     * A verdict asked how to build the request. That question belongs to a later phase, so code
+     * took it out. When nothing about the product behavior remained, the verdict is READY and the
+     * catalog writes the business requirements.
+     */
+    DESIGN_DEFERRED("design-deferred"),
+
+    /**
      * The sandbox directory could not be created, or the path is not a writable directory. The
      * catalog step stops before the model is called and before any clone.
      */

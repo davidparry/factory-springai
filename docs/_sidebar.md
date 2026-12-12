@@ -158,6 +158,7 @@
     - [CatalogDraft](/docs/chapters/domain/readiness/CatalogDraft.md)
     - [CriteriaConflicts](/docs/chapters/domain/readiness/CriteriaConflicts.md)
     - [DecisionProposer](/docs/chapters/domain/readiness/DecisionProposer.md)
+    - [DesignQuestions](/docs/chapters/domain/readiness/DesignQuestions.md)
     - [GoldenCase](/docs/chapters/domain/readiness/GoldenCase.md)
     - [OpenQuestions](/docs/chapters/domain/readiness/OpenQuestions.md)
     - [ProjectCatalog](/docs/chapters/domain/readiness/ProjectCatalog.md)
@@ -670,6 +671,7 @@
   - Test suites
     - [A2aServerIT](/docs/chapters/files/suites/A2aServerIT.md)
     - [BackendBootIT](/docs/chapters/files/suites/BackendBootIT.md)
+    - [ChuckSmokeE2EIT](/docs/chapters/files/suites/ChuckSmokeE2EIT.md)
     - [DesignAnthropicIT](/docs/chapters/files/suites/DesignAnthropicIT.md)
     - [DesignFallbackOllamaIT](/docs/chapters/files/suites/DesignFallbackOllamaIT.md)
     - [DisabledModelOllamaIT](/docs/chapters/files/suites/DisabledModelOllamaIT.md)

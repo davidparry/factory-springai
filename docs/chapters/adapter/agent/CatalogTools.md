@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-The catalog tools for one checkout. They write `requirements/requirements.json` in that checkout and answer the deterministic checks. The model breaks the refined requirement into requirements; these tools number them, link them to the ask, and say what is still wrong.
+The catalog tools for one checkout. They write `requirements/requirements.json` in that checkout and answer the deterministic checks. The model breaks the person's request into one business requirement per behavior, using the architecture overview and the existing design to keep a behavior that belongs on this project. These tools number them, link them to the ask, and say what is still wrong.
 
 Public surface:
 

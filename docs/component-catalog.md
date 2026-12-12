@@ -352,9 +352,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ArchitectureRecord**. The long-term picture of one repository: who asked, the commit and source fingerprint it was read from, the hash of the narrative plus every stored area brief, the narrative, and the area index. Library: none.
 - **ArchitectureSurvey**. The text the architecture survey agent reads. Library: none.
 - **AreaBrief**. The stored reading of one area: its source hash and the capped excerpt a model is shown when it asks for that area. Library: none.
-- **CatalogDraft**. Structured output of the requirements catalog agent: the acceptance criteria it wrote into the checkout's `requirements/requirements.json`. Library: none.
+- **CatalogDraft**. Structured output of the requirements catalog agent. Library: none.
 - **CriteriaConflicts**. Finds acceptance criteria that contradict each other in a form code can read, so a READY verdict on them is not kept whatever the judge says. Library: none.
 - **DecisionProposer**. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on. Library: none.
+- **DesignQuestions**. A question about how to build a request, rather than what the product does. Library: none.
 - **GoldenCase**. One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite. Library: none.
 - **OpenQuestions**. What a run waiting for answers asks: its newest verdict's missing items that no earlier round asked, in the verdict's order, at most a round's limit. Library: none.
 - **ProjectCatalog**. The project URLs mapped to the client id of a board's work. Library: none.
@@ -946,4 +947,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **requirements.catalog**. You write the spec catalog for a story that is already READY. Model role decision. Files: `factory-core/src/main/resources/agents/requirements.catalog/agent.md` and `system.md`.
 - **architecture.survey**. You write the architecture picture of a repository from the index you are given. Model role design. Files: `factory-core/src/main/resources/agents/architecture.survey/agent.md` and `system.md`.
 
-Project types cataloged: 520.
+Project types cataloged: 521.

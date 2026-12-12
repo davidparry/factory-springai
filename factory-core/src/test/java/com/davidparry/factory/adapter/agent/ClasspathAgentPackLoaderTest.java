@@ -63,9 +63,19 @@ class ClasspathAgentPackLoaderTest {
             assertThat(skill.body()).contains("NEEDS_CLARIFICATION");
         });
         assertThat(readiness.systemPrompt()).contains("whether the request is for that application")
+                .contains("architecture overview and the existing design")
                 .contains("does not belong on a pet store")
                 .contains("Do not ask about an endpoint's method")
                 .doesNotContain("crosses a boundary");
+        AgentPack catalog = packs.stream()
+                .filter(pack -> pack.id().equals(AgentId.REQUIREMENTS_CATALOG))
+                .findFirst()
+                .orElseThrow();
+        assertThat(catalog.systemPrompt()).contains("architecture overview and the existing design")
+                .contains("one requirement per business behavior")
+                .contains("System-level requirements")
+                .contains("Leave the architecture overview and the design out of that text")
+                .contains("written into requirements/requirements.json");
         assertThat(readiness.tools()).isEmpty();
         assertThat(readiness.toolContract().isEmpty()).isTrue();
         assertThat(readiness.reads()).as("prior Q&A accumulates, so the judge reads all of it")

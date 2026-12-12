@@ -415,8 +415,9 @@ final class RunPass {
         return stored;
     }
 
-    /** Posts the catalog's acceptance criteria on the requirements slice, then records the catalog. */
+    /** Saves the catalog reply into the checkout, then posts its criteria and records the catalog. */
     private void acceptCatalog(CatalogDraft draft) {
+        this.wiring.repositories().capture(this.board.view(), draft);
         List<String> lines = new ArrayList<>(this.wiring.repositories().criteria(this.board.view()));
         if (lines.isEmpty()) {
             lines.addAll(draft.lines());

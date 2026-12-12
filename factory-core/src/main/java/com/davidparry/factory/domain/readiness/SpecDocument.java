@@ -19,10 +19,12 @@ import com.davidparry.factory.domain.memory.TextDigest;
 /**
  * The requirements catalog a checkout holds at {@code requirements/requirements.json}. The shape
  * is the one the spec harness writes: a project, a description, and requirements that are either
- * an ask (the refined text, kept verbatim) or an actionable requirement derived from it. The
- * methods here are the deterministic half of that loop. The model supplies the wording. These
- * methods number the ids, link a child to its ask, and report the same structural and wording
- * findings the harness reports, so the model can reword and ask again.
+ * an ask (the person's request, kept verbatim) or one actionable business requirement derived
+ * from it. Each derived requirement is one behavior, small enough to implement and to review.
+ * The methods here are the deterministic half of that loop. The model supplies the wording, and
+ * it uses the architecture overview and the existing design to keep a behavior that belongs on
+ * this project. These methods number the ids, link a child to its ask, and report the same
+ * structural and wording findings the harness reports, so the model can reword and ask again.
  */
 public final class SpecDocument {
 
@@ -43,6 +45,10 @@ public final class SpecDocument {
 
     private static final Pattern EDGE = Pattern.compile(
             "(?i)\\b(empty|blank|invalid|negative|error|missing|null|nan|exceptions?|rejected|refused|fails?|failure)\\b");
+
+    private static final Pattern JOINED = Pattern.compile("(?i)\\b(and|or)\\b");
+
+    private static final String SPLIT = "break it into its own requirement so each can be implemented and looked at";
 
     private static final Pattern CONCRETE = Pattern.compile(
             "[0-9]|\"[^\"]*\"|(?i)\\b(nan|null|nil|none|undefined|true|false|empty|blank|zero|errors?|exceptions?|"
@@ -88,11 +94,49 @@ public final class SpecDocument {
         return this.changed;
     }
 
-    /** Records the refined requirement as an ask. The same text is not recorded twice. */
+    /**
+     * Writes {@code criteria} as business requirements when this catalog has none yet. The person's
+     * request is the ask. A criterion whose first line is a story and whose other lines are
+     * Given/When/Then becomes one requirement. A catalog the tools already filled is left as they
+     * wrote it.
+     */
+    public void capture(String request, List<CatalogDraft.Criterion> criteria) {
+        if (criteria == null || criteria.isEmpty()) {
+            return;
+        }
+        if (this.items.stream().anyMatch(item -> ACTIONABLE.equals(item.type))) {
+            return;
+        }
+        String text = businessRequest(request);
+        if (text.isBlank()) {
+            text = firstText(criteria);
+        }
+        if (text.isBlank() || architecturePicture(text)) {
+            return;
+        }
+        ask(text);
+        for (CatalogDraft.Criterion criterion : criteria) {
+            String block = criterion == null || criterion.text() == null ? "" : criterion.text().strip();
+            if (block.isEmpty()) {
+                continue;
+            }
+            String story = storyOf(block);
+            create(titleOf(story), story, criteriaOf(block, story));
+        }
+    }
+
+    /**
+     * Records the person's request as an ask. The same text is not recorded twice. The architecture
+     * overview and the existing design stay out of the ask; they are how the catalog decides which
+     * business behaviors belong on this project.
+     */
     public String ask(String request) {
         String text = request == null ? "" : request.strip();
         if (text.isEmpty()) {
             return "The request is empty.";
+        }
+        if (architecturePicture(text)) {
+            return "Record the person's request. Leave the architecture overview and the design out of the ask.";
         }
         for (Item item : this.items) {
             if (item.isAsk() && text.equals(item.request)) {
@@ -206,7 +250,14 @@ public final class SpecDocument {
         if (!story.contains("so that")) {
             findings.add("story: missing the why - finish with 'so that ...' so the value is explicit");
         }
+        if (!item.isAsk() && joinsBehaviors(item.title)) {
+            findings.add("title: names more than one behavior - " + SPLIT);
+        }
+        if (!item.isAsk() && joinsBehaviors(want(item.story))) {
+            findings.add("story: names more than one behavior - " + SPLIT);
+        }
         ambiguous(item.story, "story", findings);
+        int behaviors = 0;
         for (String criterion : item.criteria) {
             if (WHEN.matcher(criterion).results().count() > 1) {
                 findings.add("criterion \"" + criterion + "\": covers more than one action - split it so each "
@@ -222,6 +273,16 @@ public final class SpecDocument {
                         + "expected value after 'then'");
             }
             ambiguous(criterion, "criterion \"" + criterion + "\"", findings);
+            if (DesignQuestions.asks(criterion)) {
+                findings.add("criterion \"" + criterion + "\": states how to build it - say what the person gets, "
+                        + "and leave the endpoint, the status code, and the dependency for a later phase");
+            }
+            if (!edge(criterion)) {
+                behaviors++;
+            }
+        }
+        if (!item.isAsk() && behaviors > 1) {
+            findings.add("criteria: states more than one business behavior - " + SPLIT);
         }
         if (!item.criteria.isEmpty() && item.criteria.stream().noneMatch(line -> EDGE.matcher(line).find()
                 || line.contains("\"\""))) {
@@ -426,6 +487,76 @@ public final class SpecDocument {
             }
         }
         return List.copyOf(lines);
+    }
+
+    private static String businessRequest(String request) {
+        String text = request == null ? "" : request.strip();
+        if (!architecturePicture(text)) {
+            return text;
+        }
+        int split = text.lastIndexOf("\n\n");
+        return split < 0 ? "" : text.substring(split + 2).strip();
+    }
+
+    private static String firstText(List<CatalogDraft.Criterion> criteria) {
+        for (CatalogDraft.Criterion criterion : criteria) {
+            if (criterion != null && criterion.text() != null && !criterion.text().isBlank()) {
+                return criterion.text().strip();
+            }
+        }
+        return "";
+    }
+
+    private static String storyOf(String block) {
+        for (String line : lines(block)) {
+            String lower = line.toLowerCase(Locale.ROOT);
+            if (lower.contains("as a") && lower.contains("so that")) {
+                return line;
+            }
+        }
+        return "As a user, I want " + titleFrom(block.replaceAll("\\s+", " ")) + ", so that it is delivered.";
+    }
+
+    private static String criteriaOf(String block, String story) {
+        List<String> givens = new ArrayList<>();
+        for (String line : lines(block)) {
+            if (!line.equals(story)) {
+                givens.add(line);
+            }
+        }
+        if (givens.isEmpty()) {
+            givens.add("Given the request, when it is met, then the outcome is \"" + titleFrom(story) + "\"");
+        }
+        return String.join("\n", givens);
+    }
+
+    private static String titleOf(String story) {
+        String clause = want(story).replaceFirst("(?i)^i want\\s+", "").strip();
+        return titleFrom(clause.isEmpty() ? story : clause);
+    }
+
+    private static boolean architecturePicture(String text) {
+        String lower = text.toLowerCase(Locale.ROOT);
+        return lower.contains("source-fingerprint:") || lower.startsWith("architecture of ");
+    }
+
+    /** The wanted behavior, between "I want" and "so that". A conjunction there is two behaviors. */
+    private static String want(String story) {
+        String lower = story.toLowerCase(Locale.ROOT);
+        int want = lower.indexOf("i want");
+        if (want < 0) {
+            return "";
+        }
+        int so = lower.indexOf("so that", want);
+        return so < 0 ? story.substring(want) : story.substring(want, so);
+    }
+
+    private static boolean joinsBehaviors(String text) {
+        return JOINED.matcher(text).find();
+    }
+
+    private static boolean edge(String criterion) {
+        return EDGE.matcher(criterion).find() || criterion.contains("\"\"");
     }
 
     private static void ambiguous(String text, String where, List<String> findings) {

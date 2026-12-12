@@ -21,4 +21,4 @@ Settings:
 
 1. The local client MCP server as a stdio client.
 2. `spring.ai`.
-3. [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java) name it.
+3. [ChuckSmokeE2EIT](../suites/ChuckSmokeE2EIT.md) and [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java) name it.

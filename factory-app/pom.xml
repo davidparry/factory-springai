@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.davidparry</groupId>
         <artifactId>factory-springai</artifactId>
-        <version>0.0.24</version>
+        <version>0.0.25</version>
     </parent>
 
     <artifactId>factory-app</artifactId>

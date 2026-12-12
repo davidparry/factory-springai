@@ -33,7 +33,7 @@ Packages:
 - [`com.davidparry.factory.domain.longterm`](../domain/longterm/package-info.md), in Domain: long-term memory: 14 types
 - [`com.davidparry.factory.domain.memory`](../domain/memory/package-info.md), in Domain: board: 23 types
 - [`com.davidparry.factory.domain.model`](../domain/model/package-info.md), in Domain: models: 6 types
-- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 24 types
+- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 25 types
 - [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 43 types
 - [`com.davidparry.factory.observability`](../observability/AppMeters.md), in Observability: 9 types
 

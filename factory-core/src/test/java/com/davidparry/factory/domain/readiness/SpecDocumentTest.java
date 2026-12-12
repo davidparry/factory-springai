@@ -3,6 +3,8 @@ package com.davidparry.factory.domain.readiness;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
@@ -64,6 +66,119 @@ class SpecDocumentTest {
         SpecDocument again = SpecDocument.load(catalog, "petstore-factory");
         assertThat(again.list()).isEqualTo(document.list());
         assertThat(again.validate()).isEqualTo("valid");
+    }
+
+    @Test
+    void theArchitecturePictureStaysOutOfTheAskAndEachBehaviorStandsAlone() throws Exception {
+        Path catalog = Files.createTempDirectory("spec-split").resolve("requirements").resolve("requirements.json");
+        SpecDocument document = SpecDocument.load(catalog, "petstore-factory");
+
+        assertThat(document.ask("""
+                Architecture of https://example.com/petstore
+                A pet store.
+
+                Personalize a joke with the person's name.
+                """)).contains("architecture overview");
+        assertThat(document.ask("Commit source-fingerprint: abc is not the request.")).contains("architecture overview");
+        assertThat(document.list()).isEqualTo("The catalog has no requirements.");
+
+        document.ask("Personalize a joke with the person's name.");
+        assertThat(document.create("Joke and a blank name", CLEAN.strip(), CRITERIA)).contains("title:")
+                .contains("implemented and looked at");
+        assertThat(document.create("Joke",
+                "As a person, I want a joke in my name and a refusal when the name is blank, so that the joke is theirs.",
+                CRITERIA)).contains("story:").contains("implemented and looked at");
+        assertThat(document.create("Joke", CLEAN.strip(), """
+                Given a name, when a joke is requested, then the joke uses that name
+                Given a name, when a joke is requested, then the person receives a joke
+                Given a blank name, when a joke is requested, then it is refused
+                """)).contains("criteria:").contains("implemented and looked at");
+        assertThat(document.decide()).contains("implemented and looked at");
+
+        assertThat(document.create("Joke or a notice", CLEAN.strip(), CRITERIA)).contains("title:");
+    }
+
+    @Test
+    void aCatalogReplyIsSavedAsBusinessRequirements() throws Exception {
+        Path catalog = Files.createTempDirectory("spec-capture").resolve("requirements").resolve("requirements.json");
+        SpecDocument document = SpecDocument.load(catalog, "petstore-factory");
+        document.capture(null, null);
+        document.capture("Personalize a joke.", List.of());
+        assertThat(document.changed()).isFalse();
+
+        String request = """
+                Architecture of https://github.com/davidparry/petstore-factory
+                source-fingerprint: abc
+
+                Personalize a joke with the person's name.
+                """;
+        List<CatalogDraft.Criterion> criteria = new ArrayList<>();
+        criteria.add(new CatalogDraft.Criterion("REQ-001", """
+                As a user, I want to provide a name so that the system validates it is not empty.
+                Given a name is provided, when the system checks the name, then it returns the name.
+                Given an empty name is provided, when the system checks the name, then it returns an error message "Name is required".
+                """));
+        criteria.add(new CatalogDraft.Criterion(null, " "));
+        criteria.add(null);
+        criteria.add(new CatalogDraft.Criterion("AC-2", "Given a joke, when it is fetched, then the result is 1"));
+        document.capture(request, criteria);
+        document.store(catalog);
+
+        String text = Files.readString(catalog);
+        assertThat(text).contains("Personalize a joke with the person's name.")
+                .contains("to provide a name")
+                .contains("Name is required")
+                .contains("actionable_requirement")
+                .doesNotContain("source-fingerprint");
+        SpecDocument again = SpecDocument.load(catalog, "petstore-factory");
+        String listed = again.list();
+        again.capture("A different request.", List.of(new CatalogDraft.Criterion("REQ-9",
+                "As a user, I want another, so that it is counted.")));
+        assertThat(again.list()).isEqualTo(listed);
+
+        SpecDocument bare = SpecDocument.load(catalog.getParent().resolve("missing.json"), "petstore-factory");
+        List<CatalogDraft.Criterion> blanks = new ArrayList<>();
+        blanks.add(new CatalogDraft.Criterion("REQ-1", "  "));
+        blanks.add(null);
+        bare.capture("Architecture of the shop", blanks);
+        assertThat(bare.list()).isEqualTo("The catalog has no requirements.");
+        bare.capture("Architecture of the shop", List.of(new CatalogDraft.Criterion("REQ-1",
+                "As a user, I want a joke, so that it is mine.")));
+        assertThat(bare.list()).contains("ask").contains("requirement");
+
+        SpecDocument pictured = SpecDocument.load(catalog.getParent().resolve("picture.json"), "petstore-factory");
+        pictured.capture("""
+                Architecture of https://example.com/petstore
+                source-fingerprint: abc
+
+                Architecture of the shop
+                """, List.of(new CatalogDraft.Criterion("REQ-1",
+                "As a user, I want a joke, so that it is mine.")));
+        assertThat(pictured.list()).isEqualTo("The catalog has no requirements.");
+
+        SpecDocument edges = SpecDocument.load(catalog.getParent().resolve("edges.json"), "petstore-factory");
+        List<CatalogDraft.Criterion> partial = new ArrayList<>();
+        partial.add(new CatalogDraft.Criterion("REQ-1", null));
+        partial.add(new CatalogDraft.Criterion("REQ-2", """
+                As a clerk I want the refund recorded
+                Given a refund, when it is audited, then the result is 1
+                """));
+        partial.add(new CatalogDraft.Criterion("REQ-3", "As a clerk, so that the ledger stays."));
+        edges.capture(null, partial);
+        assertThat(edges.list()).contains("requirement");
+    }
+
+    @Test
+    void aDesignChoiceIsSentBackToBeRewordedAsBusinessBehavior() throws Exception {
+        Path catalog = Files.createTempDirectory("spec-design").resolve("requirements").resolve("requirements.json");
+        SpecDocument document = SpecDocument.load(catalog, "petstore-factory");
+        document.ask("Personalize a joke with the person's name.");
+
+        String created = document.create("Joke", CLEAN.strip(),
+                "Given a blank name, when a joke is requested, then the response status is HTTP 400");
+
+        assertThat(created).contains("later phase");
+        assertThat(document.decide()).contains("later phase");
     }
 
     @Test

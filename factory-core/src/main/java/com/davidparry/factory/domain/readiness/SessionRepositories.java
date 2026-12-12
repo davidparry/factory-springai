@@ -49,6 +49,14 @@ public interface SessionRepositories extends ProjectCatalog {
         return List.of();
     }
 
+    /**
+     * Writes {@code draft} into each checkout's {@code requirements/requirements.json} when the
+     * catalog tools wrote no requirement there. The person's request stays the ask. Each criterion
+     * becomes one business requirement.
+     */
+    default void capture(BoardView board, CatalogDraft draft) {
+    }
+
     /** Acceptance-criterion lines read from a checkout's catalog file. Empty when none was written. */
     default List<String> criteria(BoardView board) {
         return List.of();

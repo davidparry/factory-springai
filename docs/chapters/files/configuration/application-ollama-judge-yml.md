@@ -22,4 +22,4 @@ Settings:
 
 1. The judge on Ollama instead of inside the JVM: qwen3:8b-q4\_K\_M, Ollama's build of the model the in-JVM judge runs, which passed the golden set on Ollama too (ReviewOllamaIT).
 2. `factory.screen`, `factory.models`.
-3. [PackagedJarIT](../suites/PackagedJarIT.md) name it.
+3. [ChuckSmokeE2EIT](../suites/ChuckSmokeE2EIT.md) and [PackagedJarIT](../suites/PackagedJarIT.md) name it.

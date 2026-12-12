@@ -23,6 +23,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
@@ -83,6 +84,42 @@ class CheckoutSessionsTest {
         CheckoutSessions found = new CheckoutSessions(List.of(down, other, gitThatClones()), "target/agent-sandbox");
         assertThat(found.prepare(board("Use " + URL))).isEmpty();
         assertThat(found.forAgent(AgentId.REQUIREMENTS_CATALOG, WORK)).isNotEmpty();
+    }
+
+    @Test
+    void aCatalogReplyIsWrittenIntoTheCheckout() throws Exception {
+        Path sandbox = Files.createTempDirectory("capture-sandbox");
+        Path checkout = sandbox.resolve(WORK.value()).resolve("petstore-factory");
+        CheckoutSessions sessions = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString());
+        CatalogDraft draft = new CatalogDraft(List.of(new CatalogDraft.Criterion("REQ-001", """
+                As a user, I want to provide a name so that the system validates it is not empty.
+                Given a name is provided, when the system checks the name, then it returns the name.
+                Given an empty name is provided, when the system checks the name, then it returns an error message "Name is required".
+                """)));
+
+        sessions.capture(board("Use " + URL), null);
+        sessions.capture(board("Use " + URL), new CatalogDraft(List.of()));
+        sessions.capture(board("Use " + URL), draft);
+        Path catalog = checkout.resolve("requirements").resolve("requirements.json");
+        assertThat(catalog).doesNotExist();
+
+        Files.createDirectories(checkout);
+        sessions.capture(board("Use " + URL), draft);
+        String written = Files.readString(catalog);
+        assertThat(written).contains("Name is required").contains("ask_requirement");
+        sessions.capture(board("Use " + URL), new CatalogDraft(List.of(new CatalogDraft.Criterion("REQ-9",
+                "As a user, I want another, so that it is counted."))));
+        assertThat(Files.readString(catalog)).isEqualTo(written);
+
+        Files.writeString(catalog, "[]");
+        assertThatThrownBy(() -> sessions.capture(board("Use " + URL), draft))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Could not write");
+
+        Files.writeString(catalog, written);
+        assertThat(sessions.prepare(board("Use " + URL))).isEmpty();
+        sessions.capture(board("Use " + URL), draft);
+        assertThat(Files.readString(catalog)).isEqualTo(written);
+        assertThat(sessions.criteria(board("Use " + URL))).anyMatch(line -> line.contains("Name is required"));
     }
 
     @Test

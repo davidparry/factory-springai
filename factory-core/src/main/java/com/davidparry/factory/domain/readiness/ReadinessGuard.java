@@ -21,7 +21,11 @@ import com.davidparry.factory.domain.memory.MemoryId;
  * NEEDS_CLARIFICATION when it cites no acceptance criterion,
  * {@link ReasonCode#READY_WITHOUT_CITATION}, or when the newest requirements on the board hold
  * criteria that contradict each other in a form {@link CriteriaConflicts} reads,
- * {@link ReasonCode#CONTRADICTORY_CRITERIA}. The downgraded verdict lists what it is missing.
+ * {@link ReasonCode#CONTRADICTORY_CRITERIA}. A question about how to build the request, such as an
+ * endpoint or a status code, is taken out, {@link ReasonCode#DESIGN_DEFERRED}. When that was all
+ * the verdict still asked, and the business behavior is already stated, the verdict is READY so
+ * the catalog writes those requirements. A request for a different product is left as a question.
+ * The downgraded verdict lists what it is missing.
  */
 public final class ReadinessGuard implements OutputGuard<ReadinessVerdict> {
 
@@ -55,11 +59,51 @@ public final class ReadinessGuard implements OutputGuard<ReadinessVerdict> {
 
     @Override
     public Checked<ReadinessVerdict> check(ReadinessVerdict output, BoardView board) {
-        Checked<ReadinessVerdict> repositories = repositories(output, board);
+        Checked<ReadinessVerdict> business = business(output, board);
+        Checked<ReadinessVerdict> repositories = repositories(business.output(), board);
         if (repositories.output().status() != ReadinessStatus.READY) {
-            return repositories;
+            return also(business, repositories);
         }
-        return also(repositories, criteria(repositories.output(), board));
+        return also(also(business, repositories), criteria(repositories.output(), board));
+    }
+
+    /**
+     * Design questions are not asked at this step. When they were the only thing missing, and the
+     * verdict already cites the business behavior, or the requirements state it, the verdict is
+     * READY and the catalog writes those requirements.
+     */
+    private static Checked<ReadinessVerdict> business(ReadinessVerdict output, BoardView board) {
+        if (output.status() == null) {
+            return new Checked<>(output, List.of());
+        }
+        List<String> missing = new ArrayList<>();
+        boolean dropped = false;
+        for (String item : output.missing()) {
+            if (item.isBlank()) {
+                continue;
+            }
+            if (DesignQuestions.asks(item)) {
+                dropped = true;
+                continue;
+            }
+            missing.add(item.strip());
+        }
+        if (!dropped) {
+            return new Checked<>(output, List.of());
+        }
+        List<String> cited = output.criteriaChecklist();
+        ReadinessStatus status = output.status();
+        if (missing.isEmpty() && status == ReadinessStatus.NEEDS_CLARIFICATION) {
+            status = ReadinessStatus.READY;
+            if (cited.isEmpty()) {
+                String text = board.latest(MemoryId.REQUIREMENTS, String.class).orElse("").strip();
+                if (!text.isEmpty()) {
+                    cited = List.of(text);
+                }
+            }
+        }
+        return new Checked<>(new ReadinessVerdict(status, output.confidence(), missing, cited, output.rationale()),
+                List.of(ReasonCode.DESIGN_DEFERRED));
     }
 
     /** The citation and conflict rules, which judge a verdict once a repository is known. */

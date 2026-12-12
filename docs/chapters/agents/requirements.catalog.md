@@ -30,7 +30,7 @@ human:
 
 System prompt, first line:
 
-You write the spec catalog for a story that is already READY.
+You write the business requirements for a story that is already READY. They go in requirements/requirements.json.
 
 ## Training
 
@@ -41,5 +41,5 @@ You write the spec catalog for a story that is already READY.
 ### Answers
 
 1. `decision`.
-2. You write the spec catalog for a story that is already READY.
+2. You write the business requirements for a story that is already READY. They go in requirements/requirements.json.
 3. `ClasspathAgentPackLoader` reads every `classpath*:agents/*/agent.md`, its sibling `system.md` and the `skills/*.md` files it lists; `AgentComposer` joins each pack to its `AgentBinding` from `AgentConfig` when the agent catalog is built at startup.

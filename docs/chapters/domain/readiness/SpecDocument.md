@@ -4,14 +4,15 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-The requirements catalog a checkout holds at `requirements/requirements.json`. The shape is the one the spec harness writes: a project, a description, and requirements that are either an ask (the refined text, kept verbatim) or an actionable requirement derived from it. The methods here are the deterministic half of that loop. The model supplies the wording. These methods number the ids, link a child to its ask, and report the same structural and wording findings the harness reports, so the model can reword and ask again.
+The requirements catalog a checkout holds at `requirements/requirements.json`. The shape is the one the spec harness writes: a project, a description, and requirements that are either an ask (the person's request, kept verbatim) or one actionable business requirement derived from it. Each derived requirement is one behavior, small enough to implement and to review. The methods here are the deterministic half of that loop. The model supplies the wording, and it uses the architecture overview and the existing design to keep a behavior that belongs on this project. These methods number the ids, link a child to its ask, and report the same structural and wording findings the harness reports, so the model can reword and ask again.
 
 Public surface:
 
 - `static SpecDocument load(Path catalog, String project)`: The catalog at `catalog`, or an empty one when the file is not there yet.
 - `void store(Path catalog)`: Writes this catalog.
 - `boolean changed()`
-- `String ask(String request)`: Records the refined requirement as an ask.
+- `void capture(String request, List<CatalogDraft.Criterion> criteria)`: Writes `criteria` as business requirements when this catalog has none yet.
+- `String ask(String request)`: Records the person's request as an ask.
 - `String create(String title, String story, String criteria)`: Adds one actionable requirement under the latest ask.
 - `String reword(String id, String title, String story, String criteria)`: Replaces the wording of one requirement.
 - `String validate()`: Structural findings, or `valid`.
@@ -34,5 +35,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The requirements catalog a checkout holds at `requirements/requirements.json`.
-2. `load`, `store`, `changed`, `ask`, `create`, `reword`, `validate`, `refine`, `decide`, `list`.
-3. `anAskIsSplitIntoACleanRequirementAndASecondPassChangesNothing` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java) is the first test of `SpecDocument`. It exercises the behavior named by that method: an ask is split into a clean requirement and a second pass changes nothing. Other tests in that file: `wordingAndStructureAreReportedUntilTheyAreFixed`, `aCatalogThatIsNotAnObjectAndABlankProjectAreRefused`.
+2. `load`, `store`, `changed`, `capture`, `ask`, `create`, `reword`, `validate`, `refine`, `decide`, `list`.
+3. `anAskIsSplitIntoACleanRequirementAndASecondPassChangesNothing` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java) is the first test of `SpecDocument`. It exercises the behavior named by that method: an ask is split into a clean requirement and a second pass changes nothing. Other tests in that file: `theArchitecturePictureStaysOutOfTheAskAndEachBehaviorStandsAlone`, `aCatalogReplyIsSavedAsBusinessRequirements`, `aDesignChoiceIsSentBackToBeRewordedAsBusinessBehavior`, `wordingAndStructureAreReportedUntilTheyAreFixed`, `aCatalogThatIsNotAnObjectAndABlankProjectAreRefused`.

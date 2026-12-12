@@ -56,6 +56,7 @@ Public surface:
 - `CONTRADICTORY_CRITERIA("contradictory-criteria")`: A READY verdict was given on acceptance criteria that contradict each other in a form code can read, so code made it NEEDS_CLARIFICATION.
 - `REPOSITORY_REQUIRED("repository-required")`: The requirements and the answers name no public https repository, so code asks for one before READY can stand.
 - `REPOSITORY_KNOWN("repository-known")`: A repository is on the board, or mapped to the work's client id, and the verdict asked for one anyway, so code took that question out rather than send a round back for a URL it holds.
+- `DESIGN_DEFERRED("design-deferred")`: A verdict asked how to build the request.
 - `SANDBOX_UNAVAILABLE("sandbox-unavailable")`: The sandbox directory could not be created, or the path is not a writable directory.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
 - `static Optional<ReasonCode> of(String code)`: The reason `code` spells; empty for an `http-<status>` code or one an older build stored.

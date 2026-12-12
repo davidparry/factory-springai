@@ -4,8 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Structured output of the requirements catalog agent: the acceptance criteria it wrote into the
- * checkout's {@code requirements/requirements.json}.
+ * Structured output of the requirements catalog agent. Each criterion is one business requirement.
+ * The catalog step writes them into the checkout's {@code requirements/requirements.json} when the
+ * tools did not.
  */
 public record CatalogDraft(List<Criterion> criteria) {
 

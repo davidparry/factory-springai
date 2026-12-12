@@ -32,6 +32,8 @@ import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.SpecDocument;
 import com.davidparry.factory.domain.readiness.RepositoryUrls;
 import com.davidparry.factory.domain.run.SessionIndex;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
@@ -191,6 +193,28 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     @Override
+    public void capture(BoardView board, CatalogDraft draft) {
+        if (draft == null || draft.criteria().isEmpty()) {
+            return;
+        }
+        String request = board.latest(com.davidparry.factory.domain.memory.MemoryId.REQUIREMENTS, String.class)
+                .orElse("");
+        for (Path checkout : destinations(board)) {
+            Path file = catalog(checkout);
+            try {
+                SpecDocument document = SpecDocument.load(file, checkout.getFileName().toString());
+                document.capture(request, draft.criteria());
+                if (document.changed()) {
+                    document.store(file);
+                }
+            }
+            catch (IOException ex) {
+                throw new IllegalStateException("Could not write " + file, ex);
+            }
+        }
+    }
+
+    @Override
     public List<String> criteria(BoardView board) {
         List<String> lines = new ArrayList<>();
         for (Path checkout : this.checkouts.getOrDefault(board.work().value(), List.of())) {
@@ -286,6 +310,21 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
             return "";
         }
         return new SessionIndex(this.directory).find(board.work().value()).map(ref -> ref.clientId()).orElse("");
+    }
+
+    private List<Path> destinations(BoardView board) {
+        List<Path> opened = this.checkouts.getOrDefault(board.work().value(), List.of());
+        if (!opened.isEmpty()) {
+            return opened;
+        }
+        List<Path> found = new ArrayList<>();
+        for (Found repository : repositories(board)) {
+            Path checkout = Path.of(this.sandbox).resolve(board.work().value()).resolve(repository.name());
+            if (Files.isDirectory(checkout)) {
+                found.add(checkout);
+            }
+        }
+        return found;
     }
 
     private List<Found> repositories(BoardView board) {

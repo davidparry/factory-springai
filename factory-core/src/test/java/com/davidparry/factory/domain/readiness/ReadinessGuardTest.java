@@ -90,6 +90,16 @@ class ReadinessGuardTest {
     }
 
     @Test
+    void aClarificationWithoutARepositoryKeepsItsBusinessQuestion() {
+        Checked<ReadinessVerdict> checked = this.guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION,
+                0.4, List.of("retention period"), List.of(), "no repository"), board("AC-1: Refunds are audited."));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly(ReadinessGuard.REPOSITORY_MISSING, "retention period");
+        assertThat(checked.corrections()).containsExactly(ReasonCode.REPOSITORY_REQUIRED);
+    }
+
+    @Test
     void aClarificationThatAlreadyAsksForTheRepositoryIsUnchanged() {
         ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.4,
                 List.of(ReadinessGuard.REPOSITORY_MISSING), List.of(), "no repository");
@@ -227,6 +237,85 @@ class ReadinessGuardTest {
         ReadinessVerdict verdict = ready(List.of(), List.of("AC-1"));
 
         assertThat(this.guard.check(verdict, board).corrections()).isEmpty();
+    }
+
+    @Test
+    void designQuestionsAreDroppedAndAStatedBehaviorBecomesReady() {
+        Checked<ReadinessVerdict> checked = this.guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION,
+                0.5, List.of(
+                        "Endpoint shape (HTTP method, path, input format)",
+                        "Validation rules (whitespace, length, trimming)",
+                        "Replacement semantics (case sensitivity, regex handling)",
+                        "Response JSON field names",
+                        "Error status codes (400 vs 50x)",
+                        "Timeout/retry handling",
+                        "Security measures (rate limiting, sanitization)",
+                        "Web server dependency justification"),
+                List.of("The name is not empty.", "A failed joke request is told to the person."),
+                "design left open"), board("Create a personalized joke. " + REPOSITORY));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.READY);
+        assertThat(checked.output().missing()).isEmpty();
+        assertThat(checked.output().criteriaChecklist()).containsExactly("The name is not empty.",
+                "A failed joke request is told to the person.");
+        assertThat(checked.corrections()).containsExactly(ReasonCode.DESIGN_DEFERRED);
+    }
+
+    @Test
+    void aRequestForADifferentProductStaysAQuestion() {
+        ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 0.8,
+                List.of("A banking request does not belong on a pet store."), List.of("AC-1"), "wrong product");
+
+        assertThat(this.guard.check(verdict, board("Open a savings account. " + REPOSITORY)))
+                .isEqualTo(new Checked<>(verdict, List.of()));
+    }
+
+    @Test
+    void aBusinessQuestionStaysWhenADesignQuestionIsDropped() {
+        Checked<ReadinessVerdict> checked = this.guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION,
+                0.4, List.of("Error status codes (400 vs 50x)", "retention period"), List.of(), "mixed"),
+                board("AC-1: Refunds are audited. " + REPOSITORY));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly("retention period");
+        assertThat(checked.corrections()).containsExactly(ReasonCode.DESIGN_DEFERRED);
+    }
+
+    @Test
+    void aReadyVerdictThatAlsoListedADesignQuestionDropsOnlyThatQuestion() {
+        Checked<ReadinessVerdict> checked = this.guard.check(
+                ready(List.of("Timeout/retry handling"), List.of("AC-1")),
+                board("AC-1: The name is not empty. " + REPOSITORY));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.READY);
+        assertThat(checked.output().missing()).isEmpty();
+        assertThat(checked.output().criteriaChecklist()).containsExactly("AC-1");
+        assertThat(checked.corrections()).containsExactly(ReasonCode.DESIGN_DEFERRED);
+    }
+
+    @Test
+    void designQuestionsWithNoRequirementsStayUncited() {
+        Checked<ReadinessVerdict> checked = this.guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION,
+                0.4, List.of("JSON field names"), List.of(), "design"), new BoardView(this.memory, this.codec, WORK));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.NEEDS_CLARIFICATION);
+        assertThat(checked.output().missing()).containsExactly(ReadinessGuard.REPOSITORY_MISSING);
+        assertThat(checked.output().criteriaChecklist()).isEmpty();
+        assertThat(checked.corrections()).containsExactly(ReasonCode.DESIGN_DEFERRED, ReasonCode.REPOSITORY_REQUIRED);
+        assertThat(DesignQuestions.asks(null)).isFalse();
+        assertThat(DesignQuestions.asks("  ")).isFalse();
+    }
+
+    @Test
+    void designQuestionsAloneCiteTheRequirementsAndBecomeReady() {
+        String requirements = "Create a personalized joke from the person's name. " + REPOSITORY;
+        Checked<ReadinessVerdict> checked = this.guard.check(new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION,
+                0.5, List.of("Web server dependency justification"), List.of(), "only design"), board(requirements));
+
+        assertThat(checked.output().status()).isEqualTo(ReadinessStatus.READY);
+        assertThat(checked.output().missing()).isEmpty();
+        assertThat(checked.output().criteriaChecklist()).containsExactly(requirements);
+        assertThat(checked.corrections()).containsExactly(ReasonCode.DESIGN_DEFERRED);
     }
 
     @Test

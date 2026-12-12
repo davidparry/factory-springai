@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 16. Project types: 540. Agent packs: 11. Project files, suites and build tools: 84.
+Modules: 16. Project types: 541. Agent packs: 11. Project files, suites and build tools: 85.
 
 ## Modules
 
@@ -172,6 +172,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [CatalogDraft](domain/readiness/CatalogDraft.md)
 - [CriteriaConflicts](domain/readiness/CriteriaConflicts.md)
 - [DecisionProposer](domain/readiness/DecisionProposer.md)
+- [DesignQuestions](domain/readiness/DesignQuestions.md)
 - [GoldenCase](domain/readiness/GoldenCase.md)
 - [OpenQuestions](domain/readiness/OpenQuestions.md)
 - [ProjectCatalog](domain/readiness/ProjectCatalog.md)
@@ -848,6 +849,7 @@ The E2E and live suites: the application against real backends, real models and 
 
 - [A2aServerIT](files/suites/A2aServerIT.md)
 - [BackendBootIT](files/suites/BackendBootIT.md)
+- [ChuckSmokeE2EIT](files/suites/ChuckSmokeE2EIT.md)
 - [DesignAnthropicIT](files/suites/DesignAnthropicIT.md)
 - [DesignFallbackOllamaIT](files/suites/DesignFallbackOllamaIT.md)
 - [DisabledModelOllamaIT](files/suites/DisabledModelOllamaIT.md)

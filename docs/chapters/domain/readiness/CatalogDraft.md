@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-Structured output of the requirements catalog agent: the acceptance criteria it wrote into the checkout's `requirements/requirements.json`.
+Structured output of the requirements catalog agent. Each criterion is one business requirement. The catalog step writes them into the checkout's `requirements/requirements.json` when the tools did not.
 
 Public surface:
 
@@ -23,6 +23,6 @@ Nested record `CatalogDraft.Criterion`: One acceptance criterion as the catalog 
 
 ### Answers
 
-1. Structured output of the requirements catalog agent: the acceptance criteria it wrote into the checkout's `requirements/requirements.json`.
+1. Structured output of the requirements catalog agent.
 2. `lines`.
 3. `aDraftWithoutCriteriaHasNoLines` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/CatalogDraftTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/CatalogDraftTest.java) is the first test of `CatalogDraft`. It exercises the behavior named by that method: a draft without criteria has no lines. Other tests in that file: `theDraftKeepsItsOwnCopyOfTheCriteria`, `aCriterionWithoutAnIdIsNumberedWhereItSits`, `aCriterionWithoutTextKeepsItsIdAndSaysNothing`.
