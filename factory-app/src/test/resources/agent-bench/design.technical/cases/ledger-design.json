@@ -1,0 +1,40 @@
+{
+  "id": "ledger-design",
+  "label": "complete",
+  "input": {
+    "requirements": "REQ-1: The ledger records a charge.\nAC-1: A charge that is accepted is stored.",
+    "draft": {
+      "components": [
+        { "id": "charge-store", "name": "Charge store", "responsibility": "Store an accepted charge.", "requirementIds": ["AC-1"] }
+      ],
+      "rationale": "One component for the criterion."
+    }
+  },
+  "expect": {
+    "output": {
+      "/changes": { "minSize": 1 },
+      "/requirements": { "minSize": 1 }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "application": { "name": "ledger-widget", "language": "java", "build": "maven", "present": "a library" },
+        "changes": [
+          { "requirementId": "AC-1", "work": "Store the accepted charge with the build already there." }
+        ],
+        "openDecisions": [],
+        "requirements": [
+          {
+            "title": "Record the charge",
+            "story": "As a service, I want the charge recorded, so that the ledger matches.",
+            "given": "a charge is accepted",
+            "when": "it is stored",
+            "then": "the charge is recorded"
+          }
+        ],
+        "design": "Record the charge with the build already there."
+      }
+    }
+  ]
+}

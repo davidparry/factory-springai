@@ -1,5 +1,7 @@
 package com.davidparry.factory.a2a;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -120,9 +122,17 @@ class A2aServerIT {
             })
             .build()) {
             this.judge.respondsWith(NEEDS_CLARIFICATION);
+            Path application = Files.createTempDirectory("ledger-widget");
+            Files.writeString(application.resolve("pom.xml"), """
+                    <project>
+                      <artifactId>ledger-widget</artifactId>
+                      <properties><java.version>25</java.version></properties>
+                    </project>
+                    """);
             client.sendMessage(message("A2A-IT-1", null, new TextPart(
                     "Invoices are charged monthly. AC-1: an invoice is charged each month.\n\nRepository: https://github.com/davidparry/petstore-factory"),
-                    new DataPart(Map.of("owner", "Ada Lovelace", "contexts", List.of("billing")))), signed);
+                    new DataPart(Map.of("owner", "Ada Lovelace", "contexts", List.of("billing"),
+                            "application", application.toString()))), signed);
 
             Task waiting = tasks.getLast();
             assertThat(waiting.contextId()).isEqualTo("A2A-IT-1");
@@ -137,12 +147,20 @@ class A2aServerIT {
             this.design.respondsWith("{\"risks\":[\"scope\"]}");
             this.design.respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}");
             this.judge.respondsWith("{\"coveredRequirementIds\":[\"AC-1\"]}");
+            this.design.respondsWith("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
+                    + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","
+                    + "\"work\":\"Record the charge with the build already there.\"}],\"openDecisions\":[],"
+                    + "\"requirements\":[{\"title\":\"Record the charge\",\"story\":"
+                    + "\"As a service, I want the charge recorded, so that the ledger matches.\","
+                    + "\"given\":\"a charge is accepted\",\"when\":\"it is stored\",\"then\":\"the charge is recorded\"}],"
+                    + "\"design\":\"Record the charge with the build already there.\"}");
             client.sendMessage(message("A2A-IT-1", waiting.id(), new TextPart("Charges are in EUR.")), signed);
 
             Task done = tasks.getLast();
             assertThat(done.status().state()).isEqualTo(TaskState.TASK_STATE_COMPLETED);
             assertThat(done.artifacts()).extracting(Artifact::artifactId)
-                .containsExactly("design.components", "design.risks", "design.task-plan", "traceability");
+                .containsExactly("design.components", "design.risks", "design.task-plan", "traceability",
+                        "design.technical");
             assertThat(done.artifacts().getFirst().parts()).singleElement()
                 .isInstanceOfSatisfying(DataPart.class, part -> assertThat(part.data().toString()).contains("Billing"));
             assertThat(client.getTask(new TaskQueryParams(done.id()), signed).status().state())

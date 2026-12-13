@@ -17,6 +17,7 @@ Public surface:
 - `AgentId DESIGN_RISKS = new AgentId("design.risks")`
 - `AgentId DESIGN_TASK_PLAN = new AgentId("design.task-plan")`
 - `AgentId TRACEABILITY = new AgentId("traceability")`
+- `AgentId DESIGN_TECHNICAL = new AgentId("design.technical")`: Surveys the application the run points at and writes the technical design after the requirements are traced.
 - `AgentId MEMORY_SELECTOR = new AgentId("memory-selector")`: Chooses which overflowing memory goes into another agent's prompt.
 - `AgentId IMPROVEMENT_TRIAGE = new AgentId("improvement.triage")`: Names the agent that failed and the kind of change.
 - `AgentId IMPROVEMENT_DRAFT = new AgentId("improvement.draft")`: Writes the allowlisted file triage named.

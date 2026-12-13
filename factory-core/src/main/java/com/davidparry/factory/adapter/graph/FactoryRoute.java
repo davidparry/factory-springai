@@ -13,6 +13,7 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
@@ -34,7 +35,8 @@ import com.davidparry.factory.domain.run.RunState;
  * repository before the requirements are refined. The readiness agent then judges them, under the
  * work's client id, the repositories mapped to it and that picture, the run waits for answers
  * while they need clarification, the catalog agent writes their acceptance criteria, then the
- * design steps and traceability run, and the run completes. Every step works from the requirements
+ * design steps and traceability run, then the technical design is written against the application
+ * the run points at, and the run completes. Every step works from the requirements
  * on the board, and the task plan and traceability also from the component draft their answers are
  * checked against. A clarification round is a wait for a prior-qa entry newer than the verdict,
  * not a step.
@@ -44,8 +46,8 @@ import com.davidparry.factory.domain.run.RunState;
  * <li>No architecture survey yet, and no unanswered clarification: {@code architecture.survey#1}.</li>
  * <li>No readiness verdict yet: {@code readiness#1}.</li>
  * <li>READY: {@code requirements.catalog}, then {@code design.components}, {@code design.risks},
- * {@code design.task-plan}, then {@code traceability}, then complete. Design runs only after the
- * catalog step has succeeded.</li>
+ * {@code design.task-plan}, then {@code traceability}, then {@code design.technical}, then complete.
+ * Design runs only after the catalog step has succeeded. The technical design is the last step.</li>
  * <li>NEEDS_CLARIFICATION: wait for answers; answers newer than the verdict start the survey again
  * when it has not succeeded, and otherwise the next readiness round; a verdict on the last allowed
  * round has run out of rounds.</li>
@@ -65,7 +67,7 @@ final class FactoryRoute {
     /** The step nodes, one per agent, in the order a run reaches them. */
     static final List<String> STEPS = List.of(AgentId.ARCHITECTURE_SURVEY.value(), AgentId.READINESS.value(),
             AgentId.REQUIREMENTS_CATALOG.value(), AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(),
-            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value());
+            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.DESIGN_TECHNICAL.value());
 
     private FactoryRoute() {
     }
@@ -191,6 +193,9 @@ final class FactoryRoute {
         }
         if (board.succeeded(StepKey.of(AgentId.TRACEABILITY, 1)).isEmpty()) {
             return step(AgentId.TRACEABILITY, drafted, RequirementsAndDraft.class, TraceabilityReport.class);
+        }
+        if (board.succeeded(StepKey.of(AgentId.DESIGN_TECHNICAL, 1)).isEmpty()) {
+            return step(AgentId.DESIGN_TECHNICAL, drafted, RequirementsAndDraft.class, TechnicalDesign.class);
         }
         return Route.to(COMPLETE, "");
     }

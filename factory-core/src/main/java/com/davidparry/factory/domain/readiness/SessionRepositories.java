@@ -57,6 +57,13 @@ public interface SessionRepositories extends ProjectCatalog {
     default void capture(BoardView board, CatalogDraft draft) {
     }
 
+    /**
+     * Adds {@code additions} to each checkout's requirements document and writes {@code narrative}
+     * into {@code design/technical-design.md}, headed by the requirement ids just added.
+     */
+    default void acceptDesign(BoardView board, String narrative, List<SpecDocument.Addition> additions) {
+    }
+
     /** Acceptance-criterion lines read from a checkout's catalog file. Empty when none was written. */
     default List<String> criteria(BoardView board) {
         return List.of();

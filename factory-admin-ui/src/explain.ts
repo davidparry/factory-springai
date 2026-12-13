@@ -197,7 +197,7 @@ export const fields = {
     chapter: "domain/longterm/Proposition",
   },
   humanRequests: {
-    text: "Every time a rule in an agent's pack stopped this work for a person, oldest first. The page the person sees stays on the request page; it is not shown here.",
+    text: "Every time a rule in an agent's pack stopped this work for a person, oldest first. The question is shown here, and the answer is recorded on the same decision the request page writes.",
     chapter: humanRequests,
   },
   humanRequest: {
@@ -261,7 +261,7 @@ export const fields = {
     chapter: "domain/agent/Skill",
   },
   mcpServers: {
-    text: "The MCP servers this process is connected to and the tools each one offers. Which agent is given which tool is decided in code, not in a pack.",
+    text: "The MCP servers this process is connected to and the tools each one offers. On an agent, the list is the servers and tools that agent is given. Which agent is given which tool is decided in code, not in a pack.",
     chapter: "adapter/agent/SpecMcpTools",
   },
   attempts: {

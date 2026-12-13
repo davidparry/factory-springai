@@ -122,6 +122,7 @@ final class AgentRequests<O> {
         advisorContext.put(CallTrace.KEY, trace);
         advisorContext.put(ToolCallLedger.KEY, ledger);
         Map<String, Object> toolContext = new HashMap<>();
+        toolContext.put(BoardTools.WORK_KEY, session.workId().value());
         if (!this.spec.tools().isEmpty()) {
             toolContext.putAll(BoardTools.context(session.workId(),
                     this.spec.reads().stream().map(MemoryRead::slice).toList()));

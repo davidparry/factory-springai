@@ -386,6 +386,7 @@ public class ReadinessSteps {
                 .respondsWith(WorkflowSteps.RISKS)
                 .respondsWith(WorkflowSteps.TASKS);
         this.judge.respondsWith(WorkflowSteps.TRACE);
+        this.design.respondsWith(WorkflowSteps.TECHNICAL);
     }
 
     private void startARunThatNeedsAnswers(String requirement, String missing) {

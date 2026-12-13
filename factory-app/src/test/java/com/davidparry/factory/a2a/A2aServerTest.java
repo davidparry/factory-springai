@@ -57,6 +57,7 @@ import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryEntry;
@@ -151,7 +152,8 @@ class A2aServerTest {
         JsonNode done = task(call(mvc, "SendMessage", send("REQ-1", task, text("EUR is required."))));
         assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
         assertThat(ids(done.get("artifacts")))
-            .containsExactly("design.components", "design.risks", "design.task-plan", "traceability");
+            .containsExactly("design.components", "design.risks", "design.task-plan", "traceability",
+                    "design.technical");
         assertThat(done.get("artifacts").get(1).get("parts").get(0).get("data").get("risks").get(0).asString())
             .isEqualTo("scope");
         assertThat(this.checkpoints.getLatestSnapshot(new RunIdentification("REQ-1", task))).isNull();
@@ -165,7 +167,7 @@ class A2aServerTest {
 
         JsonNode got = call(mvc, "GetTask", "{\"id\":\"" + task + "\"}").get("result");
         assertThat(state(got)).isEqualTo("TASK_STATE_COMPLETED");
-        assertThat(ids(got.get("artifacts"))).hasSize(4);
+        assertThat(ids(got.get("artifacts"))).hasSize(5);
     }
 
     @Test
@@ -318,11 +320,11 @@ class A2aServerTest {
         JsonNode done = task(call(mvc, "SendMessage", send("REQ-14", task, text("Approved on the page."))));
 
         assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
-        assertThat(ids(done.get("artifacts"))).hasSize(4);
+        assertThat(ids(done.get("artifacts"))).hasSize(5);
         List<String> answered = answers("REQ-14");
         JsonNode later = task(call(mvc, "SendMessage", send("REQ-14", null, text("Is there anything new?"))));
         assertThat(state(later)).isEqualTo("TASK_STATE_COMPLETED");
-        assertThat(ids(later.get("artifacts"))).hasSize(4);
+        assertThat(ids(later.get("artifacts"))).hasSize(5);
         assertThat(answers("REQ-14")).as("a message to finished work is no answer").isEqualTo(answered);
     }
 
@@ -348,7 +350,7 @@ class A2aServerTest {
 
         call(mvc, "SendMessage", send("REQ-10", task, text("EUR is required.")));
         JsonNode done = await(mvc, task, "TASK_STATE_COMPLETED");
-        assertThat(ids(done.get("artifacts"))).hasSize(4);
+        assertThat(ids(done.get("artifacts"))).hasSize(5);
         assertThat(answers("REQ-10")).containsExactly("EUR is required.");
     }
 
@@ -564,7 +566,11 @@ class A2aServerTest {
                         List.of(new com.davidparry.factory.domain.readiness.CatalogDraft.Criterion("AC-1", "X happens"))),
                 AgentId.DESIGN_RISKS, session -> new RiskList(List.of("scope")),
                 AgentId.DESIGN_TASK_PLAN, session -> new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "charge"))),
-                AgentId.TRACEABILITY, session -> new TraceabilityReport(List.of("AC-1")));
+                AgentId.TRACEABILITY, session -> new TraceabilityReport(List.of("AC-1")),
+                AgentId.DESIGN_TECHNICAL, session -> new TechnicalDesign(List.of(new TechnicalDesign.Requirement(
+                        "Charge", "As a service, I want the charge recorded, so that the ledger matches.",
+                        "a charge is accepted", "it is stored", "the charge is recorded")),
+                        "Record the charge with the build already there."));
         AgentCatalog catalog = new AgentCatalog() {
             @Override
             public <I, O> Agent<I, O> require(AgentId id, Class<I> inputType, Class<O> outputType) {

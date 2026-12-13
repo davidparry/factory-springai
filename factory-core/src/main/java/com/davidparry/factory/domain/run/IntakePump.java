@@ -95,7 +95,8 @@ public final class IntakePump {
         if (message.kind() == IntakeMessage.Kind.START && tier == null) {
             tier = RiskTier.LOW;
         }
-        RunResult result = this.runs.run(new RunRequest(message.work(), contexts, owner, tier));
+        RunResult result = this.runs.run(new RunRequest(message.work(), contexts, owner, tier,
+                message.application()));
         if (message.kind() == IntakeMessage.Kind.START) {
             this.sessions.record(message.work());
         }

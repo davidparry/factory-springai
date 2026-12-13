@@ -14,6 +14,7 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
@@ -162,6 +163,13 @@ class FactoryRouteTest {
                         drafted, RequirementsAndDraft.class, TraceabilityReport.class).route());
 
         recorded(AgentId.TRACEABILITY, new TraceabilityReport(List.of("AC-1")));
+        assertThat(next()).as("the technical design follows traceability")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TECHNICAL, 1), AgentId.DESIGN_TECHNICAL,
+                        drafted, RequirementsAndDraft.class, TechnicalDesign.class).route());
+
+        recorded(AgentId.DESIGN_TECHNICAL, new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
+                "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
+                "it is stored", "the charge is recorded")), "Record the charge with the build already there."));
         assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
     }
 

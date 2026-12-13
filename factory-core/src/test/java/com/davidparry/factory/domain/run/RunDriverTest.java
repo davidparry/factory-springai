@@ -34,6 +34,7 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.ContextEntry;
 import com.davidparry.factory.domain.memory.ContextId;
@@ -157,11 +158,12 @@ class RunDriverTest {
         RunResult result = driver(RunLimits.defaults()).run(RunRequest.of(WORK, new ContextId("product:billing")));
 
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(result.stepsRun()).isEqualTo(7);
+        assertThat(result.stepsRun()).isEqualTo(8);
         assertThat(board().attempts()).extracting(recorded -> recorded.attempt().step() + ":" + recorded.attempt().result())
                 .containsExactly("architecture.survey#1:SUCCEEDED", "readiness#1:SUCCEEDED",
                         "requirements.catalog#1:SUCCEEDED", "design.components#1:SUCCEEDED",
-                        "design.risks#1:SUCCEEDED", "design.task-plan#1:SUCCEEDED", "traceability#1:SUCCEEDED");
+                        "design.risks#1:SUCCEEDED", "design.task-plan#1:SUCCEEDED", "traceability#1:SUCCEEDED",
+                        "design.technical#1:SUCCEEDED");
         assertThat(this.heard).as("the pass wraps its steps, and each step its attempts").containsExactly(
                 "pass REQ-1", "running",
                 "step architecture.survey", "architecture.survey/succeeded", "step ended architecture.survey",
@@ -171,10 +173,11 @@ class RunDriverTest {
                 "step design.risks", "design.risks/succeeded", "step ended design.risks",
                 "step design.task-plan", "design.task-plan/succeeded", "step ended design.task-plan",
                 "step traceability", "traceability/succeeded", "step ended traceability",
+                "step design.technical", "design.technical/succeeded", "step ended design.technical",
                 "completed", "pass ended completed");
         assertThat(this.memoryCalls).containsExactly("started [product:billing]", "completed [product:billing]");
         assertThat(this.compacted).as("once the contexts are copied in, then after each step").containsExactly(WORK,
-                WORK, WORK, WORK, WORK, WORK, WORK, WORK);
+                WORK, WORK, WORK, WORK, WORK, WORK, WORK, WORK);
         assertThat(board().state().orElseThrow().contexts()).containsExactly("product:billing");
     }
 
@@ -790,6 +793,10 @@ class RunDriverTest {
                 TaskPlan.class, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "do the work")))));
         agents.put(AgentId.TRACEABILITY, constant(AgentId.TRACEABILITY, RequirementsAndDraft.class,
                 TraceabilityReport.class, new TraceabilityReport(List.of("AC-1"))));
+        agents.put(AgentId.DESIGN_TECHNICAL, constant(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class,
+                TechnicalDesign.class, new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
+                        "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
+                        "it is stored", "the charge is recorded")), "Record the charge with the build already there.")));
         return new AgentCatalog() {
             @Override
             @SuppressWarnings("unchecked")

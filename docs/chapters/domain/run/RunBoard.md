@@ -41,6 +41,10 @@ Public surface:
 - `void record(RunState state)`
 - `Optional<RunGovernance> governance()`: The newest governance record, if a start wrote one.
 - `void recordDecision(AgentId agent, Object output)`: A verdict code wrote without running the model, such as a checkout the git server refused.
+- `Optional<ApplicationLocator> application()`: The application locator written at the first start, if the start named one.
+- `void record(ApplicationLocator locator)`: Records where the technical design reads the application.
+- `void recordSurvey(Object survey)`: Records the survey the technical design is checked against.
+- `void recordTechnicalDesign(String design)`: Records the technical design narrative so a later read can fetch it.
 - `void record(RunGovernance governance)`: Records who owns the run and the tier it started at.
 - `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`
 - `void recordSuccess(AttemptContext attempt, AgentId agent, Object output)`: For agents that do not write their own record; the output lands in the record alone.
@@ -55,5 +59,5 @@ Public surface:
 ### Answers
 
 1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
-2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordDecision`, `recordFailure`, `recordSuccess`, `appendAtHead`.
+2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordTechnicalDesign`, `recordFailure`, `recordSuccess`, `appendAtHead`.
 3. `blankRequirementsAreNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java) is the first test of `RunBoard`. It exercises the behavior named by that method: blank requirements are none. Other tests in that file: `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.

@@ -193,6 +193,45 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     @Override
+    public void acceptDesign(BoardView board, String narrative, List<SpecDocument.Addition> additions) {
+        Objects.requireNonNull(board, "board");
+        for (Path checkout : destinations(board)) {
+            Path file = catalog(checkout);
+            try {
+                SpecDocument document = SpecDocument.load(file, checkout.getFileName().toString());
+                List<String> ids = document.addTechnical(additions);
+                if (document.changed()) {
+                    document.store(file);
+                }
+                writeDesign(checkout, narrative, ids, additions);
+            }
+            catch (IOException ex) {
+                throw new IllegalStateException("Could not write the technical design for " + checkout, ex);
+            }
+        }
+    }
+
+    private static void writeDesign(Path checkout, String narrative, List<String> ids,
+            List<SpecDocument.Addition> additions) throws IOException {
+        Path file = checkout.resolve("design").resolve("technical-design.md");
+        Files.createDirectories(file.getParent());
+        StringBuilder text = new StringBuilder("# Technical design\n\n");
+        if (narrative != null && !narrative.isBlank()) {
+            text.append(narrative.strip()).append("\n");
+        }
+        List<SpecDocument.Addition> written = additions == null ? List.of() : additions;
+        for (int index = 0; index < ids.size() && index < written.size(); index++) {
+            SpecDocument.Addition addition = written.get(index);
+            text.append("\n## ").append(ids.get(index)).append("\n\n");
+            text.append(addition.title()).append("\n\n");
+            text.append("Given ").append(addition.given()).append('\n');
+            text.append("When ").append(addition.when()).append('\n');
+            text.append("Then ").append(addition.then()).append('\n');
+        }
+        Files.writeString(file, text.toString());
+    }
+
+    @Override
     public void capture(BoardView board, CatalogDraft draft) {
         if (draft == null || draft.criteria().isEmpty()) {
             return;

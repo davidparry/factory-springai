@@ -32,6 +32,12 @@ public record AgentId(String value) {
 
     public static final AgentId TRACEABILITY = new AgentId("traceability");
 
+    /**
+     * Surveys the application the run points at and writes the technical design after the
+     * requirements are traced. It is the last step of a run.
+     */
+    public static final AgentId DESIGN_TECHNICAL = new AgentId("design.technical");
+
     /** Chooses which overflowing memory goes into another agent's prompt. */
     public static final AgentId MEMORY_SELECTOR = new AgentId("memory-selector");
 

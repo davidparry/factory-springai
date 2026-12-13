@@ -27,6 +27,7 @@ import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.run.ContextRunMemory;
+import com.davidparry.factory.adapter.readiness.ApplicationSources;
 import com.davidparry.factory.adapter.readiness.FolderRequirements;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
@@ -97,11 +98,13 @@ public class RunConfig {
             RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
             RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements,
-            SessionRepositories repositories) {
+            SessionRepositories repositories,
+            @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
         return new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer, runMemory,
-                compactor, screen, notice, archive, killSwitch, gate, requirements, repositories);
+                compactor, screen, notice, archive, killSwitch, gate, requirements, repositories,
+                ApplicationSources.reader(), Path.of(sandbox));
     }
 
     /** The same graph, read-only, so the admin API can show where a run is without driving it. */

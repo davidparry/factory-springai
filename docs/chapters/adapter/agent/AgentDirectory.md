@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, and the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to.
+What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server every graph agent is given.
 
 Annotations: `@Component`.
 
@@ -49,6 +49,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, and the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to.
+1. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server every graph agent is given.
 2. `read`.
 3. `everyPackOnTheClasspathIsReadWithItsPromptSkillsAndMemory` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentDirectoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentDirectoryTest.java) is the first test of `AgentDirectory`. It exercises the behavior named by that method: every pack on the classpath is read with its prompt skills and memory. Other tests in that file: `theGuardIsNamedOnlyWhenOneCorrectsTheOutput`, `theToolsOfEveryConnectedServerAreListedAndGivenToTheAgentsAllowedThem`, `aServerThatIsNotUpIsLeftOutAndTheDirectoryIsReadOnce`, `theSpringListBeanHoldsTheClientsAndANullListIsSkipped`.

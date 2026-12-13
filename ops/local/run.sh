@@ -154,7 +154,7 @@ if (echo >/dev/tcp/127.0.0.1/5173) >/dev/null 2>&1; then
 fi
 
 echo "Building the jar with jdbc, redis and kafka"
-(cd "$root" && mvn -B -q package -pl factory-app,factory-git-mcp,factory-client-mcp -am -DskipTests -DskipITs -Dchapters.skip=true \
+(cd "$root" && mvn -B -q package -pl factory-app,factory-git-mcp,factory-client-mcp,factory-cli-mcp -am -DskipTests -DskipITs -Dchapters.skip=true \
   -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka)
 version=$(awk '
   /<artifactId>factory-springai<\/artifactId>/ { found = 1; next }
@@ -202,6 +202,13 @@ if [[ ! -f $client_jar ]]; then
   exit 1
 fi
 export CLIENT_MCP_JAR="$client_jar"
+export CLI_MCP_COMMAND="${JAVA_HOME}/bin/java"
+cli_jar="$root/factory-cli-mcp/target/factory-cli-mcp-${version}.jar"
+if [[ ! -f $cli_jar ]]; then
+  echo "run: the build did not produce ${cli_jar}" >&2
+  exit 1
+fi
+export CLI_MCP_JAR="$cli_jar"
 export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry,local,git-mcp,client-mcp
 export FACTORY_GOVERNANCE_OWNER=local
 if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then

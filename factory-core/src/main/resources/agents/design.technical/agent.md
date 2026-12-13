@@ -1,0 +1,33 @@
+---
+id: design.technical
+model-role: design
+tools:
+  - board
+memories:
+  read:
+    - { slice: requirements, priority: required }
+    - { slice: survey, priority: optional }
+    - { slice: technical-design, priority: optional }
+  write: []
+human:
+  ask:
+    - when: failed
+      page: |
+        The session sandbox for **{{work}}** could not be read.
+
+        {{reason}}
+
+        That step reads the folder named by this session id, including a checkout inside it. A needs-info note can name a local directory or a public https URL.
+    - when:
+        output:
+          required: [openDecisions]
+          properties:
+            openDecisions:
+              minItems: 1
+      page: |
+        **{{agent}}** left a technology choice open on **{{work}}**.
+
+        {{output}}
+
+        Choose one and approve, or send the choice back with needs-info.
+---

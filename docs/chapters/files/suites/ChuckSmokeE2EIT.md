@@ -4,7 +4,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.e2e`. Source
 
 ## The suite
 
-One live requirements pass for `CL:chuck-smoke`. The client prefix checks petstore-factory out under the session folder, and the catalog writes the person's business requirements into `requirements/requirements.json` there. It is skipped when Ollama or the MCP jars are absent, so the stack suite can still run without them.
+One live requirements pass for `CL:chuck-smoke`. The client prefix checks petstore-factory out under the session folder, and the catalog writes the person's business requirements into `requirements/requirements.json` there, then the technical design step adds technical requirements to that document and writes `design/technical-design.md`. It is skipped when Ollama or the MCP jars are absent, so the stack suite can still run without them.
 
 Annotations: `@SpringBootTest`, `@ActiveProfiles({ "local", "ollama-judge", "git-mcp", "client-mcp" })`, `@Timeout(value = 15, unit = TimeUnit.MINUTES)`.
 

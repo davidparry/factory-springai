@@ -21,6 +21,8 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.design.TechnicalDesignGuard;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
@@ -92,6 +94,8 @@ class AgentComposerTest {
                         RequirementsAndDraft::render),
                 AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
                         RequirementsAndDraft::render),
+                AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
+                        RequirementsAndDraft::render, new TechnicalDesignGuard(com.davidparry.factory.testsupport.JsonFixtures.codec())),
                 AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
                         MemorySelectionRequest::render));
     }

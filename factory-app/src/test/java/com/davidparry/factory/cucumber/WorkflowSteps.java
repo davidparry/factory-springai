@@ -412,12 +412,21 @@ public class WorkflowSteps {
 
     static final String TRACE = "{\"coveredRequirementIds\":[\"AC-1\"]}";
 
+    static final String TECHNICAL = "{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
+            + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","
+            + "\"work\":\"Record the charge with the build already there.\"}],\"openDecisions\":[],"
+            + "\"requirements\":[{\"title\":\"Record the charge\","
+            + "\"story\":\"As a service, I want the charge recorded, so that the ledger matches.\","
+            + "\"given\":\"a charge is accepted\",\"when\":\"it is stored\",\"then\":\"the charge is recorded\"}],"
+            + "\"design\":\"Record the charge with the build already there.\"}";
+
     static final String CATALOG = "{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"X happens\"}]}";
 
     private void queueDesignFollowUps() {
         this.design.respondsWith(RISKS);
         this.design.respondsWith(TASKS);
         this.judge.respondsWith(TRACE);
+        this.design.respondsWith(TECHNICAL);
     }
 
     private String judgePrompt() {

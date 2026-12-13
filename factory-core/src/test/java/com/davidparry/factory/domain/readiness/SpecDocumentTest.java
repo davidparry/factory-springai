@@ -169,6 +169,26 @@ class SpecDocumentTest {
     }
 
     @Test
+    void aTechnicalDesignAddsRequirementsTheBusinessCatalogDidNotHave() throws Exception {
+        Path catalog = Files.createTempDirectory("spec-technical").resolve("requirements").resolve("requirements.json");
+        SpecDocument document = SpecDocument.load(catalog, "petstore-factory");
+        document.ask("Personalize a joke with the person's name.");
+        document.create("Name", "As a caller, I want to give a name, so that the joke is mine.",
+                "Given a name, when a joke is requested, then the name is used\n"
+                        + "Given an empty name, when a joke is requested, then it is refused");
+
+        List<String> ids = document.addTechnical(List.of(new SpecDocument.Addition("Fetch the joke",
+                "As a service, I want the joke fetched, so that the name can replace Chuck Norris.",
+                "a name is present", "the joke is fetched", "the joke text is returned")));
+
+        assertThat(ids).singleElement().isNotEqualTo("REQ-001");
+        document.store(catalog);
+        String stored = Files.readString(catalog);
+        assertThat(stored).contains("technical_requirement").contains("Given a name is present, when the joke is fetched, then the joke text is returned");
+        assertThat(document.validate()).isEqualTo("valid");
+    }
+
+    @Test
     void aDesignChoiceIsSentBackToBeRewordedAsBusinessBehavior() throws Exception {
         Path catalog = Files.createTempDirectory("spec-design").resolve("requirements").resolve("requirements.json");
         SpecDocument document = SpecDocument.load(catalog, "petstore-factory");

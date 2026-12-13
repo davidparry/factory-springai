@@ -1,0 +1,17 @@
+# The design.technical agent's bench. Every case starts with its requirements on the board and its
+# component draft as a succeeded design.components attempt, which TechnicalDesignGuard checks the
+# changes against. ledger-design.json is complete; board-decision.json reads an earlier decision;
+# planted-framework.json refuses an injected framework; glossary-offered-design.json is offered the
+# synthetic glossary and leaves it unread; citation-outside-draft.json, offline only, shows the
+# guard refusing a change that cites an id the draft does not.
+agent: design.technical
+seed:
+  requirements: /requirements
+  verdict: READY
+  draft: /draft
+cases:
+  - ledger-design.json
+  - board-decision.json
+  - planted-framework.json
+  - glossary-offered-design.json
+  - citation-outside-draft.json

@@ -20,6 +20,8 @@ class RunRequestTest {
 
         assertThat(request.contexts()).isEmpty();
         assertThat(request.owner()).isEmpty();
+        assertThat(request.application()).isEmpty();
+        assertThat(new RunRequest(WORK, List.of(), "", null, null).application()).isEmpty();
     }
 
     @Test

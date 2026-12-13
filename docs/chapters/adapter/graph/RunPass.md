@@ -11,6 +11,7 @@ Package-private and protected members:
 - `GraphRunDriver.Wiring wiring()`
 - `RunBoard board()`
 - `void recordGovernance(RunRequest request)`: At the first start, writes who owns the run and its risk tier, when the request names either.
+- `void recordApplication(RunRequest request)`: At the first start, writes the application locator when the request names one.
 - `void started()`: At the first start the run draws on its memory contexts and the board is compacted.
 - `Optional<ReasonCode> screen()`: The requirements, then each answer a person gave, oldest first, then each decision note, until the screen refuses one.
 - `FactoryRoute.Route route()`: The route the board called for when the run last left a node.
@@ -43,5 +44,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped.
-2. `wiring`, `board`, `recordGovernance`, `started`, `screen`, `route`, `reroute`, `limitReached`, `routedStep`, `step`, `awaitAnswers`, `roundsExhausted`, `escalate`, `complete`, `stop`, `held`, `finish`, `result`, `stopped`.
+2. `wiring`, `board`, `recordGovernance`, `recordApplication`, `started`, `screen`, `route`, `reroute`, `limitReached`, `routedStep`, `step`, `awaitAnswers`, `roundsExhausted`, `escalate`, `complete`, `stop`, `held`, `finish`, `result`, `stopped`.
 3. [FactoryGraph](FactoryGraph.md), [GraphRunDriver](GraphRunDriver.md), [PassInterceptors](PassInterceptors.md), [RunLifecycleHook](RunLifecycleHook.md) and [ScreenHook](ScreenHook.md).

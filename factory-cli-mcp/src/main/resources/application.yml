@@ -1,0 +1,19 @@
+# The local command MCP server. It speaks MCP on standard input and output, so it serves no HTTP
+# port and its log is configured to standard error. CLI_MCP_ROOT is the only directory it may use.
+spring:
+  main:
+    banner-mode: off
+    web-application-type: none
+  ai:
+    mcp:
+      server:
+        stdio: true
+        name: factory-cli
+        version: 1.0.0
+        type: SYNC
+        instructions: Run a program inside the session directory this process was started with. A path outside that directory is refused. This server cannot choose another directory.
+        capabilities:
+          tool: true
+          resource: false
+          prompt: false
+          completion: false

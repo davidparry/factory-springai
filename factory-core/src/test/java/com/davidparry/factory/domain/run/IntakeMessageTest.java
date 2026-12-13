@@ -25,6 +25,9 @@ class IntakeMessageTest {
 
         assertThat(message.text()).isEmpty();
         assertThat(message.contexts()).isEmpty();
+        assertThat(message.application()).isEmpty();
+        assertThat(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.", List.of(), null, null,
+                "  /tmp/ledger  ").application()).isEqualTo("/tmp/ledger");
     }
 
     private static IntakeMessage message(String owner) {

@@ -168,7 +168,7 @@ class TracedMcpToolCallbackTest {
 
         assertThat(tool.calls).isEqualTo(1);
         assertThat(tool.seen.getContext()).containsEntry(FactoryMcpMetaConverter.AGENT, "probe");
-        assertThat(tool.seen.getContext()).doesNotContainKey(BoardTools.WORK_KEY);
+        assertThat(tool.seen.getContext()).containsEntry(BoardTools.WORK_KEY, "work-1");
         assertThat(this.converter.convert(tool.seen)).containsOnlyKeys(FactoryMcpMetaConverter.AGENT,
                 FactoryMcpMetaConverter.CALL);
         assertThat(attempt.report().mcpCalls()).isEqualTo(1);

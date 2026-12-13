@@ -4,12 +4,13 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Starts or resumes the run for a work. The contexts are fixed at the first start; a resumed run keeps the ones it started with. The owner and risk tier are recorded on that first start when either is present.
+Starts or resumes the run for a work. The contexts are fixed at the first start; a resumed run keeps the ones it started with. The owner and risk tier are recorded on that first start when either is present. `application` is the optional locator of the tree the technical design reads, also fixed at that first start. Callers that omit it leave it blank.
 
 Public surface:
 
-- `RunRequest(WorkId work, List<ContextId> contexts, String owner, RiskTier riskTier)`
-- `RunRequest(WorkId work, List<ContextId> contexts)`: A request that names no owner and no risk tier.
+- `RunRequest(WorkId work, List<ContextId> contexts, String owner, RiskTier riskTier, String application)`
+- `RunRequest(WorkId work, List<ContextId> contexts)`: A request that names no owner, no risk tier and no application.
+- `RunRequest(WorkId work, List<ContextId> contexts, String owner, RiskTier riskTier)`: A request that names no application.
 - `static RunRequest of(WorkId work, ContextId... contexts)`
 
 ## Training

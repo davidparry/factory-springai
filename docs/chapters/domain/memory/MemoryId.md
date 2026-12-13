@@ -12,6 +12,9 @@ Public surface:
 - `MemoryId REQUIREMENTS = new MemoryId("requirements")`
 - `MemoryId PRIOR_QA = new MemoryId("prior-qa")`
 - `MemoryId DECISIONS = new MemoryId("decisions")`
+- `MemoryId SURVEY = new MemoryId("survey")`: The application survey the technical design reads.
+- `MemoryId TECHNICAL_DESIGN = new MemoryId("technical-design")`: The technical design narrative, so a later read can fetch it.
+- `MemoryId APPLICATION = new MemoryId("application")`: The application locator, written once at the first start.
 - `MemoryId ATTEMPTS = new MemoryId("attempts")`: One entry per attempt at a step, written by the runtime rather than by a pack.
 - `MemoryId RUN_STATUS = new MemoryId("run-status")`: The run's status; the newest entry wins.
 - `MemoryId GOVERNANCE = new MemoryId("governance")`: Who owns the run and its risk tier.

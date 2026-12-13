@@ -49,7 +49,7 @@ public class RunController {
         WorkId work = new WorkId(request.work());
         RiskTier tier = tier(request.riskTier());
         RunResult result = this.intake.accept(new IntakeMessage(work, IntakeMessage.Kind.START, request.text(),
-                request.contexts(), request.owner(), tier));
+                request.contexts(), request.owner(), tier, request.application()));
         return view(work, result);
     }
 
@@ -84,8 +84,17 @@ public class RunController {
                 "A risk tier is low, medium or high"));
     }
 
-    /** A start. Contexts and the tier may be omitted; the owner may come from the deployment. */
-    public record StartRequest(String work, String text, List<String> contexts, String owner, String riskTier) {
+    /**
+     * A start. Contexts, the tier and the application locator may be omitted; the owner may come
+     * from the deployment. The locator is a local directory or a public https URL.
+     */
+    public record StartRequest(String work, String text, List<String> contexts, String owner, String riskTier,
+            String application) {
+
+        /** A start that names no application. */
+        public StartRequest(String work, String text, List<String> contexts, String owner, String riskTier) {
+            this(work, text, contexts, owner, riskTier, null);
+        }
     }
 
     /** The answer that resumes a waiting run. */

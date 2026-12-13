@@ -185,11 +185,13 @@ export type HumanRequestView = {
   reason: string;
   tries: number;
   title: string;
+  question?: string;
   outcomes: string[];
   inboxes: string[];
   openedAt: string;
   expiresAt: string;
   outcome: string | null;
+  response?: string | null;
   decidedAt: string | null;
   deliveries: HumanDelivery[];
 };
@@ -365,6 +367,32 @@ export async function postJson<T>(path: string): Promise<T> {
     throw new Error(`${response.status} ${response.statusText}`);
   }
   return (await response.json()) as T;
+}
+
+export async function postAnswer<T>(path: string, body: unknown, idempotencyKey: string): Promise<T> {
+  const response = await fetch(path, {
+    method: "POST",
+    headers: { ...headers(), "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(problem(detail, response.status, response.statusText));
+  }
+  return (await response.json()) as T;
+}
+
+function problem(body: string, status: number, statusText: string): string {
+  try {
+    const parsed = JSON.parse(body) as { detail?: string };
+    if (parsed.detail) {
+      return parsed.detail;
+    }
+  }
+  catch {
+    // The body is not a problem document.
+  }
+  return body === "" ? `${status} ${statusText}` : body;
 }
 
 export async function postJsonBody<T>(path: string, body: unknown): Promise<T> {

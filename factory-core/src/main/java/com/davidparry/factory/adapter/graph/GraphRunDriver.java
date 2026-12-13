@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.graph;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,6 +19,7 @@ import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.memory.Compactor;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.design.ApplicationReader;
 import com.davidparry.factory.domain.readiness.RequirementsOutcome;
 import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.run.HumanGate;
@@ -88,10 +90,35 @@ public final class GraphRunDriver implements RunDriver {
             RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
             PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
             RequirementsOutcome requirements, SessionRepositories repositories) {
+        this(catalog, memory, codec, runner, limits, clock, observer, runMemory, compactor, screen, notice, archive,
+                killSwitch, gate, requirements, repositories, ApplicationReader.NONE);
+    }
+
+    /**
+     * The same driver, and {@code applications} reads the tree the technical design is written
+     * against. {@link ApplicationReader#NONE} reports that the tree was not read.
+     */
+    public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
+            PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
+            RequirementsOutcome requirements, SessionRepositories repositories, ApplicationReader applications) {
+        this(catalog, memory, codec, runner, limits, clock, observer, runMemory, compactor, screen, notice, archive,
+                killSwitch, gate, requirements, repositories, applications, null);
+    }
+
+    /**
+     * The same driver, and a run that named no application is read from {@code sandbox} plus the
+     * session id, the folder that session's checkouts already use.
+     */
+    public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
+            PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
+            RequirementsOutcome requirements, SessionRepositories repositories, ApplicationReader applications,
+            Path sandbox) {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.wiring = new Wiring(catalog, runner, limits, clock, observer, runMemory, compactor, screen, notice,
-                archive, killSwitch, gate, requirements, repositories);
+                archive, killSwitch, gate, requirements, repositories, applications, sandbox);
         this.checkpoints = new BoardCheckpointStore(memory);
     }
 
@@ -112,6 +139,7 @@ public final class GraphRunDriver implements RunDriver {
         }
         RunPass pass = new RunPass(this.wiring, board, request, previous);
         pass.recordGovernance(request);
+        pass.recordApplication(request);
         RunIdentification run = new RunIdentification(request.work().value(), request.work().value());
         if (this.wiring.killSwitch().engaged()) {
             pass.finish(RunPass.stopped(RunStatus.TERMINATED, ReasonCode.KILL_SWITCH.code(), null));
@@ -166,7 +194,8 @@ public final class GraphRunDriver implements RunDriver {
     /** What a pass on the graph works with. */
     record Wiring(AgentCatalog catalog, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer,
             RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive,
-            KillSwitch killSwitch, HumanGate gate, RequirementsOutcome requirements, SessionRepositories repositories) {
+            KillSwitch killSwitch, HumanGate gate, RequirementsOutcome requirements, SessionRepositories repositories,
+            ApplicationReader applications, Path sandbox) {
 
         Wiring {
             Objects.requireNonNull(catalog, "catalog");
@@ -183,6 +212,7 @@ public final class GraphRunDriver implements RunDriver {
             Objects.requireNonNull(gate, "gate");
             Objects.requireNonNull(requirements, "requirements");
             Objects.requireNonNull(repositories, "repositories");
+            Objects.requireNonNull(applications, "applications");
         }
     }
 }

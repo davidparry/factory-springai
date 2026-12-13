@@ -33,6 +33,7 @@ import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -260,7 +261,11 @@ class RunControllerTest {
                 AgentId.TRACEABILITY, session -> {
                     this.ran.add(session.workId().value());
                     return new TraceabilityReport(List.of("AC-1"));
-                });
+                },
+                AgentId.DESIGN_TECHNICAL, session -> new TechnicalDesign(List.of(new TechnicalDesign.Requirement(
+                        "Charge", "As a service, I want the charge recorded, so that the ledger matches.",
+                        "a charge is accepted", "it is stored", "the charge is recorded")),
+                        "Record the charge with the build already there."));
         AgentCatalog catalog = new AgentCatalog() {
             @Override
             public <I, O> Agent<I, O> require(AgentId id, Class<I> inputType, Class<O> outputType) {

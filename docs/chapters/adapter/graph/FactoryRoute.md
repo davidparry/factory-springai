@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. The architecture survey reads the repository before the requirements are refined. The readiness agent then judges them, under the work's client id, the repositories mapped to it and that picture, the run waits for answers while they need clarification, the catalog agent writes their acceptance criteria, then the design steps and traceability run, and the run completes. Every step works from the requirements on the board, and the task plan and traceability also from the component draft their answers are checked against. A clarification round is a wait for a prior-qa entry newer than the verdict, not a step.
+Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. The architecture survey reads the repository before the requirements are refined. The readiness agent then judges them, under the work's client id, the repositories mapped to it and that picture, the run waits for answers while they need clarification, the catalog agent writes their acceptance criteria, then the design steps and traceability run, then the technical design is written against the application the run points at, and the run completes. Every step works from the requirements on the board, and the task plan and traceability also from the component draft their answers are checked against. A clarification round is a wait for a prior-qa entry newer than the verdict, not a step.
 
 Package-private and protected members:
 

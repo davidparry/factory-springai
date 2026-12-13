@@ -18,7 +18,8 @@ Public surface:
 
 Nested record `SessionController.StartRequest`: A start.
 
-- `StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner, String riskTier)`
+- `StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner, String riskTier, String application)`
+- `StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner, String riskTier)`: A start that names no application.
 
 Nested record `SessionController.InteractionRequest`: The posting that continues a session.
 

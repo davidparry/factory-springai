@@ -11,6 +11,7 @@ Public surface:
 - `HumanDesk(MemoryStore memory, MemoryCodec codec, RequestTokens tokens, HumanNotifier notifier, RunObserver observer, Clock clock, String linkBase)`
 - `Optional<Found> find(String token)`: The request `token` opens, as the board has it now; empty when it opens none.
 - `Decided decide(String token, Submission submission)`: Records a person's decision on the request `token` opens, if it is still open.
+- `Decided answer(WorkId work, String requestId, Submission submission)`: Records the same decision as `decide`, for the request `requestId` on `work`.
 - `Optional<Reissued> reissue(WorkId work, String id)`: Issues the open request `id` on `work` a new link, which makes its older links stop working, and sends it to the request's inboxes again.
 - `List<Overview> requests(WorkId work)`: Every request the run on `work` asked, with where it stands and how its notices went.
 
@@ -77,5 +78,5 @@ Nested record `HumanDesk.Overview`: A request with where it stands, its decision
 ### Answers
 
 1. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request a new link.
-2. `find`, `decide`, `reissue`, `requests`.
+2. `find`, `decide`, `answer`, `reissue`, `requests`.
 3. [HitlConfig](../../config/HitlConfig.md), [HitlController](../../hitl/HitlController.md) and [HumanRequestController](../../admin/HumanRequestController.md).

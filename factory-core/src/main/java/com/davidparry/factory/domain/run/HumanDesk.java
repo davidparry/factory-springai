@@ -83,12 +83,39 @@ public final class HumanDesk {
      */
     public Decided decide(String token, Submission submission) {
         Objects.requireNonNull(submission, "submission");
+        return settle(submission, () -> find(token));
+    }
+
+    /**
+     * Records the same decision as {@link #decide}, for the request {@code requestId} on {@code work}.
+     * The admin workflow uses this so a person can answer where the run is waiting, without issuing
+     * a new link. The note is what the step reads when it runs again.
+     */
+    public Decided answer(WorkId work, String requestId, Submission submission) {
+        Objects.requireNonNull(work, "work");
+        Objects.requireNonNull(requestId, "requestId");
+        Objects.requireNonNull(submission, "submission");
+        return settle(submission, () -> open(work, requestId));
+    }
+
+    private Optional<Found> open(WorkId work, String requestId) {
+        long head = this.memory.head(work);
+        RunBoard board = new RunBoard(this.memory, this.codec, work);
+        Optional<HumanRequest> request = board.humanRequest(requestId);
+        if (request.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<HumanDecision> decision = board.decision(request.get().id());
+        return Optional.of(new Found(work, request.get(), status(board, request.get(), decision), decision, head));
+    }
+
+    private Decided settle(Submission submission, java.util.function.Supplier<Optional<Found>> locate) {
         for (int tries = 0; tries < RunBoard.APPEND_TRIES; tries++) {
-            Optional<Found> lookup = find(token);
-            if (lookup.isEmpty()) {
+            Optional<Found> opened = locate.get();
+            if (opened.isEmpty()) {
                 return new Decided.NotFound();
             }
-            Found found = lookup.get();
+            Found found = opened.get();
             if (found.decision().isPresent()) {
                 HumanDecision earlier = found.decision().get();
                 if (!earlier.idempotencyKey().equals(submission.idempotencyKey())) {

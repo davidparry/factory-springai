@@ -282,6 +282,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.run` in `factory-core`
 
+- **ApplicationLocator**. Where a run's technical design reads the application. Library: none.
 - **ContextRunMemory**. Connects a run to its memory contexts. Library: none.
 - **HumanDecision**. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request. Library: none.
 - **HumanDelivery**. How one notice reached, or failed to reach, one inbox, appended to the link's index work rather than the run's board so a slow send never moves the board under a running pass. Library: none.
@@ -331,6 +332,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.design` in `factory-core`
 
+- **ApplicationRead**. What a technical-design step learned about the application. Library: none.
+- **ApplicationReader**. Reads the application a run points at. Library: none.
+- **ApplicationSurvey**. What a tree already declares, read from its build files. Library: none.
 - **ComponentDraft**. Structured output of the design-components agent: each component names the requirement ids it covers. Library: none.
 - **DesignGuard**. Checks the design-components agent's draft: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text. Library: none.
 - **DesignOutputs**. What the design guards read from the board: a step's newest successful output, and a draft's ids. Library: none.
@@ -338,6 +342,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RiskList**. Structured output of the design-risks agent: the risks the requirements imply, one string each. Library: none.
 - **TaskPlan**. Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id. Library: none.
 - **TaskPlanGuard**. Checks the design-task-plan agent's tasks against the board: every task must cite a requirement id a component on the newest draft cites. Library: none.
+- **TechnicalDesign**. Structured output of the design-technical agent. Library: none.
+- **TechnicalDesignGuard**. Checks the technical design. Library: none.
 - **TraceabilityGuard**. Checks the traceability agent's report against the board: it must cover every requirement id on the newest component draft and name no id that draft lacks, and every task in the newest task plan must cite an id on the draft. Library: none.
 - **TraceabilityReport**. Structured output of the traceability agent: the requirement ids the draft covers. Library: none.
 - **package-info**. The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan and the traceability report, with the `RequirementsAndDraft` that shows the task-plan and traceability agents the draft their answers are checked against. Library: Spring Modulith.
@@ -457,7 +463,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.agent` in `factory-core`
 
 - **AgentComposer**. Joins each classpath pack to its Java binding and has `PackAgentFactory` build the agent. Library: Spring Framework.
-- **AgentDirectory**. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, and the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to. Library: Spring Framework, MCP Java SDK.
+- **AgentDirectory**. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server every graph agent is given. Library: Spring Framework, MCP Java SDK.
 - **AgentMemorySelector**. Asks the `memory-selector` agent, on the decision model, which of the entries that overflow another agent's budget go into that agent's prompt. Library: SLF4J.
 - **AgentRequests**. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
 - **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one. Library: none.
@@ -489,6 +495,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **PrefixedToolCallback**. The same tool, named for the repository it belongs to, so two checkouts can both expose `list_requirements` on one catalog pass. Library: Spring AI.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
+- **SessionCliTools**. The command tool every agent is given. Library: Spring AI.
 - **SpecMcpTools**. Which MCP tools the factory attaches. Library: none.
 - **SpecTools**. Spec catalog tools for one catalog pass. Library: Spring AI.
 - **ThreadSleeper**. The `Sleeper` behind the step runner's retry pauses and the intake poller's waits: it pauses the calling thread. Library: none.
@@ -496,6 +503,15 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ToolCallLedger**. How many times each pack tool ran during one attempt. Library: none.
 - **ToolContractAdvisor**. After the tool loop, refuses a final reply whose pack tools ran fewer times than the contract requires. Library: Spring AI, Spring Framework.
 - **TracedMcpToolCallback**. Refuses an MCP tool call whose agent is missing or is not the one running the step, before the callback reaches `callTool`. Library: SLF4J, Spring AI.
+
+### Adapter: session commands
+
+`com.davidparry.factory.adapter.cli` in `factory-core`
+
+- **CliCalls**. Calls `run_command` on the session's command server. Library: MCP Java SDK.
+- **CliSessions**. One command server per server session. Library: none.
+- **SessionCommand**. Runs one program in the session directory the command server was started with. Library: none.
+- **StdioCliClient**. Starts one command server for one session directory. Library: MCP Java SDK, Jackson.
 
 ### Adapter: Spring AI Agent graphs
 
@@ -519,6 +535,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
+- **ApplicationSources**. Reads the application a run points at. Library: none.
 - **ArchitectureFiles**. Reads a checkout into the files and marker texts `ArchitectureLayout` plans from. Library: none.
 - **ArchitectureMemory**. The long-term picture of a repository. Library: none.
 - **ArchitectureSurveys**. Builds the architecture index from checkouts already on disk, reuses a stored picture when the source fingerprint still matches, and stores the narrative the survey model writes. Library: none.
@@ -830,6 +847,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AgentConfig**. The Java side of each agent: its binding of typed input and output and any output guard, the `AgentCatalog` that joins every binding to its pack, and the board and memory-search tools a pack can ask for. Library: Spring Framework.
 - **BackendConfig**. Backend selection: the startup check that every selected backend is packaged, the listeners every board store gets whichever module built it, and what `/actuator/info` reports about modules and backends. Library: Spring Framework.
 - **ChatModelConfig**. The models and the bookkeeping around them: the provider models that auto-configured, their profiles and the checks against them, the router with its health and spend ledger, the token estimators and the context settings. Library: Spring AI, Spring Framework, Spring Boot.
+- **CliConfig**. The command tool. Library: Spring Framework.
 - **CloudConfig**. The run's intake, notices, archive and secret source, the `PromptScreen` for text sent to the factory, and the `IntakePump` that turns each intake message into a board write and one pass of the run. Library: Spring Framework, Spring Boot, Jackson.
 - **CloudProperties**. The queue, topic and bucket names the run's messages and archive use on any backend other than `local`: every messages module reads `factory.messages.queue` and `factory.messages.topic`, and `CloudConfig` archives into `factory.archive.bucket`. Library: Spring Boot.
 - **ContextProperties**. `factory.context`: the room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: Spring Boot.
@@ -857,7 +875,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AdminTokenFilter**. Requires `factory.admin.token` as a bearer token on `/api/admin`. Library: Spring Boot, Spring Framework.
 - **ContextAdminController**. Replaces or deletes a memory context. Library: Spring Framework.
 - **GovernanceController**. The kill switch for this process. Library: Spring Framework.
-- **HumanRequestController**. The requests a run asked people, for the admin work page: where each stands, its decision, and how each notice about it went. Library: Spring Framework.
+- **HumanRequestController**. The requests a run asked people, for the admin work page: where each stands, its decision, and how each notice about it went. Library: SLF4J, Spring Framework, Jackson.
 - **PrometheusClient**. Reads every series and alert a Prometheus server has stored. Library: JDK HTTP client, Jackson.
 - **PrometheusController**. The Prometheus tab. Library: Spring Framework.
 - **PrometheusReadConfig**. The client that reads `factory.prometheus.url`. Library: JDK HTTP client, Spring Framework, Jackson.
@@ -907,6 +925,15 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ClientProjects**. The project URLs for a client. Library: none.
 - **ClientTools**. The client MCP tool. Library: Spring AI, Spring Framework.
 
+### The command MCP server
+
+`com.davidparry.factory.climcp` in `factory-cli-mcp`
+
+- **CliMcpApplication**. Starts the local command MCP server. Library: Spring Boot.
+- **CliMcpConfiguration**. The session directory this process may run commands in. Library: Spring Framework.
+- **CliTools**. The command tool. Library: Spring AI, Spring Framework.
+- **SessionCli**. Runs one program with its working directory fixed to the session folder this process was given. Library: none.
+
 ### The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -946,5 +973,6 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **improvement.triage**. You triage one stopped pass of a software factory. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `system.md`.
 - **requirements.catalog**. You write the spec catalog for a story that is already READY. Model role decision. Files: `factory-core/src/main/resources/agents/requirements.catalog/agent.md` and `system.md`.
 - **architecture.survey**. You write the architecture picture of a repository from the index you are given. Model role design. Files: `factory-core/src/main/resources/agents/architecture.survey/agent.md` and `system.md`.
+- **design.technical**. The message gives the requirements and the component draft. Model role design. Files: `factory-core/src/main/resources/agents/design.technical/agent.md` and `system.md`.
 
-Project types cataloged: 521.
+Project types cataloged: 538.

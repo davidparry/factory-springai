@@ -13,7 +13,7 @@
 
     <groupId>com.davidparry</groupId>
     <artifactId>factory-springai</artifactId>
-    <version>0.0.25</version>
+    <version>0.0.26</version>
     <packaging>pom</packaging>
     <name>factory-springai</name>
     <description>Guarded LLM factory with observability</description>
@@ -29,6 +29,7 @@
         <module>factory-app</module>
         <module>factory-git-mcp</module>
         <module>factory-client-mcp</module>
+        <module>factory-cli-mcp</module>
     </modules>
 
     <properties>

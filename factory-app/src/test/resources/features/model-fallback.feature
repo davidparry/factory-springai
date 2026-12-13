@@ -47,7 +47,7 @@ Feature: Model fallback within a category
     And the local design fallback names the components "Billing"
     When the run for work "FBK-9" starts
     Then the run is "completed"
-    And Anthropic was called 2 times
+    And Anthropic was called 3 times
     And step "design.components" routed "claude-sonnet-5-5:budget, qwen3.6:35b-a3b-coding-mtp-q4_K_M:served"
     And step "design.components" cost 0.0 US dollars
 
@@ -58,7 +58,7 @@ Feature: Model fallback within a category
     And the local design fallback names the components "Billing"
     When the run for work "FBK-10" starts
     Then the run is "completed"
-    And Anthropic was called 3 times
+    And Anthropic was called 4 times
     And step "design.components" routed "claude-sonnet-5-5:cost-budget, qwen3.6:35b-a3b-coding-mtp-q4_K_M:served"
     And step "design.components" cost 0.152 US dollars
     And model "claude-sonnet-5-5" is counted 1 time at step "design.components" with outcome "failed-cost-budget"

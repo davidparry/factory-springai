@@ -23,6 +23,8 @@ import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.design.TechnicalDesignGuard;
 import com.davidparry.factory.domain.design.TraceabilityGuard;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
@@ -84,6 +86,12 @@ public class AgentConfig {
     AgentBinding<RequirementsAndDraft, TraceabilityReport> traceabilityBinding(MemoryCodec codec) {
         return AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
                 RequirementsAndDraft::render, new TraceabilityGuard(codec));
+    }
+
+    @Bean
+    AgentBinding<RequirementsAndDraft, TechnicalDesign> designTechnicalBinding(MemoryCodec codec) {
+        return AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
+                RequirementsAndDraft::render, new TechnicalDesignGuard(codec));
     }
 
     @Bean

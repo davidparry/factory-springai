@@ -535,7 +535,15 @@ class FactoryStackE2EIT {
                     + "\"responsibility\":\"charge\",\"requirementIds\":[\"AC-1\"]}],\"rationale\":\"named\"}", 1200, 300)
                     .respondsWithUsage("{\"risks\":[\"scope\"]}", 900, 100)
                     .respondsWithUsage("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"charge\"}]}",
-                            1000, 200);
+                            1000, 200)
+                    .respondsWithUsage("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
+                            + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","
+                            + "\"work\":\"Record the charge with the build already there.\"}],\"openDecisions\":[],"
+                            + "\"requirements\":[{\"title\":\"Record the charge\",\"story\":"
+                            + "\"As a service, I want the charge recorded, so that the ledger matches.\","
+                            + "\"given\":\"a charge is accepted\",\"when\":\"it is stored\","
+                            + "\"then\":\"the charge is recorded\"}],"
+                            + "\"design\":\"Record the charge with the build already there.\"}", 1100, 250);
             send(new IntakeMessage(work, IntakeMessage.Kind.ANSWER, answer, List.of()));
 
             assertThat(inbox.await(work, "completed").reason()).isEmpty();
@@ -547,7 +555,8 @@ class FactoryStackE2EIT {
         assertThat(attempts).containsEntry(Producer.agent(AgentId.DESIGN_COMPONENTS.value()), 1L)
                 .containsEntry(Producer.agent(AgentId.DESIGN_RISKS.value()), 1L)
                 .containsEntry(Producer.agent(AgentId.DESIGN_TASK_PLAN.value()), 1L)
-                .containsEntry(Producer.agent(AgentId.TRACEABILITY.value()), 1L);
+                .containsEntry(Producer.agent(AgentId.TRACEABILITY.value()), 1L)
+                .containsEntry(Producer.agent(AgentId.DESIGN_TECHNICAL.value()), 1L);
         assertThat(store().boardEntries(work, "attempts"))
                 .as("the memory backend holds every attempt the board reports")
                 .isEqualTo(attempts.values().stream().mapToLong(Long::longValue).sum());
@@ -575,7 +584,8 @@ class FactoryStackE2EIT {
 
         assertThat(spend().rows(DECISION_MODEL)).as("two readiness calls, the catalog and traceability")
                 .isEqualTo(decisionSpend + 4);
-        assertThat(spend().rows(DESIGN_MODEL)).as("components, risks and the task plan").isEqualTo(designSpend + 3);
+        assertThat(spend().rows(DESIGN_MODEL)).as("components, risks, the task plan and the technical design")
+                .isEqualTo(designSpend + 4);
         assertThat(spend().rows(AgentId.READINESS.value() + "|" + DECISION_MODEL)).isEqualTo(readinessSpend + 2);
         assertThat(spend().rows(AgentId.DESIGN_COMPONENTS.value() + "|" + DESIGN_MODEL))
                 .isEqualTo(componentsSpend + 1);
@@ -734,7 +744,15 @@ class FactoryStackE2EIT {
             this.anthropic.respondsWith("{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\","
                     + "\"responsibility\":\"charge\",\"requirementIds\":[\"AC-1\"]}],\"rationale\":\"named\"}")
                     .respondsWith("{\"risks\":[\"scope\"]}")
-                    .respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"charge\"}]}");
+                    .respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"charge\"}]}")
+                    .respondsWith("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
+                            + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","
+                            + "\"work\":\"Record the charge with the build already there.\"}],\"openDecisions\":[],"
+                            + "\"requirements\":[{\"title\":\"Record the charge\",\"story\":"
+                            + "\"As a service, I want the charge recorded, so that the ledger matches.\","
+                            + "\"given\":\"a charge is accepted\",\"when\":\"it is stored\","
+                            + "\"then\":\"the charge is recorded\"}],"
+                            + "\"design\":\"Record the charge with the build already there.\"}");
             this.ollama.respondsWith("{\"coveredRequirementIds\":[\"AC-1\"]}");
             HitlClient.Reply answered = hitl.answer(token, UUID.randomUUID().toString(), "{\"outcome\":\"proceed\"}");
             assertThat(answered.status()).as(answered.body().toString()).isEqualTo(202);

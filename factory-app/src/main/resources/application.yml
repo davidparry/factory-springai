@@ -92,6 +92,11 @@ factory:
   # Checkouts for a session live here, one directory per repository: <root>/<session id>/<name>.
   sandbox:
     root: ${FACTORY_SANDBOX_ROOT:target/agent-sandbox}
+  # One command server per session, rooted at <sandbox>/<server session id>. Empty until a launch
+  # exports the java command and the factory-cli-mcp jar. The factory starts that process itself.
+  cli:
+    command: ${CLI_MCP_COMMAND:}
+    jar: ${CLI_MCP_JAR:}
   # The catalog step asks a person when this directory cannot be created. The notice stays in
   # this process until an environment names a channel of its own.
   hitl:

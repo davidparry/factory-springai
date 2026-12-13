@@ -32,6 +32,9 @@ public final class SpecDocument {
 
     static final String ACTIONABLE = "actionable_requirement";
 
+    /** A requirement the technical design adds, after the business requirements are already there. */
+    static final String TECHNICAL = "technical_requirement";
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final Pattern ID = Pattern.compile("^[A-Z][A-Z0-9]*-\\d+$");
@@ -186,6 +189,57 @@ public final class SpecDocument {
         this.changed = true;
         String review = refine(child.id);
         return child.id + " recorded.\n" + review;
+    }
+
+    /**
+     * Adds technical requirements under the latest ask. Each one keeps the given, when and then the
+     * design supplied. The returned ids are the ones written into the catalog, in the same order.
+     */
+    public List<String> addTechnical(List<Addition> additions) {
+        List<String> ids = new ArrayList<>();
+        if (additions == null) {
+            return ids;
+        }
+        for (Addition addition : additions) {
+            String id = addTechnical(addition);
+            if (!id.isBlank()) {
+                ids.add(id);
+            }
+        }
+        return List.copyOf(ids);
+    }
+
+    private String addTechnical(Addition addition) {
+        Item ask = latestAsk();
+        if (ask == null || addition == null) {
+            return "";
+        }
+        String title = addition.title() == null ? "" : addition.title().strip();
+        String story = addition.story() == null ? "" : addition.story().strip();
+        String given = addition.given() == null ? "" : addition.given().strip();
+        String when = addition.when() == null ? "" : addition.when().strip();
+        String then = addition.then() == null ? "" : addition.then().strip();
+        if (title.isEmpty() || story.isEmpty() || given.isEmpty() || when.isEmpty() || then.isEmpty()) {
+            return "";
+        }
+        Item child = new Item();
+        child.id = nextId("REQ");
+        child.type = TECHNICAL;
+        child.status = "pending";
+        child.title = title;
+        child.story = story;
+        child.criteria = new ArrayList<>(List.of("Given " + given + ", when " + when + ", then " + then));
+        child.parent = ask.id;
+        child.acceptance = fingerprint(title + "\n" + story + "\n" + String.join("\n", child.criteria));
+        ask.derived.add(child.id);
+        this.items.add(child);
+        refreshAsk(ask);
+        this.changed = true;
+        return child.id;
+    }
+
+    /** One technical requirement the design step adds to the catalog. */
+    public record Addition(String title, String story, String given, String when, String then) {
     }
 
     /** Replaces the wording of one requirement. A blank field keeps what is already there. */
@@ -359,8 +413,9 @@ public final class SpecDocument {
         if (!item.status.equalsIgnoreCase("pending") && !item.status.equalsIgnoreCase("implemented")) {
             issues.add(id + ": status must be 'pending' or 'implemented'");
         }
-        if (item.type != null && !ASK.equals(item.type) && !ACTIONABLE.equals(item.type)) {
-            issues.add(id + ": type must be '" + ASK + "' or '" + ACTIONABLE + "'");
+        if (item.type != null && !ASK.equals(item.type) && !ACTIONABLE.equals(item.type)
+                && !TECHNICAL.equals(item.type)) {
+            issues.add(id + ": type must be '" + ASK + "', '" + ACTIONABLE + "' or '" + TECHNICAL + "'");
         }
         if (item.isAsk()) {
             if (item.request.isBlank()) {

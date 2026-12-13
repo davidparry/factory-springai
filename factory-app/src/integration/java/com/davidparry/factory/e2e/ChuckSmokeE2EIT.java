@@ -31,8 +31,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * One live requirements pass for {@code CL:chuck-smoke}. The client prefix checks
  * petstore-factory out under the session folder, and the catalog writes the person's business
- * requirements into {@code requirements/requirements.json} there. It is skipped when Ollama or the
- * MCP jars are absent, so the stack suite can still run without them.
+ * requirements into {@code requirements/requirements.json} there, then the technical design step
+ * adds technical requirements to that document and writes {@code design/technical-design.md}. It is
+ * skipped when Ollama or the MCP jars are absent, so the stack suite can still run without them.
  */
 @SpringBootTest
 @ActiveProfiles({ "local", "ollama-judge", "git-mcp", "client-mcp" })
@@ -91,7 +92,12 @@ class ChuckSmokeE2EIT {
 
     @Test
     void aChuckSmokeRequirementIsCheckedOutAndSavedAsUserRequirements() throws Exception {
-        SessionView session = this.sessions.start(new StartRequest(CLIENT, null, REQUIREMENT, List.of(), OWNER, "low"));
+        SessionView session = this.sessions.start(new StartRequest(CLIENT, null, REQUIREMENT, List.of(), OWNER, "low",
+                "https://github.com/davidparry/petstore-factory"));
+        if ("awaiting-answers".equals(session.reason())) {
+            session = this.sessions.interact(session.serverSessionId(), new SessionController.InteractionRequest(
+                    "Yes. This request is for this application. Write its requirements."));
+        }
 
         assertThat(session.clientId()).isEqualTo(CLIENT);
         assertThat(session.owner()).isEqualTo(OWNER);
@@ -134,6 +140,25 @@ class ChuckSmokeE2EIT {
         }
         String text = behavior.toString();
         assertThat(text).contains("name").contains("joke").contains("chuck");
+
+        assertThat(session.status()).as("status %s reason %s%n%s", session.status(), session.reason(),
+                session.interactions()).isEqualTo("completed");
+        List<JsonNode> technical = new ArrayList<>();
+        document.path("requirements").forEach(item -> {
+            if ("technical_requirement".equals(item.path("type").asString())) {
+                technical.add(item);
+            }
+        });
+        assertThat(technical).as("the technical design adds requirements to the catalog").isNotEmpty();
+        Path design = checkout.resolve("design").resolve("technical-design.md");
+        assertThat(design).as("the technical design document").isRegularFile();
+        String written = Files.readString(design);
+        assertThat(written).contains("# Technical design");
+        for (JsonNode requirement : technical) {
+            String criteria = requirement.path("acceptanceCriteria").toString().toLowerCase(Locale.ROOT);
+            assertThat(criteria).contains("given").contains("when").contains("then");
+            assertThat(written).contains(requirement.path("id").asString());
+        }
     }
 
     private static Path repo() {

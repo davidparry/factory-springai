@@ -17,6 +17,7 @@ import java.util.function.Function;
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.adapter.graph.GraphRunDriver;
+import com.davidparry.factory.adapter.readiness.ApplicationSources;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
@@ -40,6 +41,7 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
@@ -107,6 +109,10 @@ class HumanGateTest {
     };
 
     private int submissions;
+
+    private TechnicalDesign technical = new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
+            "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
+            "it is stored", "the charge is recorded")), "Record the charge with the build already there.");
 
     @Test
     void anAlwaysRuleHoldsTheRunAtAReviewOfTheStepsOutput() {
@@ -559,6 +565,29 @@ class HumanGateTest {
     }
 
     @Test
+    void anAnswerOnTheWorkRecordsTheNoteWithoutANewLink() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
+        driver().run(RunRequest.of(WORK));
+        String id = board().humanRequests().getFirst().id();
+        String note = "https://github.com/acme/ledger";
+        HumanDesk desk = desk();
+
+        HumanDesk.Decided recorded = desk.answer(WORK, id, new HumanDesk.Submission("work-1", "print-1", "needs-info",
+                note, "{\"comment\":\"" + note + "\",\"outcome\":\"needs-info\"}"));
+        HumanDesk.Decided again = desk.answer(WORK, id, new HumanDesk.Submission("work-2", "print-2", "reject", "",
+                "{}"));
+
+        assertThat(recorded).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class,
+                decision -> assertThat(decision.decision().note()).isEqualTo(note));
+        assertThat(again).isInstanceOf(HumanDesk.Decided.Answered.class);
+        assertThat(board().decisionNotes()).containsExactly(note);
+        assertThat(desk.answer(WORK, "missing", new HumanDesk.Submission("work-3", "print-3", "needs-info", note,
+                "{}"))).isInstanceOf(HumanDesk.Decided.NotFound.class);
+    }
+
+    @Test
     void anOutcomeTheRequestDoesNotOfferIsRefused() {
         ready();
         this.design.add(session -> ComponentDraft.named("one component", "ledger"));
@@ -708,6 +737,114 @@ class HumanGateTest {
                 request.expiresAtMillis());
     }
 
+    @Test
+    void aMissingApplicationDoesNotCallTheModelAndANoteThatNamesATreeRunsTheStep() throws Exception {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Failed()));
+        java.nio.file.Path tree = java.nio.file.Files.createTempDirectory("ledger-widget");
+        java.nio.file.Files.writeString(tree.resolve("pom.xml"), """
+                <project>
+                  <artifactId>ledger-widget</artifactId>
+                  <properties><java.version>21</java.version></properties>
+                  <parent><artifactId>spring-boot-starter-parent</artifactId></parent>
+                </project>
+                """);
+
+        RunResult waiting = surveying().run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(waiting.state().reason()).isEqualTo("awaiting-decision");
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
+
+        decide("needs-info", tree.toString());
+        RunResult resumed = surveying().run(RunRequest.of(WORK));
+
+        assertThat(resumed.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.calls).containsEntry(AgentId.DESIGN_TECHNICAL, 1);
+        assertThat(board().written(com.davidparry.factory.domain.memory.MemoryId.SURVEY))
+                .anySatisfy(entry -> assertThat(entry.payload()).contains("ledger-widget"));
+    }
+
+    @Test
+    void aPrivateRepositoryDoesNotCallTheModel() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Failed()));
+
+        RunResult waiting = driver().run(new RunRequest(WORK, List.of(), "", null, "ssh://git@github.com/acme/widget.git"));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
+    }
+
+    @Test
+    void anUnrecognizedTreeDoesNotCallTheModel() throws Exception {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Failed()));
+        java.nio.file.Path tree = java.nio.file.Files.createTempDirectory("notes-only");
+        java.nio.file.Files.writeString(tree.resolve("README"), "notes");
+
+        RunResult waiting = surveying().run(new RunRequest(WORK, List.of(), "", null, tree.toString()));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(waiting.state().reason()).isEqualTo("awaiting-decision");
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
+    }
+
+    @Test
+    void anOpenChoiceWaitsForAPerson() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        this.technical = new TechnicalDesign(
+                new TechnicalDesign.Application("ledger-widget", "java", "maven", "a library"),
+                List.of(new TechnicalDesign.Change("AC-1", "record the charge with the build already there")),
+                List.of(new TechnicalDesign.Decision("Which database stores the charge?", "postgres", "h2")),
+                this.technical.requirements(), this.technical.design());
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Output("{}", output -> output.contains("postgres"))));
+
+        RunResult waiting = driver().run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(waiting.state().reason()).isEqualTo("awaiting-approval");
+        assertThat(this.calls).containsEntry(AgentId.DESIGN_TECHNICAL, 1);
+    }
+
+    @Test
+    void aNoteThatNamesARemoteWaitsAgainWithoutCallingTheModel() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Failed()));
+        assertThat(surveying().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+
+        decide("needs-info", "see https://127.0.0.1:1/widget.git");
+        assertThat(surveying().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
+    }
+
+    @Test
+    void aNoteThatNamesAPrivateRemoteOrNoPathWaitsAgain() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Failed()));
+        assertThat(driver().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+        decide("needs-info", "ssh://git@github.com/acme/widget.git");
+        assertThat(driver().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
+    }
+
+    @Test
+    void aNoteThatIsNotAPathWaitsAgain() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_TECHNICAL, rule(1, new AskCondition.Failed()));
+        assertThat(driver().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+        decide("needs-info", "\u0000");
+        assertThat(driver().run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
+    }
+
     private void ready() {
         postRequirements();
         this.readiness.add(session -> READY);
@@ -750,6 +887,26 @@ class HumanGateTest {
         return driver(RunLimits.defaults());
     }
 
+    private RunDriver surveying() {
+        return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(), this.clock,
+                this.observer, RunMemory.none(), work -> {
+                }, new PromptScreen(), this.notices::add, RunArchive.none(), new KillSwitch(false), gate(),
+                com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
+                com.davidparry.factory.domain.readiness.SessionRepositories.NONE, ApplicationSources.reader());
+    }
+
+    private StepRunner runner() {
+        return new StepRunner(error -> error instanceof StepFailureException step ? step.failure()
+                : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
+                this.clock, pause -> {
+                });
+    }
+
+    private HumanGate gate() {
+        return new HumanGate(HumanRulebook.of(this.rules), this.tokens, new HumanLinks(this.memory, this.codec),
+                this.notifier, this.clock, LINK_BASE);
+    }
+
     private RunDriver driver(RunLimits limits) {
         StepRunner runner = new StepRunner(error -> error instanceof StepFailureException step ? step.failure()
                 : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
@@ -775,6 +932,8 @@ class HumanGateTest {
                 TaskPlan.class, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "do the work")))));
         agents.put(AgentId.TRACEABILITY, constant(AgentId.TRACEABILITY, RequirementsAndDraft.class,
                 TraceabilityReport.class, new TraceabilityReport(List.of("AC-1"))));
+        agents.put(AgentId.DESIGN_TECHNICAL, constant(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class,
+                TechnicalDesign.class, this.technical));
         return new AgentCatalog() {
             @Override
             @SuppressWarnings("unchecked")

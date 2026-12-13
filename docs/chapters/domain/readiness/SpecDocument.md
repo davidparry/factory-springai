@@ -14,11 +14,16 @@ Public surface:
 - `void capture(String request, List<CatalogDraft.Criterion> criteria)`: Writes `criteria` as business requirements when this catalog has none yet.
 - `String ask(String request)`: Records the person's request as an ask.
 - `String create(String title, String story, String criteria)`: Adds one actionable requirement under the latest ask.
+- `List<String> addTechnical(List<Addition> additions)`: Adds technical requirements under the latest ask.
 - `String reword(String id, String title, String story, String criteria)`: Replaces the wording of one requirement.
 - `String validate()`: Structural findings, or `valid`.
 - `String refine(String id)`: Wording findings for one requirement, or `clean`.
 - `String decide()`: Marks the latest ask complete once every derived requirement is present and the catalog is valid.
 - `String list()`: One line per requirement: id, kind, status, title.
+
+Nested record `SpecDocument.Addition`: One technical requirement the design step adds to the catalog.
+
+- `Addition(String title, String story, String given, String when, String then)`
 
 ## Libraries in this chapter
 
@@ -35,5 +40,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The requirements catalog a checkout holds at `requirements/requirements.json`.
-2. `load`, `store`, `changed`, `capture`, `ask`, `create`, `reword`, `validate`, `refine`, `decide`, `list`.
-3. `anAskIsSplitIntoACleanRequirementAndASecondPassChangesNothing` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java) is the first test of `SpecDocument`. It exercises the behavior named by that method: an ask is split into a clean requirement and a second pass changes nothing. Other tests in that file: `theArchitecturePictureStaysOutOfTheAskAndEachBehaviorStandsAlone`, `aCatalogReplyIsSavedAsBusinessRequirements`, `aDesignChoiceIsSentBackToBeRewordedAsBusinessBehavior`, `wordingAndStructureAreReportedUntilTheyAreFixed`, `aCatalogThatIsNotAnObjectAndABlankProjectAreRefused`.
+2. `load`, `store`, `changed`, `capture`, `ask`, `create`, `addTechnical`, `reword`, `validate`, `refine`, `decide`, `list`.
+3. `anAskIsSplitIntoACleanRequirementAndASecondPassChangesNothing` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SpecDocumentTest.java) is the first test of `SpecDocument`. It exercises the behavior named by that method: an ask is split into a clean requirement and a second pass changes nothing. Other tests in that file: `theArchitecturePictureStaysOutOfTheAskAndEachBehaviorStandsAlone`, `aCatalogReplyIsSavedAsBusinessRequirements`, `aTechnicalDesignAddsRequirementsTheBusinessCatalogDidNotHave`, `aDesignChoiceIsSentBackToBeRewordedAsBusinessBehavior`, `wordingAndStructureAreReportedUntilTheyAreFixed`, `aCatalogThatIsNotAnObjectAndABlankProjectAreRefused`.

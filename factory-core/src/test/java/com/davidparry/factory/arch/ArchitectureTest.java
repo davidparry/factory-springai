@@ -172,7 +172,7 @@ class ArchitectureTest {
      * checkout. Design is shown the narrative and asks for one area through the tool.
      */
     private static final List<String> RUN_STEPS = List.of("architecture.survey", "readiness", "requirements.catalog",
-            "design.components", "design.risks", "design.task-plan", "traceability");
+            "design.components", "design.risks", "design.task-plan", "traceability", "design.technical");
 
     @ArchTest
     static final ArchRule theRepositoryPictureLivesWithReadiness = classes()

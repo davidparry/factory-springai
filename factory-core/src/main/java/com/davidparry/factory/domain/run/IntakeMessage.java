@@ -9,18 +9,25 @@ import com.davidparry.factory.domain.memory.WorkId;
  * A start or a clarification answer delivered to one work. The text is requirements or an answer.
  * The contexts are the memory contexts the work's run starts with; a run that already started
  * keeps its own. The owner and risk tier are optional: a message that omits them leaves both
- * unset, and the intake fills them from the deployment.
+ * unset, and the intake fills them from the deployment. {@code application} is the optional
+ * locator of the tree the technical design reads.
  */
 public record IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner,
-        RiskTier riskTier) {
+        RiskTier riskTier, String application) {
 
     public enum Kind {
         START, ANSWER
     }
 
-    /** A message that names no owner and no risk tier. */
+    /** A message that names no owner, no risk tier and no application. */
     public IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts) {
-        this(work, kind, text, contexts, null, null);
+        this(work, kind, text, contexts, null, null, null);
+    }
+
+    /** A message that names no application. */
+    public IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner,
+            RiskTier riskTier) {
+        this(work, kind, text, contexts, owner, riskTier, null);
     }
 
     public IntakeMessage {
@@ -34,5 +41,6 @@ public record IntakeMessage(WorkId work, Kind kind, String text, List<String> co
                 owner = null;
             }
         }
+        application = application == null ? "" : application.strip();
     }
 }

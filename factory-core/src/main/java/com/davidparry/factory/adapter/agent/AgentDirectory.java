@@ -27,8 +27,9 @@ import io.modelcontextprotocol.spec.McpSchema.Tool;
 
 /**
  * What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt,
- * skills, tools and memory slices, the Java guard that checks its output, and the MCP tools
- * {@link SpecMcpTools} gives it out of the servers this process is connected to.
+ * skills, tools and memory slices, the Java guard that checks its output, the MCP tools
+ * {@link SpecMcpTools} gives it out of the servers this process is connected to, and the session
+ * command server every graph agent is given.
  *
  * <p>Packs are classpath files and the servers are connected at startup, so the directory is read
  * once and kept. A server that is not up is left out rather than failing the read, the way a
@@ -67,8 +68,13 @@ public final class AgentDirectory {
         return this.directory;
     }
 
+    /** The command server every graph agent is given. It is started per session, not as a shared client. */
+    static final ServerView SESSION_COMMAND = new ServerView("factory-cli", "", List.of("run_command"));
+
     private Directory build() {
-        List<ServerView> servers = servers();
+        List<ServerView> connected = servers();
+        List<ServerView> servers = new ArrayList<>(connected);
+        servers.add(SESSION_COMMAND);
         List<String> offered = servers.stream().flatMap(server -> server.tools().stream()).toList();
         Map<AgentId, AgentBinding<?, ?>> guards = new LinkedHashMap<>();
         this.bindings.forEach(binding -> guards.put(binding.id(), binding));
@@ -84,7 +90,7 @@ public final class AgentDirectory {
                     pack.longTerm() != null && pack.longTerm().searchTool(), guard(binding), pack.id().improvement(),
                     attached(pack.id(), offered)));
         }
-        return new Directory(List.copyOf(agents), servers);
+        return new Directory(List.copyOf(agents), List.copyOf(servers));
     }
 
     /** The tools of each connected server. A server that cannot be asked is left out. */

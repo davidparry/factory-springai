@@ -153,7 +153,7 @@ const judge = {
   memorySearch: true,
   guard: "ReadinessGuard",
   improvement: false,
-  mcpTools: ["repositories_for_client"],
+  mcpTools: ["repositories_for_client", "run_command"],
 };
 
 const designer = {
@@ -169,7 +169,7 @@ const designer = {
   memorySearch: false,
   guard: "DesignGuard",
   improvement: false,
-  mcpTools: [],
+  mcpTools: ["run_command"],
 };
 
 const triage = {
@@ -210,6 +210,7 @@ const directory = {
   servers: [
     { name: "factory-client-mcp", version: "0.0.20", tools: ["repositories_for_client"] },
     { name: "factory-git-mcp", version: "0.0.20", tools: ["clone_repository", "commit"] },
+    { name: "factory-cli", version: "", tools: ["run_command"] },
   ],
 };
 
@@ -300,7 +301,8 @@ test("the workflow tab draws the graph, the agents and every connected MCP serve
   await expect(page.getByText("factory-client-mcp")).toBeVisible();
   await expect(page.getByText("clone_repository, commit")).toBeVisible();
   await expect(page.getByRole("row", { name: /improvement\.triage/ })).toContainText("no, it judges finished passes");
-  await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client");
+  await expect(page.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
+  await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client, run_command");
   await expect(page.getByRole("link", { name: work })).toBeVisible();
   await expect(page.getByRole("row", { name: /CL:Rattt/ })).toContainText("1 of 6");
   expect(bearers.every((bearer) => bearer === "" || bearer === "Bearer factory-token")).toBe(true);
@@ -332,6 +334,9 @@ test("a session shows the node its run is on, the agent there and the memory beh
   await expect(panel).toContainText("DesignGuard");
   await expect(panel).toContainText("You name the components the story needs.");
   await expect(panel).toContainText("No skill is appended to this prompt.");
+  await expect(panel.getByRole("heading", { name: "MCP servers" })).toBeVisible();
+  await expect(panel.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
+  await expect(panel).not.toContainText("factory-git-mcp");
   await expect(panel).toContainText("No attempt has been recorded on this node.");
 
   await page.getByRole("button", { name: "readiness done" }).click();
@@ -339,6 +344,9 @@ test("a session shows the node its run is on, the agent there and the memory beh
   await expect(reading.getByRole("heading").first()).not.toContainText("the run is here");
   await expect(reading).toContainText("ReadinessGuard");
   await expect(reading).toContainText("repositories_for_client (factory-client-mcp)");
+  await expect(reading.getByRole("row", { name: "factory-client-mcp repositories_for_client", exact: true })).toBeVisible();
+  await expect(reading.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
+  await expect(reading).not.toContainText("clone_repository");
   await expect(reading).toContainText("requirements all/required");
   await expect(reading).toContainText("readiness, may search memory");
   await expect(reading).toContainText("Prefer the smaller reading.");
@@ -451,6 +459,8 @@ test("an agent with nothing attached, and a tool no connected server offers", as
   const panel = page.getByLabel("Node readiness");
   await expect(panel).toContainText("none, the output is taken as it comes");
   await expect(panel).toContainText("repositories_for_client (unknown server)");
+  await expect(panel.getByRole("heading", { name: "MCP servers" })).toBeVisible();
+  await expect(panel.getByRole("row", { name: /^unknown server/ })).toContainText("repositories_for_client");
   await expect(panel).toContainText("nothing");
   await expect(panel).toContainText("no topic");
 });

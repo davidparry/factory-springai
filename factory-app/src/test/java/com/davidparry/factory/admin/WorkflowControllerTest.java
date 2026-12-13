@@ -72,7 +72,7 @@ class WorkflowControllerTest {
         assertThat(session.get("active").asString()).isEqualTo("architecture.survey");
         assertThat(session.get("activeState").asString()).isEqualTo("active");
         assertThat(session.get("done").asInt()).isZero();
-        assertThat(session.get("steps").asInt()).isEqualTo(7);
+        assertThat(session.get("steps").asInt()).isEqualTo(8);
     }
 
     @Test
@@ -107,8 +107,13 @@ class WorkflowControllerTest {
     void theAgentsRouteCarriesEveryPackAndTheServersThisProcessIsConnectedTo() throws Exception {
         JsonNode directory = body(this.mvc.perform(get("/api/admin/workflows/agents")).andExpect(status().isOk()));
 
-        assertThat(directory.get("servers")).as("no MCP server is connected in this test").isEmpty();
+        assertThat(directory.get("servers")).as("the session command server is listed when no shared client is connected")
+                .hasSize(1);
+        assertThat(directory.get("servers").get(0).get("name").asString()).isEqualTo("factory-cli");
+        assertThat(directory.get("servers").get(0).get("tools").get(0).asString()).isEqualTo("run_command");
         JsonNode readiness = agent(directory, "readiness");
+        assertThat(readiness.get("mcpTools").get(0).asString()).isEqualTo("run_command");
+        assertThat(agent(directory, "improvement.triage").get("mcpTools")).isEmpty();
         assertThat(readiness.get("modelRole").asString()).isEqualTo("decision");
         assertThat(readiness.get("skills").get(0).get("id").asString()).isEqualTo("ambiguity-default");
         assertThat(readiness.get("systemPrompt").asString()).isNotBlank();

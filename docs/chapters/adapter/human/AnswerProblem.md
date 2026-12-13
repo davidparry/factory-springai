@@ -20,4 +20,4 @@ Public surface:
 
 1. One way an answer breaks its request's schema.
 2. `AnswerProblem(String pointer, String keyword, String message)`
-3. [AnswerReader](AnswerReader.md), [HitlController](../../hitl/HitlController.md) and [JsonSchemas](JsonSchemas.md).
+3. [AnswerReader](AnswerReader.md), [HitlController](../../hitl/HitlController.md), [HumanRequestController](../../admin/HumanRequestController.md) and [JsonSchemas](JsonSchemas.md).

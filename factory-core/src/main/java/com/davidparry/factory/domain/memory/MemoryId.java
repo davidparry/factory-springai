@@ -13,6 +13,15 @@ public record MemoryId(String value) {
 
     public static final MemoryId DECISIONS = new MemoryId("decisions");
 
+    /** The application survey the technical design reads. Written by the run, not by a pack. */
+    public static final MemoryId SURVEY = new MemoryId("survey");
+
+    /** The technical design narrative, so a later read can fetch it. */
+    public static final MemoryId TECHNICAL_DESIGN = new MemoryId("technical-design");
+
+    /** The application locator, written once at the first start. */
+    public static final MemoryId APPLICATION = new MemoryId("application");
+
     /** One entry per attempt at a step, written by the runtime rather than by a pack. */
     public static final MemoryId ATTEMPTS = new MemoryId("attempts");
 

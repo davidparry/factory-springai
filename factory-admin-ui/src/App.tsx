@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Link, Route, Routes, useParams } from "react-router-dom";
-import { deleteJson, getJson, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
+import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
 import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, nodeHelp, nodeStateHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
 import { harnessPrompt } from "./harness";
 import { ChapterPage, Tip } from "./help";
@@ -879,11 +879,125 @@ function HumanRequests({ work }: { work: string }) {
               </tr>
             </tbody>
           </table>
+          <Question request={request} />
           <Deliveries request={request} />
+          {request.status === "open" ? <AnswerForm work={work} request={request} onAnswered={reload} /> : null}
           {request.status === "open" ? <NewLinkButton work={work} request={request.id} onIssued={reload} /> : null}
         </article>
       ))}
     </section>
+  );
+}
+
+const ANSWERS: Record<string, { label: string; meaning: string }> = {
+  proceed: { label: "Proceed", meaning: "Run this step again without a note." },
+  "needs-info": { label: "Needs more info", meaning: "Run this step again with the note below." },
+  approve: { label: "Approve", meaning: "Keep this output and let the run go on." },
+  reject: { label: "Reject", meaning: "Stop the run here." },
+};
+
+function asked(html: string): string {
+  return html
+    .replace(/<\/p>/gi, "\n")
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]*>/g, "")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function Question({ request }: { request: HumanRequestView }) {
+  const question = asked(request.question ?? "");
+  const response = (request.response ?? "").trim();
+  if (question === "" && response === "") {
+    return null;
+  }
+  return (
+    <>
+      {question === "" ? null : (
+        <blockquote className="hitl-question" aria-label="Question">
+          <p className="who">Question</p>
+          <p>{question}</p>
+        </blockquote>
+      )}
+      {request.status === "answered" ? (
+        <blockquote className="hitl-response" aria-label="Response">
+          <p className="who">Response</p>
+          <p>{response === "" ? "No note was sent with this decision." : response}</p>
+        </blockquote>
+      ) : null}
+    </>
+  );
+}
+
+function AnswerForm({ work, request, onAnswered }: { work: string; request: HumanRequestView; onAnswered: () => void }) {
+  const [outcome, setOutcome] = useState("");
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
+  const key = useRef(crypto.randomUUID());
+  const needsNote = outcome === "needs-info";
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (sending || outcome === "" || (needsNote && note.trim() === "")) {
+      return;
+    }
+    setSending(true);
+    setError("");
+    try {
+      await postAnswer(`/api/admin/works/${encodeURIComponent(work)}/human-requests/${encodeURIComponent(request.id)}/answer`,
+        { outcome, comment: note }, key.current);
+      onAnswered();
+    }
+    catch (reason: unknown) {
+      setError(reason instanceof Error ? reason.message : "the answer was not recorded");
+    }
+    finally {
+      setSending(false);
+    }
+  }
+  return (
+    <form className="hitl" onSubmit={send} aria-label="Your answer" aria-busy={sending}>
+      <fieldset disabled={sending}>
+        <legend>Your answer</legend>
+        {request.outcomes.map((code) => {
+          const described = ANSWERS[code] ?? { label: code, meaning: "" };
+          return (
+            <label key={code}>
+              <input
+                type="radio"
+                name={`outcome-${request.id}`}
+                value={code}
+                checked={outcome === code}
+                onChange={() => setOutcome(code)}
+              />
+              <span>
+                <strong>{described.label}</strong>
+                {described.meaning === "" ? null : <span className="hint">{described.meaning}</span>}
+              </span>
+            </label>
+          );
+        })}
+      </fieldset>
+      <label>
+        Note for the step
+        <span className="hint">{needsNote
+          ? "This note is required. A local directory or a public https URL is what design.technical reads."
+          : "Optional, unless you choose Needs more info."}</span>
+        <textarea
+          aria-label="Note for the step"
+          placeholder="A local directory, or a public https URL"
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          disabled={sending}
+        />
+      </label>
+      <button type="submit" disabled={sending || outcome === "" || (needsNote && note.trim() === "")}>Send answer</button>
+      {error === "" ? null : <p className="error">{error}</p>}
+    </form>
   );
 }
 
@@ -1611,9 +1725,48 @@ function AgentPack({ agent, servers }: { agent: AgentView; servers: McpServerVie
       {agent.skills.length === 0 ? <p>No skill is appended to this prompt.</p> : agent.skills.map((skill) => (
         <pre key={skill.id}>{`${skill.title}\n${skill.body}`}</pre>
       ))}
+      <h3><Tip help={fields.mcpServers}>MCP servers</Tip></h3>
+      <McpServersGiven agent={agent} servers={servers} />
       <h3>System prompt</h3>
       <pre>{agent.systemPrompt}</pre>
     </>
+  );
+}
+
+/** The MCP servers this agent is given, and the tools from each one. A tool no server lists is shown on its own. */
+function McpServersGiven({ agent, servers }: { agent: AgentView; servers: McpServerView[] }) {
+  const claimed = new Set<string>();
+  const groups: { name: string; tools: string[] }[] = [];
+  for (const server of servers) {
+    const tools = server.tools.filter((tool) => agent.mcpTools.includes(tool));
+    for (const tool of tools) {
+      claimed.add(tool);
+    }
+    if (tools.length > 0) {
+      groups.push({ name: server.name, tools });
+    }
+  }
+  const unknown = agent.mcpTools.filter((tool) => !claimed.has(tool));
+  if (unknown.length > 0) {
+    groups.push({ name: "unknown server", tools: unknown });
+  }
+  if (groups.length === 0) {
+    return <p>No MCP server is given to this agent.</p>;
+  }
+  return (
+    <table>
+      <thead>
+        <tr><th>Server</th><th>Tools</th></tr>
+      </thead>
+      <tbody>
+        {groups.map((group) => (
+          <tr key={group.name}>
+            <td>{group.name}</td>
+            <td>{group.tools.join(", ")}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

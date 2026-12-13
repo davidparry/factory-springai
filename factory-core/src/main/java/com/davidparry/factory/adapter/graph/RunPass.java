@@ -18,9 +18,14 @@ import com.davidparry.factory.domain.agent.AttemptListener;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.RunBudget;
 import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.agent.StepOptions;
 import com.davidparry.factory.domain.agent.StepOutcome;
+import com.davidparry.factory.domain.design.ApplicationSurvey;
+import com.davidparry.factory.domain.design.RequirementsAndDraft;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.readiness.SpecDocument;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -33,6 +38,8 @@ import com.davidparry.factory.domain.readiness.OpenQuestions;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.observability.AppMeters;
+import com.davidparry.factory.domain.design.ApplicationRead;
+import com.davidparry.factory.domain.run.ApplicationLocator;
 import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.RiskTier;
@@ -104,6 +111,14 @@ final class RunPass {
         this.board.record(new RunGovernance(request.owner(), tier));
     }
 
+    /** At the first start, writes the application locator when the request names one. */
+    void recordApplication(RunRequest request) {
+        if (!this.firstStart || request.application().isBlank()) {
+            return;
+        }
+        this.board.record(ApplicationLocator.parse(request.application()));
+    }
+
     /**
      * At the first start the run draws on its memory contexts and the board is compacted. Every start
      * records the run running.
@@ -137,6 +152,12 @@ final class RunPass {
                 break;
             }
             blocked = this.wiring.screen().inspect(note);
+        }
+        for (MemoryEntry survey : this.board.written(MemoryId.SURVEY)) {
+            if (blocked.isPresent()) {
+                break;
+            }
+            blocked = this.wiring.screen().inspect(survey.payload());
         }
         this.wiring.observer().screened(blocked.map(ReasonCode::code).orElse(RunObserver.ALLOWED),
                 Duration.ofMillis(Math.max(0, this.wiring.clock().millis() - began)));
@@ -347,6 +368,30 @@ final class RunPass {
             }
         };
         StepOptions options = this.wiring.gate().options(this.board, id, step.key());
+        I input = step.input();
+        if (AgentId.DESIGN_TECHNICAL.equals(id)) {
+            TechnicalRead read = readApplication();
+            if (read.refused() != null) {
+                throw new RunStop(stopped(RunStatus.ESCALATED, read.refused().code(), step.key().value()));
+            }
+            if (read.waiting() != null) {
+                String reason = read.waiting();
+                return observer.observeStep(id, () -> this.wiring.runner().run(step.key(), this.board.history(step.key()),
+                        attempt -> {
+                            throw new StepFailureException(new StepFailure.Fatal(ReasonCode.SCHEMA_INVALID, reason));
+                        }, listener, options));
+            }
+            RequirementsAndDraft drafted = (RequirementsAndDraft) input;
+            StringBuilder message = new StringBuilder(drafted.requirements());
+            message.append("\n\n").append(read.surveyText());
+            for (String note : this.board.decisionNotes()) {
+                message.append("\nPerson's note:\n").append(note);
+            }
+            @SuppressWarnings("unchecked")
+            I draftedInput = (I) new RequirementsAndDraft(message.toString(), drafted.draft());
+            input = draftedInput;
+        }
+        I shown = input;
         if (AgentId.ARCHITECTURE_SURVEY.equals(id)) {
             @SuppressWarnings("unchecked")
             StepOutcome<O> surveyed = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
@@ -362,7 +407,7 @@ final class RunPass {
                         O skipped = (O) new CatalogDraft(List.of());
                         return skipped;
                     }
-                    O value = agent.run(step.input(), new AgentSession(this.board.work(), budget, attempt,
+                    O value = agent.run(shown, new AgentSession(this.board.work(), budget, attempt,
                             this.contexts));
                     if (value != null) {
                         if (this.board.succeeded(step.key()).isEmpty()) {
@@ -370,6 +415,9 @@ final class RunPass {
                         }
                         if (value instanceof CatalogDraft draft) {
                             acceptCatalog(draft);
+                        }
+                        if (value instanceof TechnicalDesign design) {
+                            acceptDesign(design);
                         }
                     }
                     return value;
@@ -413,6 +461,106 @@ final class RunPass {
                 written == null ? "" : written.narrative());
         this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, stored);
         return stored;
+    }
+
+    /** Writes the technical requirements into the catalog and the design into the design directory. */
+    private void acceptDesign(TechnicalDesign design) {
+        List<SpecDocument.Addition> additions = new ArrayList<>();
+        for (TechnicalDesign.Requirement requirement : design.requirements()) {
+            additions.add(new SpecDocument.Addition(requirement.title(), requirement.story(), requirement.given(),
+                    requirement.when(), requirement.then()));
+        }
+        this.wiring.repositories().acceptDesign(this.board.view(), design.design(), additions);
+        this.board.recordTechnicalDesign(design.design());
+    }
+
+    /**
+     * Reads the application the run points at. A run that named none is the session directory,
+     * {@code sandbox/<session id>}, the same folder its checkouts use. A private remote, or a tree
+     * with no recognized build file, waits when the pack asks on failure, and does not call the
+     * model. Survey text the input screen refuses escalates the run before the model sees it.
+     */
+    private TechnicalRead readApplication() {
+        ApplicationLocator locator = this.board.application().orElseGet(this::locatorFromNotes);
+        if (locator.missing()) {
+            locator = sessionDirectory();
+        }
+        boolean asks = this.wiring.gate().asksOnFailure(AgentId.DESIGN_TECHNICAL);
+        if (locator.missing() || locator.restricted()) {
+            return asks ? TechnicalRead.waiting(locator.missing() ? "No application was named"
+                    : "A private repository is not cloned") : TechnicalRead.absent();
+        }
+        ApplicationRead read = this.wiring.applications().read(locator.value());
+        if (!read.ready()) {
+            return asks ? TechnicalRead.waiting(read.waiting()) : TechnicalRead.absent();
+        }
+        this.board.recordSurvey(read.survey());
+        Optional<ReasonCode> refused = this.wiring.screen().inspect(read.survey().text());
+        if (refused.isPresent()) {
+            return TechnicalRead.refused(refused.get());
+        }
+        return TechnicalRead.ready(read.survey().text());
+    }
+
+    /** A needs-info note that names a directory or a public URL, when the start named none. */
+    private ApplicationLocator locatorFromNotes() {
+        for (String note : this.board.decisionNotes()) {
+            ApplicationLocator parsed = ApplicationLocator.parse(note);
+            if (parsed.publicRemote() || parsed.restricted()) {
+                this.board.record(parsed);
+                return parsed;
+            }
+            for (String token : note.split("\\s+")) {
+                try {
+                    if (java.nio.file.Files.isDirectory(java.nio.file.Path.of(token))) {
+                        ApplicationLocator directory = new ApplicationLocator(token);
+                        this.board.record(directory);
+                        return directory;
+                    }
+                }
+                catch (java.nio.file.InvalidPathException ignored) {
+                    // A note that is not a path stays a note.
+                }
+            }
+        }
+        return ApplicationLocator.none();
+    }
+
+    /**
+     * {@code sandbox/<session id>}. The session id has to be one path segment, so the directory
+     * stays inside the sandbox. No sandbox, or an id that is not one segment, names nothing.
+     */
+    private ApplicationLocator sessionDirectory() {
+        java.nio.file.Path sandbox = this.wiring.sandbox();
+        if (sandbox == null) {
+            return ApplicationLocator.none();
+        }
+        String segment = this.board.work().value();
+        if (segment.equals(".") || segment.equals("..") || !segment.matches("[A-Za-z0-9._-]+")) {
+            return ApplicationLocator.none();
+        }
+        java.nio.file.Path directory = sandbox.toAbsolutePath().normalize().resolve(segment).normalize();
+        return new ApplicationLocator(directory.toString());
+    }
+
+    /** What the technical step found before it calls the model. */
+    private record TechnicalRead(@Nullable String surveyText, @Nullable String waiting, @Nullable ReasonCode refused) {
+
+        static TechnicalRead ready(String surveyText) {
+            return new TechnicalRead(surveyText, null, null);
+        }
+
+        static TechnicalRead waiting(String reason) {
+            return new TechnicalRead(null, reason, null);
+        }
+
+        static TechnicalRead absent() {
+            return new TechnicalRead("No application was located.", null, null);
+        }
+
+        static TechnicalRead refused(ReasonCode reason) {
+            return new TechnicalRead(null, null, reason);
+        }
     }
 
     /** Saves the catalog reply into the checkout, then posts its criteria and records the catalog. */

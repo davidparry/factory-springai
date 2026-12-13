@@ -75,19 +75,21 @@ public class PackAgentFactory {
 
     private final SpecTools specTools;
 
+    private final SessionCliTools cli;
+
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools) {
         this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, longTerm, router,
-                mcpMeta, mcpTools, SpecTools.NONE);
+                mcpMeta, mcpTools, SpecTools.NONE, SessionCliTools.none());
     }
 
     @Autowired
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
-            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools) {
+            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, SessionCliTools cli) {
         this.chatClients = Objects.requireNonNull(chatClients, "chatClients");
         this.providers = Objects.requireNonNull(providers, "providers");
         this.toolBinder = Objects.requireNonNull(toolBinder, "toolBinder");
@@ -100,6 +102,7 @@ public class PackAgentFactory {
         this.mcpMeta = Objects.requireNonNull(mcpMeta, "mcpMeta");
         this.mcpTools = mcpTools;
         this.specTools = Objects.requireNonNull(specTools, "specTools");
+        this.cli = Objects.requireNonNull(cli, "cli");
     }
 
     /**
@@ -129,6 +132,9 @@ public class PackAgentFactory {
                 if (SpecMcpTools.attach(spec.id(), callback.getToolDefinition().name())) {
                     tools.add(new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()));
                 }
+            }
+            for (ToolCallback callback : ToolCallbacks.from(this.cli)) {
+                tools.add(new CappedToolCallback(callback, estimator, this.settings.toolResultMaxTokens()));
             }
             ContextBudget budget;
             try {

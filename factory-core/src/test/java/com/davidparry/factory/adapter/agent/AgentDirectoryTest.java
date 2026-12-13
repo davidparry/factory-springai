@@ -88,13 +88,15 @@ class AgentDirectoryTest {
         AgentDirectory.Directory directory = directory(List.of(), List.of(client, git));
 
         assertThat(directory.servers()).extracting(AgentDirectory.ServerView::name, AgentDirectory.ServerView::version)
-                .containsExactly(tuple("client-mcp", "1.2.0"), tuple("git-mcp", "0.4.0"));
-        assertThat(directory.servers().getLast().tools()).as("sorted, so the page does not reorder between reads")
+                .containsExactly(tuple("client-mcp", "1.2.0"), tuple("git-mcp", "0.4.0"), tuple("factory-cli", ""));
+        assertThat(directory.servers().get(1).tools()).as("sorted, so the page does not reorder between reads")
                 .containsExactly("clone_repository", "write_file");
-        assertThat(tools(directory, "readiness")).as("only the readiness judge checks a client's projects out")
-                .containsExactly("repositories_for_client");
-        assertThat(tools(directory, "design.components")).as("the factory clones, no agent does").isEmpty();
-        assertThat(tools(directory, "requirements.catalog")).isEmpty();
+        assertThat(directory.servers().getLast().tools()).containsExactly("run_command");
+        assertThat(tools(directory, "readiness")).as("the judge checks out a client's projects and can run a command")
+                .containsExactly("repositories_for_client", "run_command");
+        assertThat(tools(directory, "design.components")).as("the factory clones; the agent can run a command")
+                .containsExactly("run_command");
+        assertThat(tools(directory, "requirements.catalog")).containsExactly("run_command");
         assertThat(tools(directory, "improvement.triage")).as("an improvement agent runs off the graph").isEmpty();
     }
 
@@ -106,7 +108,7 @@ class AgentDirectoryTest {
         AgentDirectory directory = new AgentDirectory(this.packs, List.of(), List.of(down, client));
 
         assertThat(directory.read().servers()).extracting(AgentDirectory.ServerView::name)
-                .containsExactly("client-mcp");
+                .containsExactly("client-mcp", "factory-cli");
         assertThat(directory.read()).isSameAs(directory.read());
         verify(client, times(1)).listTools();
     }
@@ -121,7 +123,7 @@ class AgentDirectoryTest {
         AgentDirectory directory = new AgentDirectory(this.packs, List.of(), provider);
 
         assertThat(directory.read().servers()).extracting(AgentDirectory.ServerView::name)
-                .containsExactly("client-mcp");
+                .containsExactly("client-mcp", "factory-cli");
     }
 
     private AgentDirectory.Directory directory(List<AgentBinding<?, ?>> bindings, List<McpSyncClient> clients) {

@@ -4,12 +4,13 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-A start or a clarification answer delivered to one work. The text is requirements or an answer. The contexts are the memory contexts the work's run starts with; a run that already started keeps its own. The owner and risk tier are optional: a message that omits them leaves both unset, and the intake fills them from the deployment.
+A start or a clarification answer delivered to one work. The text is requirements or an answer. The contexts are the memory contexts the work's run starts with; a run that already started keeps its own. The owner and risk tier are optional: a message that omits them leaves both unset, and the intake fills them from the deployment. `application` is the optional locator of the tree the technical design reads.
 
 Public surface:
 
-- `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier)`
-- `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts)`: A message that names no owner and no risk tier.
+- `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier, String application)`
+- `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts)`: A message that names no owner, no risk tier and no application.
+- `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier)`: A message that names no application.
 
 Nested enum `IntakeMessage.Kind`:
 
@@ -25,5 +26,5 @@ Nested enum `IntakeMessage.Kind`:
 ### Answers
 
 1. A start or a clarification answer delivered to one work.
-2. `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier)`
+2. `IntakeMessage(WorkId work, Kind kind, String text, List<String> contexts, String owner, RiskTier riskTier, String application)`
 3. `anOwnerIsTrimmedAndABlankOneIsNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/IntakeMessageTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/IntakeMessageTest.java) is the first test of `IntakeMessage`. It exercises the behavior named by that method: an owner is trimmed and a blank one is none. Other tests in that file: `missingTextAndContextsAreEmpty`.

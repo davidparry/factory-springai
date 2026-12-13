@@ -343,6 +343,7 @@ test("the work page lists its requests for a person and makes a new link for an 
     reason: "schema-invalid",
     tries: 3,
     title: "Decide how design.components goes on",
+    question: "<p>The application could not be read.</p><p>Name a local directory or a public https URL and choose needs-info.</p>",
     outcomes: ["proceed", "needs-info", "reject"],
     inboxes: ["team"],
     openedAt: "2026-11-30T09:00:00Z",
@@ -366,6 +367,7 @@ test("the work page lists its requests for a person and makes a new link for an 
     title: "Review the design.risks output",
     outcomes: ["approve", "needs-info", "reject"],
     outcome: "approve",
+    response: "Keep the risks as written.",
     decidedAt: "2026-11-30T08:30:00Z",
     deliveries: [],
   };
@@ -382,6 +384,13 @@ test("the work page lists its requests for a person and makes a new link for an 
       posted.push(request.headers().authorization ?? "");
       return { status: 200, json: { id: "req-1", status: "open", link } };
     }
+    if (path === "/api/admin/works/billing/human-requests/req-1/answer" && method === "POST") {
+      const answer = request.postDataJSON() as { outcome: string; comment: string };
+      return {
+        status: 202,
+        json: { ...opened, status: "answered", outcome: answer.outcome, response: answer.comment, decidedAt: "2026-11-30T09:10:00Z" },
+      };
+    }
     return { status: 404 };
   });
   page.on("dialog", (dialog) => dialog.accept());
@@ -391,12 +400,17 @@ test("the work page lists its requests for a person and makes a new link for an 
   await expect(page.getByRole("heading", { name: "Requests for a person" })).toBeVisible();
   const open = page.getByRole("article", { name: "Request req-1" });
   await expect(open.getByRole("heading")).toContainText("Decide how design.components goes on · open");
+  await expect(open.getByLabel("Question")).toContainText("Name a local directory or a public https URL");
+  await open.getByRole("radio", { name: /Needs more info/ }).check();
+  await open.getByLabel("Note for the step").fill("https://github.com/acme/ledger");
+  await open.getByRole("button", { name: "Send answer" }).click();
   await expect(open).toContainText("tries, ask[1]");
   await expect(open).toContainText("schema-invalid, after 3 tries");
   await expect(open).toContainText("proceed, needs-info, reject");
   await expect(open.getByRole("row", { name: /team \(slack\)/ })).toContainText("http-429");
   const done = page.getByRole("article", { name: "Request req-0" });
   await expect(done).toContainText("approve at 2026-11-30T08:30:00Z");
+  await expect(done.getByLabel("Response")).toContainText("Keep the risks as written.");
   await expect(done).toContainText("No notice has been recorded yet for team.");
   await expect(done.getByRole("button", { name: "New link" })).toHaveCount(0);
 

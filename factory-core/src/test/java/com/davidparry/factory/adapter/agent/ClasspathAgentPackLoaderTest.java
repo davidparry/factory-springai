@@ -110,6 +110,22 @@ class ClasspathAgentPackLoaderTest {
         assertThat(design.longTerm().types()).containsExactlyInAnyOrder(KnowledgeType.SEMANTIC,
                 KnowledgeType.PROCEDURAL, KnowledgeType.EPISODIC);
         assertThat(design.longTerm().searchTool()).isTrue();
+
+        AgentPack technical = packs.stream()
+                .filter(pack -> pack.id().equals(AgentId.DESIGN_TECHNICAL))
+                .findFirst()
+                .orElseThrow();
+        assertThat(technical.modelRole()).isEqualTo(ModelRole.DESIGN);
+        assertThat(technical.systemPrompt()).contains("application survey")
+                .contains("requirement id the draft already cites")
+                .contains("Leave openDecisions empty")
+                .doesNotContain("pet store");
+        assertThat(technical.tools()).containsExactly(BoardTools.ID);
+        assertThat(technical.reads()).contains(MemoryRead.latest(MemoryId.REQUIREMENTS).withPriority(ReadPriority.REQUIRED),
+                MemoryRead.latest(MemoryId.SURVEY).withPriority(ReadPriority.OPTIONAL),
+                MemoryRead.latest(MemoryId.TECHNICAL_DESIGN).withPriority(ReadPriority.OPTIONAL));
+        assertThat(technical.human().failed()).isPresent();
+        assertThat(technical.human().review()).hasSize(1);
     }
 
     @Test

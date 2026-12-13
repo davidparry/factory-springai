@@ -17,6 +17,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.human.AnswerForm;
+import com.davidparry.factory.adapter.human.AnswerReader;
 import com.davidparry.factory.adapter.human.MarkdownPage;
 import com.davidparry.factory.adapter.human.SecureRequestTokens;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
@@ -32,6 +33,7 @@ import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.HumanDelivery;
 import com.davidparry.factory.domain.run.HumanDesk;
 import com.davidparry.factory.domain.run.HumanGate;
@@ -39,15 +41,20 @@ import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotice;
 import com.davidparry.factory.domain.run.HumanNotifier;
 import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunObserver;
+import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.testsupport.MutableClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.springframework.http.MediaType;
 
 /** The admin work page's view of a run's requests, and a new link for an open one. */
 class HumanRequestControllerTest {
@@ -63,6 +70,13 @@ class HumanRequestControllerTest {
     private final SecureRequestTokens tokens = new SecureRequestTokens();
 
     private final List<HumanNotice> sent = new ArrayList<>();
+
+    private final List<RunRequest> resumed = new ArrayList<>();
+
+    private final RunDriver runs = request -> {
+        this.resumed.add(request);
+        return null;
+    };
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -86,7 +100,7 @@ class HumanRequestControllerTest {
             RunObserver.none(), this.clock, "https://hitl.example.test/r");
 
     @Test
-    void theWorkPageListsEachRequestWithHowItsNoticesWentButNotItsPage() throws Exception {
+    void theWorkPageListsTheQuestionAndHowItsNoticesWent() throws Exception {
         HumanGate.Stop stop = waiting();
         new HumanLinks(this.memory, this.codec).delivered(HumanLinks.work(stop.issued().hash()),
                 new HumanDelivery("team", "slack", "opened", "failed", 3, "http-429", this.clock.millis()));
@@ -102,7 +116,8 @@ class HumanRequestControllerTest {
         assertThat(request.path("reason").asString()).isEqualTo("schema-invalid");
         assertThat(request.path("inboxes").toString()).isEqualTo("[\"team\"]");
         assertThat(request.path("outcome").isNull()).isTrue();
-        assertThat(request.has("contentHtml")).isFalse();
+        assertThat(request.path("question").asString()).contains("Step design.components#1 failed.");
+        assertThat(request.path("response").isNull()).isTrue();
         assertThat(request.path("deliveries").get(0).path("error").asString()).isEqualTo("http-429");
         assertThat(request.path("deliveries").get(0).path("attempts").asInt()).isEqualTo(3);
     }
@@ -121,6 +136,75 @@ class HumanRequestControllerTest {
         assertThat(request.path("status").asString()).isEqualTo("answered");
         assertThat(request.path("outcome").asString()).isEqualTo("proceed");
         assertThat(request.path("decidedAt").asString()).isEqualTo("2026-11-30T09:05:00Z");
+        assertThat(request.path("response").asString()).isEmpty();
+    }
+
+    @Test
+    void anAnswerRecordsTheNoteAndRunsTheStepAgain() throws Exception {
+        HumanGate.Stop stop = waiting();
+        String body = "{\"outcome\":\"needs-info\",\"comment\":\"https://github.com/acme/ledger\"}";
+
+        JsonNode recorded = this.json.readTree(mvc("").perform(post("/api/admin/works/REQ-1/human-requests/"
+                + stop.request().id() + "/answer").header("Idempotency-Key", "answer-1")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString());
+
+        assertThat(recorded.path("status").asString()).isEqualTo("answered");
+        assertThat(recorded.path("outcome").asString()).isEqualTo("needs-info");
+        assertThat(recorded.path("response").asString()).isEqualTo("https://github.com/acme/ledger");
+        assertThat(recorded.path("question").asString()).contains("design.components#1");
+        assertThat(this.resumed).singleElement().satisfies(request -> assertThat(request.work()).isEqualTo(WORK));
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
+                .header("Idempotency-Key", "answer-1").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk());
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
+                .header("Idempotency-Key", "answer-2").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"outcome\":\"needs-info\"}")).andExpect(status().isUnprocessableContent());
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/nope/answer").header("Idempotency-Key", "answer-3")
+                .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isNotFound());
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
+                .header("Idempotency-Key", "answer-4").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"outcome\":\"reject\",\"comment\":\"stop\"}")).andExpect(status().isConflict());
+        mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
+                .header("Idempotency-Key", "answer-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"outcome\":\"reject\",\"comment\":\"stop\"}")).andExpect(status().isUnprocessableContent());
+    }
+
+    @Test
+    void aDecisionTheDeskCannotRecordIsReported() {
+        HumanGate.Stop stop = waiting();
+        HumanDesk.Found found = this.desk.find(stop.issued().token()).orElseThrow();
+        HumanDecision decision = new HumanDecision(stop.request().id(), stop.step(), "proceed", "", "{}",
+                this.clock.millis(), "k", "f");
+        HumanRequestController controller = new HumanRequestController(this.desk, new AnswerReader(), request -> {
+            throw new IllegalStateException("down");
+        }, Runnable::run);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Recorded(found, decision))
+                .getStatusCode().value()).isEqualTo(202);
+        HumanRequestController refused = new HumanRequestController(this.desk, new AnswerReader(), this.runs,
+                command -> {
+                    throw new java.util.concurrent.RejectedExecutionException("full");
+                });
+        assertThat(refused.reply(WORK, stop.request().id(), new HumanDesk.Decided.Recorded(found, decision))
+                .getStatusCode().value()).isEqualTo(202);
+        assertThatThrownBy(() -> controller.reply(WORK, "missing", new HumanDesk.Decided.NotFound()))
+                .isInstanceOf(AdminController.NotFound.class);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Busy()).getStatusCode().value())
+                .isEqualTo(409);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Expired(found)).getStatusCode()
+                .value()).isEqualTo(410);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Closed(found)).getStatusCode()
+                .value()).isEqualTo(409);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Answered(found)).getStatusCode()
+                .value()).isEqualTo(409);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.KeyReused(found)).getStatusCode()
+                .value()).isEqualTo(422);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Refused(found, "outcome"))
+                .getStatusCode().value()).isEqualTo(422);
+        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Replayed(found, decision))
+                .getStatusCode().value()).isEqualTo(200);
     }
 
     @Test
@@ -163,6 +247,9 @@ class HumanRequestControllerTest {
         mvc("s3cret").perform(get("/api/admin/works/REQ-1/human-requests")).andExpect(status().isUnauthorized());
         mvc("s3cret").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/link"))
                 .andExpect(status().isUnauthorized());
+        mvc("s3cret").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
+                .header("Idempotency-Key", "answer-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"outcome\":\"proceed\"}")).andExpect(status().isUnauthorized());
         mvc("s3cret").perform(get("/api/admin/works/REQ-1/human-requests").header("Authorization", "Bearer s3cret"))
                 .andExpect(status().isOk());
     }
@@ -188,7 +275,8 @@ class HumanRequestControllerTest {
         if (!token.isEmpty()) {
             environment.setProperty("factory.admin.token", token);
         }
-        return MockMvcBuilders.standaloneSetup(new HumanRequestController(this.desk))
+        return MockMvcBuilders.standaloneSetup(new HumanRequestController(this.desk, new AnswerReader(), this.runs,
+                Runnable::run))
                 .setControllerAdvice(new AdminConfig.MissingPass())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(this.json))
                 .addFilters(new AdminTokenFilter(environment))

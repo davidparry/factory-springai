@@ -74,6 +74,11 @@ public final class HumanGate {
         this.linkBase = "";
     }
 
+    /** Whether {@code agent}'s pack asks a person when the step fails, so the model need not run. */
+    public boolean asksOnFailure(AgentId agent) {
+        return this.rules.rules(agent).failed().isPresent();
+    }
+
     /**
      * A gate with no rules: it never asks, though it still holds a run at a request another process
      * opened.

@@ -36,6 +36,7 @@
     - [factory-app](/docs/chapters/modules/factory-app.md)
     - [factory-git-mcp](/docs/chapters/modules/factory-git-mcp.md)
     - [factory-client-mcp](/docs/chapters/modules/factory-client-mcp.md)
+    - [factory-cli-mcp](/docs/chapters/modules/factory-cli-mcp.md)
   - Application
     - [FactoryApplication](/docs/chapters/FactoryApplication.md)
   - Domain
@@ -93,6 +94,7 @@
     - [TryLimit](/docs/chapters/domain/agent/TryLimit.md)
     - [package-info](/docs/chapters/domain/agent/package-info.md)
   - Domain: runs
+    - [ApplicationLocator](/docs/chapters/domain/run/ApplicationLocator.md)
     - [ContextRunMemory](/docs/chapters/domain/run/ContextRunMemory.md)
     - [HumanDecision](/docs/chapters/domain/run/HumanDecision.md)
     - [HumanDelivery](/docs/chapters/domain/run/HumanDelivery.md)
@@ -138,6 +140,9 @@
     - [UnownedStart](/docs/chapters/domain/run/UnownedStart.md)
     - [package-info](/docs/chapters/domain/run/package-info.md)
   - Domain: design
+    - [ApplicationRead](/docs/chapters/domain/design/ApplicationRead.md)
+    - [ApplicationReader](/docs/chapters/domain/design/ApplicationReader.md)
+    - [ApplicationSurvey](/docs/chapters/domain/design/ApplicationSurvey.md)
     - [ComponentDraft](/docs/chapters/domain/design/ComponentDraft.md)
     - [DesignGuard](/docs/chapters/domain/design/DesignGuard.md)
     - [DesignOutputs](/docs/chapters/domain/design/DesignOutputs.md)
@@ -145,6 +150,8 @@
     - [RiskList](/docs/chapters/domain/design/RiskList.md)
     - [TaskPlan](/docs/chapters/domain/design/TaskPlan.md)
     - [TaskPlanGuard](/docs/chapters/domain/design/TaskPlanGuard.md)
+    - [TechnicalDesign](/docs/chapters/domain/design/TechnicalDesign.md)
+    - [TechnicalDesignGuard](/docs/chapters/domain/design/TechnicalDesignGuard.md)
     - [TraceabilityGuard](/docs/chapters/domain/design/TraceabilityGuard.md)
     - [TraceabilityReport](/docs/chapters/domain/design/TraceabilityReport.md)
     - [package-info](/docs/chapters/domain/design/package-info.md)
@@ -272,6 +279,7 @@
     - [PrefixedToolCallback](/docs/chapters/adapter/agent/PrefixedToolCallback.md)
     - [PromptTokens](/docs/chapters/adapter/agent/PromptTokens.md)
     - [ReplyParser](/docs/chapters/adapter/agent/ReplyParser.md)
+    - [SessionCliTools](/docs/chapters/adapter/agent/SessionCliTools.md)
     - [SpecMcpTools](/docs/chapters/adapter/agent/SpecMcpTools.md)
     - [SpecTools](/docs/chapters/adapter/agent/SpecTools.md)
     - [ThreadSleeper](/docs/chapters/adapter/agent/ThreadSleeper.md)
@@ -279,6 +287,11 @@
     - [ToolCallLedger](/docs/chapters/adapter/agent/ToolCallLedger.md)
     - [ToolContractAdvisor](/docs/chapters/adapter/agent/ToolContractAdvisor.md)
     - [TracedMcpToolCallback](/docs/chapters/adapter/agent/TracedMcpToolCallback.md)
+  - Adapter: session commands
+    - [CliCalls](/docs/chapters/adapter/cli/CliCalls.md)
+    - [CliSessions](/docs/chapters/adapter/cli/CliSessions.md)
+    - [SessionCommand](/docs/chapters/adapter/cli/SessionCommand.md)
+    - [StdioCliClient](/docs/chapters/adapter/cli/StdioCliClient.md)
   - Adapter: Spring AI Agent graphs
     - [BoardCheckpointStore](/docs/chapters/adapter/graph/BoardCheckpointStore.md)
     - [EmptyReplyAdvisor](/docs/chapters/adapter/graph/EmptyReplyAdvisor.md)
@@ -294,6 +307,7 @@
     - [ScreenHook](/docs/chapters/adapter/graph/ScreenHook.md)
     - [WorkflowView](/docs/chapters/adapter/graph/WorkflowView.md)
   - Adapter: accepted requirements
+    - [ApplicationSources](/docs/chapters/adapter/readiness/ApplicationSources.md)
     - [ArchitectureFiles](/docs/chapters/adapter/readiness/ArchitectureFiles.md)
     - [ArchitectureMemory](/docs/chapters/adapter/readiness/ArchitectureMemory.md)
     - [ArchitectureSurveys](/docs/chapters/adapter/readiness/ArchitectureSurveys.md)
@@ -525,6 +539,7 @@
     - [AgentConfig](/docs/chapters/config/AgentConfig.md)
     - [BackendConfig](/docs/chapters/config/BackendConfig.md)
     - [ChatModelConfig](/docs/chapters/config/ChatModelConfig.md)
+    - [CliConfig](/docs/chapters/config/CliConfig.md)
     - [CloudConfig](/docs/chapters/config/CloudConfig.md)
     - [CloudProperties](/docs/chapters/config/CloudProperties.md)
     - [ContextProperties](/docs/chapters/config/ContextProperties.md)
@@ -581,6 +596,11 @@
     - [ClientMcpConfiguration](/docs/chapters/clientmcp/ClientMcpConfiguration.md)
     - [ClientProjects](/docs/chapters/clientmcp/ClientProjects.md)
     - [ClientTools](/docs/chapters/clientmcp/ClientTools.md)
+  - The command MCP server
+    - [CliMcpApplication](/docs/chapters/climcp/CliMcpApplication.md)
+    - [CliMcpConfiguration](/docs/chapters/climcp/CliMcpConfiguration.md)
+    - [CliTools](/docs/chapters/climcp/CliTools.md)
+    - [SessionCli](/docs/chapters/climcp/SessionCli.md)
   - The intake endpoints
     - [AlertmanagerPayload](/docs/chapters/intake/AlertmanagerPayload.md)
     - [CloudEvent](/docs/chapters/intake/CloudEvent.md)
@@ -624,6 +644,7 @@
     - [design-components](/docs/chapters/agents/design-components.md)
     - [design.risks](/docs/chapters/agents/design.risks.md)
     - [design.task-plan](/docs/chapters/agents/design.task-plan.md)
+    - [design.technical](/docs/chapters/agents/design.technical.md)
     - [improvement.draft](/docs/chapters/agents/improvement.draft.md)
     - [improvement.review](/docs/chapters/agents/improvement.review.md)
     - [improvement.triage](/docs/chapters/agents/improvement.triage.md)

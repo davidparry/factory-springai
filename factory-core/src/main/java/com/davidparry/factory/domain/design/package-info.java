@@ -5,7 +5,11 @@
  * {@link DesignGuard} fails a draft with no component, a component that cites no requirement id,
  * or an id the requirements lack; {@link TaskPlanGuard} fails a task that cites an id the newest
  * draft lacks; {@link TraceabilityGuard} fails a report that does not cover exactly that draft's
- * ids, or a task plan that cites an id it lacks.
+ * ids, or a task plan that cites an id it lacks. {@link TechnicalDesign} is the last step's
+ * output. {@link TechnicalDesignGuard} fails one with no design, a requirement that lacks a
+ * given, a when and a then, a change that cites an id the draft lacks, or an open choice the
+ * {@link ApplicationSurvey} already settles. {@link ApplicationReader} is the port that reads
+ * the tree; the graph does not open it.
  */
 @ApplicationModule(id = "design", displayName = "Design", allowedDependencies = { "agent", "memory" })
 package com.davidparry.factory.domain.design;

@@ -43,6 +43,23 @@ class AgentRequestsLedgerTest {
         assertThat(prepared.toolContext().get(ToolCallLedger.KEY)).isSameAs(prepared.ledger());
         assertThat(prepared.advisorContext().get(ToolCallLedger.KEY)).isSameAs(prepared.ledger());
         assertThat(prepared.toolContext().get(FactoryMcpMetaConverter.AGENT)).isEqualTo("design.components");
+        assertThat(prepared.toolContext().get(BoardTools.WORK_KEY)).isEqualTo("work-1");
+    }
+
+    @Test
+    void anAgentWithNoToolsStillCarriesItsSession() {
+        AgentSpec<String, String> spec = AgentSpec.of(AgentId.DESIGN_TECHNICAL, String.class, String.class)
+                .modelRole(ModelRole.DESIGN)
+                .systemPrompt("Write the technical design.")
+                .userMessage(input -> input)
+                .build();
+        AgentRequests<String> requests = new AgentRequests<>(spec, new InMemoryMemoryStore(Clock.systemUTC()),
+                TestAgents.longTerm(), null, AgentObserver.none());
+
+        AgentRequests.PreparedCall prepared = requests.prepare(new AgentSession(new WorkId("session-a")), null);
+
+        assertThat(spec.tools()).isEmpty();
+        assertThat(prepared.toolContext().get(BoardTools.WORK_KEY)).isEqualTo("session-a");
     }
 
     @Test

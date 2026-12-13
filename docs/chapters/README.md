@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 16. Project types: 541. Agent packs: 11. Project files, suites and build tools: 85.
+Modules: 17. Project types: 558. Agent packs: 12. Project files, suites and build tools: 85.
 
 ## Modules
 
@@ -26,6 +26,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [factory-app](modules/factory-app.md)
 - [factory-git-mcp](modules/factory-git-mcp.md)
 - [factory-client-mcp](modules/factory-client-mcp.md)
+- [factory-cli-mcp](modules/factory-cli-mcp.md)
 
 ## Application
 
@@ -99,6 +100,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.run` in `factory-core`
 
+- [ApplicationLocator](domain/run/ApplicationLocator.md)
 - [ContextRunMemory](domain/run/ContextRunMemory.md)
 - [HumanDecision](domain/run/HumanDecision.md)
 - [HumanDelivery](domain/run/HumanDelivery.md)
@@ -148,6 +150,9 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.design` in `factory-core`
 
+- [ApplicationRead](domain/design/ApplicationRead.md)
+- [ApplicationReader](domain/design/ApplicationReader.md)
+- [ApplicationSurvey](domain/design/ApplicationSurvey.md)
 - [ComponentDraft](domain/design/ComponentDraft.md)
 - [DesignGuard](domain/design/DesignGuard.md)
 - [DesignOutputs](domain/design/DesignOutputs.md)
@@ -155,6 +160,8 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RiskList](domain/design/RiskList.md)
 - [TaskPlan](domain/design/TaskPlan.md)
 - [TaskPlanGuard](domain/design/TaskPlanGuard.md)
+- [TechnicalDesign](domain/design/TechnicalDesign.md)
+- [TechnicalDesignGuard](domain/design/TechnicalDesignGuard.md)
 - [TraceabilityGuard](domain/design/TraceabilityGuard.md)
 - [TraceabilityReport](domain/design/TraceabilityReport.md)
 - [package-info](domain/design/package-info.md)
@@ -306,6 +313,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [PrefixedToolCallback](adapter/agent/PrefixedToolCallback.md)
 - [PromptTokens](adapter/agent/PromptTokens.md)
 - [ReplyParser](adapter/agent/ReplyParser.md)
+- [SessionCliTools](adapter/agent/SessionCliTools.md)
 - [SpecMcpTools](adapter/agent/SpecMcpTools.md)
 - [SpecTools](adapter/agent/SpecTools.md)
 - [ThreadSleeper](adapter/agent/ThreadSleeper.md)
@@ -313,6 +321,15 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ToolCallLedger](adapter/agent/ToolCallLedger.md)
 - [ToolContractAdvisor](adapter/agent/ToolContractAdvisor.md)
 - [TracedMcpToolCallback](adapter/agent/TracedMcpToolCallback.md)
+
+## Adapter: session commands
+
+`com.davidparry.factory.adapter.cli` in `factory-core`
+
+- [CliCalls](adapter/cli/CliCalls.md)
+- [CliSessions](adapter/cli/CliSessions.md)
+- [SessionCommand](adapter/cli/SessionCommand.md)
+- [StdioCliClient](adapter/cli/StdioCliClient.md)
 
 ## Adapter: Spring AI Agent graphs
 
@@ -336,6 +353,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.adapter.readiness` in `factory-core`
 
+- [ApplicationSources](adapter/readiness/ApplicationSources.md)
 - [ArchitectureFiles](adapter/readiness/ArchitectureFiles.md)
 - [ArchitectureMemory](adapter/readiness/ArchitectureMemory.md)
 - [ArchitectureSurveys](adapter/readiness/ArchitectureSurveys.md)
@@ -647,6 +665,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AgentConfig](config/AgentConfig.md)
 - [BackendConfig](config/BackendConfig.md)
 - [ChatModelConfig](config/ChatModelConfig.md)
+- [CliConfig](config/CliConfig.md)
 - [CloudConfig](config/CloudConfig.md)
 - [CloudProperties](config/CloudProperties.md)
 - [ContextProperties](config/ContextProperties.md)
@@ -724,6 +743,15 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ClientProjects](clientmcp/ClientProjects.md)
 - [ClientTools](clientmcp/ClientTools.md)
 
+## The command MCP server
+
+`com.davidparry.factory.climcp` in `factory-cli-mcp`
+
+- [CliMcpApplication](climcp/CliMcpApplication.md)
+- [CliMcpConfiguration](climcp/CliMcpConfiguration.md)
+- [CliTools](climcp/CliTools.md)
+- [SessionCli](climcp/SessionCli.md)
+
 ## The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -786,6 +814,7 @@ Prompt text owned by this repository.
 - [design-components](agents/design-components.md)
 - [design.risks](agents/design.risks.md)
 - [design.task-plan](agents/design.task-plan.md)
+- [design.technical](agents/design.technical.md)
 - [improvement.draft](agents/improvement.draft.md)
 - [improvement.review](agents/improvement.review.md)
 - [improvement.triage](agents/improvement.triage.md)

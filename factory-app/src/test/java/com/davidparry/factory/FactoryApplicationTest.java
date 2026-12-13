@@ -63,7 +63,7 @@ class FactoryApplicationTest {
         assertThat(readiness).isNotSameAs(design);
         assertThat(this.catalog.registered()).containsExactlyInAnyOrder(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
                 AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS,
-                AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.MEMORY_SELECTOR);
+                AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL, AgentId.MEMORY_SELECTOR);
     }
 
     /**

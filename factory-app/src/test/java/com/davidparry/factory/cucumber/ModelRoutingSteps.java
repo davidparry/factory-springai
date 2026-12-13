@@ -121,6 +121,7 @@ public class ModelRoutingSteps {
         this.anthropic.respondsWithUsage(WorkflowSteps.RISKS, 0, 0);
         this.anthropic.respondsWithUsage(WorkflowSteps.TASKS, 0, 0);
         this.ollama.respondsWith(WorkflowSteps.TRACE);
+        this.anthropic.respondsWithUsage(WorkflowSteps.TECHNICAL, 0, 0);
     }
 
     @Given("the design model names the components {string} using {int} prompt and {int} completion tokens, {int} read from the cache and {int} written to it")
@@ -131,6 +132,7 @@ public class ModelRoutingSteps {
         this.anthropic.respondsWithUsage(WorkflowSteps.RISKS, 0, 0);
         this.anthropic.respondsWithUsage(WorkflowSteps.TASKS, 0, 0);
         this.ollama.respondsWith(WorkflowSteps.TRACE);
+        this.anthropic.respondsWithUsage(WorkflowSteps.TECHNICAL, 0, 0);
     }
 
     @Given("the local design fallback names the components {string}")
@@ -139,8 +141,10 @@ public class ModelRoutingSteps {
         this.ollama.respondsWith(WorkflowSteps.RISKS);
         this.ollama.respondsWith(WorkflowSteps.TASKS);
         this.ollama.respondsWith(WorkflowSteps.TRACE);
+        this.ollama.respondsWith(WorkflowSteps.TECHNICAL);
         this.anthropic.respondsWith(WorkflowSteps.RISKS);
         this.anthropic.respondsWith(WorkflowSteps.TASKS);
+        this.anthropic.respondsWith(WorkflowSteps.TECHNICAL);
     }
 
     @Given("the judge's provider is unavailable {int} times")

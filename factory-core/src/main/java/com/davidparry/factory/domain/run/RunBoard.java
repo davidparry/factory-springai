@@ -318,6 +318,32 @@ public final class RunBoard {
                 List.of(this.codec.entry(MemoryId.DECISIONS, Objects.requireNonNull(output, "output"))));
     }
 
+    /** The application locator written at the first start, if the start named one. */
+    public Optional<ApplicationLocator> application() {
+        String type = this.codec.typeOf(ApplicationLocator.class);
+        List<MemoryEntry> entries = this.memory.visible(this.work, MemoryId.APPLICATION).stream()
+                .filter(entry -> entry.type().equals(type))
+                .toList();
+        return entries.isEmpty() ? Optional.empty()
+                : Optional.of(this.codec.decode(entries.getLast(), ApplicationLocator.class));
+    }
+
+    /** Records where the technical design reads the application. Written once, at the first start. */
+    public void record(ApplicationLocator locator) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.APPLICATION, Objects.requireNonNull(locator,
+                "locator"))));
+    }
+
+    /** Records the survey the technical design is checked against. */
+    public void recordSurvey(Object survey) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.SURVEY, Objects.requireNonNull(survey, "survey"))));
+    }
+
+    /** Records the technical design narrative so a later read can fetch it. */
+    public void recordTechnicalDesign(String design) {
+        appendAtHead(COORDINATOR, List.of(new NewEntry(MemoryId.TECHNICAL_DESIGN, "String", design)));
+    }
+
     /** Records who owns the run and the tier it started at. */
     public void record(RunGovernance governance) {
         appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.GOVERNANCE, Objects.requireNonNull(governance,

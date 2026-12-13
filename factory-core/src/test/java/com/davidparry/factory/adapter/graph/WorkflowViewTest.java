@@ -14,6 +14,7 @@ import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
@@ -51,7 +52,8 @@ class WorkflowViewTest {
 
         assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                 .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
-                        "design.risks", "design.task-plan", "traceability", "await-answers", "rounds-exhausted",
+                        "design.risks", "design.task-plan", "traceability", "design.technical", "await-answers",
+                        "rounds-exhausted",
                         "escalate", "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
@@ -63,7 +65,8 @@ class WorkflowViewTest {
                         tuple("readiness", "await-answers", "needs clarification"),
                         tuple("await-answers", "readiness", "answer posted"),
                         tuple("readiness", "requirements.catalog", "ready"),
-                        tuple("traceability", "complete", ""));
+                        tuple("traceability", "design.technical", ""),
+                        tuple("design.technical", "complete", ""));
         assertThat(shape.edges()).as("every route names nodes the shape draws")
                 .allSatisfy(edge -> assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                         .contains(edge.from(), edge.to()));
@@ -289,5 +292,9 @@ class WorkflowViewTest {
                 AgentId.DESIGN_TASK_PLAN, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill"))));
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TRACEABILITY, 1)), AgentId.TRACEABILITY,
                 new TraceabilityReport(List.of("AC-1")));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.DESIGN_TECHNICAL, 1)),
+                AgentId.DESIGN_TECHNICAL, new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
+                        "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
+                        "it is stored", "the charge is recorded")), "Record the charge with the build already there."));
     }
 }

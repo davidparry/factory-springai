@@ -34,6 +34,7 @@ import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -60,8 +61,9 @@ import tools.jackson.databind.json.JsonMapper;
  * the task.
  *
  * <p>A message's text is the requirements, or the answers. A data part may name the {@code owner},
- * the {@code riskTier} and the memory {@code contexts} of a start. A message to work whose run has
- * started answers it, so a new task can carry on with work an earlier task began.
+ * the {@code riskTier}, the memory {@code contexts} and the {@code application} locator of a start.
+ * A message to work whose run has started answers it, so a new task can carry on with work an
+ * earlier task began.
  */
 final class WorkAgent {
 
@@ -146,7 +148,7 @@ final class WorkAgent {
         Optional<RunState> state = board.state();
         if (state.isEmpty()) {
             return new IntakeMessage(work, IntakeMessage.Kind.START, text, start.contexts(), start.owner(),
-                    RiskTier.parse(start.riskTier()).orElse(null));
+                    RiskTier.parse(start.riskTier()).orElse(null), start.application());
         }
         boolean answers = state.get().status() == RunStatus.WAITING && openRequest(board).isEmpty();
         return new IntakeMessage(work, IntakeMessage.Kind.ANSWER, answers ? text : "", List.of());
@@ -201,7 +203,8 @@ final class WorkAgent {
         }
         List<String> contexts = options.get("contexts") instanceof List<?> listed
                 ? listed.stream().map(String::valueOf).toList() : List.of();
-        return new Start(text(parts), contexts, string(options.get("owner")), tier);
+        return new Start(text(parts), contexts, string(options.get("owner")), tier,
+                string(options.get("application")));
     }
 
     private static Map<?, ?> options(List<Part<?>> parts) {
@@ -266,11 +269,21 @@ final class WorkAgent {
         outputs.put(AgentId.DESIGN_RISKS, RiskList.class);
         outputs.put(AgentId.DESIGN_TASK_PLAN, TaskPlan.class);
         outputs.put(AgentId.TRACEABILITY, TraceabilityReport.class);
+        outputs.put(AgentId.DESIGN_TECHNICAL, TechnicalDesign.class);
         return outputs;
     }
 
-    /** The first message: the requirements, and the start's owner, tier and contexts if it names them. */
-    record Start(String text, List<String> contexts, @Nullable String owner, @Nullable String riskTier) {
+    /**
+     * The first message: the requirements, and the start's owner, tier, contexts and application
+     * locator if it names them.
+     */
+    record Start(String text, List<String> contexts, @Nullable String owner, @Nullable String riskTier,
+            @Nullable String application) {
+
+        /** A reply, which carries none of the start's fields. */
+        Start(String text, List<String> contexts, @Nullable String owner, @Nullable String riskTier) {
+            this(text, contexts, owner, riskTier, null);
+        }
 
         static final Start REPLY = new Start("", List.of(), null, null);
     }

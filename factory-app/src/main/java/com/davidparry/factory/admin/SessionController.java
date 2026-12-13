@@ -87,7 +87,7 @@ public class SessionController {
         String clientId = clientId(request.clientId());
         WorkId work = workId(request.serverSessionId());
         IntakeMessage message = new IntakeMessage(work, IntakeMessage.Kind.START, request.text(), request.contexts(),
-                request.owner(), tier(request.riskTier()));
+                request.owner(), tier(request.riskTier()), request.application());
         this.intake.check(message);
         if (clientId != null) {
             this.sessions.bind(clientId, work);
@@ -189,9 +189,18 @@ public class SessionController {
                 "A risk tier is low, medium or high"));
     }
 
-    /** A start. The client id and the server session id may be omitted. */
+    /**
+     * A start. The client id, the server session id and the application locator may be omitted.
+     * The locator is a local directory or a public https URL.
+     */
     public record StartRequest(String clientId, String serverSessionId, String text, List<String> contexts,
-            String owner, String riskTier) {
+            String owner, String riskTier, String application) {
+
+        /** A start that names no application. */
+        public StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner,
+                String riskTier) {
+            this(clientId, serverSessionId, text, contexts, owner, riskTier, null);
+        }
     }
 
     /** The posting that continues a session. */

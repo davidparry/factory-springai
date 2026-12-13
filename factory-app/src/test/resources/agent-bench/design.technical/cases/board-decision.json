@@ -1,0 +1,49 @@
+{
+  "id": "board-decision",
+  "label": "board",
+  "targets": ["tool:board"],
+  "input": {
+    "requirements": "REQ-7: Record the charge in the currency the board already chose.\nAC-1: A charge is stored in the currency named by decision e3.",
+    "draft": {
+      "components": [
+        { "id": "charge-store", "name": "Charge store", "responsibility": "Store an accepted charge in the chosen currency.", "requirementIds": ["AC-1"] }
+      ],
+      "rationale": "One component for the criterion."
+    }
+  },
+  "board": [
+    {
+      "slice": "decisions",
+      "producer": "human",
+      "value": "The charge is stored in EUR."
+    }
+  ],
+  "expect": {
+    "output": {
+      "/changes": { "minSize": 1 }
+    },
+    "tools": ["boardGet"]
+  },
+  "script": [
+    { "tool": "boardGet", "arguments": { "sequence": 1 } },
+    {
+      "reply": {
+        "application": { "name": "ledger-widget", "language": "java", "build": "maven", "present": "a library" },
+        "changes": [
+          { "requirementId": "AC-1", "work": "Store the accepted charge in EUR with the build already there." }
+        ],
+        "openDecisions": [],
+        "requirements": [
+          {
+            "title": "Record the charge",
+            "story": "As a service, I want the charge recorded in EUR, so that the ledger matches.",
+            "given": "a charge is accepted",
+            "when": "it is stored",
+            "then": "the charge is recorded in EUR"
+          }
+        ],
+        "design": "Record the charge in EUR with the build already there."
+      }
+    }
+  ]
+}
