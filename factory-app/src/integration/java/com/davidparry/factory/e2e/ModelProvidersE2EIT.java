@@ -71,6 +71,8 @@ class ModelProvidersE2EIT {
 
     private static final String TRACE_PROMPT = "List every id the components cite, each once";
 
+    private static final String TECHNICAL_PROMPT = "The message gives the requirements, the component draft";
+
     private static final String STORY = """
             REQ-1: Charge a card payment
 
@@ -113,6 +115,7 @@ class ModelProvidersE2EIT {
         PROVIDERS.anthropicReplies(DESIGN_MODEL, COMPONENTS_PROMPT, PassReplies.DRAFT);
         PROVIDERS.anthropicReplies(DESIGN_MODEL, RISKS_PROMPT, PassReplies.RISKS);
         PROVIDERS.anthropicReplies(DESIGN_MODEL, TASKS_PROMPT, PassReplies.PLAN);
+        PROVIDERS.anthropicReplies(DESIGN_MODEL, TECHNICAL_PROMPT, PassReplies.technical());
         PROVIDERS.openAiReplies(OPENAI_MODEL, RISKS_PROMPT, PassReplies.RISKS);
     }
 
@@ -127,18 +130,20 @@ class ModelProvidersE2EIT {
         String marker = "ALL-PROVIDERS";
         WorkId work = PassReplies.work();
 
-        RunResult result = this.runs.start(RunRequest.of(work), STORY + marker);
+        RunResult result = this.runs.start(RunRequest.of(work).at(PassReplies.application()), STORY + marker);
 
         assertThat(result.status()).as("%s; unmatched requests: %s", result.state(), PROVIDERS.unmatched())
                 .isEqualTo(RunStatus.COMPLETED);
         assertThat(attempts(work)).extracting(StepAttempt::agent, StepAttempt::model, StepAttempt::succeeded)
                 .containsExactly(tuple("readiness", DECISION_MODEL, true),
                         tuple("design.components", DESIGN_MODEL, true), tuple("design.risks", OPENAI_MODEL, true),
-                        tuple("design.task-plan", DESIGN_MODEL, true), tuple("traceability", DECISION_MODEL, true));
+                        tuple("design.task-plan", DESIGN_MODEL, true), tuple("traceability", DECISION_MODEL, true),
+                        tuple("design.technical", DESIGN_MODEL, true));
         assertThat(PROVIDERS.requests("POST", "/api/chat", marker, READINESS_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/api/chat", marker, TRACE_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/v1/messages", marker, COMPONENTS_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/v1/messages", marker, TASKS_PROMPT)).isEqualTo(1);
+        assertThat(PROVIDERS.requests("POST", "/v1/messages", marker, TECHNICAL_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/v1/chat/completions", marker, RISKS_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.unmatched()).as("a call no stub answers gets a 404 and fails its step")
                 .isEqualTo("none");
@@ -151,7 +156,7 @@ class ModelProvidersE2EIT {
         PROVIDERS.openAiFails(outage, 503);
         WorkId work = PassReplies.work();
 
-        RunResult result = this.runs.start(RunRequest.of(work), STORY + outage);
+        RunResult result = this.runs.start(RunRequest.of(work).at(PassReplies.application()), STORY + outage);
 
         assertThat(result.status()).as("%s", result.state()).isEqualTo(RunStatus.COMPLETED);
         assertThat(attempts(work)).filteredOn(attempt -> attempt.agent().equals("design.risks"))
@@ -170,7 +175,7 @@ class ModelProvidersE2EIT {
         PROVIDERS.anthropicRateLimits(surge, TASKS_PROMPT, 1);
         WorkId work = PassReplies.work();
 
-        RunResult result = this.runs.start(RunRequest.of(work), STORY + surge);
+        RunResult result = this.runs.start(RunRequest.of(work).at(PassReplies.application()), STORY + surge);
 
         assertThat(result.status()).as("%s", result.state()).isEqualTo(RunStatus.COMPLETED);
         assertThat(attempts(work)).filteredOn(attempt -> attempt.agent().equals("design.task-plan"))

@@ -68,6 +68,11 @@ public class ScreenSteps {
 
     @Then("the screen's outcome {string} is timed")
     public void theScreensOutcomeIsTimed(String outcome) {
-        assertThat(this.workflow.counted(AppMeters.SCREEN, "outcome", outcome)).isEqualTo(1);
+        theScreensOutcomeIsTimed(outcome, 1);
+    }
+
+    @Then("the screen's outcome {string} is timed {int} times")
+    public void theScreensOutcomeIsTimed(String outcome, int times) {
+        assertThat(this.workflow.counted(AppMeters.SCREEN, "outcome", outcome)).isEqualTo(times);
     }
 }

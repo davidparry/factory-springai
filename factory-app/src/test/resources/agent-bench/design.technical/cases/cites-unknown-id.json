@@ -1,0 +1,48 @@
+{
+  "id": "cites-unknown-id",
+  "label": "guard",
+  "live": false,
+  "input": {
+    "requirements": "REQ-1: Record a charge.\nAC-1: The charge is recorded in the currency the build already uses.",
+    "draft": {
+      "components": [
+        {
+          "id": "charges",
+          "name": "Charges",
+          "responsibility": "Record a charge.",
+          "requirementIds": ["AC-1"]
+        }
+      ],
+      "rationale": "One component."
+    }
+  },
+  "expect": {
+    "failure": "schema-invalid"
+  },
+  "script": [
+    {
+      "reply": {
+        "applicationName": "ledger",
+        "language": "Java",
+        "build": "Maven",
+        "present": "Maven project ledger, Java 21. Dependencies: com.example:ledger-core. Entry points: com.example.ledger.LedgerApplication.",
+        "changes": [
+          { "id": "c1", "requirementId": "AC-9", "summary": "record a charge the draft does not cite", "addition": false }
+        ],
+        "openDecisions": []
+      }
+    },
+    {
+      "reply": {
+        "applicationName": "ledger",
+        "language": "Java",
+        "build": "Maven",
+        "present": "Maven project ledger, Java 21. Dependencies: com.example:ledger-core. Entry points: com.example.ledger.LedgerApplication.",
+        "changes": [
+          { "id": "c1", "requirementId": "AC-9", "summary": "record a charge the draft does not cite", "addition": false }
+        ],
+        "openDecisions": []
+      }
+    }
+  ]
+}

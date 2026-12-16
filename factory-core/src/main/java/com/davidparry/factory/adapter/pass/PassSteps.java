@@ -1,5 +1,7 @@
 package com.davidparry.factory.adapter.pass;
 
+import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -31,9 +33,12 @@ import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.agent.TryLimit;
+import com.davidparry.factory.domain.design.ApplicationSurvey;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.design.TechnicalDesignDocument;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -59,7 +64,7 @@ public final class PassSteps {
 
     /** The design steps, in the order they run. */
     static final List<AgentId> DESIGN = List.of(AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS,
-            AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY);
+            AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL);
 
     /** The reasons a try fails for that are a guardrail firing, rather than the model or provider failing. */
     static final List<ReasonCode> GUARDRAILS = List.of(ReasonCode.TRACEABILITY, ReasonCode.TOOL_LIMIT,
@@ -94,6 +99,8 @@ public final class PassSteps {
     private final PassListener listener;
 
     private final ReadinessGuard readiness = new ReadinessGuard();
+
+    private final ApplicationSources applications = new ApplicationSources();
 
     public PassSteps(AgentPacks packs, InputScreen screen, PassSettings settings, PassLimits limits,
             HumanRequests requests, StepModels models, StepMemory memory, StepTools tools, JsonMapper json,
@@ -170,8 +177,83 @@ public final class PassSteps {
                     then::apply);
             case 3 -> attempt(context, stage, agent, step, TraceabilityReport.class, model, UnaryOperator.identity(),
                     then::apply);
+            case 4 -> technical(context, stage, agent, step, model, then);
             default -> throw new IllegalStateException(agent + " is not a design step");
         };
+    }
+
+    /**
+     * The technical design. The application is surveyed in code first. A missing locator, a private
+     * URL or an unrecognized tree asks a person and does not call the model. Survey text the input
+     * screen refuses escalates the run.
+     */
+    private Stage technical(OperationContext context, Stage.Designing stage, AgentId agent, StepKey step,
+            Map<String, Object> model, Function<Object, Stage> then) {
+        ApplicationSources.SurveyResult outcome = this.applications.survey(locator(context, step));
+        if (outcome instanceof ApplicationSources.SurveyResult.Blocked blocked) {
+            return ask(context, stage, agent, step, blocked.reason());
+        }
+        ApplicationSources.SurveyResult.Ready ready = (ApplicationSources.SurveyResult.Ready) outcome;
+        ApplicationSurvey survey = ready.survey();
+        long began = this.clock.millis();
+        Optional<ReasonCode> refused = this.screen.inspect(survey.text(),
+                () -> context.ai().decisions().byRole(InputScreen.ROLE));
+        this.listener.screened(refused.map(ReasonCode::code).orElse(InputScreen.ALLOWED),
+                Duration.ofMillis(Math.max(0, this.clock.millis() - began)));
+        if (refused.isPresent()) {
+            this.listener.guardrailViolated(PassListener.RUN, refused.get());
+            return new Stage.Escalated(refused.get().code());
+        }
+        context.addObject(survey);
+        model.put("surveyName", survey.name());
+        model.put("surveyLanguage", survey.language());
+        model.put("surveyBuild", survey.build());
+        model.put("surveyPresent", survey.present());
+        model.put("surveySettled", String.join(", ", survey.dependencies()));
+        model.put("surveyEntries", String.join(", ", survey.entryPoints()));
+        model.put("tasks", tasks(context));
+        model.put("trace", trace(context));
+        return attempt(context, stage, agent, step, TechnicalDesign.class, model, UnaryOperator.identity(),
+                design -> publish(context, ready.root(), design, then));
+    }
+
+    /**
+     * Puts the design document on the board and into the application's {@code design} directory when
+     * a change adds behavior the survey does not already contain. An update of behavior the survey
+     * already contains stays on the board and is not written out.
+     */
+    private static Stage publish(OperationContext context, Path root, TechnicalDesign design,
+            Function<Object, Stage> then) {
+        Optional<TechnicalDesignDocument> document = TechnicalDesignDocument.of(design);
+        if (document.isEmpty()) {
+            return then.apply(design);
+        }
+        try {
+            DesignDocuments.write(root, document.get().text());
+        }
+        catch (IOException ex) {
+            return new Stage.Failed("technical-design-document");
+        }
+        context.addObject(document.get());
+        return then.apply(design);
+    }
+
+    /** Asks a person why the application could not be surveyed, or escalates when the pack has no failed rule. */
+    private Stage ask(OperationContext context, Stage.Designing stage, AgentId agent, StepKey step, String reason) {
+        return this.requests.rules(agent).failed()
+                .map(rule -> this.requests.open(context, agent, step, rule, reason, 0, "", 0, stage.again(),
+                        stage.again()))
+                .orElseGet(() -> new Stage.Escalated(reason));
+    }
+
+    /** The locator a person just supplied, or else the one the run started with. */
+    private static String locator(OperationContext context, StepKey step) {
+        String supplied = note(context, step);
+        if (!supplied.isBlank()) {
+            return supplied;
+        }
+        RunStart start = context.last(RunStart.class);
+        return start == null ? "" : start.application();
     }
 
     private Stage afterVerdict(OperationContext context, Stage.Judging stage, StepKey step, ReadinessVerdict verdict) {
@@ -355,6 +437,23 @@ public final class PassSteps {
 
     private static List<String> answers(OperationContext context) {
         return context.objectsOfType(PriorAnswer.class).stream().map(PriorAnswer::text).toList();
+    }
+
+    /** The newest task plan, one line per task. */
+    private static List<Map<String, String>> tasks(OperationContext context) {
+        TaskPlan plan = context.last(TaskPlan.class);
+        if (plan == null) {
+            return List.of();
+        }
+        return plan.tasks().stream()
+                .map(task -> Map.of("id", task.id(), "requirementId", task.requirementId(), "summary", task.summary()))
+                .toList();
+    }
+
+    /** The requirement ids the newest traceability report covers. */
+    private static String trace(OperationContext context) {
+        TraceabilityReport report = context.last(TraceabilityReport.class);
+        return report == null ? "" : String.join(", ", report.coveredRequirementIds());
     }
 
     /** The newest component draft, one line per component, for the steps that read it. */

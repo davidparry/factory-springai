@@ -142,28 +142,29 @@ public class WorkflowSteps {
 
     @Given("the design model names the components {string}")
     public void theDesignModelNamesTheComponents(String name) {
-        design().respondsWith(draft(name)).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN);
+        design().respondsWith(draft(name)).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN)
+                .respondsWith(PassReplies.technical());
         judge().respondsWith(PassReplies.REPORT);
     }
 
     @Given("the design model names the components {string} using {int} prompt and {int} completion tokens")
     public void theDesignModelNamesTheComponentsUsing(String name, int prompt, int completion) {
         design().respondsWithUsage(draft(name), prompt, completion).respondsWith(PassReplies.RISKS)
-                .respondsWith(PassReplies.PLAN);
+                .respondsWith(PassReplies.PLAN).respondsWith(PassReplies.technical());
         judge().respondsWith(PassReplies.REPORT);
     }
 
     @Given("the local design fallback names the components {string}")
     public void theLocalDesignFallbackNamesTheComponents(String name) {
         judge().respondsWith(draft(name)).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN)
-                .respondsWith(PassReplies.REPORT);
+                .respondsWith(PassReplies.REPORT).respondsWith(PassReplies.technical());
     }
 
     @Given("the local design fallback names the components {string} for {string} only")
     public void theLocalDesignFallbackNamesTheComponentsFor(String name, String agent) {
         assertThat(agent).as("the first design step").isEqualTo("design.components");
         judge().respondsWith(draft(name)).respondsWith(PassReplies.REPORT);
-        design().respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN);
+        design().respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN).respondsWith(PassReplies.technical());
     }
 
     @Given("the design model invents a task with no source requirement")
@@ -176,12 +177,12 @@ public class WorkflowSteps {
 
     @When("the run for work {string} starts")
     public void theRunStarts(String work) {
-        start(RunRequest.of(new WorkId(work)));
+        start(RunRequest.of(new WorkId(work)).at(PassReplies.application()));
     }
 
     @When("the run for work {string} in product {string} starts")
     public void theRunInProductStarts(String work, String product) {
-        start(RunRequest.of(new WorkId(work), new ContextId(product)));
+        start(RunRequest.of(new WorkId(work), new ContextId(product)).at(PassReplies.application()));
     }
 
     @Given("the run for work {string} has completed")

@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 14. Project types: 371. Agent packs: 8. Project files, suites and build tools: 71.
+Modules: 14. Project types: 378. Agent packs: 9. Project files, suites and build tools: 71.
 
 ## Modules
 
@@ -97,13 +97,18 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.domain.design` in `factory-core`
 
+- [ApplicationSurvey](domain/design/ApplicationSurvey.md)
 - [CitesRequirements](domain/design/CitesRequirements.md)
 - [ComponentDraft](domain/design/ComponentDraft.md)
 - [CoversDraft](domain/design/CoversDraft.md)
 - [DesignGuard](domain/design/DesignGuard.md)
+- [FitsApplication](domain/design/FitsApplication.md)
 - [RiskList](domain/design/RiskList.md)
 - [TaskPlan](domain/design/TaskPlan.md)
 - [TaskPlanGuard](domain/design/TaskPlanGuard.md)
+- [TechnicalDesign](domain/design/TechnicalDesign.md)
+- [TechnicalDesignDocument](domain/design/TechnicalDesignDocument.md)
+- [TechnicalDesignGuard](domain/design/TechnicalDesignGuard.md)
 - [TraceabilityGuard](domain/design/TraceabilityGuard.md)
 - [TraceabilityReport](domain/design/TraceabilityReport.md)
 - [TracesToDraft](domain/design/TracesToDraft.md)
@@ -153,8 +158,10 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 - [AgentPack](adapter/pass/AgentPack.md)
 - [AgentPacks](adapter/pass/AgentPacks.md)
+- [ApplicationSources](adapter/pass/ApplicationSources.md)
 - [ContextPromotion](adapter/pass/ContextPromotion.md)
 - [DesignChecks](adapter/pass/DesignChecks.md)
+- [DesignDocuments](adapter/pass/DesignDocuments.md)
 - [EmbabelRuns](adapter/pass/EmbabelRuns.md)
 - [FactoryPass](adapter/pass/FactoryPass.md)
 - [FrontMatter](adapter/pass/FrontMatter.md)
@@ -588,6 +595,7 @@ Prompt text owned by this repository.
 - [design-components](agents/design-components.md)
 - [design.risks](agents/design.risks.md)
 - [design.task-plan](agents/design.task-plan.md)
+- [design.technical](agents/design.technical.md)
 - [improvement.draft](agents/improvement.draft.md)
 - [improvement.review](agents/improvement.review.md)
 - [improvement.triage](agents/improvement.triage.md)

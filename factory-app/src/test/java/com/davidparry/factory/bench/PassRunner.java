@@ -160,7 +160,8 @@ public final class PassRunner {
         String requirements = seed == null || seed.requirements() == null ? run.input().path("text").asString("")
                 : run.input().at(seed.requirements()).asString("");
         board.addObject(new RequirementsDocument(requirements));
-        board.addObject(new RunStart(this.clock.millis(), List.of(context.value())));
+        board.addObject(new RunStart(this.clock.millis(), List.of(context.value()),
+                com.davidparry.factory.testsupport.PassReplies.application()));
         if (seed != null && seed.verdict() != null) {
             attempt(board, AgentId.READINESS, verdict(seed.verdict(), requirements));
         }

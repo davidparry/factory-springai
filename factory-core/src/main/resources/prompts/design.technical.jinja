@@ -1,0 +1,30 @@
+The message gives the requirements, the component draft, the task plan, the ids the trace covers, and a survey of the application the run points at.
+Copy applicationName, language, build and present exactly as the survey writes them.
+Each change cites one id a component cites, exactly as the draft writes it, such as AC-1.
+Cite no other id: not the requirement's own id, such as REQ-1, unless a component cites it.
+Name the work in the language and build the survey found. Do not name a framework, library or service the survey does not already name.
+Set addition to true only when the change adds behavior the survey does not already contain. An update of behavior the survey already contains has addition false.
+For every change, write one scenario with the same requirement id. given is the state the application is in, when is the action, and then is the outcome the requirement asks for. The scenario is the technical test of that change, whether the change updates what is already there or adds something new.
+An open decision is only for a choice the survey does not settle. Give it exactly two options. Do not offer an option the survey already names: its name, language, build, toolchain, a dependency, or an entry point.
+Reply using the JSON schema you are given. Do not add prose around the JSON.
+{% if note %}
+A person who reviewed your last answer said: {{ note }}
+{% endif %}
+Requirements:
+{{ requirements }}
+
+Component draft (id | name | requirement ids):
+{% for component in components %}- {{ component.id }} | {{ component.name }} | {{ component.cites }}
+{% endfor %}
+Task plan (id | requirement id | summary):
+{% for task in tasks %}- {{ task.id }} | {{ task.requirementId }} | {{ task.summary }}
+{% endfor %}
+Trace covers: {{ trace }}
+
+Application survey:
+name: {{ surveyName }}
+language: {{ surveyLanguage }}
+build: {{ surveyBuild }}
+present: {{ surveyPresent }}
+dependencies: {{ surveySettled }}
+entry points: {{ surveyEntries }}

@@ -12,9 +12,12 @@ import com.embabel.agent.core.AgentProcess;
 
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.domain.design.ApplicationSurvey;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.design.TechnicalDesignDocument;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.HumanDecision;
 
@@ -46,12 +49,15 @@ public final class BoardTools {
         kinds.put("components", ComponentDraft.class);
         kinds.put("risks", RiskList.class);
         kinds.put("task-plan", TaskPlan.class);
+        kinds.put("survey", ApplicationSurvey.class);
+        kinds.put("technical-design", TechnicalDesign.class);
+        kinds.put("technical-design-document", TechnicalDesignDocument.class);
         kinds.put("decisions", HumanDecision.class);
         return Map.copyOf(kinds);
     }
 
     @LlmTool(description = "Return the newest object of one kind on this run's board: requirements, components, "
-            + "risks, task-plan or decisions.")
+            + "risks, task-plan, survey, technical-design, technical-design-document or decisions.")
     public String boardLast(@LlmTool.Param(description = "The kind, for example requirements") String kind,
             ToolCallContext context) {
         AgentProcess process = process(context);

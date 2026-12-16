@@ -14,6 +14,7 @@ Public surface:
 - `AgentId DESIGN_RISKS = new AgentId("design.risks")`
 - `AgentId DESIGN_TASK_PLAN = new AgentId("design.task-plan")`
 - `AgentId TRACEABILITY = new AgentId("traceability")`
+- `AgentId DESIGN_TECHNICAL = new AgentId("design.technical")`: Reads the application the run points at and writes the technical design.
 - `AgentId IMPROVEMENT_TRIAGE = new AgentId("improvement.triage")`: Names the agent that failed and the kind of change.
 - `AgentId IMPROVEMENT_DRAFT = new AgentId("improvement.draft")`: Writes the allowlisted file triage named.
 - `AgentId IMPROVEMENT_REVIEW = new AgentId("improvement.review")`: Accepts or rejects that draft.

@@ -26,12 +26,14 @@ import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.scripted.ScriptedFactoryTest;
 
+import static com.davidparry.factory.testsupport.PassReplies.application;
 import static com.davidparry.factory.testsupport.PassReplies.DRAFT;
 import static com.davidparry.factory.testsupport.PassReplies.PLAN;
 import static com.davidparry.factory.testsupport.PassReplies.READY;
 import static com.davidparry.factory.testsupport.PassReplies.REPORT;
 import static com.davidparry.factory.testsupport.PassReplies.REQUIREMENTS;
 import static com.davidparry.factory.testsupport.PassReplies.RISKS;
+import static com.davidparry.factory.testsupport.PassReplies.technical;
 import static com.davidparry.factory.testsupport.PassReplies.work;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -67,10 +69,10 @@ class ModelFailoverTest {
     void aRefusedKeySendsTheRetryToTheRolesNextModel() {
         decision().respondsWith(READY).respondsWith(REPORT);
         design().fails(REFUSED_KEY);
-        fallback().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        fallback().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
         WorkId work = work();
 
-        RunState state = this.runs.start(RunRequest.of(work), REQUIREMENTS).state();
+        RunState state = this.runs.start(RunRequest.of(work).at(application()), REQUIREMENTS).state();
 
         assertThat(state.status()).as(state.reason()).isEqualTo(RunStatus.COMPLETED);
         assertThat(attempts(work)).filteredOn(attempt -> attempt.step().equals("design.components#1"))
@@ -83,12 +85,12 @@ class ModelFailoverTest {
     void theNextRunGoesStraightToTheFallbackWhileTheModelCools() {
         decision().respondsWith(READY).respondsWith(REPORT).respondsWith(READY).respondsWith(REPORT);
         design().fails(REFUSED_KEY);
-        fallback().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(DRAFT)
-                .respondsWith(RISKS).respondsWith(PLAN);
-        this.runs.start(RunRequest.of(work()), REQUIREMENTS);
+        fallback().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical())
+                .respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
+        this.runs.start(RunRequest.of(work()).at(application()), REQUIREMENTS);
         WorkId next = work();
 
-        RunState state = this.runs.start(RunRequest.of(next), REQUIREMENTS).state();
+        RunState state = this.runs.start(RunRequest.of(next).at(application()), REQUIREMENTS).state();
 
         assertThat(state.status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(attempts(next)).filteredOn(attempt -> attempt.agent().startsWith("design."))

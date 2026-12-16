@@ -12,7 +12,7 @@ Feature: Observability
     Then the run is "completed"
     And 1 attempt at step "readiness" is counted with outcome "succeeded"
     And the run status "completed" is counted
-    And Embabel counts 3 requests to model "claude-sonnet-5-5"
+    And Embabel counts 4 requests to model "claude-sonnet-5-5"
 
   Scenario: a clarification round is counted
     Given work "OBS-2" has requirements "Must keep invoices. AC-1: invoices are kept."

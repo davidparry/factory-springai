@@ -1,0 +1,54 @@
+{
+  "id": "ledger-design",
+  "label": "complete",
+  "input": {
+    "requirements": "REQ-1: Record a charge.\nAC-1: The charge is recorded in the currency the build already uses.",
+    "draft": {
+      "components": [
+        {
+          "id": "charges",
+          "name": "Charges",
+          "responsibility": "Record a charge.",
+          "requirementIds": ["AC-1"]
+        }
+      ],
+      "rationale": "One component."
+    }
+  },
+  "expect": {
+    "output": {
+      "/applicationName": { "is": "ledger" },
+      "/build": { "is": "Maven" },
+      "/language": { "is": "Java" },
+      "/changes": { "minSize": 1 }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "applicationName": "ledger",
+        "language": "Java",
+        "build": "Maven",
+        "present": "Maven project ledger, Java 21. Dependencies: com.example:ledger-core. Entry points: com.example.ledger.LedgerApplication.",
+        "changes": [
+          {
+            "id": "c1",
+            "requirementId": "AC-1",
+            "summary": "record the charge in the currency the build already uses",
+            "addition": false
+          }
+        ],
+        "openDecisions": [],
+        "scenarios": [
+          {
+            "id": "s1",
+            "requirementId": "AC-1",
+            "given": "the application the survey names records a charge",
+            "when": "a charge is recorded",
+            "then": "the charge uses the currency the build already uses"
+          }
+        ]
+      }
+    }
+  ]
+}

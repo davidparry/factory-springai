@@ -60,8 +60,8 @@ class FactoryApplicationTest {
                 FactoryPass.class.getName() + ".design");
         assertThat(this.context.getBean(AgentPacks.class).all()).extracting(AgentPack::id).containsExactlyInAnyOrder(
                 AgentId.READINESS, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
-                AgentId.TRACEABILITY, AgentId.IMPROVEMENT_TRIAGE, AgentId.IMPROVEMENT_DRAFT,
-                AgentId.IMPROVEMENT_REVIEW);
+                AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL, AgentId.IMPROVEMENT_TRIAGE,
+                AgentId.IMPROVEMENT_DRAFT, AgentId.IMPROVEMENT_REVIEW);
     }
 
     /**

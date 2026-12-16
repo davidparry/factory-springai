@@ -14,6 +14,7 @@ import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.Runs;
 
+import static com.davidparry.factory.testsupport.PassReplies.application;
 import static com.davidparry.factory.testsupport.PassReplies.READY;
 import static com.davidparry.factory.testsupport.PassReplies.REQUIREMENTS;
 import static com.davidparry.factory.testsupport.PassReplies.work;
@@ -40,7 +41,7 @@ public final class HeldRuns {
         design().fails(new NonTransientAiException("401 - unauthorized"));
         WorkId work = work();
 
-        RunState state = this.runs.start(RunRequest.of(work), REQUIREMENTS).state();
+        RunState state = this.runs.start(RunRequest.of(work).at(application()), REQUIREMENTS).state();
 
         assertThat(state.status()).isEqualTo(RunStatus.WAITING);
         assertThat(state.reason()).isEqualTo("awaiting-decision");

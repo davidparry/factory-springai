@@ -40,6 +40,7 @@ import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.scripted.ScriptedFactoryTest;
 
 import static com.davidparry.factory.testsupport.PassReplies.DRAFT;
+import static com.davidparry.factory.testsupport.PassReplies.technical;
 import static com.davidparry.factory.testsupport.PassReplies.PLAN;
 import static com.davidparry.factory.testsupport.PassReplies.REPORT;
 import static com.davidparry.factory.testsupport.PassReplies.RISKS;
@@ -141,7 +142,7 @@ class HitlControllerTest {
     void anAnswerIsRecordedOnceAndTheRunGoesOn() throws Exception {
         WorkId work = this.held.waiting();
         String token = this.held.token(work);
-        this.held.design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        this.held.design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
         this.held.decision().respondsWith(REPORT);
         String decidedAt = this.clock.instant().toString();
         MockMvc mvc = mvc();

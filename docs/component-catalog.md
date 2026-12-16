@@ -290,17 +290,22 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.design` in `factory-core`
 
+- **ApplicationSurvey**. What a run's application tree already declares, read from its build manifests before a model writes a technical design. Library: none.
 - **CitesRequirements**. A component draft every component of which cites a requirement id the run's requirements hold, as `DesignGuard` decides. Library: Jakarta Validation.
 - **ComponentDraft**. Structured output of the design-components agent: each component names the requirement ids it covers. Library: none.
 - **CoversDraft**. A traceability report that covers exactly the requirement ids the run's component draft cites, as `TraceabilityGuard` decides. Library: Jakarta Validation.
 - **DesignGuard**. What makes a component draft usable: at least one component, and every component citing at least one requirement id that appears in the requirements text. Library: none.
+- **FitsApplication**. A technical design that copies the run's application survey and cites only requirement ids the component draft cites, as `TechnicalDesignGuard` decides. Library: Jakarta Validation.
 - **RiskList**. Structured output of the design-risks agent: the risks the requirements imply, one string each. Library: none.
 - **TaskPlan**. Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id. Library: none.
 - **TaskPlanGuard**. What makes a task plan traceable: every task cites a requirement id the component draft cites. Library: none.
+- **TechnicalDesign**. Structured output of the design-technical agent: what the surveyed application is, the changes the task plan calls for on that stack, a Given/When/Then scenario for each change, and the choices the survey does not settle. Library: none.
+- **TechnicalDesignDocument**. The technical design written down so it can be read beside the requirements. Library: none.
+- **TechnicalDesignGuard**. What makes a technical design usable: it copies the application survey, every change cites a requirement id the component draft cites and has a Given/When/Then scenario for that id, and an open choice is not one the survey already settled. Library: none.
 - **TraceabilityGuard**. What makes a traceability report true: it covers exactly the requirement ids the component draft cites, and every task of the plan cites one of them. Library: none.
 - **TraceabilityReport**. Structured output of the traceability agent: the requirement ids the draft covers. Library: none.
 - **TracesToDraft**. A task plan every task of which cites a requirement id the run's component draft cites, as `TaskPlanGuard` decides. Library: Jakarta Validation.
-- **package-info**. The design steps' structured outputs and the checks they must pass: the component draft, the risks, the task plan and the traceability report. Library: Spring Modulith.
+- **package-info**. The design steps' structured outputs and the checks they must pass: the component draft, the risks, the task plan, the traceability report and the technical design. Library: Spring Modulith.
 
 ### Domain: readiness
 
@@ -346,8 +351,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **AgentPack**. What one `agents/<pack>/agent.md` says of its agent beyond the prompt, which is the Jinja template `prompts/<id>.jinja` and, when the pack has one, the system template `prompts/<id>.system.jinja`: the model category it runs on, the text it reads for the input screen, its tools, what it reads from long-term memory and the rules that hold a run for a person. Library: Embabel Agent.
 - **AgentPacks**. Every agent pack on the classpath, each `agents/<pack>/agent.md` with a prompt template at `prompts/<id>.jinja`, and a system template at `prompts/<id>.system.jinja` when it has one. Library: Spring Framework.
+- **ApplicationSources**. Reads the application a run points at, without writing to it and without a credential. Library: JDK XML.
 - **ContextPromotion**. Copies the answers a person gave a run into each memory context the run read, once the run completes, so the next run on that context starts with them. Library: Embabel Agent.
 - **DesignChecks**. The validators of the design outputs' constraints, which check an output against what the run holds: the requirements, the component draft and the task plan on the blackboard of the process the output was made for. Library: Jakarta Validation, Embabel Agent.
+- **DesignDocuments**. Writes a technical design document into the surveyed application's `design` directory. Library: none.
 - **EmbabelRuns**. Runs the factory's pass as Embabel processes named after their work. Library: Embabel Agent.
 - **FactoryPass**. The factory's run, as one Embabel agent: a run starts at the screen, and its `Stage`s take it from there to one of four goals. Library: Embabel Agent.
 - **FrontMatter**. Splits an optional YAML front matter block from a markdown body. Library: SnakeYAML.
@@ -367,7 +374,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunLearning**. What a run that completed leaves in long-term memory. Library: Embabel Agent.
 - **RunLocks**. Serialises what this node does to one run: starting it, answering it, deciding its request and resuming it. Library: none.
 - **RunOwner**. The person a run is for, as Embabel's process identities carry it. Library: Embabel Agent.
-- **RunStart**. Written once, when a run starts: when it started, for its deadline and its status, and the memory contexts it draws on and adds to when it completes. Library: none.
+- **RunStart**. Written once, when a run starts: when it started, for its deadline and its status, the memory contexts it draws on and adds to when it completes, and the application it surveys. Library: none.
 - **RunStates**. Reads where a run stands from its Embabel process. Library: Embabel Agent.
 - **ScreenOverride**. Lets a named reviewer overrule the texts on one work that the `InputScreen` still refuses, then runs one pass. Library: Embabel Agent.
 - **Stage**. Where a run's pass stands, as Embabel's state machine holds it: each stage's action returns the next stage, and Embabel hides the stage it leaves. Library: Embabel Agent, Jackson 2.
@@ -759,5 +766,6 @@ Prompt packs owned by this repository, loaded by AgentPacks. Not a library.
 - **improvement.draft**. Drafts one allowlisted file change for the agent triage named. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.draft/agent.md` and `factory-core/src/main/resources/prompts/improvement.draft.jinja`.
 - **improvement.review**. Accepts a drafted fix only when every path is allowed and the draft answers the failure. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.review/agent.md` and `factory-core/src/main/resources/prompts/improvement.review.jinja`.
 - **improvement.triage**. Names the agent whose reply stopped a pass, how it failed, and what kind of change would fix it. Model role decision. Files: `factory-core/src/main/resources/agents/improvement.triage/agent.md` and `factory-core/src/main/resources/prompts/improvement.triage.jinja`.
+- **design.technical**. The message gives the requirements, the component draft, the task plan, the ids the trace covers, and a survey of the application the run points at. Model role design. Files: `factory-core/src/main/resources/agents/design.technical/agent.md` and `factory-core/src/main/resources/prompts/design.technical.jinja`.
 
-Project types cataloged: 354.
+Project types cataloged: 361.

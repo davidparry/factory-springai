@@ -54,6 +54,7 @@ public final class IntakePump {
         }
         List<ContextId> contexts = message.contexts().stream().map(ContextId::new).toList();
         RiskTier tier = message.riskTier() != null ? message.riskTier() : RiskTier.LOW;
-        return this.runs.start(new RunRequest(message.work(), contexts, owner, tier), message.text());
+        return this.runs.start(new RunRequest(message.work(), contexts, owner, tier, message.application()),
+                message.text());
     }
 }

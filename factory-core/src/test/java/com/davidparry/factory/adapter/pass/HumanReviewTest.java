@@ -46,6 +46,7 @@ import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.scripted.ScriptedFactoryTest;
 
+import static com.davidparry.factory.testsupport.PassReplies.application;
 import static com.davidparry.factory.testsupport.PassReplies.DRAFT;
 import static com.davidparry.factory.testsupport.PassReplies.NEEDS;
 import static com.davidparry.factory.testsupport.PassReplies.PLAN;
@@ -53,6 +54,7 @@ import static com.davidparry.factory.testsupport.PassReplies.READY;
 import static com.davidparry.factory.testsupport.PassReplies.REPORT;
 import static com.davidparry.factory.testsupport.PassReplies.REQUIREMENTS;
 import static com.davidparry.factory.testsupport.PassReplies.RISKS;
+import static com.davidparry.factory.testsupport.PassReplies.technical;
 import static com.davidparry.factory.testsupport.PassReplies.work;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -115,10 +117,10 @@ class HumanReviewTest {
     @Test
     void aReviewHoldsTheRunUntilAPersonApprovesIt() {
         decision().respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
         WorkId work = work();
 
-        RunResult waiting = this.runs.start(RunRequest.of(work), REQUIREMENTS);
+        RunResult waiting = this.runs.start(RunRequest.of(work).at(application()), REQUIREMENTS);
 
         assertThat(waiting.state().status()).isEqualTo(RunStatus.WAITING);
         assertThat(waiting.state().reason()).isEqualTo("awaiting-approval");
@@ -252,9 +254,9 @@ class HumanReviewTest {
     void aFatalFailureAsksAPersonAndProceedRunsTheStepAgain() {
         decision().respondsWith(READY).respondsWith(REPORT);
         design().respondsWith(DRAFT).fails(new NonTransientAiException("401 - unauthorized")).respondsWith(RISKS)
-                .respondsWith(PLAN);
+                .respondsWith(PLAN).respondsWith(technical());
         WorkId work = work();
-        this.runs.start(RunRequest.of(work), REQUIREMENTS);
+        this.runs.start(RunRequest.of(work).at(application()), REQUIREMENTS);
         this.desk.decide(token(work), answer("k1", "approve", ""));
 
         RunState asked = this.runs.resume(work).state();
@@ -274,9 +276,9 @@ class HumanReviewTest {
     void failuresInARowAskAPersonOnceThePacksCountIsReached() {
         decision().respondsWith(READY).respondsWith(REPORT);
         design().respondsWith(DRAFT).respondsWith(RISKS).fails(new TransientAiException("503 - busy"))
-                .fails(new TransientAiException("503 - busy")).respondsWith(PLAN);
+                .fails(new TransientAiException("503 - busy")).respondsWith(PLAN).respondsWith(technical());
         WorkId work = work();
-        this.runs.start(RunRequest.of(work), REQUIREMENTS);
+        this.runs.start(RunRequest.of(work).at(application()), REQUIREMENTS);
         this.desk.decide(token(work), answer("k1", "approve", ""));
 
         RunState asked = this.runs.resume(work).state();
@@ -308,9 +310,9 @@ class HumanReviewTest {
     @Test
     void aDecisionTheRunCannotBeSavedWithIsNotRecordedAndCanBeSentAgain() {
         decision().respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
         WorkId work = work();
-        this.runs.start(RunRequest.of(work), REQUIREMENTS);
+        this.runs.start(RunRequest.of(work).at(application()), REQUIREMENTS);
         String token = token(work);
         AgentProcessRepository saving = mock(AgentProcessRepository.class, AdditionalAnswers.delegatesTo(this.processes));
         doThrow(new IllegalStateException("another node saved the run")).when(saving).update(any());

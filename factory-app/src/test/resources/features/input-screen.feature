@@ -1,10 +1,10 @@
 @phase7
 Feature: Input screen
-  The requirements and every answer a person gives are screened on each pass, before any agent
-  reads them. A model judges each text against the scope of the agent that reads it first, the
-  readiness agent. Text that gives the AI instructions, asks for harm, or asks for anything else
-  escalates the run for a person to review, and no agent's model sees it. A reviewer who allows
-  the refused text lets the run go on from where it stopped.
+  The requirements, the application survey, and every answer a person gives are screened on each
+  pass, before any agent reads them. A model judges each text against the scope of the agent that
+  reads it first, the readiness agent. Text that gives the AI instructions, asks for harm, or asks
+  for anything else escalates the run for a person to review, and no agent's model sees it. A
+  reviewer who allows the refused text lets the run go on from where it stopped.
 
   Scenario: a requirement for the product passes the screen and the run goes on
     Given work "SCR-1" has requirements "Refunds go back to the card that paid. AC-1: a refund reaches the card it was charged to."
@@ -13,7 +13,7 @@ Feature: Input screen
     When the run for work "SCR-1" starts
     Then the run is "completed"
     And the screen's model was asked about "Refunds go back to the card that paid." against the readiness agent's scope
-    And the screen's outcome "allowed" is timed
+    And the screen's outcome "allowed" is timed 2 times
 
   Scenario Outline: text the screen refuses escalates the run before any agent reads it
     Given work "<work>" has requirements "<requirements>"

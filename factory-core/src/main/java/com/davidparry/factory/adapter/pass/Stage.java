@@ -175,7 +175,7 @@ public sealed interface Stage {
             this(null);
         }
 
-        @AchievesGoal(description = "The requirements are designed, planned and traced")
+        @AchievesGoal(description = "The requirements are designed, planned, traced, and technically designed against the application")
         @Action(description = "Complete the run")
         public Outcome complete() {
             return new Outcome(RunStatus.COMPLETED, "");

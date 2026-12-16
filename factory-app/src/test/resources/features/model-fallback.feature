@@ -48,7 +48,7 @@ Feature: Model fallback within a category
     And the local design fallback names the components "Billing" for "design.components" only
     When the run for work "FBK-9" starts
     Then the run is "completed"
-    And Anthropic was called 2 times
+    And Anthropic was called 3 times
     And step "design.components" was answered by "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
     And step "design.risks" was answered by "claude-sonnet-5-5"
 

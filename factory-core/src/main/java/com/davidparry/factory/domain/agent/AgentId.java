@@ -19,6 +19,9 @@ public record AgentId(String value) {
 
     public static final AgentId TRACEABILITY = new AgentId("traceability");
 
+    /** Reads the application the run points at and writes the technical design. */
+    public static final AgentId DESIGN_TECHNICAL = new AgentId("design.technical");
+
     /** Names the agent that failed and the kind of change. It is not a step of a run. */
     public static final AgentId IMPROVEMENT_TRIAGE = new AgentId("improvement.triage");
 

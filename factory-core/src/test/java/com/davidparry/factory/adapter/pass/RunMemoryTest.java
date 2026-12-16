@@ -21,6 +21,7 @@ import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.scripted.ScriptedFactoryTest;
 
+import static com.davidparry.factory.testsupport.PassReplies.application;
 import static com.davidparry.factory.testsupport.PassReplies.DRAFT;
 import static com.davidparry.factory.testsupport.PassReplies.NEEDS;
 import static com.davidparry.factory.testsupport.PassReplies.PLAN;
@@ -28,6 +29,7 @@ import static com.davidparry.factory.testsupport.PassReplies.READY;
 import static com.davidparry.factory.testsupport.PassReplies.REPORT;
 import static com.davidparry.factory.testsupport.PassReplies.REQUIREMENTS;
 import static com.davidparry.factory.testsupport.PassReplies.RISKS;
+import static com.davidparry.factory.testsupport.PassReplies.technical;
 import static com.davidparry.factory.testsupport.PassReplies.work;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -63,8 +65,8 @@ class RunMemoryTest {
         ContextId cards = new ContextId("cards-" + UUID.randomUUID());
         WorkId work = work();
         decision().respondsWith(NEEDS).respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
-        this.runs.start(RunRequest.of(work, billing, cards), REQUIREMENTS);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
+        this.runs.start(RunRequest.of(work, billing, cards).at(application()), REQUIREMENTS);
 
         RunState done = this.runs.answer(work, ANSWER).state();
 
@@ -84,14 +86,14 @@ class RunMemoryTest {
         ContextId billing = new ContextId("billing-" + UUID.randomUUID());
         WorkId first = work();
         decision().respondsWith(NEEDS).respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
-        this.runs.start(RunRequest.of(first, billing), REQUIREMENTS);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
+        this.runs.start(RunRequest.of(first, billing).at(application()), REQUIREMENTS);
         this.runs.answer(first, ANSWER);
         decision().respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
         int before = decision().callCount();
 
-        RunState next = this.runs.start(RunRequest.of(work(), billing), REQUIREMENTS).state();
+        RunState next = this.runs.start(RunRequest.of(work(), billing).at(application()), REQUIREMENTS).state();
 
         assertThat(next.status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(decision().recordedPrompts().get(before).getContents()).contains("Visa only.");
@@ -103,9 +105,10 @@ class RunMemoryTest {
     void aRunOnAContextNobodyHasWrittenStartsEmpty() {
         ContextId fresh = new ContextId("fresh-" + UUID.randomUUID());
         decision().respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
 
-        RunState done = this.runs.start(RunRequest.of(work(), new ContextId("first-" + UUID.randomUUID()), fresh),
+        RunState done = this.runs.start(
+                RunRequest.of(work(), new ContextId("first-" + UUID.randomUUID()), fresh).at(application()),
                 REQUIREMENTS).state();
 
         assertThat(done.status()).isEqualTo(RunStatus.COMPLETED);

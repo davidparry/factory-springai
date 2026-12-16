@@ -4,11 +4,12 @@ Package `com.davidparry.factory.adapter.pass`. Source: [factory-core/src/main/ja
 
 ## The type
 
-Written once, when a run starts: when it started, for its deadline and its status, and the memory contexts it draws on and adds to when it completes.
+Written once, when a run starts: when it started, for its deadline and its status, the memory contexts it draws on and adds to when it completes, and the application it surveys. The application is a local directory or a public git URL, and empty when the run names none.
 
 Public surface:
 
-- `RunStart(long startedAtMillis, List<String> contexts)`
+- `RunStart(long startedAtMillis, List<String> contexts, String application)`
+- `RunStart(long startedAtMillis, List<String> contexts)`: A start that names no application.
 
 ## Training
 
@@ -18,6 +19,6 @@ Public surface:
 
 ### Answers
 
-1. Written once, when a run starts: when it started, for its deadline and its status, and the memory contexts it draws on and adds to when it completes.
-2. `RunStart(long startedAtMillis, List<String> contexts)`
+1. Written once, when a run starts: when it started, for its deadline and its status, the memory contexts it draws on and adds to when it completes, and the application it surveys.
+2. `RunStart(long startedAtMillis, List<String> contexts, String application)`
 3. `aStartKeepsACopyOfItsContexts` in [factory-core/src/test/java/com/davidparry/factory/adapter/pass/RunStartTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/pass/RunStartTest.java) is the first test of `RunStart`. It exercises the behavior named by that method: a start keeps a copy of its contexts. Other tests in that file: `aRunStartsAtATime`.

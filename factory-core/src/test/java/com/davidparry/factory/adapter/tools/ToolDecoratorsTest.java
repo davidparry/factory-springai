@@ -144,7 +144,8 @@ class ToolDecoratorsTest {
         assertThat(board.boardLast("risks", run)).isEqualTo("The board has no risks yet.");
         assertThat(board.boardLast("secrets-of-another-run-that-go-on-and-on-and-on", run))
                 .isEqualTo("Kind 'secrets-of-another-run-that-go-on-and-on' is not on the board; the kinds are "
-                        + "[components, decisions, requirements, risks, task-plan].");
+                        + "[components, decisions, requirements, risks, survey, task-plan, technical-design, "
+                        + "technical-design-document].");
         assertThat(board.boardLast(null, run)).startsWith("Kind 'null' is not on the board");
         assertThat(board.boardLast("risks", ToolCallContext.of(Map.of(BoardTools.WORK, "REQ-2"))))
                 .isEqualTo("The board is not available to this call.");

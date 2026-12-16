@@ -14,6 +14,10 @@ Nested class `DesignChecks.Traces`: A task plan cites only requirement ids the r
 
 - `boolean isValid(TaskPlan plan, ConstraintValidatorContext context)`
 
+Nested class `DesignChecks.Fits`: A technical design copies the survey and cites only ids the component draft cites.
+
+- `boolean isValid(TechnicalDesign design, ConstraintValidatorContext context)`
+
 Nested class `DesignChecks.Covers`: A traceability report covers exactly what the run's component draft cites.
 
 - `boolean isValid(TraceabilityReport report, ConstraintValidatorContext context)`
@@ -38,6 +42,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The validators of the design outputs' constraints, which check an output against what the run holds: the requirements, the component draft and the task plan on the blackboard of the process the output was made for.
-2. `Cites`, `Traces`, `Covers`.
+2. `Cites`, `Traces`, `Fits`, `Covers`.
 3. [META-INF/services/jakarta.validation.ConstraintValidator](../../../../factory-core/src/main/resources/META-INF/services/jakarta.validation.ConstraintValidator) in `factory-core` names it, so `ServiceLoader` loads it as a `ConstraintValidator` service.
 4. Embabel platform and processes: `AgentProcess` in `check`. Embabel blackboard: `Blackboard` in `check`.

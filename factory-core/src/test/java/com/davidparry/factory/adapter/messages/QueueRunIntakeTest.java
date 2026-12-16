@@ -59,7 +59,7 @@ class QueueRunIntakeTest {
         this.intake.send(new IntakeMessage(new WorkId("REQ-1"), IntakeMessage.Kind.ANSWER, "EUR.", List.of()));
 
         assertThat(JsonFixtures.MAPPER.readValue(this.bodies.getFirst(), Map.class))
-            .containsOnlyKeys("work", "kind", "text", "contexts", "owner", "riskTier");
+            .containsOnlyKeys("work", "kind", "text", "contexts", "owner", "riskTier", "application");
     }
 
     @Test

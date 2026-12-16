@@ -17,6 +17,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.improvement.ImprovementWorkflow.Decision;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -45,7 +46,8 @@ public record BenchEntry(AgentId id, AgentPack pack, String folder, BenchManifes
     /** What each step of a factory pass writes to its run's blackboard. */
     static final Map<AgentId, Class<?>> STEP_OUTPUTS = Map.of(AgentId.READINESS, ReadinessVerdict.class,
             AgentId.DESIGN_COMPONENTS, ComponentDraft.class, AgentId.DESIGN_RISKS, RiskList.class,
-            AgentId.DESIGN_TASK_PLAN, TaskPlan.class, AgentId.TRACEABILITY, TraceabilityReport.class);
+            AgentId.DESIGN_TASK_PLAN, TaskPlan.class, AgentId.TRACEABILITY, TraceabilityReport.class,
+            AgentId.DESIGN_TECHNICAL, TechnicalDesign.class);
 
     public BenchEntry {
         cases = List.copyOf(cases);

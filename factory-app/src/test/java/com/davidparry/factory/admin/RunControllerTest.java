@@ -24,12 +24,14 @@ import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.scripted.ScriptedFactoryTest;
 
+import static com.davidparry.factory.testsupport.PassReplies.application;
 import static com.davidparry.factory.testsupport.PassReplies.DRAFT;
 import static com.davidparry.factory.testsupport.PassReplies.NEEDS;
 import static com.davidparry.factory.testsupport.PassReplies.PLAN;
 import static com.davidparry.factory.testsupport.PassReplies.READY;
 import static com.davidparry.factory.testsupport.PassReplies.REPORT;
 import static com.davidparry.factory.testsupport.PassReplies.RISKS;
+import static com.davidparry.factory.testsupport.PassReplies.technical;
 import static com.davidparry.factory.testsupport.PassReplies.work;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -73,10 +75,11 @@ class RunControllerTest {
         WorkId work = work();
         MockMvc mvc = mvc("");
 
-        JsonNode started = body(mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON)
-                .content("""
-                        {"work":"%s","text":"Charge the card. AC-1: the charge is in EUR.","contexts":["billing"],\
-                        "owner":"Ada Lovelace","riskTier":"low"}""".formatted(work.value())))
+        String start = """
+                {"work":"%s","text":"Charge the card. AC-1: the charge is in EUR.","contexts":["billing"],\
+                "owner":"Ada Lovelace","riskTier":"low","application":"%s"}"""
+                .formatted(work.value(), application().replace("\\", "\\\\"));
+        JsonNode started = body(mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content(start))
                 .andExpect(status().isOk()));
         assertThat(started.get("status").asString()).isEqualTo("waiting");
         assertThat(started.get("reason").asString()).isEqualTo("awaiting-answers");
@@ -86,7 +89,7 @@ class RunControllerTest {
         assertThat(started.has("text")).isFalse();
 
         decision().respondsWith(READY).respondsWith(REPORT);
-        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        design().respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
         JsonNode answered = body(mvc.perform(post("/api/runs/" + work.value() + "/answers")
                 .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Visa only.\"}"))
                 .andExpect(status().isOk()));

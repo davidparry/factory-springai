@@ -140,6 +140,15 @@ factory:
   governance:
     owner: ""
     kill-switch: false
+  # The technical design step asks a person. A rule that names no inbox uses this list, and the
+  # status topic puts the link on the run's status notice. A deployment that reaches people by
+  # Slack, Teams or email replaces the list and defines those inboxes.
+  hitl:
+    default-inboxes:
+      - status
+    inboxes:
+      status:
+        type: status-topic
   aws:
     # Empty: the region's own endpoints. Set only for an emulator such as Floci.
     endpoint: ""

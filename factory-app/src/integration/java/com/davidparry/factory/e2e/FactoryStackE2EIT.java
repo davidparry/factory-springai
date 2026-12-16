@@ -308,12 +308,14 @@ class FactoryStackE2EIT {
         this.anthropic.reset();
 
         this.ollama.respondsWith(PassReplies.NEEDS);
-        RunResult waiting = this.runs.start(RunRequest.of(work, billing), PassReplies.REQUIREMENTS);
+        RunResult waiting = this.runs.start(RunRequest.of(work, billing).at(PassReplies.application()),
+                PassReplies.REQUIREMENTS);
         assertThat(waiting.status()).as(waiting.reason()).isEqualTo(RunStatus.WAITING);
         Optional<String> waitingStatus = store().runStatus(work);
 
         this.ollama.respondsWith(PassReplies.READY).respondsWith(PassReplies.REPORT);
-        this.anthropic.respondsWith(PassReplies.DRAFT).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN);
+        this.anthropic.respondsWith(PassReplies.DRAFT).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN)
+                .respondsWith(PassReplies.technical());
         RunResult completed = this.runs.answer(work, ANSWER);
         assertThat(completed.status()).as(completed.reason()).isEqualTo(RunStatus.COMPLETED);
 
@@ -364,9 +366,10 @@ class FactoryStackE2EIT {
         this.ollama.reset();
         this.anthropic.reset();
         this.ollama.respondsWith(PassReplies.READY).respondsWith(PassReplies.REPORT);
-        this.anthropic.respondsWith(PassReplies.DRAFT).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN);
+        this.anthropic.respondsWith(PassReplies.DRAFT).respondsWith(PassReplies.RISKS).respondsWith(PassReplies.PLAN)
+                .respondsWith(PassReplies.technical());
 
-        RunResult result = this.runs.start(RunRequest.of(work), golden.requirements());
+        RunResult result = this.runs.start(RunRequest.of(work).at(PassReplies.application()), golden.requirements());
 
         assertThat(result.status()).as(result.reason()).isEqualTo(RunStatus.COMPLETED);
         assertThat(objects(work, ReadinessVerdict.class)).singleElement()
@@ -395,14 +398,15 @@ class FactoryStackE2EIT {
             this.ollama.respondsWithUsage("{\"status\":\"NEEDS_CLARIFICATION\",\"confidence\":0.4,"
                     + "\"missing\":[\"currency\"],\"criteriaChecklist\":[],\"rationale\":\"unclear\"}", 700, 40);
             send(new IntakeMessage(work, IntakeMessage.Kind.START, PassReplies.REQUIREMENTS,
-                    List.of(payments.value())));
+                    List.of(payments.value()), null, null, PassReplies.application()));
 
             assertThat(inbox.await(work, "waiting").reason()).isEqualTo("awaiting-answers");
 
             this.ollama.respondsWithUsage(PassReplies.READY, 800, 50).respondsWithUsage(PassReplies.REPORT, 600, 20);
             this.anthropic.respondsWithUsage(PassReplies.DRAFT, 1200, 300)
                     .respondsWithUsage(PassReplies.RISKS, 900, 100)
-                    .respondsWithUsage(PassReplies.PLAN, 1000, 200);
+                    .respondsWithUsage(PassReplies.PLAN, 1000, 200)
+                    .respondsWithUsage(PassReplies.technical(), 1100, 250);
             send(new IntakeMessage(work, IntakeMessage.Kind.ANSWER, ANSWER, List.of()));
 
             assertThat(inbox.await(work, "completed").reason()).isEmpty();
@@ -412,7 +416,8 @@ class FactoryStackE2EIT {
                 .collect(Collectors.groupingBy(StepAttempt::agent, Collectors.counting()));
         assertThat(attempts).containsExactlyInAnyOrderEntriesOf(Map.of(AgentId.READINESS.value(), 2L,
                 AgentId.DESIGN_COMPONENTS.value(), 1L, AgentId.DESIGN_RISKS.value(), 1L,
-                AgentId.DESIGN_TASK_PLAN.value(), 1L, AgentId.TRACEABILITY.value(), 1L));
+                AgentId.DESIGN_TASK_PLAN.value(), 1L, AgentId.TRACEABILITY.value(), 1L,
+                AgentId.DESIGN_TECHNICAL.value(), 1L));
         assertThat(objects(work, RequirementsDocument.class)).hasSize(1);
         assertThat(store().runStatus(work)).as("the board backend holds the completed run").contains("COMPLETED");
 
@@ -432,7 +437,8 @@ class FactoryStackE2EIT {
 
         assertThat(spend().rows(DECISION_MODEL)).as("two readiness calls and traceability")
                 .isEqualTo(decisionSpend + 3);
-        assertThat(spend().rows(DESIGN_MODEL)).as("components, risks and the task plan").isEqualTo(designSpend + 3);
+        assertThat(spend().rows(DESIGN_MODEL)).as("components, risks, the task plan and the technical design")
+                .isEqualTo(designSpend + 4);
         assertThat(spend().rows(AgentId.READINESS.value() + "|" + DECISION_MODEL)).isEqualTo(readinessSpend + 2);
         assertThat(spend().rows(AgentId.DESIGN_COMPONENTS.value() + "|" + DESIGN_MODEL))
                 .isEqualTo(componentsSpend + 1);
@@ -574,7 +580,8 @@ class FactoryStackE2EIT {
             for (int reply = 0; reply < 6; reply++) {
                 this.anthropic.respondsWith(unverified);
             }
-            send(new IntakeMessage(work, IntakeMessage.Kind.START, PassReplies.REQUIREMENTS, List.of()));
+            send(new IntakeMessage(work, IntakeMessage.Kind.START, PassReplies.REQUIREMENTS, List.of(), null, null,
+                    PassReplies.application()));
 
             assertThat(inbox.await(work, "waiting").reason()).isEqualTo("awaiting-decision");
             assertThat(this.anthropic.callCount()).as("three tries, then the person").isEqualTo(6);
@@ -589,7 +596,7 @@ class FactoryStackE2EIT {
             assertThat(page.body().path("contentHtml").asString()).contains("after 3 failed tries in a row");
 
             this.anthropic.respondsWith(PassReplies.DRAFT).respondsWith(PassReplies.RISKS)
-                    .respondsWith(PassReplies.PLAN);
+                    .respondsWith(PassReplies.PLAN).respondsWith(PassReplies.technical());
             this.ollama.respondsWith(PassReplies.REPORT);
             HitlClient.Reply answered = hitl.answer(token, UUID.randomUUID().toString(), "{\"outcome\":\"proceed\"}");
             assertThat(answered.status()).as(answered.body().toString()).isEqualTo(202);

@@ -9,12 +9,16 @@ import jakarta.validation.ConstraintValidatorContext;
 import com.embabel.agent.core.AgentProcess;
 import com.embabel.agent.core.Blackboard;
 
+import com.davidparry.factory.domain.design.ApplicationSurvey;
 import com.davidparry.factory.domain.design.CitesRequirements;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.CoversDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
+import com.davidparry.factory.domain.design.FitsApplication;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.design.TechnicalDesignGuard;
 import com.davidparry.factory.domain.design.TraceabilityGuard;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.design.TracesToDraft;
@@ -68,6 +72,16 @@ public final class DesignChecks {
         @Override
         public boolean isValid(TaskPlan plan, ConstraintValidatorContext context) {
             return check(plan, context, board -> TaskPlanGuard.problem(plan, board.last(ComponentDraft.class)));
+        }
+    }
+
+    /** A technical design copies the survey and cites only ids the component draft cites. */
+    public static final class Fits implements ConstraintValidator<FitsApplication, TechnicalDesign> {
+
+        @Override
+        public boolean isValid(TechnicalDesign design, ConstraintValidatorContext context) {
+            return check(design, context, board -> TechnicalDesignGuard.problem(design,
+                    board.last(ComponentDraft.class), board.last(ApplicationSurvey.class)));
         }
     }
 

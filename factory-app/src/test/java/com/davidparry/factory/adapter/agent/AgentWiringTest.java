@@ -32,6 +32,7 @@ import com.davidparry.factory.domain.run.Runs;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
 import com.davidparry.factory.testsupport.ScriptedModels;
 
+import static com.davidparry.factory.testsupport.PassReplies.application;
 import static com.davidparry.factory.testsupport.PassReplies.DRAFT;
 import static com.davidparry.factory.testsupport.PassReplies.NEEDS;
 import static com.davidparry.factory.testsupport.PassReplies.PLAN;
@@ -39,6 +40,7 @@ import static com.davidparry.factory.testsupport.PassReplies.READY;
 import static com.davidparry.factory.testsupport.PassReplies.REPORT;
 import static com.davidparry.factory.testsupport.PassReplies.REQUIREMENTS;
 import static com.davidparry.factory.testsupport.PassReplies.RISKS;
+import static com.davidparry.factory.testsupport.PassReplies.technical;
 import static com.davidparry.factory.testsupport.PassReplies.work;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -94,13 +96,13 @@ class AgentWiringTest {
     @Test
     void theDesignStepsUseClaudeWithTheirOwnPrompts() {
         this.ollama.respondsWith(READY).respondsWith(REPORT);
-        this.anthropic.respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN);
+        this.anthropic.respondsWith(DRAFT).respondsWith(RISKS).respondsWith(PLAN).respondsWith(technical());
 
-        RunState state = this.runs.start(RunRequest.of(work()), REQUIREMENTS).state();
+        RunState state = this.runs.start(RunRequest.of(work()).at(application()), REQUIREMENTS).state();
 
         assertThat(state.status()).isEqualTo(RunStatus.COMPLETED);
         List<Prompt> design = this.anthropic.recordedPrompts();
-        assertThat(design).hasSize(3);
+        assertThat(design).hasSize(4);
         assertThat(design.get(0).getContents()).contains("You extract the components");
         ChatOptions options = design.get(0).getOptions();
         assertThat(options.getModel()).isEqualTo("claude-sonnet-5-5");

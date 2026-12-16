@@ -530,6 +530,11 @@ public class Chapters {
                             + " Pub/Sub, Cloud Storage and Secret Manager adapters need no Google REST SDK."
                             + " StepFailures reads its HttpTimeoutException as a timeout.",
                     "java.net.http."),
+            library("JDK XML", "JDK XML",
+                    "The JDK's XML parser. ApplicationSources reads a Maven POM with external entities and schemas"
+                            + " turned off, and takes the project's name, language version and dependencies from its"
+                            + " elements.",
+                    "org.w3c.dom.", "org.xml.sax."),
             library("AWS SDK client setup", "AWS SDK",
                     "AwsClientBuilder, Region, StaticCredentialsProvider, and ProfileFile build one client. Without an"
                             + " endpoint the SDK resolves the region's own; without keys it uses its default"

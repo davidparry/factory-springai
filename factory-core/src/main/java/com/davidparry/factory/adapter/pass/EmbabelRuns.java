@@ -154,7 +154,7 @@ public final class EmbabelRuns implements Runs {
             // The platform binds createAgentProcess's bindings without an event, which the board events would miss.
             process.bind(IoBinding.DEFAULT_BINDING, new RequirementsDocument(requirements));
         }
-        process.addObject(new RunStart(this.clock.millis(), ids));
+        process.addObject(new RunStart(this.clock.millis(), ids, request.application()));
         if (!request.owner().isBlank() || request.riskTier() != null) {
             process.addObject(new RunGovernance(request.owner(),
                     request.riskTier() == null ? RiskTier.LOW : request.riskTier()));
