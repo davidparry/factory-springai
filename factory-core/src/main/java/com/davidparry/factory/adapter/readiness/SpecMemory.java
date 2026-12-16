@@ -25,8 +25,8 @@ import com.davidparry.factory.domain.readiness.SpecCheckpoint.Point;
 /**
  * The long-term record of a checkout's spec catalog. The subject is {@code spec:<repository>} on
  * the application context. A later acceptance of the same subject supersedes the active record,
- * and the superseded one stays stored. When the file on disk no longer matches the active content
- * hash, the catalog step asks instead of writing.
+ * and the superseded one stays stored. When the files on disk, the root and every file it
+ * includes, no longer match the active content hash, the catalog step asks instead of writing.
  */
 public final class SpecMemory {
 
@@ -110,7 +110,7 @@ public final class SpecMemory {
 
     private static String hash(Path catalog) {
         try {
-            return SpecCheckpoint.hash(Files.readAllBytes(catalog));
+            return SpecCheckpoint.treeHash(catalog);
         }
         catch (IOException ex) {
             throw new IllegalStateException("Could not read " + catalog, ex);

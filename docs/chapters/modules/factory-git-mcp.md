@@ -8,7 +8,7 @@ Local stdio MCP server that checks out a public HTTPS repository the caller name
 
 Parent: [factory-springai](factory-springai.md).
 
-Libraries: `org.springframework.ai:spring-ai-starter-mcp-server` and `org.springframework.boot:spring-boot-starter-test` (test).
+Libraries: `org.springframework.ai:spring-ai-starter-mcp-server`, `org.springframework.boot:spring-boot-starter-test` (test) and `com.tngtech.archunit:archunit-junit5` (test).
 
 Packages:
 
@@ -19,7 +19,7 @@ Files:
 - [`src/main/resources/application.yml`](../../../factory-git-mcp/src/main/resources/application.yml): The local Git MCP server. Read by [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [CloudFoundryProfileTest](../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java), [ConfiguredJudgeTest](../../../factory-app/src/test/java/com/davidparry/factory/config/ConfiguredJudgeTest.java), [ConfiguredSpendLimitsTest](../../../factory-app/src/test/java/com/davidparry/factory/config/ConfiguredSpendLimitsTest.java), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [ImprovementRunner](../../../factory-app/src/test/java/com/davidparry/factory/adapter/improvement/ImprovementRunner.java), [LocalOllama](../../../factory-app/src/integration/java/com/davidparry/factory/testsupport/LocalOllama.java) and 12 more.
 - [`src/main/resources/logback-spring.xml`](../../../factory-git-mcp/src/main/resources/logback-spring.xml): The Git MCP server's log.
 
-Test sources: 4 files under `src/test/java` and 1 under `src/integration/java`.
+Test sources: 6 files under `src/test/java` and 1 under `src/integration/java`.
 
 Plugins:
 

@@ -4,11 +4,11 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request. Nothing here names the person.
+One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request, and who it came through.
 
 Public surface:
 
-- `HumanDecision(String request, String step, String outcome, String note, String answer, long decidedAtMillis, String idempotencyKey, String fingerprint)`
+- `HumanDecision(String request, String step, String outcome, String note, String answer, long decidedAtMillis, String idempotencyKey, String fingerprint, String by)`
 - `String toString()`: Leaves the note and answer out: they are a person's free text.
 
 ## Training
@@ -19,6 +19,6 @@ Public surface:
 
 ### Answers
 
-1. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request.
+1. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request, and who it came through.
 2. `toString`.
-3. `aDecisionFillsTheTextItWasNotGivenAndNeedsATime` in [factory-core/src/test/java/com/davidparry/factory/domain/run/HumanDecisionTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/HumanDecisionTest.java) is the first test of `HumanDecision`. It exercises the behavior named by that method: a decision fills the text it was not given and needs a time. Other tests in that file: `aDecisionsStringLeavesOutThePersonsWords`.
+3. `aDecisionFillsTheTextItWasNotGivenAndNeedsATime` in [factory-core/src/test/java/com/davidparry/factory/domain/run/HumanDecisionTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/HumanDecisionTest.java) is the first test of `HumanDecision`. It exercises the behavior named by that method: a decision fills the text it was not given and needs a time. Other tests in that file: `aDecisionsStringNamesWhoItCameThroughAndLeavesOutThePersonsWords`.

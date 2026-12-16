@@ -6,6 +6,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
@@ -16,14 +18,15 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * Where a person's answer meets the board: finds the request a link's token opens, records the
- * person's decision once, and issues a request a new link. Opening a request never writes, because
+ * person's decision once, and issues a request new links. Opening a request never writes, because
  * mail and chat scanners open links on their own.
  *
  * <p>A decision is appended at the head read before the request was checked, so two answers to one
  * request cannot both be recorded: the second finds the board moved, reads it again and sees the
  * first. An answer sent again with the same idempotency key and body gets the stored decision back.
  * Only the token's hash is looked up, and a token that opens nothing is answered exactly as a
- * malformed one.
+ * malformed one. A decision records who it came through: the holder of the link, or the person the
+ * admin page's token names.
  */
 public final class HumanDesk {
 
@@ -69,33 +72,39 @@ public final class HumanDesk {
         long head = this.memory.head(work);
         RunBoard board = new RunBoard(this.memory, this.codec, work);
         Optional<HumanRequest> request = board.humanRequest(target.get().request());
-        if (request.isEmpty() || !board.currentLink(request.get().id()).equals(hash)) {
+        Optional<HumanLink> link = request.flatMap(found -> board.currentLinks(found.id()).stream()
+                .filter(current -> current.hash().equals(hash.get())).findFirst());
+        if (link.isEmpty()) {
             return Optional.empty();
         }
         Optional<HumanDecision> decision = board.decision(request.get().id());
-        return Optional.of(new Found(work, request.get(), status(board, request.get(), decision), decision, head));
+        return Optional.of(new Found(work, request.get(), status(board, request.get(), decision), decision, head,
+                link.get().holder()));
     }
 
     /**
-     * Records a person's decision on the request {@code token} opens, if it is still open. The answer
-     * has been checked against the request's schema already; its outcome must be one the request
-     * offers.
+     * Records a person's decision on the request {@code token} opens, if it is still open, as by the
+     * link's holder. The answer has been checked against the request's schema already; its outcome
+     * must be one the request offers.
      */
     public Decided decide(String token, Submission submission) {
         Objects.requireNonNull(submission, "submission");
-        return settle(submission, () -> find(token));
+        return settle(submission, () -> find(token), Found::holder);
     }
 
     /**
-     * Records the same decision as {@link #decide}, for the request {@code requestId} on {@code work}.
-     * The admin workflow uses this so a person can answer where the run is waiting, without issuing
-     * a new link. The note is what the step reads when it runs again.
+     * Records the same decision as {@link #decide}, for the request {@code requestId} on {@code work},
+     * as by {@code person}. The admin workflow uses this so a person can answer where the run is
+     * waiting, without issuing a new link. The note is what the step reads when it runs again.
+     *
+     * @param person the name the admin token the answer came with stands for
      */
-    public Decided answer(WorkId work, String requestId, Submission submission) {
+    public Decided answer(WorkId work, String requestId, Submission submission, String person) {
         Objects.requireNonNull(work, "work");
         Objects.requireNonNull(requestId, "requestId");
         Objects.requireNonNull(submission, "submission");
-        return settle(submission, () -> open(work, requestId));
+        String by = HumanLink.person(named(person));
+        return settle(submission, () -> open(work, requestId), found -> by);
     }
 
     private Optional<Found> open(WorkId work, String requestId) {
@@ -106,10 +115,18 @@ public final class HumanDesk {
             return Optional.empty();
         }
         Optional<HumanDecision> decision = board.decision(request.get().id());
-        return Optional.of(new Found(work, request.get(), status(board, request.get(), decision), decision, head));
+        return Optional.of(new Found(work, request.get(), status(board, request.get(), decision), decision, head,
+                ""));
     }
 
-    private Decided settle(Submission submission, java.util.function.Supplier<Optional<Found>> locate) {
+    private static String named(String person) {
+        if (person == null || person.isBlank()) {
+            throw new IllegalArgumentException("A person needs a name");
+        }
+        return person.strip();
+    }
+
+    private Decided settle(Submission submission, Supplier<Optional<Found>> locate, Function<Found, String> by) {
         for (int tries = 0; tries < RunBoard.APPEND_TRIES; tries++) {
             Optional<Found> opened = locate.get();
             if (opened.isEmpty()) {
@@ -135,7 +152,7 @@ public final class HumanDesk {
             }
             HumanDecision decision = new HumanDecision(found.request().id(), found.request().step(),
                     submission.outcome(), submission.note(), submission.answer(), this.clock.millis(),
-                    submission.idempotencyKey(), submission.fingerprint());
+                    submission.idempotencyKey(), submission.fingerprint(), by.apply(found));
             try {
                 this.memory.append(found.work(), found.head(), Producer.human(),
                         List.of(this.codec.entry(MemoryId.HUMAN_DECISIONS, decision)));
@@ -146,21 +163,28 @@ public final class HumanDesk {
             HumanRequest request = found.request();
             this.observer.humanDecided(request.kind(), decision.outcome(),
                     Duration.ofMillis(Math.max(0, decision.decidedAtMillis() - request.openedAtMillis())));
-            new RunBoard(this.memory, this.codec, found.work()).currentLink(request.id())
-                    .ifPresent(hash -> this.notifier.decided(new HumanNotice(found.work(), request.id(), request.kind(),
-                            request.agent(), request.step(), request.rule(), request.title(),
-                            request.expiresAtMillis(), HumanLinks.work(hash), "", decision.outcome(),
-                            request.inboxes())));
+            for (HumanLink link : new RunBoard(this.memory, this.codec, found.work()).currentLinks(request.id())) {
+                if (link.holder().isEmpty() || !link.inboxName().isEmpty()) {
+                    this.notifier.decided(new HumanNotice(found.work(), request.id(), request.kind(), request.agent(),
+                            request.step(), request.rule(), request.title(), request.expiresAtMillis(),
+                            HumanLinks.work(link.hash()), "", decision.outcome(),
+                            HumanGate.inboxes(request, link.inboxName())));
+                }
+            }
             return new Decided.Recorded(found, decision);
         }
         return new Decided.Busy();
     }
 
     /**
-     * Issues the open request {@code id} on {@code work} a new link, which makes its older links stop
-     * working, and sends it to the request's inboxes again. Empty when the run has no such request.
+     * Issues the open request {@code id} on {@code work} new links, which makes its older links stop
+     * working: one sent again to each of the request's inboxes, and one shown to {@code person}, which
+     * a decision through records as theirs. Empty when the run has no such request.
+     *
+     * @param person the name the admin token that asked stands for
      */
-    public Optional<Reissued> reissue(WorkId work, String id) {
+    public Optional<Reissued> reissue(WorkId work, String id, String person) {
+        String holder = HumanLink.person(named(person));
         RunBoard board = new RunBoard(this.memory, this.codec, work);
         Optional<HumanRequest> found = board.humanRequest(id);
         if (found.isEmpty()) {
@@ -171,14 +195,28 @@ public final class HumanDesk {
         if (status != HumanRequestStatus.OPEN) {
             return Optional.of(new Reissued(request, status, null));
         }
-        RequestTokens.Issued issued = this.tokens.reissue(id);
-        this.links.create(issued.hash(), work, id);
-        board.record(new HumanLink(id, issued.hash(), this.clock.millis()));
-        String link = this.linkBase + "#" + issued.token();
-        this.notifier.opened(new HumanNotice(work, id, request.kind(), request.agent(), request.step(), request.rule(),
-                request.title(), request.expiresAtMillis(), HumanLinks.work(issued.hash()), link, "",
-                request.inboxes()));
-        return Optional.of(new Reissued(request, status, link));
+        int issue = board.nextIssue(id);
+        long now = this.clock.millis();
+        List<HumanLink> issued = new ArrayList<>();
+        List<HumanNotice> notices = new ArrayList<>();
+        for (String inbox : HumanGate.named(this.notifier.recipients(request.inboxes()))) {
+            RequestTokens.Issued link = issue(work, id, HumanLink.issuedTo(inbox), issue, now, issued);
+            notices.add(new HumanNotice(work, id, request.kind(), request.agent(), request.step(), request.rule(),
+                    request.title(), request.expiresAtMillis(), HumanLinks.work(link.hash()),
+                    this.linkBase + "#" + link.token(), "", HumanGate.inboxes(request, inbox)));
+        }
+        RequestTokens.Issued shown = issue(work, id, holder, issue, now, issued);
+        board.record(issued);
+        notices.forEach(this.notifier::opened);
+        return Optional.of(new Reissued(request, status, this.linkBase + "#" + shown.token()));
+    }
+
+    private RequestTokens.Issued issue(WorkId work, String id, String holder, int issue, long now,
+            List<HumanLink> issued) {
+        RequestTokens.Issued link = this.tokens.reissue(id);
+        this.links.create(link.hash(), work, id, holder);
+        issued.add(new HumanLink(id, link.hash(), now, holder, issue));
+        return link;
     }
 
     /** Every request the run on {@code work} asked, with where it stands and how its notices went. */
@@ -218,15 +256,18 @@ public final class HumanDesk {
      * A request as a link's token found it.
      *
      * @param head the board's head when it was read, which a decision is appended at
+     * @param holder who the link that found it was issued to; empty when the admin page found it, or
+     *        the link was issued to no inbox of its own
      */
     public record Found(WorkId work, HumanRequest request, HumanRequestStatus status, Optional<HumanDecision> decision,
-            long head) {
+            long head, String holder) {
 
         public Found {
             Objects.requireNonNull(work, "work");
             Objects.requireNonNull(request, "request");
             Objects.requireNonNull(status, "status");
             decision = decision == null ? Optional.empty() : decision;
+            holder = holder == null ? "" : holder;
         }
     }
 
@@ -286,9 +327,10 @@ public final class HumanDesk {
     }
 
     /**
-     * The result of issuing a new link.
+     * The result of issuing new links.
      *
-     * @param link the new link, shown once; {@code null} when the request was not open
+     * @param link the new link issued to the person who asked, shown once; {@code null} when the
+     *        request was not open
      */
     public record Reissued(HumanRequest request, HumanRequestStatus status, String link) {
     }

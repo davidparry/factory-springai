@@ -10,8 +10,11 @@ import com.davidparry.factory.adapter.cli.CliSessions;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
- * The command tool every agent is given. It runs in the calling session's sandbox folder.
- * The model does not name that folder: the work id on the tool context does.
+ * The command tool, given only to the agents without the spec tools: the architecture survey and
+ * the readiness judge. It runs in the calling session's sandbox folder. The model does not name
+ * that folder: the work id on the tool context does. The folder holds the session's checkouts, so
+ * a command can change a checkout's requirements catalog without the spec server, which is why an
+ * agent that writes the requirements is not given it.
  */
 public final class SessionCliTools {
 

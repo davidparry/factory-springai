@@ -10,6 +10,7 @@ Settings:
 
 - `factory`: bound to [CloudProperties](../../config/CloudProperties.md).
 - `factory.cloud` = `local`
+- `factory.canary`: Off on this machine, where its checks would spend the tokens of the one model a laptop runs. Bound to [CanaryProperties](../../config/CanaryProperties.md).
 - `factory.prometheus`
 - `factory.prometheus.url` = `${FACTORY_PROMETHEUS_URL:http://127.0.0.1:9090}`: The Cloud Foundry laptop stack stores samples and alerts here, and the Prometheus tab reads them.
 - `management`
@@ -24,5 +25,5 @@ Settings:
 ### Answers
 
 1. In-memory adapters.
-2. `factory.cloud`, `factory.prometheus`, `management.endpoint`.
-3. [A2aServerIT](../suites/A2aServerIT.md), [AgentBenchSuite](../../../../factory-app/src/test/java/com/davidparry/factory/bench/AgentBenchSuite.java), [BackendBootIT](../suites/BackendBootIT.md), [ChuckSmokeE2EIT](../suites/ChuckSmokeE2EIT.md), [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java), [CucumberSpringConfiguration](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/CucumberSpringConfiguration.java), [DisabledModelOllamaIT](../suites/DisabledModelOllamaIT.md), [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) and 8 more name it.
+2. `factory.cloud`, `factory.canary`, `factory.prometheus`, `management.endpoint`.
+3. [A2aServerIT](../suites/A2aServerIT.md), [AdminConfigTest](../../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java), [AgentBenchSuite](../../../../factory-app/src/test/java/com/davidparry/factory/bench/AgentBenchSuite.java), [BackendBootIT](../suites/BackendBootIT.md), [ChuckSmokeE2EIT](../suites/ChuckSmokeE2EIT.md), [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java), [CucumberSpringConfiguration](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/CucumberSpringConfiguration.java), [DisabledModelOllamaIT](../suites/DisabledModelOllamaIT.md) and 9 more name it.

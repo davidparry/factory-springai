@@ -415,6 +415,26 @@ class ModelRouterTest {
     }
 
     @Test
+    void aModelTheCanaryDroppedIsSkippedUntilItIsRestored() {
+        ModelHealth health = new ModelHealth(this.clock);
+        ModelRouter router = new ModelRouter(health, new InMemoryTokenLedger(), ModelRouter.Budgets.none(),
+                new RoutingSettings(Duration.ofSeconds(60), Duration.ofMinutes(30), Duration.ofSeconds(60), false,
+                        null),
+                Map.of(), ModelGate.open(), OfflineProviders.classifier(), this.clock);
+        health.drop(JUDGE, "canary case ready-cited: the verdict was READY citing []");
+
+        assertThat(router.unusable(JUDGE)).get().extracting(ModelRouter.Skip::reason).isEqualTo(ReasonCode.DRIFTED);
+        assertThat(router.forCanary().unusable(JUDGE)).as("the canary still checks it").isEmpty();
+        assertThat(router.unusable(CODER)).isEmpty();
+        this.clock.advance(Duration.ofDays(1));
+        assertThat(router.unusable(JUDGE)).as("no cooldown ends it").isPresent();
+
+        health.restore(JUDGE);
+
+        assertThat(router.unusable(JUDGE)).isEmpty();
+    }
+
+    @Test
     void theTokenBudgetCountsTheRollingMinuteAndTheRollingDay() {
         this.router.spent(AGENT, CLAUDE, PromptUsage.uncached(600), 200);
 

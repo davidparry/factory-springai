@@ -1,0 +1,505 @@
+[
+  {
+    "name": "list_requirements",
+    "description": "List every requirement of the kata with its id, title, implementation status, and the spec file it lives in. Use this to find pending work, and the file to know which document holds a requirement once the catalog is split across includes.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_requirement",
+    "description": "Get the user story and acceptance criteria for one requirement. Turn each acceptance criterion into a failing test before writing production code.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "The requirement id, e.g. REQ-003",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "feature_list",
+    "description": "List every Gherkin feature file with its name and scenario count.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  {
+    "name": "feature_read",
+    "description": "Read one parsed feature file: tags, scenarios, and steps.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "path": {
+          "description": "Feature file path relative to the project root",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "validate_spec",
+    "description": "Validate the requirements spec on disk. Call this after every edit to the requirements file and fix the reported issues until valid is true — only a valid spec is worth turning into scenarios and code. Implemented requirements must have tagged Gherkin scenarios in their feature file.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  {
+    "name": "refine_requirement",
+    "description": "Review one requirement's wording for quality: ambiguous language, a story missing its actor or rationale, outcomes that are not measurable, criteria covering more than one action, and missing edge cases. Reword the requirement from the findings and call again - iterate until there are no findings, then have the developer approve the wording before writing any scenario.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "The requirement id, e.g. REQ-003",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "requirement_create",
+    "description": "Create one requirement in requirements.json without a wizard. With title, story, and acceptance_criteria it writes an actionable requirement under the next free id; add parent (ASK-nnn) to derive it from an ask, where it joins the ask's proposals - accepted when by=\"user\" relays a person's approval of these exact words, otherwise accepted only if the deterministic review passes it and left pending with its findings if not. With request alone it preserves the user's words as an ask (type ask_requirement) to break down with requirement_ask. Structural validate must pass; wording findings are reported in nextStep rather than blocking. Never hand-edit the requirements file.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "acceptance_criteria": {
+          "default": [],
+          "description": "Acceptance criteria, each phrased Given/When/Then. Required\nunless `request` is given; an ask's criteria are derived.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who accepts a requirement created under `parent`: \"user\" only\nwhen a person approved these exact words; \"automatic\" (the\ndefault) lets the deterministic review decide, and a child it\nblocks on is linked but left pending."
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Catalog file to write into (project-relative); default: the root\nrequirements.json."
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The ask this requirement derives from (e.g. ASK-001). The new\nrequirement is linked back to it and joins its proposals."
+        },
+        "request": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The user's request in their own words. Given, the entry is an\nask (type ask_requirement, id ASK-nnn) preserving these words;\nbreak it down afterwards with requirement_ask."
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "User story (As a ..., I want ..., so that ...). Required unless\n`request` is given."
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Title of the requirement. Required unless `request` is given."
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "requirement_reword",
+    "description": "Reword one requirement's title, story, or acceptance criteria. Use this to repair the wording issues validate_spec or refine_requirement reported - never hand-edit the requirements file for those, since its JSON escaping and indentation differ from what the read tools return. It cannot repair catalog structure (a duplicate id, a file included twice); those replies name the file edit that can. Passing acceptance_criteria replaces the whole list; status and featureFile are kept.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "acceptance_criteria": {
+          "default": [],
+          "description": "The full new set of acceptance criteria, each phrased\nGiven/When/Then. Replaces the existing list; omit to keep it.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The requirement id, e.g. REQ-003",
+          "type": "string"
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New user story; omit to keep the current one"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New title; omit to keep the current one"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "requirement_update",
+    "description": "Update one requirement in place, keeping its id: title, story, acceptance_criteria, an ask's request, or its parent link (parent / unlink). A derived requirement whose meaning changes loses the acceptance it had and its ask stops being ready until it is accepted again with requirement_decide; whitespace-only edits keep it. A changed request reopens the ask's decomposition. Running the same update twice changes nothing. Never hand-edit the requirements file.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "acceptance_criteria": {
+          "default": [],
+          "description": "The full new set of acceptance criteria (replaces the list);\nomit to keep it. Refused on an ask, whose criteria are derived.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Who made a `parent` link: \"user\" records their acceptance of\nthe requirement under that ask; \"automatic\" (the default) lets\nthe review decide."
+        },
+        "id": {
+          "description": "The requirement id, e.g. REQ-003 or ASK-001",
+          "type": "string"
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Move the requirement under this ask."
+        },
+        "request": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New request text of an ask. A change in meaning reopens its\ndecomposition; the derived requirements and their acceptances\nstand."
+        },
+        "story": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New user story; omit to keep the current one"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "New title; omit to keep the current one"
+        },
+        "unlink": {
+          "default": false,
+          "description": "Take the requirement out from under its ask.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "requirement_delete",
+    "description": "Remove a requirement from requirements.json. A derived requirement's removal leaves its ask's proposal pending again, so the ask stops being ready until someone decides what stands for it. An ask that still derives requirements is refused unless cascade is true, which removes them with it. Destructive: confirm with the user before deleting anything they did not ask to delete.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "cascade": {
+          "default": false,
+          "description": "Remove an ask together with every requirement derived from it.\nWithout it an ask that still derives requirements is refused.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The requirement id, e.g. REQ-003 or ASK-001",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "requirement_decide",
+    "description": "Record decisions on an ask deterministically - no model, no wizard: accept, reject, or exclude proposals by number, answer its questions, mark the decomposition complete, or record the user's confirmation. Who decides matters and is stored: by=\"automatic\" (the default) may only accept proposals the review passes and may never confirm; by=\"user\" relays what a person actually decided - do not pass it on your own judgment. Accepting writes the proposal as a derived requirement; rejecting or excluding one that already stands for a requirement withdraws its acceptance. With nothing to decide the ask is reported as it stands. The reply says whether the ask is ready for implementation and lists what is still open.",
+    "inputSchema": {
+      "$defs": {
+        "ProposalDecisionParams": {
+          "properties": {
+            "number": {
+              "description": "The proposal number on the ask",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "reason": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Why, kept as the record"
+            }
+          },
+          "required": [
+            "number"
+          ],
+          "type": "object"
+        },
+        "QuestionAnswerParams": {
+          "properties": {
+            "answer": {
+              "description": "The answer, in the user's words",
+              "type": "string"
+            },
+            "number": {
+              "description": "The question number on the ask",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "number",
+            "answer"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "accept": {
+          "default": [],
+          "description": "Proposal numbers to accept. With by=\"automatic\" only proposals\nthe review passes are accepted; the rest are refused by name.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "answers": {
+          "description": "Answers to the ask's questions, by number",
+          "items": {
+            "$ref": "#/$defs/QuestionAnswerParams"
+          },
+          "type": "array"
+        },
+        "by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whose decisions these are: \"user\" when relaying what a person\ndecided, \"automatic\" (the default) for the review's own authority."
+        },
+        "complete": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Mark the decomposition complete (true) or reopen it (false)"
+        },
+        "confirmed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Record (true) or withdraw (false) the user's confirmation that\nthe accepted requirements cover the request. Only by=\"user\" may\nconfirm: this is their decision, never the agent's."
+        },
+        "exclude": {
+          "description": "Proposals to exclude from scope, each with an optional reason",
+          "items": {
+            "$ref": "#/$defs/ProposalDecisionParams"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "The ask, e.g. ASK-001",
+          "type": "string"
+        },
+        "reject": {
+          "description": "Proposals to reject, each with an optional reason",
+          "items": {
+            "$ref": "#/$defs/ProposalDecisionParams"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "requirement_mark_implemented",
+    "description": "Flip a requirement's status to implemented. Only allowed on GREEN when a scenario tagged with the requirement id exists. An ask (ASK-nnn) is implemented through its derived requirements: it is refused until it is ready and every one of them is implemented.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "id": {
+          "description": "The requirement id, e.g. REQ-003",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "include_add",
+    "description": "Add a spec file to the requirements catalog: the parent document lists it under includes, and a file that does not exist yet is written as an empty spec. Already included is not an error and writes nothing. Draft into the file afterwards with requirement_create and file. Never hand-edit the requirements file.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The catalog file that lists the include (project-relative); default: the root\nrequirements.json."
+        },
+        "path": {
+          "description": "The spec file to include, project-relative, e.g. requirements/payments.json",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    }
+  }
+]

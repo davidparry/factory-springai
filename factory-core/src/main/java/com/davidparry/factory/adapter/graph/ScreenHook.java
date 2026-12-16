@@ -10,9 +10,9 @@ import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.run.RunStatus;
 
 /**
- * Screens the requirements, every answer a person gave and every decision note when a pass starts,
- * after the run is recorded running. A refusal escalates the run with the screen's reason before any
- * node runs.
+ * Screens the requirements, every answer a person gave, every decision note and every application
+ * survey the technical step recorded when a pass starts, after the run is recorded running. A refusal
+ * escalates the run with the screen's reason before any node runs.
  */
 final class ScreenHook implements RunHook {
 

@@ -310,7 +310,7 @@ class RunDriverTest {
         postRequirements();
         this.memory.append(WORK, this.memory.head(WORK), Producer.human(), List.of(this.codec.entry(
                 MemoryId.HUMAN_DECISIONS, new HumanDecision("request-1", "readiness#1", "approved",
-                        "Ship it with one default.", "{}", 0L, "", ""))));
+                        "Ship it with one default.", "{}", 0L, "", "", "inbox:team"))));
         this.screenModel.when("Must do X", ScriptedScreenModel.Kind.OFF_TASK);
 
         RunResult result = driver(RunLimits.defaults(), new PromptScreen(this.screenModel, "requirements"))
@@ -674,25 +674,43 @@ class RunDriverTest {
         this.memory.append(WORK, this.memory.head(WORK),
                 ContextRunMemory.producerFor(new ContextId("product:billing")),
                 List.of(new NewEntry(MemoryId.PRIOR_QA, "String", "copied " + injection)));
+        this.memory.append(WORK, this.memory.head(WORK), Producer.human(), List.of(this.codec.entry(
+                MemoryId.HUMAN_DECISIONS, new HumanDecision("request-1", "readiness#1", "approve",
+                        "Approved. " + injection, "{}", 0L, "", "", "inbox:team"))));
         PromptScreen screen = new PromptScreen();
         RunDriver driver = driver(RunLimits.defaults(), screen);
         assertThat(driver.run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.ESCALATED);
 
         this.readiness.add(session -> UNCLEAR);
-        RunResult resumed = new ScreenOverride(this.memory, this.codec, screen, driver).allow(WORK,
-                "Ada Lovelace");
+        RunResult resumed = new ScreenOverride(this.memory, this.codec, screen, driver, this.clock).allow(WORK,
+                " Ada Lovelace ");
 
         assertThat(resumed.status()).isEqualTo(RunStatus.WAITING);
         assertThat(this.calls.get(AgentId.READINESS)).isEqualTo(1);
         assertThat(screen.inspect(injection)).isEmpty();
         assertThat(screen.inspect("copied " + injection)).isEmpty();
+        assertThat(screen.inspect("Approved. " + injection)).isEmpty();
+        assertThat(this.memory.visible(WORK, MemoryId.OVERRIDES)).singleElement().satisfies(entry -> {
+            assertThat(entry.producer()).isEqualTo(Producer.human());
+            assertThat(this.codec.decode(entry, ScreenAllowance.class))
+                    .as("the requirements, the person's answer, the copied answer and the decision note")
+                    .isEqualTo(new ScreenAllowance("person:Ada Lovelace", 4, this.clock.millis()));
+        });
+    }
+
+    @Test
+    void anAllowanceNeedsAWhoACountAndATime() {
+        assertThatThrownBy(() -> new ScreenAllowance(null, 0, 0)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new ScreenAllowance("person:Ada", -1, 0)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("An allowance needs a count and a time");
+        assertThatThrownBy(() -> new ScreenAllowance("person:Ada", 0, -1)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void anUnnamedReviewerOrAMissingRunIsRefused() {
         PromptScreen screen = new PromptScreen();
         ScreenOverride override = new ScreenOverride(this.memory, this.codec, screen,
-                driver(RunLimits.defaults(), screen));
+                driver(RunLimits.defaults(), screen), this.clock);
 
         assertThatThrownBy(() -> override.allow(WORK, " ")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("A reviewer needs a name");

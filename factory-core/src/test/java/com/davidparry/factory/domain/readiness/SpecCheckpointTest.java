@@ -2,6 +2,7 @@ package com.davidparry.factory.domain.readiness;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -39,6 +40,73 @@ class SpecCheckpointTest {
         Point again = SpecCheckpoint.commit(checkout, catalog, "https://github.com/davidparry/petstore-factory",
                 "1de6bcdb-0467-41ae-83b3-8edde109bb7c", 1, hash);
         assertThat(again.commit()).isEqualTo(point.commit());
+    }
+
+    @Test
+    void onlyTheCriteriaOfRequirementsAddedOrRewordedSinceAreLinedUpAndEachKeepsItsPlaceInTheCatalog()
+            throws Exception {
+        Path folder = Files.createTempDirectory("spec-lines").resolve("requirements");
+        Files.createDirectories(folder.resolve("checkout"));
+        Path catalog = folder.resolve("requirements.json");
+        Files.writeString(catalog, root("", "Refunds"));
+        List<SpecDocument.Entry> before = SpecDocument.load(catalog).entries();
+
+        assertThat(SpecCheckpoint.lines(catalog, before)).as("nothing changed since").isEmpty();
+
+        Files.writeString(folder.resolve("checkout").resolve("card-payment.json"), """
+                {"requirements":[
+                 {"id":"ASK-002","type":"ask_requirement","title":"Cards are charged","request":"Cards are charged.",
+                  "derived":["REQ-002"]},
+                 {"id":"REQ-002","title":"Card charge","parent":"ASK-002",
+                  "story":"As a shopper, I want my card charged, so that the order is paid.",
+                  "acceptanceCriteria":["Given a card, when it is charged, then the result is 1",
+                   "Given an empty card, when it is charged, then it is refused"]}]}
+                """);
+        Files.writeString(catalog, root("\"includes\":[\"checkout/card-payment.json\"],", "Refunds"));
+
+        assertThat(SpecCheckpoint.lines(catalog, before)).containsExactly(
+                "AC-3: Given a card, when it is charged, then the result is 1",
+                "AC-4: Given an empty card, when it is charged, then it is refused");
+        assertThat(SpecCheckpoint.lines(catalog)).containsExactly(
+                "AC-1: Given a refund, when it is audited, then the result is 1", "AC-9: a refund is logged",
+                "AC-3: Given a card, when it is charged, then the result is 1",
+                "AC-4: Given an empty card, when it is charged, then it is refused");
+
+        Files.writeString(catalog, root("\"includes\":[\"checkout/card-payment.json\"],", "Audited refunds"));
+        assertThat(SpecCheckpoint.lines(catalog, before)).startsWith(
+                "AC-1: Given a refund, when it is audited, then the result is 1", "AC-9: a refund is logged");
+
+        Files.writeString(catalog, "[]");
+        assertThatThrownBy(() -> SpecCheckpoint.lines(catalog, before)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Could not read");
+    }
+
+    @Test
+    void aCatalogWithoutIncludesHashesAsItsBytesAndOneWithIncludesHashesEveryFile() throws Exception {
+        Path folder = Files.createTempDirectory("spec-hash").resolve("requirements");
+        Files.createDirectories(folder);
+        Path catalog = folder.resolve("requirements.json");
+        Files.writeString(catalog, "{\"requirements\":[]}");
+
+        assertThat(SpecCheckpoint.treeHash(catalog)).isEqualTo(SpecCheckpoint.hash(Files.readAllBytes(catalog)));
+        Files.writeString(catalog, "not json");
+        assertThat(SpecCheckpoint.treeHash(catalog)).as("a root that cannot be read still has bytes")
+                .isEqualTo(SpecCheckpoint.hash(Files.readAllBytes(catalog)));
+
+        Files.writeString(catalog, "{\"includes\":[\"billing.json\"],\"requirements\":[]}");
+        Path billing = folder.resolve("billing.json");
+        Files.writeString(billing, "{\"requirements\":[]}");
+        String tree = SpecCheckpoint.treeHash(catalog);
+
+        assertThat(tree).isNotEqualTo(SpecCheckpoint.hash(Files.readAllBytes(catalog))).hasSize(64);
+        Files.writeString(billing, "{\"requirements\":[],\"proposals\":[]}");
+        String changed = SpecCheckpoint.treeHash(catalog);
+        assertThat(changed).as("an included file changed").isNotEqualTo(tree);
+        Files.delete(billing);
+        assertThat(SpecCheckpoint.treeHash(catalog)).as("an included file is gone").isNotEqualTo(changed)
+                .isNotEqualTo(tree);
+        assertThatThrownBy(() -> SpecCheckpoint.treeHash(folder.resolve("missing.json")))
+                .isInstanceOf(java.io.IOException.class);
     }
 
     @Test
@@ -106,6 +174,17 @@ class SpecCheckpointTest {
         assertThatThrownBy(() -> SpecCheckpoint.commit(missing, missing.resolve("requirements.json"),
                 "https://github.com/acme/widget", "work", 1, "abc")).isInstanceOf(IllegalStateException.class)
                 .hasMessage("Could not run git");
+    }
+
+    /** A root catalog holding one ask and one requirement titled {@code title}, with {@code includes} before them. */
+    private static String root(String includes, String title) {
+        return "{\"project\":\"petstore-factory\"," + includes + "\"requirements\":["
+                + "{\"id\":\"ASK-001\",\"type\":\"ask_requirement\",\"title\":\"Refunds are audited\","
+                + "\"request\":\"Refunds are audited.\",\"derived\":[\"REQ-001\"]},"
+                + "{\"id\":\"REQ-001\",\"title\":\"" + title + "\",\"parent\":\"ASK-001\","
+                + "\"story\":\"As an auditor, I want the refund recorded, so that the ledger stays correct.\","
+                + "\"acceptanceCriteria\":[\"Given a refund, when it is audited, then the result is 1\","
+                + "\"AC-9: a refund is logged\"]}]}";
     }
 
     private static void git(Path directory, String... args) throws Exception {

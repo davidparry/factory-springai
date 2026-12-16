@@ -65,7 +65,13 @@ class ClasspathAgentPackLoaderTest {
         assertThat(readiness.systemPrompt()).contains("whether the request is for that application")
                 .contains("architecture overview and the existing design")
                 .contains("does not belong on a pet store")
+                .contains("application's own customers belong to it")
+                .contains("Without them, the request belongs to the application, and only its behavior is judged")
+                .contains("A person's answer already on the board settles the question it answers")
                 .contains("Do not ask about an endpoint's method")
+                .contains("depends on a value the business fixes as policy")
+                .contains("two criteria cannot both hold")
+                .contains("is settled and is never asked for")
                 .doesNotContain("crosses a boundary");
         AgentPack catalog = packs.stream()
                 .filter(pack -> pack.id().equals(AgentId.REQUIREMENTS_CATALOG))
@@ -74,8 +80,20 @@ class ClasspathAgentPackLoaderTest {
         assertThat(catalog.systemPrompt()).contains("architecture overview and the existing design")
                 .contains("one requirement per business behavior")
                 .contains("System-level requirements")
-                .contains("Leave the architecture overview and the design out of that text")
-                .contains("written into requirements/requirements.json");
+                .contains("already recorded in the catalog as an ask").contains("Do not record another ask")
+                .contains("recorded as automatic")
+                .contains("Call list_requirements before anything else")
+                .contains("Do not write a duplicate or a conflict")
+                .contains("Do not call requirement_decide")
+                .contains("Do not write them yourself")
+                .contains("The factory writes your reply under the ask through the same server")
+                .contains("in the request's own words, and quoted text stays as it is")
+                .contains("Each item in criteria is one whole business requirement")
+                .contains("with nothing else on that line")
+                .contains("the edge case too, with no label in front of it")
+                .doesNotContain("refine_requirement").doesNotContain("requirement_ask").doesNotContain("run_command");
+        assertThat(catalog.human().failed()).isPresent();
+        assertThat(catalog.human().review()).as("overlaps hold the run for a person").hasSize(1);
         assertThat(readiness.tools()).isEmpty();
         assertThat(readiness.toolContract().isEmpty()).isTrue();
         assertThat(readiness.reads()).as("prior Q&A accumulates, so the judge reads all of it")
@@ -102,7 +120,9 @@ class ClasspathAgentPackLoaderTest {
                 .orElseThrow();
         assertThat(design.modelRole()).isEqualTo(ModelRole.DESIGN);
         assertThat(design.composedSystemPrompt()).contains("extract the components")
-                .contains("Only required components");
+                .contains("Only required components")
+                .contains("from AC-1 to the last, is in the requirementIds of at least one component")
+                .contains("Citing the requirement's own id, such as REQ-1, does not cover its criteria");
         assertThat(design.tools()).as("it can fetch what its prompt left out, and search long-term memory")
                 .containsExactly(BoardTools.ID, ArchitectureTools.ID, MemorySearchTools.ID);
         assertThat(design.toolContract().isEmpty()).isTrue();

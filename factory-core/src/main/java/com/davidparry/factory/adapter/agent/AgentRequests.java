@@ -27,6 +27,7 @@ import com.davidparry.factory.domain.agent.LongTermCandidates;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryRead;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.run.PromptScreen;
 
 /**
  * Builds one agent's calls: the memory that fits a model's budget, then the request carrying the
@@ -48,21 +49,28 @@ final class AgentRequests<O> {
 
     private final SpecTools specTools;
 
+    private final PromptScreen screen;
+
     /** {@code converter} is {@code null} for an agent that answers in text. */
     AgentRequests(AgentSpec<?, O> spec, MemoryStore memory, LongTermMemory longTerm,
             StructuredOutputConverter<O> converter, AgentObserver observer) {
-        this(spec, memory, longTerm, converter, observer, SpecTools.NONE);
+        this(spec, memory, longTerm, converter, observer, SpecTools.NONE, new PromptScreen());
     }
 
-    /** {@code specTools} are the catalog tools of this work's checkouts, for the readiness agent. */
+    /**
+     * {@code specTools} are the catalog tools of this work's checkouts, for the catalog agent, and
+     * {@code screen} reads each of their results before the model does.
+     */
     AgentRequests(AgentSpec<?, O> spec, MemoryStore memory, LongTermMemory longTerm,
-            StructuredOutputConverter<O> converter, AgentObserver observer, SpecTools specTools) {
+            StructuredOutputConverter<O> converter, AgentObserver observer, SpecTools specTools,
+            PromptScreen screen) {
         this.spec = Objects.requireNonNull(spec, "spec");
         this.memory = Objects.requireNonNull(memory, "memory");
         this.longTerm = Objects.requireNonNull(longTerm, "longTerm");
         this.converter = converter;
         this.observer = Objects.requireNonNull(observer, "observer");
         this.specTools = Objects.requireNonNull(specTools, "specTools");
+        this.screen = Objects.requireNonNull(screen, "screen");
     }
 
     /** What fits {@code candidate}'s budget, keeping the {@code prior} selection while its memories are unchanged. */
@@ -88,7 +96,7 @@ final class AgentRequests<O> {
         ChatClient.ChatClientRequestSpec request = candidate.client().prompt().user(user);
         List<ToolCallback> extra = this.specTools.forAgent(this.spec.id(), session.workId());
         if (!extra.isEmpty()) {
-            request.toolCallbacks(extra);
+            request.toolCallbacks(extra.stream().map(tool -> screened(tool, candidate.modelName())).toList());
         }
         PreparedCall prepared = prepare(session, trace);
         request.advisors(advisors -> prepared.advisorContext().forEach(advisors::param));
@@ -139,6 +147,12 @@ final class AgentRequests<O> {
     }
 
     record PreparedCall(ToolCallLedger ledger, Map<String, Object> toolContext, Map<String, Object> advisorContext) {
+    }
+
+    private ToolCallback screened(ToolCallback tool, String model) {
+        String name = tool.getToolDefinition().name();
+        return new ScreenedToolCallback(tool, this.screen,
+                reason -> this.observer.toolRefused(this.spec.id(), model, name, reason));
     }
 
     /** The tool loop answers a spent call limit itself, so that reply never passes the call guard. */

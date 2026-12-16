@@ -12,6 +12,7 @@ import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ProjectCatalog;
+import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
@@ -24,11 +25,12 @@ import com.davidparry.factory.domain.run.SessionIndex;
  * only reads, so looking at a run changes nothing about it.
  *
  * <p>The node a run is on is the node its board routes to, which is the step running now, the
- * {@code await-answers} node while it waits for answers, or the node it ended on. The run's status
- * says what that node is doing: {@code active} while a pass drives it, {@code waiting} while it
- * needs a person, {@code done} when the run completed, and {@code failed} when it stopped there.
- * Every step behind it is {@code done} when it succeeded and {@code failed} when it only ever
- * failed; every node ahead of it is {@code pending}.
+ * {@code await-answers} node while it waits for answers, the {@code await-person} node while its
+ * newest request is undecided, or the node it ended on. The nodes that prepare a wait are not drawn,
+ * since a run never stays on one. The run's status says what that node is doing: {@code active}
+ * while a pass drives it, {@code waiting} while it needs a person, {@code done} when the run
+ * completed, and {@code failed} when it stopped there. Every step behind it is {@code done} when it
+ * succeeded and {@code failed} when it only ever failed; every node ahead of it is {@code pending}.
  */
 public final class WorkflowView {
 
@@ -65,13 +67,16 @@ public final class WorkflowView {
 
     /**
      * The graph every run walks: the start, one node per agent in {@link FactoryRoute#STEPS}, and
-     * the four nodes a run can stop on. The edges are the routes {@link FactoryRoute} takes.
+     * the five nodes a run can stop on. The edges are the routes {@link FactoryRoute} and the
+     * {@link com.davidparry.factory.domain.run.HumanGate} take; any step's pack may ask a person, so
+     * every step has a route to the person's wait and back.
      */
     public static Shape shape() {
         List<Node> nodes = new ArrayList<>();
         nodes.add(new Node(START, "control", "Start"));
         FactoryRoute.STEPS.forEach(step -> nodes.add(new Node(step, "step", step)));
         nodes.add(new Node(FactoryRoute.AWAIT_ANSWERS, "control", "Waiting for answers"));
+        nodes.add(new Node(FactoryRoute.AWAIT_PERSON, "control", "Waiting for a person"));
         nodes.add(new Node(FactoryRoute.ROUNDS_EXHAUSTED, "control", "Rounds spent"));
         nodes.add(new Node(FactoryRoute.ESCALATE, "control", "Escalated"));
         nodes.add(new Node(FactoryRoute.COMPLETE, "control", "Complete"));
@@ -91,6 +96,13 @@ public final class WorkflowView {
             edges.add(new Edge(FactoryRoute.STEPS.get(index), FactoryRoute.STEPS.get(index + 1), ""));
         }
         edges.add(new Edge(FactoryRoute.STEPS.getLast(), FactoryRoute.COMPLETE, ""));
+        String catalogStep = AgentId.REQUIREMENTS_CATALOG.value();
+        for (String step : FactoryRoute.STEPS) {
+            boolean labelled = step.equals(catalogStep);
+            edges.add(new Edge(step, FactoryRoute.AWAIT_PERSON, labelled ? "asks a person" : ""));
+            edges.add(new Edge(FactoryRoute.AWAIT_PERSON, step, labelled ? "decided" : ""));
+        }
+        edges.add(new Edge(FactoryRoute.AWAIT_PERSON, FactoryRoute.ESCALATE, "rejected or expired"));
         return new Shape(List.copyOf(nodes), List.copyOf(edges));
     }
 
@@ -116,7 +128,8 @@ public final class WorkflowView {
         RunBoard board = new RunBoard(this.memory, this.codec, work);
         Optional<RunState> state = board.state();
         List<RecordedAttempt> attempts = board.attempts();
-        FactoryRoute.Route route = FactoryRoute.next(board, this.limits, NO_PROJECTS);
+        FactoryRoute.Route route = waitingForPerson(board)
+                .orElseGet(() -> FactoryRoute.next(board, this.limits, NO_PROJECTS));
         String activeState = state.map(WorkflowView::nodeState).orElse(ACTIVE);
         List<NodeState> nodes = new ArrayList<>();
         for (Node node : shape().nodes()) {
@@ -132,6 +145,15 @@ public final class WorkflowView {
                 state.map(RunState::updatedAtMillis).orElse(0L), board.tokensSpent(), board.stepsStarted(),
                 this.memory.visible(work, MemoryId.CHECKPOINTS).size(),
                 state.map(RunState::contexts).orElse(List.of()), List.copyOf(nodes)));
+    }
+
+    /** A run whose newest request nobody decided is on the person's wait, wherever its steps would go next. */
+    private static Optional<FactoryRoute.Route> waitingForPerson(RunBoard board) {
+        List<HumanRequest> requests = board.humanRequests();
+        if (requests.isEmpty() || board.decision(requests.getLast().id()).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(FactoryRoute.Route.to(FactoryRoute.AWAIT_PERSON, requests.getLast().waitingReason()));
     }
 
     /** What the node a run is on is doing, read from the run's status. */

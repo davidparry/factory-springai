@@ -1,5 +1,6 @@
 package com.davidparry.factory.domain.agent;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -44,6 +45,7 @@ class AgentObserverTest {
         all.modelSpent(PROBE, "model-a", 0.25);
         all.modelTokens(PROBE, "model-a", new PromptUsage(1, 2, 3, 4), 5);
         all.mcpCalled(PROBE, "lookup", "traced");
+        all.mcpTimed(PROBE, "lookup", "traced", Duration.ofMillis(40));
 
         assertThat(this.heard).containsExactly(
                 "first guardrail schema", "second guardrail schema",
@@ -55,7 +57,8 @@ class AgentObserverTest {
                 "first routed served", "second routed served",
                 "first spent 0.25", "second spent 0.25",
                 "first tokens 10 5", "second tokens 10 5",
-                "first mcp lookup traced", "second mcp lookup traced");
+                "first mcp lookup traced", "second mcp lookup traced",
+                "first timed lookup traced PT0.04S", "second timed lookup traced PT0.04S");
     }
 
     @Test
@@ -78,6 +81,7 @@ class AgentObserverTest {
         bare.modelSpent(PROBE, "model-a", 0.25);
         bare.modelTokens(PROBE, "model-a", new PromptUsage(1, 2, 3, 4), 5);
         bare.mcpCalled(PROBE, "lookup", "traced");
+        bare.mcpTimed(PROBE, "lookup", "traced", Duration.ofMillis(40));
 
         assertThat(bare.observeCall(PROBE, "model-a", () -> "reply")).isEqualTo("reply");
     }
@@ -140,6 +144,11 @@ class AgentObserverTest {
             @Override
             public void mcpCalled(AgentId agent, String tool, String outcome) {
                 AgentObserverTest.this.heard.add(name + " mcp " + tool + " " + outcome);
+            }
+
+            @Override
+            public void mcpTimed(AgentId agent, String tool, String outcome, Duration took) {
+                AgentObserverTest.this.heard.add(name + " timed " + tool + " " + outcome + " " + took);
             }
         };
     }

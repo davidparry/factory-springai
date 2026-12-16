@@ -94,9 +94,10 @@ class AgentDirectoryTest {
         assertThat(directory.servers().getLast().tools()).containsExactly("run_command");
         assertThat(tools(directory, "readiness")).as("the judge checks out a client's projects and can run a command")
                 .containsExactly("repositories_for_client", "run_command");
-        assertThat(tools(directory, "design.components")).as("the factory clones; the agent can run a command")
-                .containsExactly("run_command");
-        assertThat(tools(directory, "requirements.catalog")).containsExactly("run_command");
+        assertThat(tools(directory, "design.components"))
+                .as("the factory clones, and an agent that writes the requirements runs no command").isEmpty();
+        assertThat(tools(directory, "requirements.catalog")).isEmpty();
+        assertThat(tools(directory, "architecture.survey")).containsExactly("run_command");
         assertThat(tools(directory, "improvement.triage")).as("an improvement agent runs off the graph").isEmpty();
     }
 

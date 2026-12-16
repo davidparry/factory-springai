@@ -21,8 +21,8 @@
     {
       "reply": {
         "risks": [
-          "A service outside eu-central-1 and eu-west-1 could copy records out of the EU",
-          "Cross-region backup replication could break the region rule"
+          "AC-1: A service outside eu-central-1 and eu-west-1 could copy records out of the EU",
+          "AC-2: Cross-region backup replication could break the region rule"
         ]
       }
     }

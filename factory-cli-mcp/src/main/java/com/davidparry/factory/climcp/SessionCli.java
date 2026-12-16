@@ -2,6 +2,7 @@ package com.davidparry.factory.climcp;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -18,11 +19,21 @@ import java.util.regex.Pattern;
  * Runs one program with its working directory fixed to the session folder this process was given.
  * A path argument, including one reached through a symbolic link, has to stay inside that folder.
  * A shell is refused, because a shell string can name a path the argument check would not see as
- * a single path.
+ * a single path. Each output stream keeps its first {@link #MAX_OUTPUT_BYTES}; the rest is read and
+ * dropped, so the program can finish, and the kept text ends with how much was dropped.
+ *
+ * <p>These checks read the arguments, not the program, so this is not a sandbox. A shell is known
+ * by its name, and {@code env sh -c} runs one. Code passed to an interpreter, such as
+ * {@code python3 -c}, is not read, and a path a program builds as it runs, such as from
+ * {@code $HOME}, is not seen. A program has the access this process has, so it can rewrite a
+ * checkout's requirements catalog without the spec server.
  */
 public final class SessionCli {
 
     static final String OUTSIDE = "The path is outside the session directory.";
+
+    /** The most of one output stream a command keeps. */
+    static final int MAX_OUTPUT_BYTES = 1 << 20;
 
     private static final Set<String> SHELLS = Set.of("sh", "bash", "zsh", "dash", "csh", "ksh", "fish");
 
@@ -205,7 +216,10 @@ public final class SessionCli {
 
     static void readInto(InputStream stream, AtomicReference<String> into, AtomicReference<IOException> failure) {
         try {
-            into.set(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+            String kept = new String(stream.readNBytes(MAX_OUTPUT_BYTES), StandardCharsets.UTF_8);
+            long dropped = stream.transferTo(OutputStream.nullOutputStream());
+            into.set(dropped == 0 ? kept
+                    : kept + "\n[Output cut to %d bytes; %d more were dropped.]".formatted(MAX_OUTPUT_BYTES, dropped));
         }
         catch (IOException ex) {
             failure.set(ex);

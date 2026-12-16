@@ -25,6 +25,29 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
     /** The largest file a judgment may write, in characters. */
     static final int MAX_FILE_CHARS = 20_000;
 
+    private static final String CODE = "factory-core/src/main/java/";
+
+    private static final String FACTORY = CODE + "com/davidparry/factory/";
+
+    /**
+     * The code that checks the factory's work, besides every {@code *Guard} class: how criteria are
+     * read and found to conflict, which guard each agent is given, the golden cases and their canary,
+     * the human gate, the spec tools an agent is given, and this package. A folder ends in a slash.
+     */
+    static final List<String> VERIFIERS = List.of(
+            FACTORY + "adapter/improvement/",
+            FACTORY + "adapter/agent/AutomaticToolCallback.java",
+            FACTORY + "adapter/agent/ReadinessCanary.java",
+            FACTORY + "adapter/agent/SpecMcpTools.java",
+            FACTORY + "adapter/agent/SpecSessions.java",
+            FACTORY + "config/AgentConfig.java",
+            FACTORY + "domain/memory/RequirementIds.java",
+            FACTORY + "domain/readiness/CriteriaConflicts.java",
+            FACTORY + "domain/readiness/GoldenCase.java",
+            FACTORY + "domain/readiness/SpecDocument.java",
+            FACTORY + "domain/run/HumanDesk.java",
+            FACTORY + "domain/run/HumanGate.java");
+
     /** Stored when {@code factory.improvement.git.enabled} is false. */
     static final String GIT_OFF = "No pull request can be completed on the remote because git publishing is off.";
 
@@ -144,8 +167,9 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
     }
 
     /**
-     * A code or configuration path the factory itself may change. Workflow files, secrets and a
-     * pack's {@code agent.md}, which holds the rules that ask a person, are refused.
+     * A code or configuration path the factory itself may change. Workflow files, secrets, a pack's
+     * {@code agent.md}, which holds the rules that ask a person, and the code that checks the
+     * factory's work are refused, so the loop that improves the factory cannot loosen what judges it.
      */
     public static boolean allowed(List<FileEdit> edits) {
         for (FileEdit edit : edits) {
@@ -156,7 +180,7 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
             if (edit.content().length() > MAX_FILE_CHARS) {
                 return false;
             }
-            boolean code = path.startsWith("factory-core/src/main/java/") && path.endsWith(".java");
+            boolean code = path.startsWith(CODE) && path.endsWith(".java") && !verifier(path);
             boolean config = path.startsWith("factory-app/src/main/resources/application") && path.endsWith(".yml");
             boolean pack = path.startsWith("agents/") && path.endsWith(".md") && !manifest(path);
             if (!code && !config && !pack) {
@@ -169,6 +193,21 @@ public final class GitHubChangePublisher implements ImprovementWorker.ChangePubl
     /** In any case: on a case-insensitive checkout, {@code Agent.md} is the same file. */
     private static boolean manifest(String path) {
         return path.toLowerCase(Locale.ROOT).endsWith("/agent.md");
+    }
+
+    /** A guard, or one of the {@link #VERIFIERS}, in any case for the same reason. */
+    static boolean verifier(String path) {
+        String lower = path.toLowerCase(Locale.ROOT);
+        if (lower.endsWith("guard.java")) {
+            return true;
+        }
+        for (String verifier : VERIFIERS) {
+            String named = verifier.toLowerCase(Locale.ROOT);
+            if (named.endsWith("/") ? lower.startsWith(named) : lower.equals(named)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     static String branch(String work, String agent) {

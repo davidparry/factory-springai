@@ -4,20 +4,20 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request a new link. Opening a request never writes, because mail and chat scanners open links on their own.
+Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request new links. Opening a request never writes, because mail and chat scanners open links on their own.
 
 Public surface:
 
 - `HumanDesk(MemoryStore memory, MemoryCodec codec, RequestTokens tokens, HumanNotifier notifier, RunObserver observer, Clock clock, String linkBase)`
 - `Optional<Found> find(String token)`: The request `token` opens, as the board has it now; empty when it opens none.
-- `Decided decide(String token, Submission submission)`: Records a person's decision on the request `token` opens, if it is still open.
-- `Decided answer(WorkId work, String requestId, Submission submission)`: Records the same decision as `decide`, for the request `requestId` on `work`.
-- `Optional<Reissued> reissue(WorkId work, String id)`: Issues the open request `id` on `work` a new link, which makes its older links stop working, and sends it to the request's inboxes again.
+- `Decided decide(String token, Submission submission)`: Records a person's decision on the request `token` opens, if it is still open, as by the link's holder.
+- `Decided answer(WorkId work, String requestId, Submission submission, String person)`: Records the same decision as `decide`, for the request `requestId` on `work`, as by `person`.
+- `Optional<Reissued> reissue(WorkId work, String id, String person)`: Issues the open request `id` on `work` new links, which makes its older links stop working: one sent again to each of the request's inboxes, and one shown to `person`, which a decision through records as theirs.
 - `List<Overview> requests(WorkId work)`: Every request the run on `work` asked, with where it stands and how its notices went.
 
 Nested record `HumanDesk.Found`: A request as a link's token found it.
 
-- `Found(WorkId work, HumanRequest request, HumanRequestStatus status, Optional<HumanDecision> decision, long head)`
+- `Found(WorkId work, HumanRequest request, HumanRequestStatus status, Optional<HumanDecision> decision, long head, String holder)`
 
 Nested record `HumanDesk.Submission`: A person's answer, checked against the request's schema.
 
@@ -61,7 +61,7 @@ Nested record `Decided.Busy`: The board kept moving while the answer was recorde
 
 - `Busy()`
 
-Nested record `HumanDesk.Reissued`: The result of issuing a new link.
+Nested record `HumanDesk.Reissued`: The result of issuing new links.
 
 - `Reissued(HumanRequest request, HumanRequestStatus status, String link)`
 
@@ -77,6 +77,6 @@ Nested record `HumanDesk.Overview`: A request with where it stands, its decision
 
 ### Answers
 
-1. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request a new link.
+1. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request new links.
 2. `find`, `decide`, `answer`, `reissue`, `requests`.
 3. [HitlConfig](../../config/HitlConfig.md), [HitlController](../../hitl/HitlController.md) and [HumanRequestController](../../admin/HumanRequestController.md).

@@ -15,10 +15,11 @@ Beans:
 - `StepRunner stepRunner(FailureClassifier classifier, RunProperties properties, Clock clock, Sleeper sleeper)`
 - `RunMemory contextRunMemory(ContextRepository contexts, Clock clock, RunProperties properties)`: Copies each memory context onto a run's board at its first start, and adds the entries of the `factory.runs.promote-slices` slices to every context when the run completes.
 - `KillSwitch killSwitch(GovernanceProperties governance)`: This process's kill switch, engaged at startup when `factory.governance.kill-switch` is set.
-- `RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers, ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements, SessionRepositories repositories, String sandbox)`: The `GraphRunDriver`: readiness first, with clarification rounds until the requirements are ready, then design and traceability, on a Spring AI Agent graph that keeps its checkpoints on the board.
+- `BoardPassLocks passLocks(MemoryStore memory, MemoryCodec codec, Clock clock, Sleeper sleeper, RunProperties properties)`: One pass of a work at a time, across every instance that shares the board store, each holding the work's turn for `factory.runs.lease` between renewals.
+- `RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner, RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers, ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements, SessionRepositories repositories, PassLocks passLocks, String sandbox)`: The `GraphRunDriver`: readiness first, with clarification rounds until the requirements are ready, then design and traceability, on a Spring AI Agent graph that keeps its checkpoints on the board.
 - `WorkflowView workflowView(MemoryStore memory, MemoryCodec codec, RunProperties properties)`: The same graph, read-only, so the admin API can show where a run is without driving it.
 - `FolderRequirements requirements(AdmissionGates gates, ContextLocks locks, Clock clock, String directory, String project)`: The requirements file and the long-term record of every accepted requirement.
-- `ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs)`: A reviewer's allowance of texts the screen refused, then one more pass of the run.
+- `ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs, Clock clock)`: A reviewer's allowance of texts the screen refused, then one more pass of the run.
 
 ## Libraries in this chapter
 
@@ -36,5 +37,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to.
-2. `failureClassifier`, `sleeper`, `stepRunner`, `contextRunMemory`, `killSwitch`, `runDriver`, `workflowView`, `requirements`, `screenOverride`.
+2. `failureClassifier`, `sleeper`, `stepRunner`, `contextRunMemory`, `killSwitch`, `passLocks`, `runDriver`, `workflowView`, `requirements`, `screenOverride`.
 3. [MemoryConfig](MemoryConfig.md).

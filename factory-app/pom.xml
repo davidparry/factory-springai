@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.davidparry</groupId>
         <artifactId>factory-springai</artifactId>
-        <version>0.0.26</version>
+        <version>0.0.27</version>
     </parent>
 
     <artifactId>factory-app</artifactId>
@@ -111,6 +111,25 @@
         <dependency>
             <groupId>org.a2aproject.sdk</groupId>
             <artifactId>a2a-java-sdk-transport-jsonrpc</artifactId>
+        </dependency>
+
+        <!--
+          The spec MCP server the factory starts once per checkout, which the jar carries as a resource.
+          As a pom it adds nothing to any classpath; it makes -am build the server before this module.
+          At test scope it stays out of the aggregate report, as the other MCP modules do.
+        -->
+        <dependency>
+            <groupId>com.davidparry</groupId>
+            <artifactId>factory-spec-mcp</artifactId>
+            <version>${project.version}</version>
+            <type>pom</type>
+            <scope>test</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <dependency>
@@ -239,6 +258,8 @@
                     <excludes>
                         <!-- Bootstrap class: a main method with nothing to assert. -->
                         <exclude>com/davidparry/factory/FactoryApplication.class</exclude>
+                        <!-- The spec server's jar in the classes, which factory-spec-mcp's own check measures. -->
+                        <exclude>spec/**</exclude>
                     </excludes>
                 </configuration>
                 <executions>
@@ -258,6 +279,36 @@
                             <dataFileExcludes>
                                 <dataFileExclude>target/jacoco-e2e.exec</dataFileExclude>
                             </dataFileExcludes>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <executions>
+                    <!--
+                        factory-spec-mcp's executable jar into the classes, where factory.spec.jar looks by
+                        default. Copying a reactor module fails before that module is packaged, and a build
+                        reaches prepare-package only after the reactor has packaged it.
+                    -->
+                    <execution>
+                        <id>spec-mcp-jar</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.davidparry</groupId>
+                                    <artifactId>factory-spec-mcp</artifactId>
+                                    <version>${project.version}</version>
+                                    <outputDirectory>${project.build.outputDirectory}/spec</outputDirectory>
+                                    <destFileName>factory-spec-mcp.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
                         </configuration>
                     </execution>
                 </executions>
@@ -477,6 +528,18 @@
                                     <append>false</append>
                                 </configuration>
                             </execution>
+                            <!-- The live smoke test's JVM starts after the others, so it adds to their data. -->
+                            <execution>
+                                <id>prepare-agent-live-smoke</id>
+                                <goals>
+                                    <goal>prepare-agent-integration</goal>
+                                </goals>
+                                <configuration>
+                                    <destFile>${project.build.directory}/jacoco-e2e.exec</destFile>
+                                    <append>true</append>
+                                    <propertyName>liveSmokeArgLine</propertyName>
+                                </configuration>
+                            </execution>
                             <execution>
                                 <id>report-e2e</id>
                                 <phase>verify</phase>
@@ -488,6 +551,40 @@
                                         <dataFileInclude>target/jacoco-e2e.exec</dataFileInclude>
                                     </dataFileIncludes>
                                     <outputDirectory>${project.reporting.outputDirectory}/jacoco-e2e</outputDirectory>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!--
+                        ChuckSmokeE2EIT answers on live Ollama models, which still miss now and then, so it
+                        runs alone and a failure is run again up to twice; the report counts a pass on a
+                        rerun as a flake. Every other E2E test gets one run. -Dit.test names a test for
+                        both runs.
+                    -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-failsafe-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default</id>
+                                <configuration>
+                                    <excludes>
+                                        <exclude>**/ChuckSmokeE2EIT.java</exclude>
+                                    </excludes>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>live-smoke</id>
+                                <goals>
+                                    <goal>integration-test</goal>
+                                    <goal>verify</goal>
+                                </goals>
+                                <configuration>
+                                    <includes combine.self="override">
+                                        <include>**/ChuckSmokeE2EIT.java</include>
+                                    </includes>
+                                    <argLine>@{liveSmokeArgLine}</argLine>
+                                    <rerunFailingTestsCount>2</rerunFailingTestsCount>
                                 </configuration>
                             </execution>
                         </executions>

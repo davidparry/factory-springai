@@ -17,7 +17,7 @@ Packages:
 - [`com.davidparry.factory.contract`](../contract/Arrivals.md), in Test contracts: 18 types
 - [`com.davidparry.factory.testsupport`](../testsupport/TestImages.md), in Test support: 2 types
 
-Test sources: 37 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 38 files under `src/test/java` and 0 under `src/integration/java`.
 
 ## Training
 

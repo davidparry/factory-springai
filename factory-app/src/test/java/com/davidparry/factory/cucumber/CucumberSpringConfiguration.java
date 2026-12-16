@@ -10,12 +10,14 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.davidparry.factory.FactoryApplication;
 import com.davidparry.factory.adapter.agent.NamedTool;
 import com.davidparry.factory.adapter.llm.InMemoryTokenLedger;
 import com.davidparry.factory.adapter.llm.ModelHealth;
 import com.davidparry.factory.adapter.llm.TokenLedger;
+import com.davidparry.factory.adapter.messages.IntakePoller;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.Sleeper;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
@@ -28,20 +30,29 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
  * One application for every scenario, with scripted models behind both providers and the screen, a
  * daily dollar budget on Claude, and a per-call and daily one for the design agent on Claude, for
  * the scenarios that spend them. The fixture packs' human rules stay off until a scenario turns
- * them on, and send their links to a memory inbox.
+ * them on, and send their links to a memory inbox. The intake's endpoints are on behind a run token,
+ * for a deployment Grace Hopper owns.
  */
 @CucumberContextConfiguration
 @SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = { "factory.models.cost-budgets.[claude-sonnet-5-5].per-day=25",
                 "factory.models.agent-cost-budgets.[design.components].[claude-sonnet-5-5].per-call=0.30",
                 "factory.models.agent-cost-budgets.[design.components].[claude-sonnet-5-5].per-day=5",
-                "factory.hitl.inboxes.local.type=memory" })
+                "factory.hitl.inboxes.local.type=memory", "factory.intake.enabled=true",
+                "factory.runs.token=" + IntakeSteps.TOKEN, "factory.governance.owner=Grace Hopper" })
 @ActiveProfiles("local")
 @Import({ ScriptedModels.class, CucumberSpringConfiguration.NoBackoff.class,
         CucumberSpringConfiguration.FreshRouting.class, CucumberSpringConfiguration.UnlistedTools.class,
         CucumberSpringConfiguration.CappedTools.class, CucumberSpringConfiguration.ScriptedScreen.class,
         FixtureHumanRules.Beans.class, NoCheckout.class })
 public class CucumberSpringConfiguration {
+
+    /**
+     * The local queue's poller never starts, so nothing drains what the intake's endpoints queue and
+     * each intake scenario reads the queue itself. It would also spin on the sleeper that skips backoff.
+     */
+    @MockitoBean
+    private IntakePoller localIntakePoller;
 
     /**
      * The screen's model, which every run's text now passes on its way to the agents. The screen

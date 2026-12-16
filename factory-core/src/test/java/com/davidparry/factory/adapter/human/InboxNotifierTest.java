@@ -52,7 +52,7 @@ class InboxNotifierTest {
             Duration.ofMinutes(2), 5, Duration.ofMinutes(15));
 
     InboxNotifierTest() {
-        this.links.create(HASH, new WorkId("REQ-1"), "request-1");
+        this.links.create(HASH, new WorkId("REQ-1"), "request-1", "inbox:team");
     }
 
     @Test
@@ -206,6 +206,18 @@ class InboxNotifierTest {
         assertThat(new StatusTopicInbox("topic").hears("decided")).isFalse();
         assertThat(new StatusTopicInbox("topic").type()).isEqualTo("status-topic");
         assertThat(new StatusTopicInbox("topic").name()).isEqualTo("topic");
+    }
+
+    @Test
+    void eachInboxANoticeReachesIsARecipientOfItsOwnLinkAndAnUnknownNameIsNone() {
+        Map<String, Inbox> inboxes = Map.of("topic", new StatusTopicInbox("topic"), "team",
+                new Scripted("team", "slack", Duration.ZERO));
+
+        assertThat(notifier(inboxes, List.of("team", "gone", "topic")).recipients(List.of()))
+                .containsExactly("team", "topic");
+        assertThat(notifier(inboxes, List.of("team")).recipients(List.of("topic", "topic", "gone")))
+                .containsExactly("topic");
+        assertThat(notifier(inboxes, List.of()).recipients(List.of())).isEmpty();
     }
 
     @Test

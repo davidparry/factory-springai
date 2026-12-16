@@ -5,7 +5,8 @@ import java.util.Set;
 
 /**
  * When a rule in a pack's {@code human} block asks a person. {@link Always} and {@link Output}
- * review a successful try; {@link Failed} and {@link Tries} decide on a failure.
+ * review a successful try; {@link Confirm} asks before design; {@link Failed} and {@link Tries}
+ * decide on a failure.
  */
 public sealed interface AskCondition {
 
@@ -15,7 +16,7 @@ public sealed interface AskCondition {
     /** The side the condition asks on. */
     AskKind kind();
 
-    /** {@code always}, {@code output}, {@code failed} or {@code tries}, as a pack writes it. */
+    /** {@code always}, {@code output}, {@code confirm}, {@code failed} or {@code tries}, as a pack writes it. */
     String code();
 
     /** After every successful try. */
@@ -51,6 +52,23 @@ public sealed interface AskCondition {
         @Override
         public String code() {
             return "output";
+        }
+    }
+
+    /**
+     * Before the first design step, on the asks the catalog step recorded in the spec catalog: design
+     * does not start from them until a person confirms them. It is not checked after a try.
+     */
+    record Confirm() implements AskCondition {
+
+        @Override
+        public AskKind kind() {
+            return AskKind.REVIEW;
+        }
+
+        @Override
+        public String code() {
+            return "confirm";
         }
     }
 

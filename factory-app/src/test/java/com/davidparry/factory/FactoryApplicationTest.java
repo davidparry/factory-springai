@@ -19,7 +19,9 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.core.ProducerFactory;
 
+import com.davidparry.factory.adapter.agent.CanarySignals;
 import com.davidparry.factory.adapter.agent.FactoryMcpMetaConverter;
+import com.davidparry.factory.adapter.agent.ReadinessCanary;
 import com.davidparry.factory.adapter.azure.CosmosMemoryContainers;
 import com.davidparry.factory.adapter.llm.ChatModelRegistry;
 import com.davidparry.factory.adapter.llm.ModelProvider;
@@ -29,6 +31,7 @@ import com.davidparry.factory.adapter.obsidian.ObsidianPropositionRepository;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -127,6 +130,17 @@ class FactoryApplicationTest {
     void theIntakeEndpointsAndTheirPollerAreOffByDefault() {
         assertThat(this.context.getBeanNamesForType(IntakeController.class)).isEmpty();
         assertThat(this.context.getBeanNamesForType(IntakePoller.class)).isEmpty();
+    }
+
+    /** The canary spends tokens on readiness's models, so it hears the factory's calls but checks nothing until enabled. */
+    @Test
+    void theReadinessCanaryIsOffByDefault() {
+        ReadinessCanary canary = this.context.getBean(ReadinessCanary.class);
+
+        assertThat(canary.isAutoStartup()).isFalse();
+        assertThat(canary.isRunning()).isFalse();
+        assertThat(this.context.getBeanProvider(AgentObserver.class).stream())
+                .anySatisfy(observer -> assertThat(observer).isInstanceOf(CanarySignals.class));
     }
 
     @Test

@@ -20,4 +20,4 @@ Package-private and protected members:
 
 1. A question about how to build a request, rather than what the product does.
 2. `asks`.
-3. [ReadinessGuard](ReadinessGuard.md) and [SpecDocument](SpecDocument.md).
+3. [ReadinessGuard](ReadinessGuard.md).

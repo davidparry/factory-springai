@@ -369,18 +369,18 @@ class GitWorkspaceTest {
     }
 
     @Test
-    void aFailedCloneThatCannotBeRemovedIsRefused() throws Exception {
+    void aFailedCloneThatCannotBeRemovedIsRefused() {
         ScriptedCommands commands = new ScriptedCommands();
         commands.cloneExit = 128;
-        commands.lockPartial = true;
+        commands.readOnlyCheckout = true;
         GitTools tools = tools(commands, uri -> "{\"private\": false}");
-        Path partial = this.root.resolve("davidparry").resolve("petstore-factory").resolve("partial");
+        Path directory = this.root.resolve("davidparry").resolve("petstore-factory");
         try {
             assertThatThrownBy(() -> tools.cloneRepository(PETSTORE)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("The failed checkout could not be removed.");
         }
         finally {
-            new ProcessBuilder("chflags", "nouchg", partial.toString()).start().waitFor();
+            directory.toFile().setWritable(true);
         }
     }
 
@@ -431,7 +431,7 @@ class GitWorkspaceTest {
 
         private boolean materialize = true;
 
-        private boolean lockPartial;
+        private boolean readOnlyCheckout;
 
         private boolean hideDirectory;
 
@@ -489,14 +489,13 @@ class GitWorkspaceTest {
                             directory.toFile().setExecutable(false, false);
                         }
                         else {
-                            Path partial = directory.resolve("partial");
-                            Files.writeString(partial, "x");
-                            if (this.lockPartial) {
-                                new ProcessBuilder("chflags", "uchg", partial.toString()).start().waitFor();
+                            Files.writeString(directory.resolve("partial"), "x");
+                            if (this.readOnlyCheckout) {
+                                directory.toFile().setWritable(false, false);
                             }
                         }
                     }
-                    catch (IOException | InterruptedException ex) {
+                    catch (IOException ex) {
                         throw new IllegalStateException(ex);
                     }
                 }

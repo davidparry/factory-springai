@@ -4,7 +4,7 @@ Package `com.davidparry.factory.admin`. Source: [factory-app/src/main/java/com/d
 
 ## The type
 
-The admin API's token gate. Outside the local profile the process refuses to start without `factory.admin.token`.
+The admin API's token gate. The process refuses to start without `factory.admin.token` or a person under `factory.admin.people` outside the local profile, and on it too once an inbox sends notices outside this process.
 
 Annotations: `@Configuration(proxyBeanMethods = false)`.
 
@@ -25,10 +25,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `AdminConfig` responsible for?
 2. Which beans does `AdminConfig` define?
-3. What does the test `outsideTheLocalProfileTheAdminTokenIsRequired` cover?
+3. What does the test `outsideTheLocalProfileTheAdminTokenOrAPersonsTokenIsRequired` cover?
 
 ### Answers
 
 1. The admin API's token gate.
 2. `adminTokenFilter`, `runTokenFilter`, `adminTokenRequired`.
-3. `outsideTheLocalProfileTheAdminTokenIsRequired` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java) is the first test of `AdminConfig`. It exercises the behavior named by that method: outside the local profile the admin token is required.
+3. `outsideTheLocalProfileTheAdminTokenOrAPersonsTokenIsRequired` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminConfigTest.java) is the first test of `AdminConfig`. It exercises the behavior named by that method: outside the local profile the admin token or a persons token is required. Other tests in that file: `onTheLocalProfileAnInboxThatSendsOutsideTheProcessNeedsAToken`.

@@ -29,7 +29,7 @@ import io.modelcontextprotocol.spec.McpSchema.Tool;
  * What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt,
  * skills, tools and memory slices, the Java guard that checks its output, the MCP tools
  * {@link SpecMcpTools} gives it out of the servers this process is connected to, and the session
- * command server every graph agent is given.
+ * command server, which only the agents without the spec tools are given.
  *
  * <p>Packs are classpath files and the servers are connected at startup, so the directory is read
  * once and kept. A server that is not up is left out rather than failing the read, the way a
@@ -68,7 +68,10 @@ public final class AgentDirectory {
         return this.directory;
     }
 
-    /** The command server every graph agent is given. It is started per session, not as a shared client. */
+    /**
+     * The command server the agents without the spec tools are given. It is started per session, not
+     * as a shared client.
+     */
     static final ServerView SESSION_COMMAND = new ServerView("factory-cli", "", List.of("run_command"));
 
     private Directory build() {

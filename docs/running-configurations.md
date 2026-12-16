@@ -334,7 +334,7 @@ The response holds the task. Its `status.state` is `TASK_STATE_INPUT_REQUIRED` w
 
 ## Asking a person
 
-The shipped packs never stop a run for a person. To try it, add a `human` block to a pack under `factory-core/src/main/resources/agents/`, as [Asking a person](asdlc-human-review.md) shows, and build again. Then give the factory an inbox. A `memory` inbox keeps its notices in the process and sends nothing:
+The shipped catalog pack stops a run for a person once its step has written requirements into a checkout's spec catalog: design waits until someone confirms them. To make another step ask, add a `human` block to its pack under `factory-core/src/main/resources/agents/`, as [Asking a person](asdlc-human-review.md) shows, and build again. Then give the factory an inbox. A `memory` inbox keeps its notices in the process and sends nothing:
 
 ```bash
 java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
@@ -349,10 +349,11 @@ A request's link opens `http://localhost:5174/r`, the default `factory.hitl.link
 cd factory-hitl-ui && npm ci && npm run dev
 ```
 
-With a `memory` inbox, take the link from the admin UI: "New link" on the work page shows a new one. To receive the link as mail, run Mailpit, and name an `email` inbox instead:
+With a `memory` inbox, take the link from the admin UI: "New link" on the work page shows a new one. To receive the link as mail, run Mailpit, and name an `email` inbox instead. An `email` inbox sends notices outside the process, so the factory does not start without an admin token, even on `local`. Give yourself one under `factory.admin.people`, and paste it into the admin UI's token box, so what you decide there records `person:you`:
 
 ```bash
 docker run -d --name factory-mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.34.1
+export FACTORY_ADMIN_PEOPLE_YOU=$(openssl rand -hex 32) && echo "$FACTORY_ADMIN_PEOPLE_YOU"
 java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
   -jar factory-app/target/factory-app-*.jar --spring.profiles.active=local,redis,obsidian \
   --factory.messages.backend=kafka --spring.kafka.bootstrap-servers=localhost:9092 \

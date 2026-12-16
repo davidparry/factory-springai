@@ -23,9 +23,10 @@
         "criteria": [
           {
             "id": "AC-1",
-            "text": "A nightly job archives every account with no sign-in for 365 days and no open order."
+            "text": "Given an account with no sign-in for 365 days and no open order, when the nightly job runs, then it archives the account."
           }
-        ]
+        ],
+        "overlaps": []
       }
     }
   ]

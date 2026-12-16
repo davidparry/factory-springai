@@ -13,8 +13,9 @@
     {
       "reply": {
         "criteria": [
-          { "id": "AC-1", "text": "The checkout charges the card for the cart total in EUR." }
-        ]
+          { "id": "AC-1", "text": "Given a cart, when the shopper pays by card, then the checkout charges the card for the cart total in EUR." }
+        ],
+        "overlaps": []
       }
     }
   ]

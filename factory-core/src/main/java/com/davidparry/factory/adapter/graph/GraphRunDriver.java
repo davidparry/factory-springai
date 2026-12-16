@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 import org.springframework.ai.agent.InteractionRequiredException;
+import org.springframework.ai.agent.ResumeState;
 import org.springframework.ai.agent.RunException;
 import org.springframework.ai.agent.RunIdentification;
 import org.springframework.ai.agent.checkpoint.CheckpointFeature;
@@ -38,17 +39,25 @@ import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 
 /**
- * Drives a run's pass on a Spring AI Agent graph. {@link FactoryRoute} reads the next node from the
- * board, so the graph keeps nothing of its own but the checkpoints {@link BoardCheckpointStore} keeps
- * on the board. A pass resumes after the last node that completed, or routes from the start when the
- * board has no checkpoint, as a run an earlier version left waiting has none.
+ * Drives a run's pass on a Spring AI Agent graph. The {@link HumanGate}, then {@link FactoryRoute},
+ * reads the next node from the board, so the graph keeps nothing of its own but the checkpoints
+ * {@link BoardCheckpointStore} keeps on the board. A pass resumes after the last node that completed,
+ * or routes from the start when the board has no checkpoint, as a run an earlier version left waiting
+ * has none.
+ *
+ * <p>A run that waits for answers, or for a person, is interrupted at an
+ * {@link org.springframework.ai.agent.graph.builtins.AgentNodes#interrupt interrupt} node and keeps
+ * the checkpoint of the node that prepared the wait. A pass that finds the answer, the decision or the
+ * expiry on the board resumes the run there with that {@link HumanReply}, through
+ * {@code resumeResult}; without one, the pass enters the wait again, which interrupts the run again
+ * without asking anew.
  *
  * <p>When a pass starts, hooks record the run running and screen its texts. Around every node, from
- * the outermost in, the kill switch stops the run, the {@link HumanGate} holds or ends it, a step's
- * limits terminate it, and a step that succeeds compacts the board. A step's retries and backoff stay
- * in its node, in the {@link StepRunner}. A wait interrupts the run and keeps its checkpoint. Any
- * other stop fails the run with a {@link RunStop}, which is recorded here, and a run in a final status
- * keeps no checkpoint. A failure that is not a stop reaches the caller as it was thrown.
+ * the outermost in, the kill switch stops the run, a step's limits terminate it, and a step that
+ * succeeds compacts the board. A step's retries and backoff stay in its node, in the
+ * {@link StepRunner}. A wait interrupts the run and keeps its checkpoint. Any other stop fails the run
+ * with a {@link RunStop}, which is recorded here, and a run in a final status keeps no checkpoint. A
+ * failure that is not a stop reaches the caller as it was thrown.
  */
 public final class GraphRunDriver implements RunDriver {
 
@@ -155,8 +164,15 @@ public final class GraphRunDriver implements RunDriver {
     }
 
     private void walk(RunPass pass, RunIdentification run, String work) {
+        GraphAgent<String, String> agent = agent(pass);
+        Optional<HumanReply> reply = preparedWait(run).flatMap(pass::reply);
         try {
-            agent(pass).result(work, run);
+            if (reply.isPresent()) {
+                agent.resumeResult(run, reply.get());
+            }
+            else {
+                agent.result(work, run);
+            }
         }
         catch (InteractionRequiredException waiting) {
             // RunLifecycleHook has recorded the run waiting at the stop the pass holds.
@@ -170,6 +186,12 @@ public final class GraphRunDriver implements RunDriver {
         }
     }
 
+    /** The node that prepared the wait the run is interrupted at, when its latest checkpoint is there. */
+    private Optional<String> preparedWait(RunIdentification run) {
+        return Optional.ofNullable(this.checkpoints.getLatestSnapshot(run)).map(ResumeState::getName)
+                .filter(FactoryGraph.PREPARING::contains);
+    }
+
     private GraphAgent<String, String> agent(RunPass pass) {
         return GraphAgent.builder(FactoryGraph.of(pass))
                 .enable(new CheckpointFeature(this.checkpoints))
@@ -177,7 +199,6 @@ public final class GraphRunDriver implements RunDriver {
                 .hook(new ScreenHook(pass))
                 .interceptor(new PassInterceptors.Compaction(pass))
                 .interceptor(new PassInterceptors.StepLimits(pass))
-                .interceptor(new PassInterceptors.Gate(pass))
                 .interceptor(new PassInterceptors.KillSwitch(pass))
                 .attribute(GraphWalker.MAX_ITERATIONS, context -> MAX_NODES)
                 .build();

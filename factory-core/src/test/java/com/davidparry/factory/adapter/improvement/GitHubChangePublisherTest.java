@@ -124,6 +124,22 @@ class GitHubChangePublisherTest {
     }
 
     @Test
+    void codeThatChecksTheFactorysWorkIsNotOneItMayChange() {
+        String factory = "factory-core/src/main/java/com/davidparry/factory/";
+        for (String refused : List.of(factory + "domain/design/DesignGuard.java",
+                factory + "domain/readiness/CatalogGuard.java", factory + "adapter/llm/CostGuard.java",
+                factory + "domain/run/humangate.java", factory + "adapter/improvement/LocalChangeBranch.java",
+                factory + "adapter/agent/SpecSessions.java", factory + "config/AgentConfig.java")) {
+            assertThat(GitHubChangePublisher.allowed(List.of(new FileEdit(refused, "class X {}")))).as(refused)
+                    .isFalse();
+        }
+        assertThat(GitHubChangePublisher.allowed(List.of(new FileEdit(factory + "adapter/agent/PackAgent.java",
+                "class PackAgent {}")))).as("an agent's own code").isTrue();
+        assertThat(GitHubChangePublisher.allowed(List.of(new FileEdit(factory + "config/AgentConfigs.java",
+                "class AgentConfigs {}")))).as("a file is named whole").isTrue();
+    }
+
+    @Test
     void aLongBranchIsCutAndAnOlderRowsShortNoteGetsTheWholeWarning() {
         assertThat(GitHubChangePublisher.branch("w".repeat(100), "readiness")).hasSize(80).startsWith("improve/www");
         assertThat(GitHubChangePublisher.branch("billing", "design.components"))

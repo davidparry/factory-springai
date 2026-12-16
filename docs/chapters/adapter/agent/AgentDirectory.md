@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server every graph agent is given.
+What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server, which only the agents without the spec tools are given.
 
 Annotations: `@Component`.
 
@@ -39,7 +39,7 @@ Nested record `AgentDirectory.ServerView`: One MCP server this process is connec
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
 - **Spring Framework.** Beans and their wiring, lifecycle callbacks such as SmartLifecycle, the environment, resources, conversion, transactions, and the RestClient that Spring AI's Ollama client sends its calls through. The factory uses these to wire adapters and to read HTTP failures. The domain does not import them. The `AgentDirectory` constructor takes `ObjectProvider`.
-- **MCP Java SDK.** The Model Context Protocol client. The factory calls clone_repository on the local git server for the checkout the catalog tools then write. The `AgentDirectory` constructor takes `McpSyncClient`.
+- **MCP Java SDK.** The Model Context Protocol, client and server. The factory calls clone_repository on the local git server for the checkout the catalog tools then write, and factory-spec-mcp serves each checkout's catalog tools on the SDK's own stdio server, without Spring. The `AgentDirectory` constructor takes `McpSyncClient`.
 
 ## Training
 
@@ -49,6 +49,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server every graph agent is given.
+1. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server, which only the agents without the spec tools are given.
 2. `read`.
 3. `everyPackOnTheClasspathIsReadWithItsPromptSkillsAndMemory` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentDirectoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentDirectoryTest.java) is the first test of `AgentDirectory`. It exercises the behavior named by that method: every pack on the classpath is read with its prompt skills and memory. Other tests in that file: `theGuardIsNamedOnlyWhenOneCorrectsTheOutput`, `theToolsOfEveryConnectedServerAreListedAndGivenToTheAgentsAllowedThem`, `aServerThatIsNotUpIsLeftOutAndTheDirectoryIsReadOnce`, `theSpringListBeanHoldsTheClientsAndANullListIsSkipped`.

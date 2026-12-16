@@ -12,20 +12,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class ImprovementConfigTest {
 
     private static final List<FileEdit> EDITS = List.of(new FileEdit(
-            "factory-core/src/main/java/com/davidparry/factory/adapter/improvement/LocalChanges.java",
-            "package com.davidparry.factory.adapter.improvement;\n"));
+            "factory-core/src/main/java/com/davidparry/factory/domain/improvement/FileEdit.java",
+            "package com.davidparry.factory.domain.improvement;\n"));
 
     @Test
     void aWorkspaceInsideTheRepositoryAndAnEmptyOrMissingOneAllReadTheRepository() {
         ImprovementProperties properties = new ImprovementProperties();
 
         assertThat(new ImprovementConfig().localChanges(properties).preview(EDITS))
-                .contains("-public interface LocalChanges {");
+                .contains("-public record FileEdit(String path, String content) {");
         properties.getGit().setWorkspace(null);
         assertThat(new ImprovementConfig().localChanges(properties).preview(EDITS))
-                .contains("-public interface LocalChanges {");
+                .contains("-public record FileEdit(String path, String content) {");
         properties.getGit().setWorkspace(Path.of("src").toAbsolutePath().toString());
         assertThat(new ImprovementConfig().localChanges(properties).preview(EDITS))
-                .contains("-public interface LocalChanges {");
+                .contains("-public record FileEdit(String path, String content) {");
     }
 }

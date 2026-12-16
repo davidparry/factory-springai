@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-Refuses an MCP tool call whose agent is missing or is not the one running the step, before the callback reaches `callTool`. Each call, refused ones included, is logged with its agent, tool, outcome and call id and counted on its attempt. Arguments and the result body stay out of the log.
+Refuses an MCP tool call whose agent is missing or is not the one running the step, before the callback reaches `callTool`. Each call, refused ones included, is logged with its agent, tool, outcome and call id and counted on its attempt; a call that reached the server is timed. Arguments and the result body stay out of the log.
 
 Public surface:
 

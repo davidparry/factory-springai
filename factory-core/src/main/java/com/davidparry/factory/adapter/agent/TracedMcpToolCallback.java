@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.agent;
 
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -19,8 +20,8 @@ import com.davidparry.factory.domain.agent.StepFailureException;
 /**
  * Refuses an MCP tool call whose agent is missing or is not the one running the step, before the
  * callback reaches {@code callTool}. Each call, refused ones included, is logged with its agent,
- * tool, outcome and call id and counted on its attempt. Arguments and the result body stay out of
- * the log.
+ * tool, outcome and call id and counted on its attempt; a call that reached the server is timed.
+ * Arguments and the result body stay out of the log.
  */
 final class TracedMcpToolCallback implements ToolCallback {
 
@@ -60,16 +61,17 @@ final class TracedMcpToolCallback implements ToolCallback {
             this.converter.convert(traced);
         }
         catch (StepFailureException refused) {
-            record(traced, tool, McpCallOutcome.UNVERIFIED, callId);
+            record(traced, tool, McpCallOutcome.UNVERIFIED, callId, Duration.ZERO);
             throw refused;
         }
+        long started = System.nanoTime();
         try {
             String result = this.delegate.call(toolInput, traced);
-            record(traced, tool, McpCallOutcome.TRACED, callId);
+            record(traced, tool, McpCallOutcome.TRACED, callId, Duration.ofNanos(System.nanoTime() - started));
             return result;
         }
         catch (RuntimeException failed) {
-            record(traced, tool, McpCallOutcome.FAILED, callId);
+            record(traced, tool, McpCallOutcome.FAILED, callId, Duration.ofNanos(System.nanoTime() - started));
             throw failed;
         }
     }
@@ -83,7 +85,7 @@ final class TracedMcpToolCallback implements ToolCallback {
         return new ToolContext(copy);
     }
 
-    private static void record(ToolContext toolContext, String tool, String outcome, String callId) {
+    private static void record(ToolContext toolContext, String tool, String outcome, String callId, Duration took) {
         McpCallLedger ledger = toolContext.getContext().get(McpCallLedger.KEY) instanceof McpCallLedger found ? found
                 : null;
         String agent = ledger == null ? "none" : ledger.agent().value();
@@ -95,6 +97,9 @@ final class TracedMcpToolCallback implements ToolCallback {
             ledger.observer().mcpCalled(ledger.agent(), tool, outcome);
             if (McpCallOutcome.UNVERIFIED.equals(outcome)) {
                 ledger.observer().guardrailViolated(ledger.agent(), null, ReasonCode.MCP_UNVERIFIED);
+            }
+            else {
+                ledger.observer().mcpTimed(ledger.agent(), tool, outcome, took);
             }
         }
         log.info("MCP call agent={} tool={} outcome={} call={}", agent, tool, outcome, callId);

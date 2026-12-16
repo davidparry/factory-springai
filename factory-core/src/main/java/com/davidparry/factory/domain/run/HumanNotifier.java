@@ -20,6 +20,15 @@ public interface HumanNotifier {
      */
     boolean onStatusTopic(List<String> inboxes);
 
+    /**
+     * The inboxes a notice to {@code inboxes} reaches, by name, each of which is issued a link of its
+     * own: the named ones that exist, or the default inboxes when the list is empty. A notifier that
+     * names none gets a single link, sent to {@code inboxes} as they are.
+     */
+    default List<String> recipients(List<String> inboxes) {
+        return List.of();
+    }
+
     /** A notifier that tells nobody. */
     static HumanNotifier none() {
         return new HumanNotifier() {

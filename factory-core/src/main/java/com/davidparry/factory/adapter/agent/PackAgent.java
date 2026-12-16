@@ -25,7 +25,8 @@ import com.davidparry.factory.domain.memory.WorkId;
 /**
  * The {@link Agent} an agent pack describes, on Spring AI's {@code ChatClient}: it reads the board's
  * head, has the agent's models answer, verifies the answer, writes the gated memories and then
- * reports each rule of the output guard that corrected the answer, and the output it kept.
+ * reports each rule of the output guard that corrected the answer, and the output it kept. An
+ * answer the output guard refuses is reported as a guardrail violation under the guard's rule.
  * {@link AgentRequests} builds each call, {@link ModelFailover} moves it between the agent's models,
  * {@link ReplyParser} reads the reply and {@link BoardWriter} records it.
  *
@@ -66,7 +67,7 @@ public final class PackAgent<I, O> implements Agent<I, O> {
         ReplyParser<O> parser = new ReplyParser<>(spec, converter, json, runtime.observer());
         this.failover = new ModelFailover<>(spec, candidates,
                 new AgentRequests<>(spec, memory, runtime.longTerm(), parser.converter(), runtime.observer(),
-                        specTools),
+                        specTools, runtime.screen()),
                 parser, runtime);
         this.board = new BoardWriter(spec, memory, codec);
     }
@@ -101,8 +102,15 @@ public final class PackAgent<I, O> implements Agent<I, O> {
             Replay.pack(this.spec.composedSystemPrompt());
             ModelFailover.Answer<O> answer = this.failover.answer(this.spec.userMessage().apply(input), session);
             verifyMcp(session);
-            OutputGuard.Checked<O> checked = this.spec.guard().check(answer.output(),
-                    new BoardView(this.memory, this.codec, work));
+            OutputGuard.Checked<O> checked;
+            try {
+                checked = this.spec.guard().check(answer.output(), new BoardView(this.memory, this.codec, work));
+            }
+            catch (StepFailureException refused) {
+                ReasonCode.of(refused.failure().reason())
+                        .ifPresent(rule -> this.observer.guardrailViolated(this.spec.id(), answer.model(), rule));
+                throw refused;
+            }
             this.board.write(checked.output(), work, head, session.attempt());
             checked.corrections().forEach(rule -> this.observer.outputCorrected(this.spec.id(), answer.model(), rule));
             this.observer.outputVerified(this.spec.id(), answer.model(), checked.output());

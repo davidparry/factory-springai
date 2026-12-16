@@ -1,11 +1,13 @@
 package com.davidparry.factory.gitmcp;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -29,6 +31,29 @@ class ProcessCommandsTest {
 
         assertThat(result.exit()).isEqualTo(2);
         assertThat(result.err()).contains("no");
+    }
+
+    @Test
+    void outputPastTheCapIsDroppedWhileTheCommandRunsToItsEnd() {
+        GitWorkspace.CommandResult result = new ProcessCommands(Duration.ofSeconds(30))
+                .run(List.of("sh", "-c", "yes | head -c 2000000; echo done >&2"), false);
+
+        assertThat(result.exit()).isZero();
+        assertThat(result.out()).startsWith("y\ny\n")
+                .endsWith("\n[Output cut to 1048576 bytes; 951424 more were dropped.]")
+                .hasSize(ProcessCommands.MAX_OUTPUT_BYTES + "\n[Output cut to 1048576 bytes; 951424 more were dropped.]".length());
+        assertThat(result.err()).isEqualTo("done\n");
+    }
+
+    @Test
+    void outputAtTheCapIsKeptWhole() {
+        AtomicReference<String> into = new AtomicReference<>();
+        AtomicReference<IOException> failure = new AtomicReference<>();
+
+        ProcessCommands.readInto(new ByteArrayInputStream(new byte[ProcessCommands.MAX_OUTPUT_BYTES]), into, failure);
+
+        assertThat(into.get()).hasSize(ProcessCommands.MAX_OUTPUT_BYTES).doesNotContain("[Output cut");
+        assertThat(failure.get()).isNull();
     }
 
     @Test

@@ -9,6 +9,7 @@ Where a run on the graph goes next, read from its board alone, so a pass resumed
 Package-private and protected members:
 
 - `String AWAIT_ANSWERS = "await-answers"`
+- `String AWAIT_PERSON = "await-person"`: Where a run waits for a person's decision; `HumanGate` routes there, never the board alone.
 - `String ROUNDS_EXHAUSTED = "rounds-exhausted"`
 - `String ESCALATE = "escalate"`
 - `String COMPLETE = "complete"`

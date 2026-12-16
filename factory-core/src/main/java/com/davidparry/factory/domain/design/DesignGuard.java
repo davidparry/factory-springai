@@ -1,7 +1,10 @@
 package com.davidparry.factory.domain.design;
 
+import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
@@ -9,11 +12,17 @@ import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.RequirementIds;
 
 /**
- * Checks the design-components agent's draft: it needs a component, every component must cite a
- * requirement id, and when the board holds requirements every cited id has to appear in that text.
- * A draft that breaks a rule fails the attempt as a semantic {@code schema-invalid} failure.
+ * Checks that the design-components agent's draft covers the requirements: it needs a component,
+ * every component must cite a requirement id, and when the board holds requirements every cited id
+ * has to appear in that text and every acceptance criterion that text defines, as
+ * {@link RequirementIds#covered} reads it, has to be cited by some component. The later design
+ * guards check their answers against this draft, so a criterion it covers stays traced through
+ * every later output. A draft that breaks a rule fails the attempt as a semantic
+ * {@code schema-invalid} failure. Whether a component does what the criterion it cites asks is not
+ * checked.
  */
 public final class DesignGuard implements OutputGuard<ComponentDraft> {
 
@@ -32,6 +41,7 @@ public final class DesignGuard implements OutputGuard<ComponentDraft> {
         }
         Optional<String> requirements = board == null ? Optional.empty()
                 : board.latest(MemoryId.REQUIREMENTS, String.class);
+        Set<String> cited = new HashSet<>();
         for (ComponentDraft.Component component : output.components()) {
             if (component.requirementIds().isEmpty()) {
                 throw rejected(component.id() + " cites no requirement");
@@ -43,7 +53,14 @@ public final class DesignGuard implements OutputGuard<ComponentDraft> {
                 if (id.isBlank() || !requirements.get().contains(id)) {
                     throw rejected(id + " is not in the requirements");
                 }
+                cited.add(id.strip());
             }
+        }
+        List<String> uncited = requirements.map(RequirementIds::covered).orElse(Set.of()).stream()
+                .filter(id -> !cited.contains(id)).toList();
+        if (!uncited.isEmpty()) {
+            throw rejected(String.join(", ", uncited) + (uncited.size() == 1 ? " is" : " are")
+                    + " cited by no component; every criterion needs a component that covers it");
         }
         return output;
     }

@@ -97,6 +97,7 @@ public class Chapters {
     private static final String CHAPTERS = "docs/chapters";
 
     private static final String CATALOG = "docs/component-catalog.md";
+    private static final String CODEOWNERS = "CODEOWNERS";
 
     private static final String SIDEBAR = "docs/_sidebar.md";
 
@@ -206,6 +207,11 @@ public class Chapters {
             "gitmcp", "The Git MCP server",
             "clientmcp", "The client MCP server",
             "climcp", "The command MCP server",
+            "specmcp", "The spec MCP server",
+            "specmcp.catalog", "The spec MCP server: catalog files",
+            "specmcp.rules", "The spec MCP server: validation and review",
+            "specmcp.features", "The spec MCP server: feature files",
+            "specmcp.tools", "The spec MCP server: tools",
             "intake", "The intake endpoints",
             "observability", "Observability",
             "contract", "Test contracts",
@@ -575,9 +581,14 @@ public class Chapters {
                             + " the only one, and it copies the agent id and the call's id alone.",
                     "org.springframework.ai.mcp.ToolContextToMcpMetaConverter"),
             library("MCP Java SDK", "MCP Java SDK",
-                    "The Model Context Protocol client. The factory calls clone_repository on the local git server"
-                            + " for the checkout the catalog tools then write.",
+                    "The Model Context Protocol, client and server. The factory calls clone_repository on the local"
+                            + " git server for the checkout the catalog tools then write, and factory-spec-mcp serves"
+                            + " each checkout's catalog tools on the SDK's own stdio server, without Spring.",
                     "io.modelcontextprotocol."),
+            library("Cucumber Gherkin parser", "Cucumber",
+                    "Cucumber's own parser for feature files and the messages it reads them into. factory-spec-mcp's"
+                            + " feature_list and feature_read read a checkout's features with it, as Cucumber would.",
+                    "io.cucumber.gherkin.", "io.cucumber.messages."),
             library("Spring AI `ChatClientBuilderConfigurer`", "Spring AI",
                     "Applies the context's ChatClientCustomizer beans to a ChatClient.Builder. GuardedChatClientFactory"
                             + " runs it on the builder it makes for each model.",
@@ -630,6 +641,11 @@ public class Chapters {
                             + " and trace MCP calls. MCP callbacks stay uncounted.",
                     "org.springframework.ai.tool.ToolCallback", "org.springframework.ai.tool.definition.ToolDefinition",
                     "org.springframework.ai.tool.metadata.ToolMetadata"),
+            library("Spring AI `ToolExecutionException`", "Spring AI",
+                    "A tool call that failed, with the tool's definition and its cause. Unless Spring AI is set to"
+                            + " throw, the cause's message goes back to the model as the tool's result, so an agent"
+                            + " whose checkout's spec server could not start is told why.",
+                    "org.springframework.ai.tool.execution.ToolExecutionException"),
             library("Spring AI `@Tool` and `@ToolParam`", "Spring AI",
                     "Marks a Java method as a model tool and names its parameters. Board and memory-search tools are"
                             + " written this way.",
@@ -785,9 +801,10 @@ public class Chapters {
                     "The scrape configuration and the alert rules for the factory's meters, with the rules' own tests.",
                     List.of("ops/prometheus/**")),
             new FileSection("Build and CI", "build",
-                    "The GitHub workflows, the local command that runs them, and the build tools factory-app runs on the sources as single-file Java"
+                    "The GitHub workflows, the local command that runs them, who reviews a change to the code that checks"
+                            + " the factory's work, and the build tools factory-app runs on the sources as single-file Java"
                             + " programs.",
-                    List.of(".github/workflows/*", "ops/ci.sh", APP + "/src/*/*.java")));
+                    List.of(".github/workflows/*", ".github/CODEOWNERS", "ops/ci.sh", APP + "/src/*/*.java")));
 
     /** A project file with a chapter: the section that claims it, its path, its title and its page. */
     private record ProjectFile(FileSection section, int glob, String rel, String title, String page) {
@@ -2698,7 +2715,7 @@ public class Chapters {
         }
         String here = directory(file.page());
         String title = file.title();
-        String extension = rel.substring(rel.lastIndexOf('.') + 1);
+        String extension = format(rel);
         List<String> out = new ArrayList<>();
         out.add("# " + title);
         out.add("");
@@ -2720,6 +2737,7 @@ public class Chapters {
             case "sh" -> shellFile(file, header, here, files);
             case "json" -> jsonFile(file, out, here, files);
             case "conf" -> nginxFile(file, out, here, files);
+            case CODEOWNERS -> codeownersFile(file, out, here, files);
             default -> throw new IllegalStateException(rel + " is in " + file.section().title() + ", but no chapter reads"
                     + " its format; add one to factory-app/src/docs/Chapters.java");
         };
@@ -2743,11 +2761,17 @@ public class Chapters {
         return String.join("\n", out);
     }
 
+    /** The format a file's chapter reads it as: its extension, or {@link #CODEOWNERS} for GitHub's owners file. */
+    private static String format(String rel) {
+        return rel.endsWith("/" + CODEOWNERS) ? CODEOWNERS : rel.substring(rel.lastIndexOf('.') + 1);
+    }
+
     /** What a file is and where it lives, as a chapter's first line says it. */
     private String fileKind(String rel) {
         String module = moduleOf(rel);
         String where = "`" + (module != null ? module : rel.substring(0, rel.lastIndexOf('/'))) + "`";
-        String kind = switch (rel.substring(rel.lastIndexOf('.') + 1)) {
+        String kind = switch (format(rel)) {
+            case CODEOWNERS -> "GitHub code owners file";
             case "yml", "yaml" -> rel.startsWith(".github/workflows/") ? "GitHub Actions workflow"
                     : !springConfig(rel) ? "YAML file"
                     : rel.contains("/src/main/") ? "Spring Boot configuration" : "Spring Boot test configuration";
@@ -3161,6 +3185,59 @@ public class Chapters {
         return List.of(second, readersQuestion(file, here, files, List.of()));
     }
 
+    /**
+     * A CODEOWNERS file after its header: each group of path patterns, with the comment above it and
+     * each pattern's owners. A blank line ends a group.
+     */
+    private List<String[]> codeownersFile(ProjectFile file, List<String> out, String here,
+            Map<String, ProjectFile> files) throws IOException {
+        List<String> lines = fileText(file.rel()).lines().map(String::strip).toList();
+        int start = 0;
+        while (start < lines.size() && lines.get(start).startsWith("#")) {
+            start++;
+        }
+        List<String> groups = new ArrayList<>();
+        Set<String> owners = new TreeSet<>();
+        String why = "";
+        Map<String, String> paths = new LinkedHashMap<>();
+        for (String line : lines.subList(start, lines.size())) {
+            if ((line.isEmpty() || line.startsWith("#")) && !paths.isEmpty()) {
+                groups.add(ownedGroup(why, paths));
+                paths = new LinkedHashMap<>();
+                why = "";
+            }
+            if (line.startsWith("#")) {
+                why = (why + " " + line.substring(1).strip()).strip();
+            }
+            else if (!line.isEmpty()) {
+                List<String> parts = List.of(line.split("\\s+"));
+                List<String> named = parts.subList(1, parts.size());
+                owners.addAll(named);
+                paths.put(code(parts.getFirst()), named.isEmpty() ? "nobody" : String.join(" and ", named));
+            }
+        }
+        if (!paths.isEmpty()) {
+            groups.add(ownedGroup(why, paths));
+        }
+        if (!groups.isEmpty()) {
+            out.add("Paths and their owners:");
+            out.add("");
+            out.addAll(groups);
+            out.add("");
+        }
+        String[] second = {"Who owns the paths `" + file.title() + "` names?",
+            owners.isEmpty() ? "Nobody." : list(owners.stream().map(Chapters::code).toList()) + "."};
+        return List.of(second, readersQuestion(file, here, files, List.of()));
+    }
+
+    /** One group of CODEOWNERS paths as a bullet, naming the owners once when every path shares them. */
+    private static String ownedGroup(String why, Map<String, String> paths) {
+        Set<String> owners = new TreeSet<>(paths.values());
+        String owned = owners.size() == 1 ? list(List.copyOf(paths.keySet())) + ", owned by " + owners.iterator().next()
+                : list(paths.entrySet().stream().map(e -> e.getKey() + ", owned by " + e.getValue()).toList());
+        return "- " + (why.isEmpty() ? "" : why + " ") + owned + ".";
+    }
+
     // ---------------------------------------------------------------- suites and build tools
 
     private String suiteChapter(ProjectFile file, Unit unit, List<Module> reactor, Map<String, ProjectFile> files) {
@@ -3421,7 +3498,7 @@ public class Chapters {
         if (DESCRIPTIONS.containsKey(rel)) {
             comment.add(DESCRIPTIONS.get(rel));
         }
-        else if (name.matches(".*\\.(ya?ml|sh|properties|sql|conf)")) {
+        else if (name.matches(".*\\.(ya?ml|sh|properties|sql|conf)") || name.equals(CODEOWNERS)) {
             String marker = name.endsWith(".sql") ? "--" : "#";
             List<String> lines = fileText(rel).lines().toList();
             for (int i = !lines.isEmpty() && lines.getFirst().startsWith("#!") ? 1 : 0; i < lines.size(); i++) {

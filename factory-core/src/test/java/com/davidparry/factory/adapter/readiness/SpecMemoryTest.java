@@ -75,6 +75,27 @@ class SpecMemoryTest {
     }
 
     @Test
+    void aSplitCatalogIsPinnedOverEveryFileSoAChangeToAnIncludedFileIsDrift() throws Exception {
+        Path checkout = repository();
+        Files.writeString(catalog(checkout), """
+                {"includes":["checkout/card-payment.json"],"requirements":[{"acceptanceCriteria":["the name is replaced"]}]}
+                """);
+        Path area = catalog(checkout).resolveSibling("checkout").resolve("card-payment.json");
+        Files.createDirectories(area.getParent());
+        Files.writeString(area, "{\"requirements\":[{\"acceptanceCriteria\":[\"the card is charged\"]}]}");
+
+        this.memory.pin(board(), checkout, "https://github.com/davidparry/petstore-factory", "petstore-factory");
+
+        String recorded = SpecCheckpoint.parse(active().text()).contentHash();
+        assertThat(recorded).isEqualTo(SpecCheckpoint.treeHash(catalog(checkout)))
+                .isNotEqualTo(SpecCheckpoint.hash(Files.readAllBytes(catalog(checkout))));
+        assertThat(this.memory.drift("petstore-factory", catalog(checkout))).isEmpty();
+        Files.writeString(area, "{\"requirements\":[{\"acceptanceCriteria\":[\"the card is charged twice\"]}]}");
+        assertThat(this.memory.drift("petstore-factory", catalog(checkout)).orElseThrow()).contains("no longer matches")
+                .contains(recorded);
+    }
+
+    @Test
     void aMissingFileAndAPassWithoutMemoryDoNotWrite() throws Exception {
         Path checkout = Files.createTempDirectory("spec-empty");
         assertThat(this.memory.drift("petstore-factory", catalog(checkout))).isEmpty();

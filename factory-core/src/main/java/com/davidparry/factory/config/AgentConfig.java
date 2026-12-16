@@ -20,6 +20,7 @@ import com.davidparry.factory.domain.agent.MemorySelectionRequest;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
+import com.davidparry.factory.domain.design.RiskGuard;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
@@ -31,8 +32,10 @@ import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureBriefGuard;
 import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.CatalogGuard;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
@@ -49,7 +52,7 @@ public class AgentConfig {
     @Bean
     AgentBinding<ArchitectureSurvey, ArchitectureBrief> architectureSurveyBinding() {
         return AgentBinding.of(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class,
-                ArchitectureSurvey::text);
+                ArchitectureSurvey::text, new ArchitectureBriefGuard());
     }
 
     @Bean
@@ -59,9 +62,9 @@ public class AgentConfig {
     }
 
     @Bean
-    AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding() {
+    AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding(CheckoutSessions sessions) {
         return AgentBinding.of(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class, CatalogDraft.class,
-                RequirementsDocument::text);
+                RequirementsDocument::text, new CatalogGuard(sessions::existing));
     }
 
     @Bean
@@ -71,9 +74,9 @@ public class AgentConfig {
     }
 
     @Bean
-    AgentBinding<RequirementsDocument, RiskList> designRisksBinding() {
+    AgentBinding<RequirementsDocument, RiskList> designRisksBinding(MemoryCodec codec) {
         return AgentBinding.of(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
-                RequirementsDocument::text);
+                RequirementsDocument::text, new RiskGuard(codec));
     }
 
     @Bean

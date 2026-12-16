@@ -10,6 +10,7 @@ Package-private and protected members:
 
 - `String REVIEW_PAGE`
 - `String FAILURE_PAGE`
+- `String CONFIRM_PAGE`
 - `static HumanRules parse(AgentId id, Object raw)`: The rules `raw`, the `human` block of pack `id`, holds; none when it is absent.
 
 ## Libraries in this chapter
@@ -29,4 +30,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Reads `agent.md`'s `human` block: when the run stops for a person, the page they read, what they may decide, the answer form, and the inboxes the link goes to.
 2. `parse`.
-3. `aPackWithoutTheBlockNeverAsks` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/HumanBlockTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/HumanBlockTest.java) is the first test of `HumanBlock`. It exercises the behavior named by that method: a pack without the block never asks. Other tests in that file: `everyConditionIsReadInOrderWithItsDefaults`, `theDefaultPagesShowTheFactsAndTheDefaultFormAsksForANote`, `anOutputRuleChecksTheOutputAgainstItsSchemaKeysAsWritten`, `aRuleCarriesItsOwnPageOutcomesFormAndInboxes`, `theLoaderReadsTheBlockAndAddsTheDecisionsSlice`, `aPackThatAlreadyReadsDecisionsKeepsItsOwnRead`, `theMemorySelectorAndImprovementAgentsCannotAsk`, `unknownKeysAreRefusedAtEveryLevel`, `aBlockNeedsRulesThatSayWhen`, `outcomesComeFromTheRulesSide`, `aBlankHintIsLeftOff`, `pagesAndFormsAreCheckedWhenThePackLoads`, `aRuleThatCanNeverAskIsRefused`, `expiryAndRerunsAreChecked`.
+3. `aPackWithoutTheBlockNeverAsks` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/HumanBlockTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/HumanBlockTest.java) is the first test of `HumanBlock`. It exercises the behavior named by that method: a pack without the block never asks. Other tests in that file: `everyConditionIsReadInOrderWithItsDefaults`, `theDefaultPagesShowTheFactsAndTheDefaultFormAsksForANote`, `aConfirmRuleAsksBeforeDesignOnItsOwnPageAndNotAfterATry`, `anOutputRuleChecksTheOutputAgainstItsSchemaKeysAsWritten`, `aRuleCarriesItsOwnPageOutcomesFormAndInboxes`, `theLoaderReadsTheBlockAndAddsTheDecisionsSlice`, `aPackThatAlreadyReadsDecisionsKeepsItsOwnRead`, `theMemorySelectorAndImprovementAgentsCannotAsk`, `unknownKeysAreRefusedAtEveryLevel`, `aBlockNeedsRulesThatSayWhen`, `outcomesComeFromTheRulesSide`, `aBlankHintIsLeftOff`, `pagesAndFormsAreCheckedWhenThePackLoads`, `aRuleThatCanNeverAskIsRefused`, `expiryAndRerunsAreChecked`.

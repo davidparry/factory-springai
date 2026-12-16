@@ -1,5 +1,6 @@
 package com.davidparry.factory.domain.agent;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.function.Supplier;
 
@@ -65,7 +66,8 @@ public interface AgentObserver {
     /**
      * What one of the agent's models did with a call: {@code served}, {@code skipped-cooling},
      * {@code skipped-near-budget} when a model ahead of it answered first, {@code skipped-disabled},
-     * {@code skipped-missing}, {@code skipped-budget}, {@code skipped-context-budget} when the task
+     * {@code skipped-drifted} when it missed a golden case of the canary, {@code skipped-missing},
+     * {@code skipped-budget}, {@code skipped-context-budget} when the task
      * does not fit that model's window, or {@code failed-<reason>}. Only a failure the next model
      * could avoid moves the call on.
      */
@@ -83,10 +85,19 @@ public interface AgentObserver {
     /**
      * One MCP tool call on {@code tool}, with {@code outcome} {@code traced} when {@code _meta}
      * carried this agent, {@code unverified} when it did not, or {@code failed} when the call was
-     * traced and the server then failed. {@code tool} is the tool's name. Neither argument is a
+     * traced and the server then failed. A call the factory makes itself for {@code agent}'s step,
+     * outside the model's tool loop, is {@code traced} when the server answered and {@code failed}
+     * when it threw or reported an error. {@code tool} is the tool's name. Neither argument is a
      * work id or the call's arguments.
      */
     default void mcpCalled(AgentId agent, String tool, String outcome) {
+    }
+
+    /**
+     * How long an MCP tool call that reached its server took, under the same step, tool and
+     * outcome as its {@link #mcpCalled}. An {@code unverified} call never reaches the server.
+     */
+    default void mcpTimed(AgentId agent, String tool, String outcome, Duration took) {
     }
 
     /** An observer that ignores every event and runs each call as it is. */
@@ -156,6 +167,11 @@ public interface AgentObserver {
             @Override
             public void mcpCalled(AgentId agent, String tool, String outcome) {
                 copy.forEach(observer -> observer.mcpCalled(agent, tool, outcome));
+            }
+
+            @Override
+            public void mcpTimed(AgentId agent, String tool, String outcome, Duration took) {
+                copy.forEach(observer -> observer.mcpTimed(agent, tool, outcome, took));
             }
         };
     }

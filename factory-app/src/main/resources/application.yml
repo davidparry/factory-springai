@@ -92,6 +92,23 @@ factory:
   # Checkouts for a session live here, one directory per repository: <root>/<session id>/<name>.
   sandbox:
     root: ${FACTORY_SANDBOX_ROOT:target/agent-sandbox}
+  # A checkout's requirements/ file that holds this many requirements, asks and derived ones
+  # together, takes no new ask. The catalog step has the spec server include a new file for the
+  # request's business area, and records the ask there.
+  catalog:
+    max-per-file: 20
+  # The spec MCP server, factory-spec-mcp: one per checkout, started on the java the factory runs
+  # on when a step first asks for that checkout's tools, and stopped once it has been idle this
+  # long, to start again on the next call. It is the only writer of a catalog. Its requirement and
+  # spec tools are given to the catalog and design agents, for reading and for writing, with `by`
+  # pinned to automatic, so no agent can relay a person's approval. The factory writes what a reply
+  # holds that an agent did not write, through the same server, includes new files with it,
+  # validates the catalog after the catalog and technical steps, and sends `by: user` only when a
+  # person approves the catalog before design. The factory's jar carries the server's, so no launch
+  # sets anything; SPEC_MCP_JAR names another build of it.
+  spec:
+    jar: ${SPEC_MCP_JAR:classpath:spec/factory-spec-mcp.jar}
+    idle: 10m
   # One command server per session, rooted at <sandbox>/<server session id>. Empty until a launch
   # exports the java command and the factory-cli-mcp jar. The factory starts that process itself.
   cli:
@@ -127,7 +144,25 @@ factory:
       base: main
       token-secret: factory-github-token
       workspace: ""
-  # Required when the local profile is not active. Empty on local, which leaves the admin API open.
+  # The readiness canary replays the golden cases, and a renumbered copy of each, on a board of its
+  # own. It is on everywhere but the local profile, and each check spends tokens on readiness's
+  # models. It checks a model the first time the factory calls it, when its profile changes, when
+  # spike guardrail refusals on it fall within spike-window, and once each idle-after while no model
+  # is called. A model that misses a case is out of routing, for every agent, until a later check
+  # passes it; it is checked again cool-down after its last check. The checks stop for the UTC day
+  # at daily-tokens.
+  canary:
+    enabled: true
+    daily-tokens: 100000
+    cool-down: 30m
+    idle-after: 1h
+    spike: 5
+    spike-window: 10m
+    poll: 1m
+  # Required when the local profile is not active, unless people is set. Empty on local, which
+  # leaves the admin API open. people gives each person a token of their own, as
+  # factory.admin.people.<name> or FACTORY_ADMIN_PEOPLE_<NAME>, so an answer, a new link or a screen
+  # override records who sent it; token stands for "admin".
   admin:
     token: ""
   # The person accountable for this deployment, and the kill switch. A start that names no owner
@@ -253,10 +288,11 @@ factory:
     # the cache at the cache prices, is recorded on its attempt and in app.ai.model.cost whether or
     # not a budget is set.
     #
-    # Demo hard stop for a day of about 20 requirements: design, code generation, spec-compliance
-    # reviews and up to two fix rounds, then bug-report review iterations and refactor passes.
-    # Sonnet does the writes. GPT-6.1 Sol does the reviews, at $2 and $10 per million tokens, so its
-    # cap is above the $8 that fit GPT-5 mini. The caps were sized at list prices, before caching.
+    # Demo hard stop, sized for a day of about 20 requirements through design, code generation,
+    # spec-compliance reviews, fix rounds and refactor passes; the route runs only the survey,
+    # readiness, the catalog and the design steps, so it spends less. Sonnet does the writes.
+    # GPT-6.1 Sol does the reviews, at $2 and $10 per million tokens, so its cap is above the $8
+    # that fit GPT-5 mini. The caps were sized at list prices, before caching.
     cost-budgets:
       "[claude-sonnet-5-5]":
         per-day: 60
@@ -394,14 +430,13 @@ factory:
     # token does.
     token: ""
     # Distinct steps one run may start; readiness rounds and design count separately.
-    # A requirement that uses every clarification round, the catalog step and both spec-fix rounds
-    # is 15 steps: 3 readiness, catalog, components, risks, task plan, traceability, implement,
-    # tests, a spec review, then two rounds of a fix and another review. 16 lets that loop finish.
-    # A bug-report run is shorter.
+    # The longest route is 10 steps: the survey, 3 readiness rounds, the catalog, components,
+    # risks, the task plan, traceability and the technical design. 16 was sized for implement,
+    # test, review and fix steps the route does not run, so it leaves room to spare.
     max-steps: 16
-    # Prompt and completion tokens over every attempt of every step.
-    # That loop is about 400000 tokens with one semantic retry. 600000 covers it, including the
-    # pessimistic estimate on the call in progress, so the last spec fix can start.
+    # Prompt and completion tokens over every attempt of every step, including the pessimistic
+    # estimate on the call in progress. 600000 was sized for that longer loop, at about 400000
+    # tokens with one semantic retry.
     max-tokens: 600000
     # Wall time from a run's first start, waiting for answers included.
     max-duration: 30m
@@ -426,6 +461,9 @@ factory:
     # Slices copied into the run's memory contexts when it completes. Decisions are left out: a
     # verdict on one requirement would read as the latest decision on the next.
     promote-slices: [prior-qa]
+    # One pass of a work runs at a time, on any instance; another pass of the work waits for it.
+    # A live pass renews its turn every third of this, and one whose instance died frees it within it.
+    lease: 30s
   prometheus:
     # The Prometheus tab reads stored samples and alerts from this server. Empty means none is
     # configured. Both laptop run scripts point it at the Prometheus in the Cloud Foundry compose

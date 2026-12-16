@@ -142,9 +142,10 @@ class A2aServerIT {
             assertThat(run("A2A-IT-1").get("status").asString()).isEqualTo("waiting");
 
             this.judge.respondsWith(READY);
-            this.judge.respondsWith("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"an invoice is charged each month\"}]}");
+            this.judge.respondsWith("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"Given a month ends, when invoices run,"
+                    + " then an invoice is charged\"}],\"overlaps\":[]}");
             this.design.respondsWith(COMPONENTS);
-            this.design.respondsWith("{\"risks\":[\"scope\"]}");
+            this.design.respondsWith("{\"risks\":[\"AC-1 scope\"]}");
             this.design.respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}");
             this.judge.respondsWith("{\"coveredRequirementIds\":[\"AC-1\"]}");
             this.design.respondsWith("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","

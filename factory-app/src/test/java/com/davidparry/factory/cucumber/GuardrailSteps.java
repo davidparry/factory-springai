@@ -32,11 +32,15 @@ import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.agent.ToolContract;
 import com.davidparry.factory.domain.agent.ToolId;
+import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.observability.AppMeters;
@@ -83,6 +87,8 @@ public class GuardrailSteps {
 
     private final Map<String, Double> violationsBefore = new HashMap<>();
 
+    private final Map<List<String>, Double> stepViolationsBefore = new HashMap<>();
+
     private double schemaRetriesBefore;
 
     private long budget;
@@ -103,13 +109,68 @@ public class GuardrailSteps {
 
     private StepOutcome<String> outcome;
 
+    private String requirements = "";
+
     @Before
     public void startFromACleanScript() {
         this.judge.reset();
         this.design.reset();
-        this.registry.find(AppMeters.GUARDRAIL_VIOLATION).counters().forEach(counter -> this.violationsBefore
-                .merge(counter.getId().getTag("rule"), counter.count(), Double::sum));
+        this.registry.find(AppMeters.GUARDRAIL_VIOLATION).counters().forEach(counter -> {
+            String rule = counter.getId().getTag("rule");
+            this.violationsBefore.merge(rule, counter.count(), Double::sum);
+            this.stepViolationsBefore.merge(List.of(rule, counter.getId().getTag("step")), counter.count(),
+                    Double::sum);
+        });
         this.schemaRetriesBefore = schemaRetries(AgentId.READINESS.value());
+    }
+
+    @Given("the requirements of work {string} say:")
+    public void theRequirementsOfWorkSay(String work, String requirements) {
+        WorkId id = new WorkId(work);
+        this.memory.append(id, this.memory.head(id), Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", requirements)));
+        this.requirements = requirements;
+    }
+
+    @Given("the decision model answers:")
+    public void theDecisionModelAnswers(String reply) {
+        this.judge.respondsWith(reply);
+    }
+
+    @Given("the design model answers:")
+    public void theDesignModelAnswers(String reply) {
+        this.design.respondsWith(reply);
+    }
+
+    /** One call of the step's agent, guard included, on the work's board; a refusal is kept. */
+    @When("the {string} step runs on work {string}")
+    public void theStepRunsOnWork(String agent, String work) {
+        AgentSession session = new AgentSession(new WorkId(work));
+        try {
+            switch (agent) {
+                case "readiness" -> this.catalog.require(AgentId.READINESS, RequirementsDocument.class,
+                        ReadinessVerdict.class).run(new RequirementsDocument(this.requirements), session);
+                case "requirements.catalog" -> this.catalog.require(AgentId.REQUIREMENTS_CATALOG,
+                        RequirementsDocument.class, CatalogDraft.class)
+                        .run(new RequirementsDocument(this.requirements), session);
+                case "design.risks" -> this.catalog.require(AgentId.DESIGN_RISKS, RequirementsDocument.class,
+                        RiskList.class).run(new RequirementsDocument(this.requirements), session);
+                case "architecture.survey" -> this.catalog.require(AgentId.ARCHITECTURE_SURVEY,
+                        ArchitectureSurvey.class, ArchitectureBrief.class)
+                        .run(new ArchitectureSurvey("Areas:\n- billing"), session);
+                default -> throw new IllegalArgumentException("No guarded step " + agent);
+            }
+        }
+        catch (StepFailureException refused) {
+            this.failure = refused;
+        }
+    }
+
+    @Then("the step's answer is refused with {string}")
+    public void theStepsAnswerIsRefusedWith(String detail) {
+        assertThat(this.failure).as("the guard refused the answer").isNotNull();
+        assertThat(this.failure.failure().reason()).isEqualTo("schema-invalid");
+        assertThat(this.failure.failure().detail()).contains(detail);
     }
 
     @Given("the session token budget is {int} tokens")
@@ -254,6 +315,20 @@ public class GuardrailSteps {
                 .mapToDouble(Counter::count)
                 .sum();
         assertThat(now - this.violationsBefore.getOrDefault(rule, 0.0)).isEqualTo(1.0);
+    }
+
+    @Then("a guardrail violation is counted for rule {string} on step {string}")
+    public void aGuardrailViolationIsCountedForRuleOnStep(String rule, String step) {
+        violationsAreCountedForRuleOnStep(1, rule, step);
+    }
+
+    @Then("{int} guardrail violations are counted for rule {string} on step {string}")
+    public void violationsAreCountedForRuleOnStep(int violations, String rule, String step) {
+        double now = this.registry.find(AppMeters.GUARDRAIL_VIOLATION).tags("rule", rule, "step", step).counters()
+                .stream()
+                .mapToDouble(Counter::count)
+                .sum();
+        assertThat(now - this.stepViolationsBefore.getOrDefault(List.of(rule, step), 0.0)).isEqualTo(violations);
     }
 
     @Then("{int} schema retries are counted for step {string}")

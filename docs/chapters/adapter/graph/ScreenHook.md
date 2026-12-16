@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-Screens the requirements, every answer a person gave and every decision note when a pass starts, after the run is recorded running. A refusal escalates the run with the screen's reason before any node runs.
+Screens the requirements, every answer a person gave, every decision note and every application survey the technical step recorded when a pass starts, after the run is recorded running. A refusal escalates the run with the screen's reason before any node runs.
 
 Public surface:
 
@@ -24,6 +24,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Screens the requirements, every answer a person gave and every decision note when a pass starts, after the run is recorded running.
+1. Screens the requirements, every answer a person gave, every decision note and every application survey the technical step recorded when a pass starts, after the run is recorded running.
 2. `onRunStart`.
 3. [GraphRunDriver](GraphRunDriver.md).

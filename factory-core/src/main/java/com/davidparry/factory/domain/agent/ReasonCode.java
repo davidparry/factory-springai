@@ -109,6 +109,9 @@ public enum ReasonCode {
     /** The provider says it has no such model, so it is not asked again for a while. */
     MISSING("missing"),
 
+    /** The model missed a golden case of the canary, so no agent asks it until a later check passes it. */
+    DRIFTED("drifted"),
+
     /** A call would take the model over a token or cost budget, or its account is at its spend limit. */
     BUDGET("budget"),
 
@@ -171,7 +174,14 @@ public enum ReasonCode {
      * The sandbox directory could not be created, or the path is not a writable directory. The
      * catalog step stops before the model is called and before any clone.
      */
-    SANDBOX_UNAVAILABLE("sandbox-unavailable");
+    SANDBOX_UNAVAILABLE("sandbox-unavailable"),
+
+    /**
+     * The spec server refused a requirement the catalog or technical step wrote, or the catalog did
+     * not pass its validation afterwards. What the attempt wrote is taken back, and the step is tried
+     * again.
+     */
+    SPEC_REFUSED("spec-refused");
 
     private static final Map<String, ReasonCode> BY_CODE = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(ReasonCode::code, Function.identity()));

@@ -4,17 +4,19 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-Whether the requirements are ready to design from, and the picture of the repository they are designed against. `ArchitectureRecord` is that picture: the area index, the source fingerprint, and the understanding hash. `ArchitectureBrief` is what later steps read. `ArchitectureLayout` splits a large checkout into areas, and `AreaBrief` is one area stored so a later step can read it on its own. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`; `ReadinessGuard` downgrades READY without a cited acceptance criterion, and `DecisionProposer` turns the newest verdict into a long-term proposition that fades. `RequirementsProposer` keeps a READY verdict's requirements as a pinned fact, and `RequirementsCatalog` is the file the next stage reads. `GoldenCase` is one of the saved cases a test checks verdicts against; the running factory never reads them.
+Whether the requirements are ready to design from, and the picture of the repository they are designed against. `ArchitectureRecord` is that picture: the area index, the source fingerprint, and the understanding hash. `ArchitectureBrief` is what later steps read, and `ArchitectureBriefGuard` fails a survey that wrote no narrative. `ArchitectureLayout` splits a large checkout into areas, and `AreaBrief` is one area stored so a later step can read it on its own. The readiness agent returns a `ReadinessVerdict` on a `RequirementsDocument`; `ReadinessGuard` downgrades READY without a cited acceptance criterion, and `DecisionProposer` turns the newest verdict into a long-term proposition that fades. `RequirementsProposer` keeps a READY verdict's requirements as a pinned fact, and `RequirementsCatalog` is the file the next stage reads. `CatalogGuard` fails a `CatalogDraft` with no criterion, a criterion with no text or with a scenario that lacks a given, a when or a then, a scenario stated twice, an id two criteria share, or a number the requirements already give other text. `GoldenCase` is one of the saved cases a test checks verdicts against, and the running factory replays them as its canary on every profile but `local`.
 
 Types in this package:
 
 - [ArchitectureArea](ArchitectureArea.md)
 - [ArchitectureBrief](ArchitectureBrief.md)
+- [ArchitectureBriefGuard](ArchitectureBriefGuard.md)
 - [ArchitectureLayout](ArchitectureLayout.md)
 - [ArchitectureRecord](ArchitectureRecord.md)
 - [ArchitectureSurvey](ArchitectureSurvey.md)
 - [AreaBrief](AreaBrief.md)
 - [CatalogDraft](CatalogDraft.md)
+- [CatalogGuard](CatalogGuard.md)
 - [CriteriaConflicts](CriteriaConflicts.md)
 - [DecisionProposer](DecisionProposer.md)
 - [DesignQuestions](DesignQuestions.md)
@@ -42,4 +44,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from, and the picture of the repository they are designed against.
-2. `ArchitectureArea`, `ArchitectureBrief`, `ArchitectureLayout`, `ArchitectureRecord`, `ArchitectureSurvey`, `AreaBrief`, `CatalogDraft`, `CriteriaConflicts`, `DecisionProposer`, `DesignQuestions`, `GoldenCase`, `OpenQuestions`, `ProjectCatalog`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RepositoryUrls`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`, `SessionRepositories`, `SourceFile`, `SpecCheckpoint`, `SpecDocument`.
+2. `ArchitectureArea`, `ArchitectureBrief`, `ArchitectureBriefGuard`, `ArchitectureLayout`, `ArchitectureRecord`, `ArchitectureSurvey`, `AreaBrief`, `CatalogDraft`, `CatalogGuard`, `CriteriaConflicts`, `DecisionProposer`, `DesignQuestions`, `GoldenCase`, `OpenQuestions`, `ProjectCatalog`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RepositoryUrls`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`, `SessionRepositories`, `SourceFile`, `SpecCheckpoint`, `SpecDocument`.

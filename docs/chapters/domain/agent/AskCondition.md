@@ -4,13 +4,13 @@ Package `com.davidparry.factory.domain.agent`. Source: [factory-core/src/main/ja
 
 ## The type
 
-When a rule in a pack's `human` block asks a person. `Always` and `Output` review a successful try; `Failed` and `Tries` decide on a failure.
+When a rule in a pack's `human` block asks a person. `Always` and `Output` review a successful try; `Confirm` asks before design; `Failed` and `Tries` decide on a failure.
 
 Public surface:
 
 - `Set<String> COUNTABLE = Set.of("semantic", "transient")`: The failure kinds a `Tries` rule may count.
 - `AskKind kind()`: The side the condition asks on.
-- `String code()`: `always`, `output`, `failed` or `tries`, as a pack writes it.
+- `String code()`: `always`, `output`, `confirm`, `failed` or `tries`, as a pack writes it.
 
 Nested record `AskCondition.Always`: After every successful try.
 
@@ -21,6 +21,12 @@ Nested record `AskCondition.Always`: After every successful try.
 Nested record `AskCondition.Output`: After a successful try whose output matches `schema`, a JSON Schema the loader compiled into `check`.
 
 - `Output(String schema, OutputCheck check)`
+- `AskKind kind()`
+- `String code()`
+
+Nested record `AskCondition.Confirm`: Before the first design step, on the asks the catalog step recorded in the spec catalog: design does not start from them until a person confirms them.
+
+- `Confirm()`
 - `AskKind kind()`
 - `String code()`
 
@@ -36,7 +42,7 @@ Nested record `AskCondition.Tries`: On the `tries`-th failed try in a row since 
 - `AskKind kind()`
 - `String code()`
 
-Implemented by [AskCondition.Always](AskCondition.md), [AskCondition.Failed](AskCondition.md), [AskCondition.Output](AskCondition.md) and [AskCondition.Tries](AskCondition.md).
+Implemented by [AskCondition.Always](AskCondition.md), [AskCondition.Confirm](AskCondition.md), [AskCondition.Failed](AskCondition.md), [AskCondition.Output](AskCondition.md) and [AskCondition.Tries](AskCondition.md).
 
 ## Training
 

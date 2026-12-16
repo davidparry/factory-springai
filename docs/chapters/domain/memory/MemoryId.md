@@ -14,13 +14,17 @@ Public surface:
 - `MemoryId DECISIONS = new MemoryId("decisions")`
 - `MemoryId SURVEY = new MemoryId("survey")`: The application survey the technical design reads.
 - `MemoryId TECHNICAL_DESIGN = new MemoryId("technical-design")`: The technical design narrative, so a later read can fetch it.
+- `MemoryId ASKS = new MemoryId("asks")`: The asks the catalog step recorded in the spec catalogs, one line per checkout, its repository then the ask's id, so the confirmation before design finds them after a restart.
+- `MemoryId SPEC_RELEASE = new MemoryId("spec-release")`: The name and version of the spec server that wrote the catalog, so the run names the code that judged it.
 - `MemoryId APPLICATION = new MemoryId("application")`: The application locator, written once at the first start.
 - `MemoryId ATTEMPTS = new MemoryId("attempts")`: One entry per attempt at a step, written by the runtime rather than by a pack.
 - `MemoryId RUN_STATUS = new MemoryId("run-status")`: The run's status; the newest entry wins.
 - `MemoryId GOVERNANCE = new MemoryId("governance")`: Who owns the run and its risk tier.
 - `MemoryId HUMAN_REQUESTS = new MemoryId("human-requests")`: What the run asked a person, and the link each request is answered through.
 - `MemoryId HUMAN_DECISIONS = new MemoryId("human-decisions")`: What a person decided on each request, written by the person's answer.
+- `MemoryId OVERRIDES = new MemoryId("overrides")`: Who overruled the screen on the work, and when.
 - `MemoryId CHECKPOINTS = new MemoryId("checkpoints")`: Where the run's engine stopped, so it resumes there; the newest entry wins.
+- `MemoryId PASS_LEASES = new MemoryId("pass-leases")`: Which instance holds a work's turn to run a pass, and until when; the newest entry wins.
 - `MemoryId PENDING_EVALUATION = new MemoryId("pending-evaluation")`: One entry per work whose run waits for answers, on the factory's own pending-evaluation work, hidden when the run moves on.
 - `MemoryId SESSIONS = new MemoryId("sessions")`: One entry per requirements session, on the factory's own sessions work: the work id and the poster's client id when one is bound.
 - `String toString()`

@@ -3,6 +3,7 @@ package com.davidparry.factory.config;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.Banner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.support.EnvironmentPostProcessorApplicationListener;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Configuration;
@@ -25,6 +27,8 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
+
+import com.davidparry.factory.adapter.agent.SpecJar;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -259,6 +263,15 @@ class CloudFoundryProfileTest {
     }
 
     @Test
+    void theCanaryChecksTheModelsEverywhereButOnTheLocalProfile() throws IOException {
+        Environment cloud = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));
+        Environment local = environment(Map.of("VCAP_SERVICES", laptopBindings()), Map.of(), "local");
+
+        assertThat(cloud.getProperty("factory.canary.enabled", Boolean.class)).isTrue();
+        assertThat(local.getProperty("factory.canary.enabled", Boolean.class)).isFalse();
+    }
+
+    @Test
     void everyPartThatHoldsStateIsSharedByTheInstances() {
         Environment environment = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));
 
@@ -303,13 +316,20 @@ class CloudFoundryProfileTest {
     }
 
     @Test
-    void theLaptopDoesNotStartTheSpecHarness() throws IOException {
-        Environment environment = environment(Map.of("VCAP_SERVICES", laptopBindings()));
-        String script = Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "run.sh"));
+    void theLaptopAndCloudFoundryStartTheSpecServerTheJarCarriesWithNoSettings() throws IOException {
+        List<Environment> environments = List.of(environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS)),
+                environment(Map.of("VCAP_SERVICES", laptopBindings())));
 
-        assertThat(environment.getProperty("factory.spec.command")).isNull();
-        assertThat(environment.getProperty("spring.ai.mcp.client.stdio.connections.spec.command")).isNull();
-        assertThat(script).doesNotContain("spec-mcp").doesNotContain("spec-binary.sh").doesNotContain("SPEC_MCP_COMMAND");
+        for (Environment environment : environments) {
+            SpecProperties spec = Binder.get(environment).bind("factory.spec", SpecProperties.class).get();
+            assertThat(spec.jar()).isEqualTo(SpecJar.BUNDLED);
+            assertThat(spec.idle()).isEqualTo(Duration.ofMinutes(10));
+            assertThat(environment.getProperty("spring.ai.mcp.client.stdio.connections.spec.command")).isNull();
+        }
+        assertThat(Files.readString(Path.of("..", "ops", "cloudfoundry", "local", "run.sh"))).doesNotContain("SPEC_MCP");
+        assertThat(Files.readString(Path.of("..", "ops", "local", "run.sh"))).doesNotContain("SPEC_MCP");
+        assertThat(cloudFoundryFile("manifest.yml")).doesNotContain("SPEC_MCP")
+                .contains("memory_calculator: { headroom: 20 }");
     }
 
     @Test
@@ -331,7 +351,6 @@ class CloudFoundryProfileTest {
         assertThat(script).doesNotContain("git-mcp");
         String local = Files.readString(Path.of("..", "ops", "local", "run.sh"));
         assertThat(local).contains("git-mcp").contains("FACTORY_SANDBOX_ROOT").contains("GIT_MCP_JAR");
-        assertThat(local).doesNotContain("spec-mcp").doesNotContain("SPEC_MCP_COMMAND");
     }
 
     @Test

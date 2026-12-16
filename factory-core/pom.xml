@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.davidparry</groupId>
         <artifactId>factory-springai</artifactId>
-        <version>0.0.26</version>
+        <version>0.0.27</version>
     </parent>
 
     <artifactId>factory-core</artifactId>
@@ -90,6 +90,12 @@
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit-junit5</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- ArchitectureRulesTest: one of the SDKs the domain rule refuses, for the fixture that reaches it. -->
+        <dependency>
+            <groupId>tools.jackson.dataformat</groupId>
+            <artifactId>jackson-dataformat-yaml</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- DomainModulesTest: Spring Modulith's model of the domain modules, verified and drawn. -->

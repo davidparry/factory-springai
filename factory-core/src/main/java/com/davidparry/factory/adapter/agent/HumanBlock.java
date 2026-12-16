@@ -36,7 +36,7 @@ import tools.jackson.databind.json.JsonMapper;
  *   expires: 72h                  # how long a link stays open
  *   max-reruns: 2                 # decisions that rerun a step before the next one escalates
  *   ask:
- *     - when: always              # or failed, { tries: 3, kinds: [semantic] }, { output: &lt;schema&gt; }
+ *     - when: always              # or confirm, failed, { tries: 3, kinds: [semantic] }, { output: &lt;schema&gt; }
  *       page: |                   # Markdown with {{work}}, {{agent}}, {{step}}, {{reason}},
  *         ...                     # {{tries}}, {{output}} and {{output/&lt;path&gt;}}
  *       outcomes: [approve, needs-info, reject]
@@ -70,6 +70,15 @@ final class HumanBlock {
             {{tries}} failed tries in a row.
 
             Choose what happens next. A note goes to the agent when the step runs again.
+            """;
+
+    static final String CONFIRM_PAGE = """
+            **{{agent}}** wrote these requirements into the spec catalog on **{{work}}**. Design starts only \
+            from requirements a person confirmed.
+
+            {{reason}}
+
+            Approve to confirm them, or choose needs-info and say what to change, and the step runs again.
             """;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -120,7 +129,7 @@ final class HumanBlock {
             throw refused(id, "has a blank " + where + ".page; write the page, or remove the key");
         }
         try {
-            String text = markdown == null ? defaultPage(when.kind()) : markdown;
+            String text = markdown == null ? defaultPage(when) : markdown;
             AnswerForm form = form(id, where, rule.get("answer"), rule.get("ui"), outcomes);
             HumanPage page = new HumanPage(text, MarkdownPage.compile(text), outcomes, form.schema(), form.ui());
             return new AskRule(position, when, page, names(id, where + ".notify", rule.get("notify")));
@@ -132,15 +141,16 @@ final class HumanBlock {
 
     private static AskCondition when(AgentId id, String where, Object raw) {
         if (raw == null) {
-            throw refused(id, "needs " + where + ": always, failed, { tries: <n> } or { output: <schema> }");
+            throw refused(id, "needs " + where + ": always, confirm, failed, { tries: <n> } or { output: <schema> }");
         }
         if (!(raw instanceof Map<?, ?>)) {
             String word = raw.toString().strip().toLowerCase(Locale.ROOT);
             return switch (word) {
                 case "always" -> new AskCondition.Always();
+                case "confirm" -> new AskCondition.Confirm();
                 case "failed" -> new AskCondition.Failed();
                 default -> throw refused(id, "has '" + raw + "' in " + where
-                        + "; use always, failed, { tries: <n> } or { output: <schema> }");
+                        + "; use always, confirm, failed, { tries: <n> } or { output: <schema> }");
             };
         }
         Map<String, Object> when = keys(id, where, raw, WHEN_KEYS);
@@ -222,19 +232,29 @@ final class HumanBlock {
 
     /**
      * Every rule must be able to ask: none after an {@code always} rule asks on a success, a second
-     * {@code failed} rule never does, and a {@code tries} rule counting no more kinds than an earlier
-     * one, at as many tries or more, never reaches its count first.
+     * {@code confirm} or {@code failed} rule never does, and a {@code tries} rule counting no more
+     * kinds than an earlier one, at as many tries or more, never reaches its count first. A
+     * {@code confirm} rule asks before design, not on a success, so an {@code always} rule does not
+     * stand in its way.
      */
     private static void reachable(AgentId id, List<AskRule> rules) {
         AskRule always = null;
+        AskRule confirm = null;
         AskRule failed = null;
         List<AskRule> tries = new ArrayList<>();
         for (AskRule rule : rules) {
-            if (rule.kind() == AskKind.REVIEW && always != null) {
+            boolean confirms = rule.when() instanceof AskCondition.Confirm;
+            if (rule.kind() == AskKind.REVIEW && !confirms && always != null) {
                 throw unreachable(id, rule, always);
             }
             if (rule.when() instanceof AskCondition.Always) {
                 always = rule;
+            }
+            if (confirms) {
+                if (confirm != null) {
+                    throw unreachable(id, rule, confirm);
+                }
+                confirm = rule;
             }
             if (rule.when() instanceof AskCondition.Failed) {
                 if (failed != null) {
@@ -259,8 +279,11 @@ final class HumanBlock {
                 .formatted(rule.position(), rule.when().code(), earlier.position(), earlier.when().code()));
     }
 
-    private static String defaultPage(AskKind kind) {
-        return kind == AskKind.REVIEW ? REVIEW_PAGE : FAILURE_PAGE;
+    private static String defaultPage(AskCondition when) {
+        if (when instanceof AskCondition.Confirm) {
+            return CONFIRM_PAGE;
+        }
+        return when.kind() == AskKind.REVIEW ? REVIEW_PAGE : FAILURE_PAGE;
     }
 
     /**

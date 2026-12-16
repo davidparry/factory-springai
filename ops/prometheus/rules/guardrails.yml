@@ -1,6 +1,7 @@
 # The alert rules Prometheus evaluates on the factory's meters: guardrail violations, a tool cap
-# hit again and again, schema retries, and requirements left pending. Each fires as a warning.
-# prometheus.yml loads this file, and guardrails.test.yml beside it is promtool's unit test of it.
+# hit again and again, MCP calls refused or failing, schema retries, and requirements left
+# pending. Each fires as a warning. prometheus.yml loads this file, and guardrails.test.yml beside
+# it is promtool's unit test of it.
 
 groups:
   - name: factory-guardrails
@@ -24,6 +25,27 @@ groups:
           severity: warning
         annotations:
           summary: 'Step {{ $labels.step }} keeps exhausting its cap for tool {{ $labels.tool }}'
+
+      # An MCP call whose _meta did not carry the agent running the step was refused before it
+      # reached the server. One is a wiring fault or a forged call, never a model's bad turn.
+      - alert: McpCallsUnverified
+        expr: sum by (step, tool) (rate(app_ai_mcp_call_total{outcome="unverified"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'MCP calls on {{ $labels.tool }} from step {{ $labels.step }} were refused as unverified'
+
+      # More than a fifth of the calls that reached an MCP server failed, for five minutes.
+      - alert: McpCallsFailing
+        expr: >-
+          sum by (step, tool) (rate(app_ai_mcp_call_total{outcome="failed"}[15m]))
+          / sum by (step, tool) (rate(app_ai_mcp_call_total{outcome=~"traced|failed"}[15m])) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'MCP tool {{ $labels.tool }} keeps failing for step {{ $labels.step }}'
 
       - alert: SchemaRetriesExhausted
         expr: sum (rate(app_ai_schema_retry_total[15m])) > 0.1

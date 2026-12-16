@@ -12,9 +12,9 @@ Beans:
 
 - `AgentBinding<ArchitectureSurvey, ArchitectureBrief> architectureSurveyBinding()`
 - `AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding(CheckoutSessions sessions)`
-- `AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding()`
+- `AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding(CheckoutSessions sessions)`
 - `AgentBinding<RequirementsDocument, ComponentDraft> designComponentsBinding()`
-- `AgentBinding<RequirementsDocument, RiskList> designRisksBinding()`
+- `AgentBinding<RequirementsDocument, RiskList> designRisksBinding(MemoryCodec codec)`
 - `AgentBinding<RequirementsAndDraft, TaskPlan> designTaskPlanBinding(MemoryCodec codec)`
 - `AgentBinding<RequirementsAndDraft, TraceabilityReport> traceabilityBinding(MemoryCodec codec)`
 - `AgentBinding<RequirementsAndDraft, TechnicalDesign> designTechnicalBinding(MemoryCodec codec)`

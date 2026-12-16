@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Tag;
 import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
@@ -187,6 +188,32 @@ class MeteredWorkflowObserverTest {
     }
 
     @Test
+    void aGuardrailThatStoppedTheRunIsCountedUnderTheRunApartFromTheRefusedReplies() {
+        this.observer.guardrailViolated(AgentId.DESIGN_TASK_PLAN, "claude-sonnet-5-5", ReasonCode.TRACEABILITY);
+        this.observer.guardrailViolated(ReasonCode.TRACEABILITY);
+
+        assertThat(this.registry.get(AppMeters.GUARDRAIL_VIOLATION).tags("rule", "traceability", "step", "run",
+                "model", "none", "tool", "none", "outcome", "refused").counter().count()).isEqualTo(1);
+        assertThat(this.registry.get(AppMeters.GUARDRAIL_VIOLATION).tags("rule", "traceability", "step",
+                "design.task-plan").counter().count()).isEqualTo(1);
+    }
+
+    @Test
+    void mcpCallsThatReachedTheirServerAreTimedByStepToolAndOutcome() {
+        this.observer.mcpTimed(AgentId.READINESS, "repositories_for_client", "traced", Duration.ofMillis(30));
+        this.observer.mcpTimed(AgentId.READINESS, "repositories_for_client", "traced", Duration.ofMillis(50));
+        this.observer.mcpTimed(AgentId.ARCHITECTURE_SURVEY, "clone_repository", "failed", Duration.ofSeconds(2));
+
+        Timer lookups = this.registry.get(AppMeters.MCP_CALL_DURATION)
+                .tags("step", "readiness", "tool", "repositories_for_client", "outcome", "traced").timer();
+        assertThat(lookups.count()).isEqualTo(2);
+        assertThat(lookups.totalTime(TimeUnit.MILLISECONDS)).isEqualTo(80);
+        assertThat(this.registry.get(AppMeters.MCP_CALL_DURATION)
+                .tags("step", "architecture.survey", "tool", "clone_repository", "outcome", "failed").timer()
+                .max(TimeUnit.SECONDS)).isEqualTo(2);
+    }
+
+    @Test
     void eachCallsCostIsAddedUpInDollarsByStepAndModel() {
         this.observer.modelSpent(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", 0.007);
         this.observer.modelSpent(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", 0.003);
@@ -231,17 +258,18 @@ class MeteredWorkflowObserverTest {
         this.observer.modelSpent(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", 0.25);
         this.observer.modelTokens(AgentId.DESIGN_COMPONENTS, "claude-sonnet-5-5", new PromptUsage(10, 20, 30, 40), 50);
         this.observer.mcpCalled(AgentId.DESIGN_COMPONENTS, "lookup", "traced");
+        this.observer.mcpTimed(AgentId.DESIGN_COMPONENTS, "lookup", "traced", Duration.ofMillis(5));
         this.observer.outputVerified(AgentId.READINESS, "claude-sonnet-5-5", verdict(ReadinessStatus.READY));
         this.observer.clarificationRound();
 
-        assertThat(this.registry.getMeters()).hasSize(14).allSatisfy(meter -> assertThat(
+        assertThat(this.registry.getMeters()).hasSize(15).allSatisfy(meter -> assertThat(
                 MetricTagGuard.disallowedTagKeys(meter.getId().getName(), Tags.of(meter.getId().getTags())))
                 .as(meter.getId().getName()).isEmpty());
         assertThat(this.registry.getMeters()).extracting(Meter::getId).extracting(Meter.Id::getName)
                 .as("one token series per type").containsExactlyInAnyOrder(AppMeters.GUARDRAIL_VIOLATION,
                         AppMeters.SCHEMA_RETRY, AppMeters.CONTEXT_TOKENS, AppMeters.STEP_ATTEMPT, AppMeters.RUN_STATUS,
                         AppMeters.MODEL_ROUTE, AppMeters.MODEL_COST, AppMeters.MODEL_TOKENS, AppMeters.MODEL_TOKENS,
-                        AppMeters.MODEL_TOKENS, AppMeters.MODEL_TOKENS, AppMeters.MCP_CALL, AppMeters.VERDICT,
-                        AppMeters.CLARIFICATION_ROUND);
+                        AppMeters.MODEL_TOKENS, AppMeters.MODEL_TOKENS, AppMeters.MCP_CALL,
+                        AppMeters.MCP_CALL_DURATION, AppMeters.VERDICT, AppMeters.CLARIFICATION_ROUND);
     }
 }

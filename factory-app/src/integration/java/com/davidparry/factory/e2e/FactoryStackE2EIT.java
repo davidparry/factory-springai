@@ -155,6 +155,9 @@ class FactoryStackE2EIT {
     private static final String VERDICT = "{\"status\":\"READY\",\"confidence\":0.91,\"missing\":[],"
             + "\"criteriaChecklist\":[\"AC-1\"],\"rationale\":\"cited\"}";
 
+    private static final String CATALOG = "{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"Given a card, when it is charged,"
+            + " then the charge is in EUR\"}],\"overlaps\":[]}";
+
     private static final String REPOSITORY = "\n\nRepository: https://github.com/davidparry/petstore-factory";
 
     private static GenericContainer<?> prometheus;
@@ -318,11 +321,11 @@ class FactoryStackE2EIT {
         HttpProbe prom = new HttpProbe("http://localhost:" + prometheus.getMappedPort(9090));
         await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
             String rules = prom.get("/api/v1/rules?type=alert").getBody();
-            assertThat(rules).contains("GuardrailViolationsFiring", "ToolLimitHitRepeatedly", "SchemaRetriesExhausted",
-                    "RequirementsBacklogStuck");
+            assertThat(rules).contains("GuardrailViolationsFiring", "ToolLimitHitRepeatedly", "McpCallsUnverified",
+                    "McpCallsFailing", "SchemaRetriesExhausted", "RequirementsBacklogStuck");
             assertThat(Pattern.compile("\"health\":\"ok\"").matcher(rules).results().count())
                     .as("every alert has been evaluated without an error: %s", rules)
-                    .isEqualTo(4);
+                    .isEqualTo(6);
         });
     }
 
@@ -529,11 +532,11 @@ class FactoryStackE2EIT {
                     .containsExactly("currency");
 
             this.ollama.respondsWithUsage(VERDICT, 800, 50)
-                    .respondsWithUsage("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"the charge is in EUR\"}]}", 800, 20)
+                    .respondsWithUsage(CATALOG, 800, 20)
                     .respondsWithUsage("{\"coveredRequirementIds\":[\"AC-1\"]}", 600, 20);
             this.anthropic.respondsWithUsage("{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\","
                     + "\"responsibility\":\"charge\",\"requirementIds\":[\"AC-1\"]}],\"rationale\":\"named\"}", 1200, 300)
-                    .respondsWithUsage("{\"risks\":[\"scope\"]}", 900, 100)
+                    .respondsWithUsage("{\"risks\":[\"AC-1 scope\"]}", 900, 100)
                     .respondsWithUsage("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"charge\"}]}",
                             1000, 200)
                     .respondsWithUsage("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
@@ -560,7 +563,10 @@ class FactoryStackE2EIT {
         assertThat(store().boardEntries(work, "attempts"))
                 .as("the memory backend holds every attempt the board reports")
                 .isEqualTo(attempts.values().stream().mapToLong(Long::longValue).sum());
-        assertThat(store().boardEntries(work, "requirements")).isEqualTo(1);
+        assertThat(store().boardEntries(work, "requirements"))
+                .as("the request, then the catalog's criterion posted under it").isEqualTo(2);
+        assertThat(this.memory.latest(work, MemoryId.REQUIREMENTS)).hasValueSatisfying(entry -> assertThat(
+                entry.payload()).contains("AC-1: the charge is in EUR", "Given a card, when it is charged, then the charge is in EUR"));
         assertThat(this.memory.history(work)).filteredOn(entry -> entry.slice().equals(MemoryId.CHECKPOINTS))
                 .as("the graph kept its checkpoints on the board, and the completed run hid them all")
                 .isNotEmpty().allMatch(MemoryEntry::hidden);
@@ -725,7 +731,7 @@ class FactoryStackE2EIT {
         String token;
         try (NoticeInbox inbox = STACK.openInbox(this.noticeTopic, this.app)) {
             this.ollama.respondsWith(VERDICT);
-            this.ollama.respondsWith("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"the charge is in EUR\"}]}");
+            this.ollama.respondsWith(CATALOG);
             this.anthropic.respondsWith(unverified).respondsWith(unverified).respondsWith(unverified);
             send(new IntakeMessage(work, IntakeMessage.Kind.START,
                     "Charge the card. AC-1: the charge is in EUR." + REPOSITORY, List.of()));
@@ -743,7 +749,7 @@ class FactoryStackE2EIT {
 
             this.anthropic.respondsWith("{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\","
                     + "\"responsibility\":\"charge\",\"requirementIds\":[\"AC-1\"]}],\"rationale\":\"named\"}")
-                    .respondsWith("{\"risks\":[\"scope\"]}")
+                    .respondsWith("{\"risks\":[\"AC-1 scope\"]}")
                     .respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"charge\"}]}")
                     .respondsWith("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
                             + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","

@@ -78,11 +78,11 @@ The chat stack. Project code calls these types; it does not reimplement them.
 An experimental project built on Spring AI 2.1.0, released as modules that move together. The factory uses `spring-ai-agent`, `spring-ai-agent-checkpoint` and `spring-ai-agent-a2a-server`, and `spring-ai-graph` comes with the first. It puts a run around agents, with hooks at the run's start and end, interceptors around each node, and listeners on its events. It walks graphs of typed nodes, resumes an interrupted or failed run from its checkpoints, and serves an agent over A2A. In `factory-core` only the graph adapter and the configuration may import it, and in `factory-app` only the A2A server and the configuration: ArchitectureTest and AppArchitectureTest hold them to that, and ModuleArchitecture keeps it out of every backend module. The board stays the run's record, and the checkpoints are one more slice on it. SpringAiAgentBehaviourTest pins what the factory counts on from this release.
 
 - **Agent and RunHook**. An agent that takes an input and produces an output, and a hook on the lifecycle of a top-level run. Called by A2aServer, GraphImprovementWorkflow, RunLifecycleHook, ScreenHook, WorkAgent.
-- **ExecutionContext**. What one agent invocation carries: its conversation, storage, attributes and model usage, in a tree under the run's root. Called by FactoryGraph, GraphImprovementWorkflow, PassInterceptors, RunLifecycleHook, RunPass, ScreenHook, WorkAgent.
-- **GraphAgent, GraphWalker and AgentNodes**. An agent that runs a graph of plain nodes and subagents, the executor that walks one, and the factory methods of common nodes. Called by FactoryGraph, GraphImprovementWorkflow, GraphRunDriver, WorkAgent. GraphImprovementWorkflow's graph ends at the first node that decides the pass.
+- **ExecutionContext**. What one agent invocation carries: its conversation, storage, attributes and model usage, in a tree under the run's root. Called by GraphImprovementWorkflow, PassInterceptors, RunLifecycleHook, ScreenHook, WorkAgent.
+- **GraphAgent, GraphWalker and AgentNodes**. An agent that runs a graph of plain nodes and subagents, the executor that walks one, and the factory methods of common nodes. Called by FactoryGraph, GraphImprovementWorkflow, GraphRunDriver, WorkAgent. GraphImprovementWorkflow's graph ends at the first node that decides the pass. FactoryGraph makes each wait for answers or for a person an `AgentNodes.interrupt` node, and GraphRunDriver resumes a run waiting at one with `resumeResult` and the reply it read from the board.
 - **Graph and Node**, from `spring-ai-graph`. A directed graph, possibly cyclic, with one input and one output, and a node of it, whose name is unique in its graph. Called by FactoryGraph, GraphImprovementWorkflow, PassInterceptors, WorkAgent.
-- **NodeInterceptor**. Code around each node of a run. Called by PassInterceptors, which hold the kill switch, the human gate, a step's limits and compaction, and by GraphImprovementWorkflow, whose fallbacks decide the pass when a node fails.
-- **InteractionRequiredException and RunException**. A run that gave control back to its caller, as a run waiting for answers or for a person does, which is not a failure, and a run that failed, which can be run again from its last checkpoint. Called by GraphRunDriver, RunLifecycleHook, RunPass, WorkAgent.
+- **NodeInterceptor**. Code around each node of a run. Called by PassInterceptors, which hold the kill switch, a step's limits and compaction, and by GraphImprovementWorkflow, whose fallbacks decide the pass when a node fails.
+- **InteractionRequiredException and RunException**. A run that gave control back to its caller, as a run waiting for answers or for a person does at an interrupt node, which is not a failure, and a run that failed, which can be run again from its last checkpoint. Called by GraphRunDriver, RunLifecycleHook, WorkAgent.
 - **CheckpointFeature, CheckpointStore, ResumeState, NodeResumeState and RunIdentification**. The feature that saves a snapshot after each node, where the snapshots are kept, the snapshot, its innermost part with that node's last output, and the session and run it belongs to. Called by A2aConfig, A2aServer, BoardCheckpointStore, CheckpointStoreContract, GraphRunDriver, TaskExecutor, WorkAgent.
 - **InMemoryCheckpointStore**. Keeps each run's latest snapshot in memory. Called by A2aConfig: the A2A task's own graph is checkpointed in memory, as the SDK keeps its tasks, and the run's checkpoints stay on its board.
 - **ChatClientAgent and ExecutionContextPropagation**. An agent on a ChatClient, its tool loop and advisors included, and how a subagent's conversation and attributes derive from its parent's. Called by GraphImprovementWorkflow, whose triage, draft and review run `ISOLATED`, each seeing only its own request.
@@ -284,9 +284,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **ApplicationLocator**. Where a run's technical design reads the application. Library: none.
 - **ContextRunMemory**. Connects a run to its memory contexts. Library: none.
-- **HumanDecision**. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request. Library: none.
+- **HumanDecision**. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request, and who it came through. Library: none.
 - **HumanDelivery**. How one notice reached, or failed to reach, one inbox, appended to the link's index work rather than the run's board so a slow send never moves the board under a running pass. Library: none.
-- **HumanDesk**. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request a new link. Library: none.
+- **HumanDesk**. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request new links. Library: none.
 - **HumanGate**. Asks a person when a rule in an agent's pack says so, and holds the run at the request until they decide. Library: none.
 - **HumanLink**. A link issued for a request, in the `human-requests` slice. Library: none.
 - **HumanLinks**. The index works that let a link's token find its request: `human-link-<sha256>` holds a `LinkTarget`, then the link's `HumanDelivery` records. Library: none.
@@ -297,8 +297,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **IntakeMessage**. A start or a clarification answer delivered to one work. Library: none.
 - **IntakePump**. Turns an intake message into a board write and one pass of the `RunDriver`. Library: none.
 - **KillSwitch**. Stops passes in this process. Library: none.
-- **LinkTarget**. The first entry of a link's index work: which work and request the link answers. Library: none.
+- **LeasedRunDriver**. A `RunDriver` whose passes of one work take turns in `PassLocks`: a pass that starts while another pass of its work runs waits for that one to end, then resumes the run from what the board holds by then, so no step of the run starts twice at once. Library: none.
+- **LinkTarget**. The first entry of a link's index work: which work and request the link answers, and who it was issued to. Library: none.
 - **LongTermRunMemory**. When a run completes, proposes what it learned to each of its contexts, passes the proposals through the `AdmissionGates`, runs the `ConsolidationPass`, then sweeps the contexts: an active, unpinned proposition whose effective confidence fell below the `stale-below` setting is marked STALE. Library: none.
+- **PassLocks**. One pass of a work's run at a time, across every instance that shares the board store: a pass that starts while another pass of its work runs waits for that one to end, then runs on what the board holds by then. Library: none.
 - **PromptScreen**. Screens text sent to the factory before any agent reads it. Library: none.
 - **RecordedAttempt**. A `StepAttempt` with the board entry that holds it. Library: none.
 - **RequestTokens**. Issues the ids and link tokens of a person's requests, and hashes a token the way the board stores it. Library: none.
@@ -316,10 +318,11 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunResult**. Where a run stopped this time: finished, or waiting for answers. Library: none.
 - **RunState**. One entry of the `run-status` slice; the newest wins. Library: none.
 - **RunStatus**. Where a run stands, after Embabel's `AgentProcessStatusCode`: its STUCK is `ESCALATED` here, because a person has to step in. Library: none.
+- **ScreenAllowance**. One entry of the `overrides` slice, written as `Producer.human()`: a person overruled the screen on the work. Library: none.
 - **ScreenDecision**. One decision the prompt screen made about a text, kept so a replay can show the questions, the scores and whether the verdict was reused from the screen's memory. Library: none.
 - **ScreenListener**. Hears each decision the prompt screen makes. Library: none.
 - **ScreenModel**. A model that answers closed questions about a text, for the `PromptScreen`. Library: none.
-- **ScreenOverride**. Lets a named reviewer overrule the texts on one work that the `PromptScreen` still refuses, then runs one pass. Library: none.
+- **ScreenOverride**. Lets a named reviewer overrule the texts on one work that the `PromptScreen` still refuses, records who did on the work's board as a `ScreenAllowance`, then runs one pass. Library: none.
 - **ScreenQuestion**. One closed question a `ScreenModel` answers about a text: the question, the labels it may answer with, in order, and what some or all of them mean. Library: none.
 - **SecretSource**. Resolves a named secret to its value. Library: none.
 - **SeenDeliveries**. The deliveries the intake has taken, so one that arrives again is not queued twice. Library: none.
@@ -336,9 +339,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ApplicationReader**. Reads the application a run points at. Library: none.
 - **ApplicationSurvey**. What a tree already declares, read from its build files. Library: none.
 - **ComponentDraft**. Structured output of the design-components agent: each component names the requirement ids it covers. Library: none.
-- **DesignGuard**. Checks the design-components agent's draft: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text. Library: none.
+- **DesignGuard**. Checks that the design-components agent's draft covers the requirements: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text and every acceptance criterion that text defines, as `RequirementIds.covered` reads it, has to be cited by some component. Library: none.
 - **DesignOutputs**. What the design guards read from the board: a step's newest successful output, and a draft's ids. Library: none.
 - **RequirementsAndDraft**. What the task-plan and traceability agents are shown: the requirements, and the component draft whose requirement ids their answer must cite, as `TaskPlanGuard` and `TraceabilityGuard` check it against the board. Library: none.
+- **RiskGuard**. Checks the design-risks agent's list: no risk is blank, and none is listed twice, whatever its letter case or spacing. Library: none.
 - **RiskList**. Structured output of the design-risks agent: the risks the requirements imply, one string each. Library: none.
 - **TaskPlan**. Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id. Library: none.
 - **TaskPlanGuard**. Checks the design-task-plan agent's tasks against the board: every task must cite a requirement id a component on the newest draft cites. Library: none.
@@ -354,11 +358,13 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **ArchitectureArea**. One piece of a repository a later agent can ask for: a build module, a source root, or a directory split out of a module whose excerpt would not fit. Library: none.
 - **ArchitectureBrief**. What the rest of a run reads about a repository: the survey's narrative, or empty when this work has no repository. Library: none.
+- **ArchitectureBriefGuard**. Checks the architecture survey's brief. Library: none.
 - **ArchitectureLayout**. How a checkout becomes areas, and how those areas are hashed. Library: Jackson.
 - **ArchitectureRecord**. The long-term picture of one repository: who asked, the commit and source fingerprint it was read from, the hash of the narrative plus every stored area brief, the narrative, and the area index. Library: none.
 - **ArchitectureSurvey**. The text the architecture survey agent reads. Library: none.
 - **AreaBrief**. The stored reading of one area: its source hash and the capped excerpt a model is shown when it asks for that area. Library: none.
 - **CatalogDraft**. Structured output of the requirements catalog agent. Library: none.
+- **CatalogGuard**. Checks the catalog agent's reply before anything of it is written. Library: none.
 - **CriteriaConflicts**. Finds acceptance criteria that contradict each other in a form code can read, so a READY verdict on them is not kept whatever the judge says. Library: none.
 - **DecisionProposer**. The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what was decided, which matters less as the product moves on. Library: none.
 - **DesignQuestions**. A question about how to build a request, rather than what the product does. Library: none.
@@ -375,8 +381,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
 - **SessionRepositories**. Checks the repositories named on a board out under that work's session folder. Library: none.
 - **SourceFile**. One file that counts toward an area's source fingerprint: its path relative to the checkout, using `/`, the SHA-256 of its bytes, and the public type it declares when one was found in its opening lines. Library: none.
-- **SpecCheckpoint**. The restore point of one checkout's spec catalog: the SHA-256 of `requirements/requirements.json`, and the local branch and commit that hold those bytes. Library: Jackson.
-- **SpecDocument**. The requirements catalog a checkout holds at `requirements/requirements.json`. Library: Jackson.
+- **SpecCheckpoint**. The restore point of one checkout's spec catalog: the SHA-256 of `requirements/requirements.json` and the files it includes, and the local branch and commit that hold those bytes. Library: none.
+- **SpecDocument**. The requirements catalog a checkout holds under `requirements/`, as it reads. Library: Jackson.
 - **package-info**. Whether the requirements are ready to design from, and the picture of the repository they are designed against. Library: Spring Modulith.
 
 ### Domain: board
@@ -404,6 +410,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ReadMode**. How much of a slice an agent draws: only the newest visible entry, or every visible entry, oldest first. Library: none.
 - **ReadOrder**. Which entries of a read are kept first when the read does not fit. Library: none.
 - **ReadPriority**. How much a read matters when memory does not all fit the prompt. Library: none.
+- **RequirementIds**. The requirement ids a requirements text defines: each id that opens a line, after any list marker, and is followed by a colon, a full stop or a bracket, such as `AC-1` in `AC-1: Refunds are audited.` or `REQ-10` in `- REQ-10) Store a card`. Library: none.
 - **TextDigest**. The SHA-256 of a text or of bytes, in lowercase hex: how the factory keys what it has seen, such as a screened prompt, a request's token, a context entry's content or an intake delivery, without keeping the text itself. Library: none.
 - **WorkId**. Identifies one piece of work whose memories an agent may read and write. Library: none.
 - **package-info**. The board agents share for one piece of work, and the memory contexts that outlive it. Library: Spring Modulith.
@@ -463,24 +470,28 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.agent` in `factory-core`
 
 - **AgentComposer**. Joins each classpath pack to its Java binding and has `PackAgentFactory` build the agent. Library: Spring Framework.
-- **AgentDirectory**. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server every graph agent is given. Library: Spring Framework, MCP Java SDK.
+- **AgentDirectory**. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server, which only the agents without the spec tools are given. Library: Spring Framework, MCP Java SDK.
 - **AgentMemorySelector**. Asks the `memory-selector` agent, on the decision model, which of the entries that overflow another agent's budget go into that agent's prompt. Library: SLF4J.
 - **AgentRequests**. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
-- **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one. Library: none.
+- **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, the `router` that orders an agent's models and decides when a call moves to the next one, and the `screen` that reads each tool's result before the model does. Library: none.
 - **ArchitectureTools**. One area of a repository the survey indexed. Library: Spring AI.
+- **AutomaticToolCallback**. A spec tool as an agent is given it. Library: Spring AI, Jackson.
 - **BoardTools**. Read-only board access for an agent whose prompt left an entry out, modelled on Embabel's `BlackboardTools`. Library: Spring AI.
 - **BoardWriter**. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice, in one append at the head read before the model was called. Library: none.
 - **CallGuardAdvisor**. Guards every request the model receives, not just the first: it sits inside the tool-call loop and inside schema repairs, so tool results and repair notes that pile up are budgeted too. Library: Spring AI, Spring Framework.
 - **CallTrace**. One attempt's record of its model calls, which also refuses a call over the prompt ceiling, the run's remaining tokens or a dollar limit, and fails a reply that read a cut prompt or did not stop normally. Library: Spring AI.
+- **CanarySettings**. How much `ReadinessCanary` may do and when it looks. Library: none.
+- **CanarySignals**. What `ReadinessCanary` hears from the factory's own agent calls: which models have answered and when the last one did, and which models' guardrail refusals spiked. Library: none.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
-- **CatalogTools**. The catalog tools for one checkout. Library: Spring AI.
 - **CheckoutSessions**. Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. Library: Spring Framework, MCP Java SDK, Spring AI.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
+- **CompactToolCallback**. The same spec tool with a smaller definition for the model: the spec server's input schemas carry a long description on every property, and together they are most of a small model's context before the requirements are even read. Library: Spring AI, Jackson.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
 - **CountedToolCallback**. Counts each execution of one pack tool, and refuses a call past the pack's maximum for it. Library: Spring AI.
 - **DefaultAgentCatalog**. In-process `AgentCatalog` of composed agents: a run's driver takes each step's agent from it, and `require` hands an agent out only for the input and output types it was built with. Library: none.
 - **FactoryMcpMetaConverter**. The only converter MCP callbacks use: `params._meta` gets the running agent and the call's id, and nothing else, so a work id, a requirement or a board slice stays on the tool context. Library: Spring AI.
 - **FrontMatter**. Splits an optional YAML front matter block from a markdown body. Library: SnakeYAML.
+- **GoldenSet**. The saved readiness cases under `golden/readiness` on the classpath: what the golden tests judge, and what `ReadinessCanary` replays when it is on. Library: Jackson.
 - **HumanBlock**. Reads `agent.md`'s `human` block: when the run stops for a person, the page they read, what they may decide, the answer form, and the inboxes the link goes to. Library: Spring Boot, Jackson.
 - **MappingToolBinder**. Resolves tool ids to the objects of the `NamedTool` beans the rest of the application contributes. Library: Spring Framework.
 - **McpCallLedger**. What an MCP call is checked and recorded against: the agent running the call, its attempt report and the observer. Library: none.
@@ -494,10 +505,15 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **PackAgentFactory**. Turns an `AgentSpec` into a `PackAgent`: a model client for each model the agent may run on, plus the board and its codec. Library: SLF4J, Spring Framework, Spring AI, Jackson.
 - **PrefixedToolCallback**. The same tool, named for the repository it belongs to, so two checkouts can both expose `list_requirements` on one catalog pass. Library: Spring AI.
 - **PromptTokens**. Estimates the tokens a request holds before it is sent: every message, including tool calls and tool results from earlier turns, every tool schema, and the output format instructions that are appended to the user message last. Library: Spring AI.
+- **ReadinessCanary**. Replays the golden readiness cases, and each one that names acceptance criteria renumbered, through readiness on one model at a time, on a board of its own that nothing archives. Library: Micrometer, SLF4J, Spring Framework.
 - **ReplyParser**. Reads a reply as the agent's output type. Library: Spring AI, Jackson.
-- **SessionCliTools**. The command tool every agent is given. Library: Spring AI.
+- **ScreenedToolCallback**. Screens one tool's result before the model reads it, with the screen that reads the requirements: a result can carry text a repository, an MCP server or a board entry was given, and that text must not steer the agent. Library: Spring AI.
+- **SessionCliTools**. The command tool, given only to the agents without the spec tools: the architecture survey and the readiness judge. Library: Spring AI.
+- **SpecJar**. The factory-spec-mcp jar as a file `java -jar` can start, from `factory.spec.jar`: a `classpath:` location, as the jar bundled in the application is, or a file path or `file:` URL. Library: Spring Framework.
 - **SpecMcpTools**. Which MCP tools the factory attaches. Library: none.
-- **SpecTools**. Spec catalog tools for one catalog pass. Library: Spring AI.
+- **SpecSessions**. The spec server of each checkout a session opens: one factory-spec-mcp process per checkout, rooted at it. Library: MCP Java SDK, Spring AI.
+- **SpecTools**. Spec tools for one pass: the requirement and spec tools of the spec server rooted at each of the work's checkouts. Library: Spring AI.
+- **StdioSpecClient**. Starts one spec server for one checkout: the factory-spec-mcp jar, on the java of the JVM the factory runs on, with `SPEC_MCP_ROOT` at that checkout, so the server reads and writes the requirements of that project, in every requirements file it holds and the files they include. Library: MCP Java SDK, Spring AI.
 - **ThreadSleeper**. The `Sleeper` behind the step runner's retry pauses and the intake poller's waits: it pauses the calling thread. Library: none.
 - **ToolBinder**. Resolves the tool ids an agent's pack lists to the objects whose `@Tool` methods that agent may call. Library: none.
 - **ToolCallLedger**. How many times each pack tool ran during one attempt. Library: none.
@@ -523,12 +539,13 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **FactoryRoute**. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. Library: none.
 - **GraphImprovementWorkflow**. Judges a pass on a Spring AI Agent graph. Library: SLF4J, Spring AI Agent, Spring AI, Jackson.
 - **GraphRunDriver**. Drives a run's pass on a Spring AI Agent graph. Library: Spring AI Agent.
+- **HumanReply**. What a person did about the wait a run is interrupted at, read from its board: answered the readiness questions, decided the newest request, or let that request expire. Library: none.
 - **ImprovementPrompts**. What the improvement agents are asked, and the paths a draft may change. Library: none.
-- **PassInterceptors**. What runs around each node of a pass, from the outermost in: the kill switch, the human gate, a step's limits, and compaction after a step. Library: Spring AI Agent.
-- **RunLifecycleHook**. Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting at the stop the pass holds when a node interrupts it. Library: Spring AI Agent.
-- **RunPass**. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped. Library: Spring AI Agent.
+- **PassInterceptors**. What runs around each node of a pass, from the outermost in: the kill switch, a step's limits, and compaction after a step. Library: Spring AI Agent.
+- **RunLifecycleHook**. Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting when a wait node interrupts it, at the stop the pass holds: the one the nodes before the wait kept, or the one the wait read from the board when the run waits there again. Library: Spring AI Agent.
+- **RunPass**. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped. Library: none.
 - **RunStop**. Ends a pass on the graph in a final status. Library: none.
-- **ScreenHook**. Screens the requirements, every answer a person gave and every decision note when a pass starts, after the run is recorded running. Library: Spring AI Agent.
+- **ScreenHook**. Screens the requirements, every answer a person gave, every decision note and every application survey the technical step recorded when a pass starts, after the run is recorded running. Library: Spring AI Agent.
 - **WorkflowView**. A run's workflow as a graph someone can look at: the nodes `FactoryRoute` routes between, the node the run is on, the state of every other node, and the attempts each step recorded. Library: none.
 
 ### Adapter: accepted requirements
@@ -539,9 +556,11 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ArchitectureFiles**. Reads a checkout into the files and marker texts `ArchitectureLayout` plans from. Library: none.
 - **ArchitectureMemory**. The long-term picture of a repository. Library: none.
 - **ArchitectureSurveys**. Builds the architecture index from checkouts already on disk, reuses a stored picture when the source fingerprint still matches, and stores the narrative the survey model writes. Library: none.
-- **ClientCalls**. Calls `repositories_for_client` on the local client MCP server. Library: MCP Java SDK.
+- **ClientCalls**. Calls `repositories_for_client` on the local client MCP server, through `McpCalls`. Library: MCP Java SDK.
 - **FolderRequirements**. Writes the accepted requirements into `requirements.json` under `factory.requirements.directory`, `target/requirements` by default, and into long-term memory. Library: Jackson.
-- **GitCalls**. Calls `clone_repository` on the local git MCP server. Library: MCP Java SDK.
+- **GitCalls**. Calls `clone_repository` on the local git MCP server, through `McpCalls`. Library: MCP Java SDK.
+- **McpCalls**. The calls the factory makes on its local MCP servers itself, outside a model's tool loop: the clone in `GitCalls` and the project lookup in `ClientCalls`. Library: MCP Java SDK.
+- **SpecCalls**. The calls the factory makes on a checkout's spec server itself, through `McpCalls`: it records the person's request as an ask, puts a new file in the catalog, writes each requirement of a step's reply under the ask, takes an attempt's writes back and sets aside the proposals they leave pending, validates the catalog, and records a person's confirmation. Library: MCP Java SDK, Jackson.
 - **SpecMemory**. The long-term record of a checkout's spec catalog. Library: none.
 
 ### Adapter: improvement
@@ -604,7 +623,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **InMemoryTokenLedger**. The `TokenLedger` kept in this process, used when `factory.spend.backend` is `memory`, the default. Library: none.
 - **JTokkitTokenEstimator**. Spring AI's JTokkit estimator on `o200k_base`: exact for OpenAI's current models, and a close stand-in for Qwen and Claude once the profile's token-multiplier is applied. Library: JTokkit, Spring AI.
 - **ModelGate**. Asked by `ModelRouter` before every call whether the model about to take it may be used. Library: none.
-- **ModelHealth**. What this process has learned about each model from its calls: whether it is cooling down after a failure, and how many tokens its provider last said were left. Library: none.
+- **ModelHealth**. What this process has learned about each model from its calls: whether it is cooling down after a failure, whether a check took it out of routing, and how many tokens its provider last said were left. Library: none.
 - **ModelLimitsException**. Thrown when the limits check has disabled a model: its profile claims a larger window or output limit than the provider serves, its name is an alias the provider resolves to another id, or the provider serves a build other than the one the profile pins. Library: none.
 - **ModelLimitsHealthIndicator**. Reports the limits check as health: each category's default model, then every other model an agent may run on, with the status and detail of its check. Library: Spring Boot.
 - **ModelLimitsListener**. Hears from `ModelLimitsVerifier` about every disagreement between a model profile and what the provider reports. Library: none.
@@ -637,6 +656,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.memory` in `factory-core`
 
+- **BoardPassLocks**. Pass locks kept as leases on each work's lease board, in the board store every instance shares, so the instances take turns on a work; threads in one instance first take turns on a local lock, and only the outermost hold takes the lease. Library: SLF4J.
 - **InMemoryContextLocks**. Context locks that hold within this JVM only: threads here take turns on a context, but another instance working on the same store does not wait for them. Library: none.
 - **InMemoryContextRepository**. Contexts in this JVM's memory. Library: none.
 - **InMemoryMemoryStore**. Boards in this process's memory: the `MemoryStore` when the board's backend is `memory`, the default, so every board is lost when the process stops. Library: none.
@@ -846,6 +866,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **AgentConfig**. The Java side of each agent: its binding of typed input and output and any output guard, the `AgentCatalog` that joins every binding to its pack, and the board and memory-search tools a pack can ask for. Library: Spring Framework.
 - **BackendConfig**. Backend selection: the startup check that every selected backend is packaged, the listeners every board store gets whichever module built it, and what `/actuator/info` reports about modules and backends. Library: Spring Framework.
+- **CanaryConfig**. The readiness canary and what it hears from the factory's agent calls. Library: Micrometer, Spring Framework, Spring Boot, Jackson.
+- **CanaryProperties**. `factory.canary`: whether the readiness canary runs, and how much it may do. Library: Spring Boot.
 - **ChatModelConfig**. The models and the bookkeeping around them: the provider models that auto-configured, their profiles and the checks against them, the router with its health and spend ledger, the token estimators and the context settings. Library: Spring AI, Spring Framework, Spring Boot.
 - **CliConfig**. The command tool. Library: Spring Framework.
 - **CloudConfig**. The run's intake, notices, archive and secret source, the `PromptScreen` for text sent to the factory, and the `IntakePump` that turns each intake message into a board write and one pass of the run. Library: Spring Framework, Spring Boot, Jackson.
@@ -864,7 +886,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ModelsProperties**. Which model each `ModelRole` category runs on by default, the models it falls back to, the allow-list of models any agent may use, this environment's overrides of single agents and model profiles, token and dollar budgets, routing, and the check of each model's profile against its provider. Library: Spring Boot, Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
 - **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
-- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, and which board slices it promotes to its memory contexts when it completes. Library: Spring Boot.
+- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, and how long a pass holds its work's turn without renewing it. Library: Spring Boot.
+- **SpecConfig**. The spec server. Library: Spring Boot, Spring Framework.
+- **SpecProperties**. `factory.spec`: the factory-spec-mcp jar each checkout's spec server runs, the one bundled in the application unless `jar` names another, and how long a server may go without a call before it is closed, ten minutes unless `idle` names a positive duration. Library: Spring Boot.
 
 ### Admin
 
@@ -872,16 +896,16 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **AdminConfig**. The admin API's token gate. Library: Spring Boot, Spring Framework.
 - **AdminController**. The admin API for the factory: passes, their replay, and the judgments and pull requests that came out of them. Library: Spring Framework, Micrometer.
-- **AdminTokenFilter**. Requires `factory.admin.token` as a bearer token on `/api/admin`. Library: Spring Boot, Spring Framework.
+- **AdminTokenFilter**. Requires an admin token as a bearer token on `/api/admin`, and names the person it stands for on the request, so a decision or an override records who sent it. Library: Spring Boot, Spring Framework.
 - **ContextAdminController**. Replaces or deletes a memory context. Library: Spring Framework.
 - **GovernanceController**. The kill switch for this process. Library: Spring Framework.
-- **HumanRequestController**. The requests a run asked people, for the admin work page: where each stands, its decision, and how each notice about it went. Library: SLF4J, Spring Framework, Jackson.
+- **HumanRequestController**. The requests a run asked people, for the admin work page: where each stands, its decision, who it came through, and how each notice about it went. Library: Spring Boot, SLF4J, Spring Framework, Jackson.
 - **PrometheusClient**. Reads every series and alert a Prometheus server has stored. Library: JDK HTTP client, Jackson.
 - **PrometheusController**. The Prometheus tab. Library: Spring Framework.
 - **PrometheusReadConfig**. The client that reads `factory.prometheus.url`. Library: JDK HTTP client, Spring Framework, Jackson.
 - **RunController**. Starts a run and sends the answer that resumes a waiting one. Library: Spring Framework.
 - **RunTokenFilter**. Requires `factory.runs.token` as a bearer token on `/api/runs`, on the intake's `/api/intake` and on the A2A server's `/a2a`. Library: Spring Boot, Spring Framework.
-- **ScreenOverrideController**. A person overrules the texts on one work that the screen still refuses, and the run is driven again. Library: Spring Framework.
+- **ScreenOverrideController**. A person overrules the texts on one work that the screen still refuses, and the run is driven again. Library: Spring Boot, Spring Framework.
 - **SessionController**. The requirements conversation on this server. Library: Spring Framework.
 - **WorkflowController**. The workflow a run walks: the graph itself, where each run is on it, and what every agent on it is made of. Library: Spring Framework.
 
@@ -934,6 +958,66 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CliTools**. The command tool. Library: Spring AI, Spring Framework.
 - **SessionCli**. Runs one program with its working directory fixed to the session folder this process was given. Library: none.
 
+### The spec MCP server
+
+`com.davidparry.factory.specmcp` in `factory-spec-mcp`
+
+- **SpecMcpApplication**. Starts the spec MCP server on standard input and output for the project named by `SPEC_MCP_ROOT`. Library: SLF4J, MCP Java SDK, Jackson.
+- **SpecServer**. The spec MCP server: the `SpecTools` of one project root behind an MCP transport. Library: MCP Java SDK.
+
+### The spec MCP server: catalog files
+
+`com.davidparry.factory.specmcp.catalog` in `factory-spec-mcp`
+
+- **Acceptance**. The acceptance a derived requirement carries: who gave it, and the fingerprint of the wording they accepted. Library: none.
+- **CatalogFiles**. The requirements catalog of one project on disk: `requirements/requirements.json` and every file it includes, read fresh on each call so the spec someone just saved is the spec that is read. Library: none.
+- **Decomposition**. Where an ask's decomposition stands: whose acceptance counts, whether the split of the request is finished, whether the user confirmed it covers the request, the fingerprint of the request it was made from, and the readiness recomputed from the ask's children on every write. Library: none.
+- **JsonText**. JSON in the layout every catalog file and tool reply has always had: two spaces a level, one member or element a line, `"key": value`, `[]` and `{}` for empty containers, and only a quote, a backslash and control characters escaped. Library: none.
+- **ProjectPaths**. Paths a caller names, held inside the project root. Library: none.
+- **Proposal**. One requirement proposed for an ask, accepted or not. Library: none.
+- **Question**. A clarification an ask's decomposition could not settle on its own. Library: none.
+- **Requirement**. One requirement of a spec file, in the shape the file holds it. Library: none.
+- **Spec**. One spec document. Library: none.
+- **SpecCatalog**. The whole spec tree: the root document first, then every included file depth-first in listed order. Library: none.
+- **SpecException**. A refusal or a failure, worded for whoever called the tool: what is wrong and which tool or edit fixes it. Library: none.
+- **SpecFile**. One spec document of a catalog and where it lives, relative to the directory of the root document: `requirements.json` for the root, `payments.json` for a file beside it. Library: none.
+- **SpecJson**. A spec document read from and written to JSON. Library: Jackson.
+- **TddPhase**. The test-driven phase the spec tool's test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds. Library: Jackson.
+- **Wire**. An enum whose constants a spec file holds as their names in lower case. Library: none.
+- **Words**. Text read the way the catalog's rules have always read it: whitespace is Unicode's White_Space set, so a no-break space separates words and is trimmed, and a length is a count of UTF-8 bytes. Library: none.
+
+### The spec MCP server: validation and review
+
+`com.davidparry.factory.specmcp.rules` in `factory-spec-mcp`
+
+- **Asks**. The rules that connect an ask to the requirements derived from it, all deterministic: the review a proposal gets before it may be accepted without a vote, the readiness an ask derives from its children, and what a changed wording withdraws. Library: none.
+- **Fingerprints**. The identity of a piece of wording: sixteen hex digits of SHA-256 over the text with its whitespace collapsed. Library: none.
+- **Ids**. The shape of a requirement id and where the next one comes from. Library: none.
+- **Refiner**. Wording review of one requirement, a rung above validation: the validator decides whether the spec is usable, the refiner says how well it is written. Library: none.
+- **Validator**. Structural validation of a spec: whether it is usable at all, as opposed to how well it is worded. Library: none.
+
+### The spec MCP server: feature files
+
+`com.davidparry.factory.specmcp.features` in `factory-spec-mcp`
+
+- **FeatureDoc**. One feature file in full, as `feature_read` reports it: its tags with `@`, the comment lines above the feature keyword, the narrative under it one line per entry, its scenarios, and the comment block that closes the file. Library: none.
+- **FeatureSummary**. One feature file as a listing shows it: where it is, its name, and how many scenarios it holds. Library: none.
+- **Gherkin**. Feature-file text as a `FeatureDoc`, through Cucumber's own parser. Library: Cucumber.
+- **ProjectFeatures**. The project's feature files: every `*.feature` under the root, outside build output, dependencies, version control and hidden directories. Library: none.
+- **ScenarioDoc**. One scenario: its name, its tags with `@`, and its steps as written, keyword first. Library: none.
+
+### The spec MCP server: tools
+
+`com.davidparry.factory.specmcp.tools` in `factory-spec-mcp`
+
+- **Arguments**. The arguments of one tool call. Library: none.
+- **AskEdit**. One ask being worked on inside a `CatalogEdit`: a working copy of the ask, the file its children land in, and the moves on its proposals that touch the derived requirements as well. Library: none.
+- **CatalogEdit**. One mutation's view of the catalog. Library: none.
+- **Replies**. Tool replies: a report as indented JSON, or a refusal as plain text marked as an error. Library: MCP Java SDK.
+- **SpecReads**. The tools that only read: the requirement list, one requirement with its locations and workflow hint, the feature files, catalog validation, and the wording review. Library: none.
+- **SpecTools**. The spec tools of one project root, as MCP tool specifications. Library: SLF4J, MCP Java SDK, Jackson.
+- **SpecWrites**. The tools that change the catalog. Library: none.
+
 ### The intake endpoints
 
 `com.davidparry.factory.intake` in `factory-app`
@@ -975,4 +1059,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **architecture.survey**. You write the architecture picture of a repository from the index you are given. Model role design. Files: `factory-core/src/main/resources/agents/architecture.survey/agent.md` and `system.md`.
 - **design.technical**. The message gives the requirements and the component draft. Model role design. Files: `factory-core/src/main/resources/agents/design.technical/agent.md` and `system.md`.
 
-Project types cataloged: 538.
+Project types cataloged: 597.

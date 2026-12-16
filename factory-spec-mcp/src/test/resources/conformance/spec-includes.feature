@@ -1,0 +1,102 @@
+Feature: Spec catalog includes
+  The root requirements.json is the catalog's entry point and may include spec files nested any number of
+  levels deep, and every change is written back to the file the requirement lives in. The scenarios are
+  the spec harness's spec_includes feature, run against this server over MCP.
+
+  Background:
+    Given a working spec with the pending requirement "REQ-001"
+
+  Scenario: Requirements from included files merge into one backlog
+    Given the spec file "requirements/requirements.json" lists the include "core.json"
+    And the spec file "requirements/core.json" holds the pending requirement "REQ-002"
+    When the requirements are listed with their files
+    Then 2 requirements are listed with files
+    And requirement "REQ-001" is listed from "requirements/requirements.json"
+    And requirement "REQ-002" is listed from "requirements/core.json"
+
+  Scenario: Includes nest N levels deep
+    Given the spec file "requirements/requirements.json" lists the include "core/math.json"
+    And the spec file "requirements/core/math.json" holds the pending requirement "REQ-002"
+    And the spec file "requirements/core/math.json" lists the include "edge.json"
+    And the spec file "requirements/core/edge.json" holds the pending requirement "REQ-003"
+    When the requirements are listed with their files
+    Then 3 requirements are listed with files
+    And requirement "REQ-003" is listed from "requirements/core/edge.json"
+
+  Scenario: Adding an include writes the catalog entry and an empty child file
+    When the spec file "requirements/core/math.json" is included in the catalog
+    Then the include of "requirements/core/math.json" under "requirements/requirements.json" is written as created
+    And the written spec file "requirements/core/math.json" has 0 requirements
+    And the written spec lists the include "core/math.json"
+
+  Scenario: A new include is immediately draftable into
+    Given the spec file "requirements/core/math.json" is included in the catalog
+    When a requirement titled "Newlines as delimiters" is drafted into "requirements/core/math.json" with:
+      """
+      As a user, I want newlines to work as delimiters so that multi-line input is supported.
+      Given the input "1\n2,3", when add is called, then the result is 6
+      Given an empty string "", when add is called, then the result is 0
+      """
+    Then the draft is written as "REQ-002"
+    And the written spec file "requirements/core/math.json" has 1 requirements
+
+  Scenario: Drafting into a file outside the catalog is refused
+    When drafting a requirement titled "Newlines" into "requirements/other.json" fails with:
+      """
+      As a user, I want newlines to work as delimiters so that multi-line input is supported.
+      Given the input "1\n2,3", when add is called, then the result is 6
+      """
+    Then the mutation error contains "not part of the spec catalog"
+
+  Scenario: Marking implemented writes back to the file the requirement lives in
+    Given the spec file "requirements/requirements.json" lists the include "core.json"
+    And the spec file "requirements/core.json" holds the pending requirement "REQ-002"
+    And the persisted TDD phase is "GREEN"
+    And a project feature file "features/calc.feature" containing:
+      """
+      Feature: Calc
+
+        @REQ-002
+        Scenario: Adds
+          Given a calculator
+      """
+    When requirement "REQ-002" is marked implemented
+    Then the written spec file "requirements/core.json" shows "REQ-002" as "implemented"
+    And the spec file is unchanged
+
+  # This server runs no tests, so the phase is the one the spec tool's own test runs recorded in
+  # .spec/state.json, and a project with no record is at START.
+  Scenario: Marking implemented with no test run recorded is refused and leaves the file as it was
+    Given the spec file "requirements/requirements.json" lists the include "core.json"
+    And the spec file "requirements/core.json" holds the pending requirement "REQ-002"
+    When marking requirement "REQ-002" implemented fails
+    Then the mutation error is "Requirements are only marked implemented on GREEN (current phase: START). Run the tests and make them pass first."
+    And the written spec file "requirements/core.json" shows "REQ-002" as "pending"
+
+  Scenario: A duplicate id across files names the file that declared it first
+    Given the spec file "requirements/requirements.json" lists the include "core.json"
+    And the spec file "requirements/core.json" holds the pending requirement "REQ-001"
+    When the spec on disk is validated
+    Then the spec is invalid
+    And an issue contains "REQ-001: duplicate id - also declared in requirements.json"
+
+  Scenario: A missing included file is a validation issue
+    Given the spec file "requirements/requirements.json" lists the include "missing.json"
+    When the spec on disk is validated
+    Then the spec is invalid
+    And an issue contains "spec: missing.json is not readable"
+
+  Scenario: An include cycle is reported instead of looping forever
+    Given the spec file "requirements/requirements.json" lists the include "core.json"
+    And the spec file "requirements/core.json" holds the pending requirement "REQ-002"
+    And the spec file "requirements/core.json" lists the include "requirements.json"
+    When the spec on disk is validated
+    Then the spec is invalid
+    And an issue contains "spec: requirements.json is included more than once"
+
+  Scenario: A pure catalog file with no requirements of its own is valid
+    Given the spec file "requirements/requirements.json" lists the include "catalog.json"
+    And the spec file "requirements/catalog.json" lists the include "core/math.json"
+    And the spec file "requirements/core/math.json" holds the pending requirement "REQ-002"
+    When the spec on disk is validated
+    Then the spec is valid

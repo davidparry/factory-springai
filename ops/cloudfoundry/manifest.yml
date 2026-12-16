@@ -26,9 +26,11 @@ applications:
   env:
     # cloudfoundry last, so the bindings replace the connections jdbc and redis set.
     SPRING_PROFILES_ACTIVE: jdbc,redis,cloudfoundry
-    # Java 25 from the community buildpack. java-cfenv and Spring auto-reconfiguration would replace
-    # the connections application-cloudfoundry.yml reads from the bindings, so both stay off.
-    JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 25.+ } }'
+    # Java 25 from the community buildpack, with a fifth of the instance left out of the memory
+    # calculator's sums: each checkout's spec server is a JVM of its own beside the factory, about
+    # 100 MB on its 64 MB heap, so four fit in 2 GB. java-cfenv and Spring auto-reconfiguration would
+    # replace the connections application-cloudfoundry.yml reads from the bindings, so both stay off.
+    JBP_CONFIG_OPEN_JDK_JRE: '{ jre: { version: 25.+ }, memory_calculator: { headroom: 20 } }'
     JBP_CONFIG_JAVA_CF_ENV: '{ enabled: false }'
     JBP_CONFIG_SPRING_AUTO_RECONFIGURATION: '{ enabled: false }'
     # Where a request's link sends a person: the page's public route.

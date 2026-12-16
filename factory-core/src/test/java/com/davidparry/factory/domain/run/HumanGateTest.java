@@ -32,7 +32,9 @@ import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.HumanPage;
 import com.davidparry.factory.domain.agent.HumanRulebook;
 import com.davidparry.factory.domain.agent.HumanRules;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.RetryPolicy;
+import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
@@ -43,6 +45,7 @@ import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -54,11 +57,13 @@ import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 class HumanGateTest {
 
@@ -137,9 +142,10 @@ class HumanGateTest {
                 .orElseThrow().entry().sequence());
         assertThat(request.contentHtml()).contains("design.components#1").contains("ledger");
         assertThat(request.expiresAtMillis() - request.openedAtMillis()).isEqualTo(Duration.ofHours(72).toMillis());
-        assertThat(board().currentLink(request.id())).contains("hash-1");
+        assertThat(board().currentLinks(request.id())).extracting(HumanLink::hash, HumanLink::holder, HumanLink::issue)
+                .containsExactly(tuple("hash-1", "inbox:team", 1));
         assertThat(new HumanLinks(this.memory, this.codec).target("hash-1"))
-                .contains(new LinkTarget(WORK.value(), request.id()));
+                .contains(new LinkTarget(WORK.value(), request.id(), "inbox:team"));
         HumanNotice notice = this.notifier.opened.getFirst();
         assertThat(notice.link()).isEqualTo(LINK_BASE + "#token-1");
         assertThat(notice.linkWork()).isEqualTo(new WorkId("human-link-hash-1"));
@@ -177,10 +183,12 @@ class HumanGateTest {
         HumanDesk.Decided decided = decide("approve", "");
         RunResult result = driver().run(RunRequest.of(WORK));
 
-        assertThat(decided).isInstanceOf(HumanDesk.Decided.Recorded.class);
+        assertThat(decided).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class,
+                recorded -> assertThat(recorded.decision().by()).isEqualTo("inbox:team"));
         assertThat(this.notifier.decided).singleElement().satisfies(notice -> {
             assertThat(notice.outcome()).isEqualTo("approve");
             assertThat(notice.link()).isEmpty();
+            assertThat(notice.inboxes()).containsExactly("team");
         });
         assertThat(this.heard).contains("decided review approve after PT5M");
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
@@ -445,7 +453,7 @@ class HumanGateTest {
         ready();
         this.design.add(session -> ComponentDraft.named("one component", "ledger"));
         ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
-        this.notifier.statusTopic = true;
+        this.notifier.statusTopic = "team";
 
         driver().run(RunRequest.of(WORK));
         StatusNotice opened = this.notices.getLast();
@@ -455,6 +463,73 @@ class HumanGateTest {
         assertThat(opened.request().kind()).isEqualTo("review");
         assertThat(opened.toString()).doesNotContain("token-1");
         assertThat(this.notices.getLast().request().link()).isNull();
+    }
+
+    @Test
+    void eachInboxIsSentALinkOfItsOwnAndADecisionNamesTheInboxWhoseLinkItCameThrough() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        this.rules.put(AgentId.DESIGN_COMPONENTS, new HumanRules(List.of(rule(1, new AskCondition.Always())),
+                List.of("team", "topic"), null, HumanRules.DEFAULT_MAX_RERUNS));
+        this.notifier.statusTopic = "topic";
+
+        driver().run(RunRequest.of(WORK));
+        HumanRequest request = board().humanRequests().getFirst();
+        HumanDesk.Decided decided = desk().decide("token-2", new HumanDesk.Submission("key-1", "print-1", "approve",
+                "", "{}"));
+
+        assertThat(request.id()).isEqualTo("request-1");
+        assertThat(board().currentLinks(request.id())).extracting(HumanLink::hash, HumanLink::holder)
+                .containsExactly(tuple("hash-1", "inbox:team"), tuple("hash-2", "inbox:topic"));
+        assertThat(this.notifier.opened).extracting(HumanNotice::inboxes, HumanNotice::link, HumanNotice::linkWork)
+                .containsExactly(tuple(List.of("team"), LINK_BASE + "#token-1", new WorkId("human-link-hash-1")),
+                        tuple(List.of("topic"), LINK_BASE + "#token-2", new WorkId("human-link-hash-2")));
+        assertThat(this.notices.getFirst().request().link()).as("the status topic's own link")
+                .isEqualTo(LINK_BASE + "#token-2");
+        assertThat(decided).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class,
+                recorded -> assertThat(recorded.decision().by()).isEqualTo("inbox:topic"));
+        assertThat(this.notifier.decided).extracting(HumanNotice::inboxes, HumanNotice::linkWork)
+                .containsExactly(tuple(List.of("team"), new WorkId("human-link-hash-1")),
+                        tuple(List.of("topic"), new WorkId("human-link-hash-2")));
+    }
+
+    @Test
+    void aNotifierThatNamesNoRecipientLeavesTheRequestOneLinkThatNamesNobody() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
+        this.notifier.names = false;
+        this.notifier.statusTopic = "team";
+
+        driver().run(RunRequest.of(WORK));
+        HumanDesk.Decided decided = decide("approve", "");
+
+        assertThat(board().currentLinks("request-1")).extracting(HumanLink::hash, HumanLink::holder)
+                .containsExactly(tuple("hash-1", ""));
+        assertThat(this.notifier.opened).singleElement().satisfies(notice -> {
+            assertThat(notice.inboxes()).containsExactly("team");
+            assertThat(notice.link()).isEqualTo(LINK_BASE + "#token-1");
+        });
+        assertThat(this.notices.getFirst().request().link()).isEqualTo(LINK_BASE + "#token-1");
+        assertThat(decided).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class,
+                recorded -> assertThat(recorded.decision().by()).isEmpty());
+        assertThat(this.notifier.decided).singleElement()
+                .satisfies(notice -> assertThat(notice.inboxes()).containsExactly("team"));
+    }
+
+    @Test
+    void aLinkFromBeforeIssuesWereCountedIsCurrentOnlyWhileItIsTheNewest() {
+        RunBoard board = board();
+        HumanRequest request = new HumanRequest("request-5", "design.components", "design.components#1", "review",
+                "always", 1, "", 0, 0, "Review", "<p>x</p>", "{}", "{}", List.of("approve"), List.of("team"), 0,
+                Duration.ofHours(1).toMillis());
+        board.record(request, List.of(new HumanLink("request-5", "hash-50", 0, "", 0),
+                new HumanLink("request-5", "hash-51", 0, "", 0)));
+
+        assertThat(board.currentLinks("request-5")).extracting(HumanLink::hash).containsExactly("hash-51");
+        assertThat(board.nextIssue("request-5")).isEqualTo(1);
+        assertThat(board.currentLinks("no-such-request")).isEmpty();
+        assertThat(board.nextIssue("no-such-request")).isEqualTo(1);
     }
 
     @Test
@@ -481,7 +556,7 @@ class HumanGateTest {
         RunResult result = driver().run(RunRequest.of(WORK));
 
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(HumanGate.none(this.clock).check(board())).isEmpty();
+        assertThat(HumanGate.none(this.clock).hold(board())).isEmpty();
         assertThat(HumanGate.none(this.clock).statusRequest(new HumanGate.Stop(RunStatus.COMPLETED, "", null, null,
                 null))).isNull();
     }
@@ -490,32 +565,74 @@ class HumanGateTest {
     void aStopThatOpenedNoRequestNotifiesNobody() {
         HumanGate gate = new HumanGate(HumanRulebook.of(this.rules), this.tokens,
                 new HumanLinks(this.memory, this.codec), this.notifier, this.clock, LINK_BASE);
+        HumanGate.Stop stop = new HumanGate.Stop(RunStatus.COMPLETED, "", null, null, null);
 
-        gate.notifyOpened(WORK, new HumanGate.Stop(RunStatus.COMPLETED, "", null, null, null));
+        gate.notifyOpened(WORK, stop);
 
+        assertThat(stop.opened()).isFalse();
         assertThat(this.notifier.opened).isEmpty();
     }
 
     @Test
-    void theDeskFindsARequestOnlyByItsCurrentLink() {
+    void theDeskFindsARequestOnlyByItsCurrentLinks() {
         ready();
         this.design.add(session -> ComponentDraft.named("one component", "ledger"));
         ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
         driver().run(RunRequest.of(WORK));
         String id = board().humanRequests().getFirst().id();
 
-        HumanDesk.Reissued reissued = desk().reissue(WORK, id).orElseThrow();
+        HumanDesk.Reissued reissued = desk().reissue(WORK, id, " alice ").orElseThrow();
 
-        assertThat(reissued.link()).isEqualTo(LINK_BASE + "#token-2");
+        assertThat(reissued.link()).as("the link shown to the person who asked").isEqualTo(LINK_BASE + "#token-3");
         assertThat(desk().find("token-1")).isEmpty();
-        assertThat(desk().find("token-2").orElseThrow().status()).isEqualTo(HumanRequestStatus.OPEN);
+        assertThat(desk().find("token-2").orElseThrow().holder()).isEqualTo("inbox:team");
+        assertThat(desk().find("token-3").orElseThrow().status()).isEqualTo(HumanRequestStatus.OPEN);
         assertThat(desk().find("not-a-token")).isEmpty();
-        new HumanLinks(this.memory, this.codec).create("hash-7", WORK, "no-such-request");
+        new HumanLinks(this.memory, this.codec).create("hash-7", WORK, "no-such-request", "");
         assertThat(desk().find("token-7")).as("a link to a request the board does not hold").isEmpty();
         assertThat(this.notifier.opened).hasSize(2);
         assertThat(this.notifier.opened.getLast().linkWork()).isEqualTo(new WorkId("human-link-hash-2"));
-        assertThat(board().links(id)).containsExactly("hash-1", "hash-2");
-        assertThat(desk().reissue(WORK, "no-such-request")).isEmpty();
+        assertThat(this.notifier.opened.getLast().inboxes()).containsExactly("team");
+        assertThat(board().links(id)).containsExactly("hash-1", "hash-2", "hash-3");
+        assertThat(board().currentLinks(id)).extracting(HumanLink::holder, HumanLink::issue)
+                .containsExactly(tuple("inbox:team", 2), tuple("person:alice", 2));
+        assertThat(desk().reissue(WORK, "no-such-request", "alice")).isEmpty();
+        assertThatThrownBy(() -> desk().reissue(WORK, id, " ")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("A person needs a name");
+    }
+
+    @Test
+    void aDecisionThroughTheLinkShownToAPersonNamesThemAndTellsOnlyTheInboxes() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
+        driver().run(RunRequest.of(WORK));
+        desk().reissue(WORK, "request-1", "alice");
+
+        HumanDesk.Decided decided = desk().decide("token-3", new HumanDesk.Submission("key-1", "print-1", "approve",
+                "", "{}"));
+
+        assertThat(decided).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class,
+                recorded -> assertThat(recorded.decision().by()).isEqualTo("person:alice"));
+        assertThat(this.notifier.decided).singleElement().satisfies(notice -> {
+            assertThat(notice.inboxes()).containsExactly("team");
+            assertThat(notice.linkWork()).isEqualTo(new WorkId("human-link-hash-2"));
+        });
+    }
+
+    @Test
+    void issuingAgainWithoutNamedRecipientsSendsTheUnnamedLinkToTheRequestsInboxes() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
+        this.notifier.names = false;
+        driver().run(RunRequest.of(WORK));
+
+        desk().reissue(WORK, "request-1", "alice");
+
+        assertThat(board().currentLinks("request-1")).extracting(HumanLink::holder).containsExactly("", "person:alice");
+        assertThat(this.notifier.opened.getLast().inboxes()).containsExactly("team");
+        assertThat(this.notifier.opened.getLast().link()).isEqualTo(LINK_BASE + "#token-2");
     }
 
     @Test
@@ -526,12 +643,13 @@ class HumanGateTest {
         driver().run(RunRequest.of(WORK));
         HumanRequest first = board().humanRequests().getFirst();
         HumanLinks links = new HumanLinks(this.memory, this.codec);
-        board().record(copy(first, "request-9"), new HumanLink("request-9", "hash-9", this.clock.millis()));
-        links.create("hash-9", WORK, "request-9");
+        board().record(copy(first, "request-9"),
+                List.of(new HumanLink("request-9", "hash-9", this.clock.millis(), "inbox:team", 1)));
+        links.create("hash-9", WORK, "request-9", "inbox:team");
         WorkId unstarted = new WorkId("REQ-unstarted");
         new RunBoard(this.memory, this.codec, unstarted).record(copy(first, "request-8"),
-                new HumanLink("request-8", "hash-8", this.clock.millis()));
-        links.create("hash-8", unstarted, "request-8");
+                List.of(new HumanLink("request-8", "hash-8", this.clock.millis(), "inbox:team", 1)));
+        links.create("hash-8", unstarted, "request-8", "inbox:team");
 
         assertThat(desk().find("token-1").orElseThrow().status()).isEqualTo(HumanRequestStatus.CLOSED);
         assertThat(desk().find("token-9").orElseThrow().status()).isEqualTo(HumanRequestStatus.OPEN);
@@ -561,7 +679,8 @@ class HumanGateTest {
         assertThat(other).isInstanceOf(HumanDesk.Decided.Answered.class);
         assertThat(this.memory.visible(WORK, MemoryId.HUMAN_DECISIONS)).hasSize(1);
         assertThat(desk.find("token-1").orElseThrow().status()).isEqualTo(HumanRequestStatus.ANSWERED);
-        assertThat(desk.reissue(WORK, board().humanRequests().getFirst().id()).orElseThrow().link()).isNull();
+        assertThat(desk.reissue(WORK, board().humanRequests().getFirst().id(), "alice").orElseThrow().link())
+                .isNull();
     }
 
     @Test
@@ -575,16 +694,21 @@ class HumanGateTest {
         HumanDesk desk = desk();
 
         HumanDesk.Decided recorded = desk.answer(WORK, id, new HumanDesk.Submission("work-1", "print-1", "needs-info",
-                note, "{\"comment\":\"" + note + "\",\"outcome\":\"needs-info\"}"));
+                note, "{\"comment\":\"" + note + "\",\"outcome\":\"needs-info\"}"), "alice");
         HumanDesk.Decided again = desk.answer(WORK, id, new HumanDesk.Submission("work-2", "print-2", "reject", "",
-                "{}"));
+                "{}"), "bob");
 
-        assertThat(recorded).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class,
-                decision -> assertThat(decision.decision().note()).isEqualTo(note));
+        assertThat(recorded).isInstanceOfSatisfying(HumanDesk.Decided.Recorded.class, decision -> {
+            assertThat(decision.decision().note()).isEqualTo(note);
+            assertThat(decision.decision().by()).isEqualTo("person:alice");
+            assertThat(decision.found().holder()).isEmpty();
+        });
         assertThat(again).isInstanceOf(HumanDesk.Decided.Answered.class);
         assertThat(board().decisionNotes()).containsExactly(note);
         assertThat(desk.answer(WORK, "missing", new HumanDesk.Submission("work-3", "print-3", "needs-info", note,
-                "{}"))).isInstanceOf(HumanDesk.Decided.NotFound.class);
+                "{}"), "alice")).isInstanceOf(HumanDesk.Decided.NotFound.class);
+        assertThatThrownBy(() -> desk.answer(WORK, id, new HumanDesk.Submission("work-4", "print-4", "approve", "",
+                "{}"), null)).isInstanceOf(IllegalArgumentException.class).hasMessage("A person needs a name");
     }
 
     @Test
@@ -613,11 +737,11 @@ class HumanGateTest {
         driver().run(RunRequest.of(WORK));
         String first = board().humanRequests().getFirst().id();
         HumanDesk desk = desk();
-        desk.reissue(WORK, board().humanRequests().getLast().id());
+        desk.reissue(WORK, board().humanRequests().getLast().id(), "alice");
 
         assertThat(desk.requests(WORK)).extracting(overview -> overview.status())
                 .containsExactly(HumanRequestStatus.ANSWERED, HumanRequestStatus.OPEN);
-        assertThat(desk.reissue(WORK, first).orElseThrow().status()).isEqualTo(HumanRequestStatus.ANSWERED);
+        assertThat(desk.reissue(WORK, first, "alice").orElseThrow().status()).isEqualTo(HumanRequestStatus.ANSWERED);
         decide("reject", "");
         driver().run(RunRequest.of(WORK));
         assertThat(desk.requests(WORK).getLast().status()).isEqualTo(HumanRequestStatus.ANSWERED);
@@ -716,8 +840,10 @@ class HumanGateTest {
         assertThat(decided).isInstanceOf(HumanDesk.Decided.Busy.class);
         assertThat(this.memory.visible(WORK, MemoryId.HUMAN_DECISIONS)).isEmpty();
         assertThat(this.notifier.decided).isEmpty();
-        assertThat(new HumanDesk.Found(WORK, board().humanRequests().getFirst(), HumanRequestStatus.OPEN, null, 0)
-                .decision()).isEmpty();
+        HumanDesk.Found found = new HumanDesk.Found(WORK, board().humanRequests().getFirst(), HumanRequestStatus.OPEN,
+                null, 0, null);
+        assertThat(found.decision()).isEmpty();
+        assertThat(found.holder()).isEmpty();
     }
 
     @Test
@@ -845,6 +971,140 @@ class HumanGateTest {
         assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_TECHNICAL);
     }
 
+    @Test
+    void designWaitsForAPersonToConfirmTheRequirementsTheCatalogWrote() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.REQUIREMENTS_CATALOG, rule(1, new AskCondition.Confirm()));
+        Catalogs catalogs = new Catalogs();
+
+        RunResult waiting = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(waiting.state().reason()).isEqualTo("awaiting-approval");
+        assertThat(waiting.state().step()).isEqualTo("requirements.catalog#1");
+        HumanRequest request = board().humanRequests().getFirst();
+        long attempt = board().succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).orElseThrow().entry()
+                .sequence();
+        assertThat(request.rule()).isEqualTo("confirm");
+        assertThat(request.kind()).isEqualTo("review");
+        assertThat(request.attempt()).isEqualTo(attempt);
+        assertThat(request.title()).isEqualTo("Confirm the requirements.catalog requirements before design");
+        assertThat(request.contentHtml()).contains("petstore-factory:\npetstore-factory ASK-001 Refunds are audited.");
+        assertThat(board().view().latest(MemoryId.ASKS, String.class)).contains("petstore-factory ASK-001");
+        assertThat(board().view().latest(MemoryId.SPEC_RELEASE, String.class)).as("the spec server that wrote them")
+                .contains("factory-spec-mcp 0.0.26");
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_COMPONENTS);
+        assertThat(gate().approved(board(), attempt)).as("nobody decided yet").isFalse();
+
+        decide("approve", "");
+        assertThat(gate().approved(board(), attempt)).isTrue();
+        assertThat(gate().approved(board(), attempt + 1)).as("an approval is of one catalog attempt").isFalse();
+        RunResult done = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(catalogs.confirmations).as("the person's approval is recorded once").isOne();
+        assertThat(done.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.calls).containsEntry(AgentId.DESIGN_COMPONENTS, 1);
+    }
+
+    @Test
+    void anAskTheSpecServerStillFindsNotReadyAsksThePersonAgainWithItsReasons() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.REQUIREMENTS_CATALOG, rule(1, new AskCondition.Confirm()));
+        Catalogs catalogs = new Catalogs();
+        catalogs.notReady = "petstore-factory ASK-001 is not ready: proposal 2 is pending";
+        confirming(catalogs).run(RunRequest.of(WORK));
+        decide("approve", "");
+
+        RunResult again = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(again.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(board().humanRequests()).hasSize(2);
+        assertThat(board().humanRequests().getLast().reason()).isEqualTo("petstore-factory ASK-001 is not ready:"
+                + " proposal 2 is pending\n\npetstore-factory:\npetstore-factory ASK-001 Refunds are audited.");
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_COMPONENTS);
+
+        catalogs.notReady = "";
+        decide("approve", "");
+        assertThat(confirming(catalogs).run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(catalogs.confirmations).isEqualTo(2);
+    }
+
+    @Test
+    void sendingTheCatalogBackRunsItAgainAndTheAsksItRecordsReplaceTheOnesBefore() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.REQUIREMENTS_CATALOG, rule(1, new AskCondition.Confirm()));
+        Catalogs catalogs = new Catalogs();
+        confirming(catalogs).run(RunRequest.of(WORK));
+        long first = board().humanRequests().getFirst().attempt();
+
+        decide("needs-info", "Leave the refunds out.");
+        assertThat(gate().approved(board(), first)).as("sent back is not approved").isFalse();
+        RunResult asked = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(asked.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.calls).containsEntry(AgentId.REQUIREMENTS_CATALOG, 2);
+        assertThat(board().humanRequests()).as("the new catalog is confirmed on its own").hasSize(2);
+        assertThat(board().humanRequests().getLast().attempt()).isGreaterThan(first);
+        assertThat(this.memory.visible(WORK, MemoryId.SPEC_RELEASE)).as("the same release is recorded once").hasSize(1);
+
+        catalogs.asks.clear();
+        decide("needs-info", "Write nothing new.");
+        RunResult done = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(board().view().latest(MemoryId.ASKS, String.class)).as("no ask is left to confirm").contains("");
+        assertThat(done.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(catalogs.confirmations).isZero();
+    }
+
+    @Test
+    void withoutAConfirmRuleRequirementsNoPersonConfirmedEscalateTheRunBeforeDesign() {
+        ready();
+
+        RunResult result = confirming(new Catalogs()).run(RunRequest.of(WORK));
+
+        assertThat(result.status()).isEqualTo(RunStatus.ESCALATED);
+        assertThat(result.state().reason()).isEqualTo("unconfirmed-catalog");
+        assertThat(result.state().step()).isEqualTo("requirements.catalog#1");
+        assertThat(board().humanRequests()).isEmpty();
+        assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_COMPONENTS);
+    }
+
+    @Test
+    void aReviewIsNotAConfirmation() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Always()));
+        driver().run(RunRequest.of(WORK));
+        decide("approve", "");
+
+        assertThat(gate().approved(board(), board().humanRequests().getFirst().attempt())).isFalse();
+    }
+
+    @Test
+    void aCatalogReplyTheSpecServerRefusesFailsTheAttemptBeforeItIsRecorded() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.REQUIREMENTS_CATALOG, rule(1, new AskCondition.Confirm()));
+        Catalogs catalogs = new Catalogs();
+        catalogs.refusals = 1;
+        catalogs.release = "";
+
+        RunResult waiting = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(waiting.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(this.memory.visible(WORK, MemoryId.SPEC_RELEASE)).as("no server named itself").isEmpty();
+        assertThat(board().attempts(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)))
+                .extracting(recorded -> recorded.attempt().result(), recorded -> recorded.attempt().reason())
+                .containsExactly(tuple(StepAttempt.Result.FAILED, "spec-refused"),
+                        tuple(StepAttempt.Result.SUCCEEDED, null));
+        assertThat(board().humanRequests().getFirst().attempt()).as("the confirmation is of the attempt that wrote")
+                .isEqualTo(board().succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).orElseThrow().entry()
+                        .sequence());
+    }
+
     private void ready() {
         postRequirements();
         this.readiness.add(session -> READY);
@@ -893,6 +1153,13 @@ class HumanGateTest {
                 }, new PromptScreen(), this.notices::add, RunArchive.none(), new KillSwitch(false), gate(),
                 com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
                 com.davidparry.factory.domain.readiness.SessionRepositories.NONE, ApplicationSources.reader());
+    }
+
+    private RunDriver confirming(SessionRepositories repositories) {
+        return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(), this.clock,
+                this.observer, RunMemory.none(), work -> {
+                }, new PromptScreen(), this.notices::add, RunArchive.none(), new KillSwitch(false), gate(),
+                com.davidparry.factory.domain.readiness.RequirementsOutcome.none(), repositories);
     }
 
     private StepRunner runner() {
@@ -1062,14 +1329,72 @@ class HumanGateTest {
         }
     }
 
-    /** Keeps every notice it is given. */
+    /**
+     * Spec catalogs in which each catalog attempt records {@link #asks}, which wait for a person's
+     * confirmation until {@link #confirm} finds them ready. The first {@link #refusals} writes are refused.
+     */
+    private static final class Catalogs implements SessionRepositories {
+
+        final List<String> asks = new ArrayList<>(List.of("petstore-factory ASK-001"));
+
+        String notReady = "";
+
+        String release = "factory-spec-mcp 0.0.26";
+
+        int refusals;
+
+        int confirmations;
+
+        private boolean confirmed;
+
+        @Override
+        public Optional<String> prepare(BoardView board) {
+            return Optional.empty();
+        }
+
+        @Override
+        public String release() {
+            return this.release;
+        }
+
+        @Override
+        public List<String> write(BoardView board, CatalogDraft draft) {
+            if (this.refusals > 0) {
+                this.refusals--;
+                throw new StepFailureException(new StepFailure.Semantic(ReasonCode.SPEC_REFUSED,
+                        "the spec server refused what the attempt wrote in petstore-factory"));
+            }
+            this.confirmed = false;
+            return List.copyOf(this.asks);
+        }
+
+        @Override
+        public Optional<String> unconfirmed(BoardView board) {
+            String recorded = board.latest(MemoryId.ASKS, String.class).orElse("");
+            return this.confirmed || recorded.isBlank() ? Optional.empty()
+                    : Optional.of("petstore-factory:\n" + recorded + " Refunds are audited.");
+        }
+
+        @Override
+        public Optional<String> confirm(BoardView board) {
+            this.confirmations++;
+            this.confirmed = this.notReady.isEmpty();
+            return this.confirmed ? Optional.empty() : Optional.of(this.notReady);
+        }
+    }
+
+    /** Keeps every notice it is given; each inbox a request names is a recipient of its own link. */
     static final class RecordingNotifier implements HumanNotifier {
 
         final List<HumanNotice> opened = new ArrayList<>();
 
         final List<HumanNotice> decided = new ArrayList<>();
 
-        boolean statusTopic;
+        /** The inbox that is the status topic, or {@code null} for none. */
+        String statusTopic;
+
+        /** Whether it names the recipients, rather than leaving the request a single link. */
+        boolean names = true;
 
         @Override
         public void opened(HumanNotice notice) {
@@ -1083,7 +1408,12 @@ class HumanGateTest {
 
         @Override
         public boolean onStatusTopic(List<String> inboxes) {
-            return this.statusTopic;
+            return this.statusTopic != null && inboxes.contains(this.statusTopic);
+        }
+
+        @Override
+        public List<String> recipients(List<String> inboxes) {
+            return this.names ? inboxes : HumanNotifier.super.recipients(inboxes);
         }
     }
 

@@ -103,7 +103,7 @@ class ModelProvidersE2EIT {
     private static final String VERDICT = "{\"status\":\"READY\",\"confidence\":0.91,\"missing\":[],"
             + "\"criteriaChecklist\":[\"AC-1\"],\"rationale\":\"cited\"}";
 
-    private static final String RISKS = "{\"risks\":[\"scope\"]}";
+    private static final String RISKS = "{\"risks\":[\"AC-1 scope\"]}";
 
     private static final String TASKS = "{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"charge\"}]}";
 
@@ -212,7 +212,7 @@ class ModelProvidersE2EIT {
 
         assertThat(verdict.status()).isEqualTo(ReadinessStatus.READY);
         assertThat(plan.tasks()).extracting(TaskPlan.Task::requirementId).containsExactly("AC-1");
-        assertThat(risks.risks()).containsExactly("scope");
+        assertThat(risks.risks()).containsExactly("AC-1 scope");
         assertThat(modelCalls(DECISION_MODEL) - ollamaCalls).as("Spring AI timed the Ollama call").isEqualTo(1);
         assertThat(modelCalls(DESIGN_MODEL) - anthropicCalls).as("Spring AI timed the Anthropic call").isEqualTo(1);
         assertThat(modelCalls(OPENAI_MODEL) - openAiCalls).as("Spring AI timed the OpenAI call").isEqualTo(1);
@@ -234,7 +234,7 @@ class ModelProvidersE2EIT {
         RiskList risks = this.catalog.require(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class)
                 .run(new RequirementsDocument(STORY + outage), Sessions.fresh());
 
-        assertThat(risks.risks()).containsExactly("scope");
+        assertThat(risks.risks()).containsExactly("AC-1 scope");
         assertThat(PROVIDERS.requests("POST", "/v1/chat/completions", outage))
                 .as("OpenAI's SDK asked once more, as spring.ai.openai.max-retries says").isEqualTo(2);
         assertThat(routed(AgentId.DESIGN_RISKS, OPENAI_MODEL, "failed-provider-unavailable") - failedBefore)

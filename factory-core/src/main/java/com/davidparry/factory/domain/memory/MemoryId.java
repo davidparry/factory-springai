@@ -19,6 +19,19 @@ public record MemoryId(String value) {
     /** The technical design narrative, so a later read can fetch it. */
     public static final MemoryId TECHNICAL_DESIGN = new MemoryId("technical-design");
 
+    /**
+     * The asks the catalog step recorded in the spec catalogs, one line per checkout, its repository
+     * then the ask's id, so the confirmation before design finds them after a restart. Written by the
+     * run, not by a pack; the newest entry wins.
+     */
+    public static final MemoryId ASKS = new MemoryId("asks");
+
+    /**
+     * The name and version of the spec server that wrote the catalog, so the run names the code that
+     * judged it. Written by the run, not by a pack; the newest entry wins.
+     */
+    public static final MemoryId SPEC_RELEASE = new MemoryId("spec-release");
+
     /** The application locator, written once at the first start. */
     public static final MemoryId APPLICATION = new MemoryId("application");
 
@@ -37,11 +50,21 @@ public record MemoryId(String value) {
     /** What a person decided on each request, written by the person's answer. */
     public static final MemoryId HUMAN_DECISIONS = new MemoryId("human-decisions");
 
+    /** Who overruled the screen on the work, and when. Written by the admin API, not by a pack. */
+    public static final MemoryId OVERRIDES = new MemoryId("overrides");
+
     /**
      * Where the run's engine stopped, so it resumes there; the newest entry wins. Written by the
      * engine rather than by a pack, and kept out of board events, the admin views and compaction.
      */
     public static final MemoryId CHECKPOINTS = new MemoryId("checkpoints");
+
+    /**
+     * Which instance holds a work's turn to run a pass, and until when; the newest entry wins. Kept on
+     * the work's own lease board rather than its run's, written by the run driver, and kept out of
+     * board events.
+     */
+    public static final MemoryId PASS_LEASES = new MemoryId("pass-leases");
 
     /**
      * One entry per work whose run waits for answers, on the factory's own pending-evaluation work,

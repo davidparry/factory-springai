@@ -34,8 +34,9 @@ import com.davidparry.factory.domain.model.PromptUsage;
  * after a failure moves to the back, so another model answers while it recovers and a model with no
  * alternative is still tried. With {@link RoutingSettings#budgetAware()}, one that has spent its
  * soft limit of a budget moves back too, ahead of the cooling ones. One the limits check disabled,
- * one its provider says is missing, one on a provider whose spend limit is reached, and one a call
- * would take over a token or cost budget, the agent's included, are skipped without a call.
+ * one that missed a golden case of the canary, one its provider says is missing, one on a provider
+ * whose spend limit is reached, and one a call would take over a token or cost budget, the agent's
+ * included, are skipped without a call.
  *
  * <p>Only failures another model could avoid cool a model down: the provider down or rate-limiting,
  * a rejected key, a missing model, a spend limit. A call a cost budget stopped partway moves on to the
@@ -104,8 +105,16 @@ public final class ModelRouter {
 
     private final Clock clock;
 
+    private final boolean dropsSkipped;
+
     public ModelRouter(ModelHealth health, TokenLedger ledger, Budgets budgets, RoutingSettings settings,
             Map<ModelRole, RoutingStrategy> strategies, ModelGate gate, FailureClassifier classifier, Clock clock) {
+        this(health, ledger, budgets, settings, strategies, gate, classifier, clock, true);
+    }
+
+    private ModelRouter(ModelHealth health, TokenLedger ledger, Budgets budgets, RoutingSettings settings,
+            Map<ModelRole, RoutingStrategy> strategies, ModelGate gate, FailureClassifier classifier, Clock clock,
+            boolean dropsSkipped) {
         this.health = Objects.requireNonNull(health, "health");
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.budgets = Objects.requireNonNull(budgets, "budgets");
@@ -114,6 +123,16 @@ public final class ModelRouter {
         this.gate = Objects.requireNonNull(gate, "gate");
         this.classifier = Objects.requireNonNull(classifier, "classifier");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.dropsSkipped = dropsSkipped;
+    }
+
+    /**
+     * This router for the canary's own checks: the same health, budgets and gate, except that a model
+     * the canary took out of routing still takes a call, so a later check can pass it again.
+     */
+    public ModelRouter forCanary() {
+        return new ModelRouter(this.health, this.ledger, this.budgets, this.settings, this.strategies, this.gate,
+                this.classifier, this.clock, false);
     }
 
     /** How {@code role}'s models are ordered; as configured unless its category says otherwise. */
@@ -166,6 +185,7 @@ public final class ModelRouter {
 
     /**
      * Why {@code model} cannot take any call now: {@link ReasonCode#DISABLED} by the limits check,
+     * {@link ReasonCode#DRIFTED} by the canary, except on the router {@link #forCanary()} gives,
      * {@link ReasonCode#MISSING} at its provider, or its provider at its spend limit
      * ({@link ReasonCode#BUDGET}). Empty when it can, which is asked before the prompt is planned for it.
      */
@@ -175,6 +195,9 @@ public final class ModelRouter {
         }
         catch (ModelLimitsException disabled) {
             return Optional.of(new Skip(ReasonCode.DISABLED, disabled));
+        }
+        if (this.dropsSkipped && this.health.dropped(model).isPresent()) {
+            return Optional.of(new Skip(ReasonCode.DRIFTED, null));
         }
         return switch (this.health.cooling(model).map(ModelHealth.Cooling::reason).flatMap(ReasonCode::of)
                 .orElse(null)) {

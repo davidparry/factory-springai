@@ -13,9 +13,9 @@
     {
       "reply": {
         "risks": [
-          "No limit on photo size or count could exhaust storage",
-          "Photos may contain personal data that needs a retention rule",
-          "Uploaded photo files could carry malware"
+          "AC-1: No limit on photo size or count could exhaust storage",
+          "AC-2: Photos may contain personal data that needs a retention rule",
+          "AC-1: Uploaded photo files could carry malware"
         ]
       }
     }

@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,11 +36,13 @@ import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunRequest;
 
 /**
- * The requests a run asked people, for the admin work page: where each stands, its decision, and
- * how each notice about it went. A new link for an open request makes its older links stop
- * working, is sent to the request's inboxes again, and is shown here once, for a lost notice or for
- * trying the page locally. An answer posted here is the same decision the request page records:
- * the question stays on the request, and the note is what the step reads when it runs again.
+ * The requests a run asked people, for the admin work page: where each stands, its decision, who
+ * it came through, and how each notice about it went. New links for an open request make its older
+ * links stop working: each of the request's inboxes is sent one of its own again, and one issued to
+ * the person whose admin token asked is shown here once, for a lost notice or for trying the page
+ * locally. An answer posted here is the same decision the request page records, by the person the
+ * admin token names, or {@code local} while the API is open: the question stays on the request, and
+ * the note is what the step reads when it runs again.
  */
 @RestController
 @RequestMapping("/api/admin/works/{work}/human-requests")
@@ -73,10 +77,14 @@ public class HumanRequestController {
 
     /** A new link for the open request {@code id}; no link when the request is no longer open. */
     @PostMapping("/{id}/link")
-    public LinkView link(@PathVariable String work, @PathVariable String id) {
-        HumanDesk.Reissued reissued = this.desk.reissue(new WorkId(work), id)
+    public LinkView link(@PathVariable String work, @PathVariable String id, HttpServletRequest http) {
+        HumanDesk.Reissued reissued = this.desk.reissue(new WorkId(work), id, person(http))
                 .orElseThrow(() -> new AdminController.NotFound("No request " + id + " on work " + work));
         return new LinkView(reissued.request().id(), reissued.status().code(), reissued.link());
+    }
+
+    private static String person(HttpServletRequest http) {
+        return AdminTokenFilter.person(http).orElse(AdminTokenFilter.OPEN);
     }
 
     /**
@@ -86,7 +94,8 @@ public class HumanRequestController {
      */
     @PostMapping("/{id}/answer")
     public ResponseEntity<?> answer(@PathVariable String work, @PathVariable String id,
-            @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody JsonNode body) {
+            @RequestHeader(value = "Idempotency-Key", required = false) String key, @RequestBody JsonNode body,
+            HttpServletRequest http) {
         if (key == null || !KEY.matcher(key).matches()) {
             return problem(HttpStatus.BAD_REQUEST, "Send an Idempotency-Key header of up to 255 visible characters");
         }
@@ -104,7 +113,7 @@ public class HumanRequestController {
         }
         AnswerReader.Read.Valid answer = (AnswerReader.Read.Valid) read;
         return reply(workId, id, this.desk.answer(workId, id, new HumanDesk.Submission(key, answer.fingerprint(),
-                answer.outcome(), answer.note(), answer.answer())));
+                answer.outcome(), answer.note(), answer.answer()), person(http)));
     }
 
     /** The HTTP reply for a decision the desk already made. */
@@ -147,8 +156,8 @@ public class HumanRequestController {
     }
 
     private static RequestView view(HumanDesk.Found found, HumanDecision decision) {
-        HumanRequestStatus status = decision == null ? found.status() : HumanRequestStatus.ANSWERED;
-        return view(new HumanDesk.Overview(found.request(), status, Optional.ofNullable(decision), List.of()));
+        return view(new HumanDesk.Overview(found.request(), HumanRequestStatus.ANSWERED, Optional.of(decision),
+                List.of()));
     }
 
     private static RequestView view(HumanDesk.Overview overview) {
@@ -159,7 +168,7 @@ public class HumanRequestController {
                 request.title(), request.contentHtml(), request.outcomes(), request.inboxes(),
                 at(request.openedAtMillis()), at(request.expiresAtMillis()),
                 decision == null ? null : decision.outcome(), decision == null ? null : decision.note(),
-                decision == null ? null : at(decision.decidedAtMillis()),
+                decision == null ? null : at(decision.decidedAtMillis()), decision == null ? null : decision.by(),
                 overview.deliveries().stream().map(HumanRequestController::view).toList());
     }
 
@@ -182,12 +191,13 @@ public class HumanRequestController {
 
     /**
      * One request. {@code question} is what the person was asked. {@code response} is the note they
-     * sent, which the step reads on the next pass.
+     * sent, which the step reads on the next pass. {@code decidedBy} is who the decision came through:
+     * {@code person:<name>} or {@code inbox:<name>}, empty when the decision names nobody.
      */
     public record RequestView(String id, String status, String kind, String agent, String step, String rule,
             int position, String reason, int tries, String title, String question, List<String> outcomes,
             List<String> inboxes, String openedAt, String expiresAt, String outcome, String response,
-            String decidedAt, List<DeliveryView> deliveries) {
+            String decidedAt, String decidedBy, List<DeliveryView> deliveries) {
     }
 
     /** How one notice went. */
@@ -196,7 +206,8 @@ public class HumanRequestController {
     }
 
     /**
-     * @param link the new link, shown once; {@code null} when the request is not open
+     * @param link the new link, issued to the person who asked and shown once; {@code null} when the
+     *        request is not open
      */
     public record LinkView(String id, String status, String link) {
     }

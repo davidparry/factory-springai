@@ -406,7 +406,7 @@ public class WorkflowSteps {
         return "{\"components\":[" + components + "],\"rationale\":\"named in the requirements\"}";
     }
 
-    static final String RISKS = "{\"risks\":[\"scope\"]}";
+    static final String RISKS = "{\"risks\":[\"AC-1 scope\"]}";
 
     static final String TASKS = "{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}";
 
@@ -420,7 +420,8 @@ public class WorkflowSteps {
             + "\"given\":\"a charge is accepted\",\"when\":\"it is stored\",\"then\":\"the charge is recorded\"}],"
             + "\"design\":\"Record the charge with the build already there.\"}";
 
-    static final String CATALOG = "{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"X happens\"}]}";
+    static final String CATALOG = "{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"Given X is asked for, when it runs,"
+            + " then X happens\"}],\"overlaps\":[]}";
 
     private void queueDesignFollowUps() {
         this.design.respondsWith(RISKS);

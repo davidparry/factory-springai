@@ -4,13 +4,13 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-How one MCP tool call ended: `traced` when the server answered, `unverified` when the call was refused for its agent, and `failed` when the server call threw. These are the only values of `app.ai.mcp.call`'s outcome tag.
+How one MCP tool call ended: `traced` when the server answered, `unverified` when the call was refused for its agent, and `failed` when the server call threw. These are the only values of `app.ai.mcp.call`'s outcome tag; the factory's own calls in `McpCalls` use the same two that reach a server.
 
 Package-private and protected members:
 
-- `String TRACED = "traced"`
+- `String TRACED = McpCalls.TRACED`
 - `String UNVERIFIED = "unverified"`
-- `String FAILED = "failed"`
+- `String FAILED = McpCalls.FAILED`
 - `static boolean matched(String outcome)`
 
 ## Training

@@ -1,5 +1,11 @@
 package com.davidparry.factory.cucumber;
 
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
@@ -8,51 +14,44 @@ import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
-import org.springframework.mock.env.MockEnvironment;
-import org.springframework.mock.web.MockHttpServletResponse;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.boot.test.web.server.LocalServerPort;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.admin.RunTokenFilter;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.IntakeMessage;
-import com.davidparry.factory.domain.run.IntakePump;
-import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunIntake;
 import com.davidparry.factory.domain.run.SeenDeliveries;
 import com.davidparry.factory.intake.AlertmanagerPayload;
 import com.davidparry.factory.intake.Delivery;
-import com.davidparry.factory.intake.IntakeController;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Work that arrives as an application event or an Alertmanager webhook, through the intake's
- * controller and the run token's filter, over this application's queue and board store. The intake
- * is off in this application, so nothing drains its queue and each scenario reads the queue itself.
- * The deployment is Grace Hopper's, so she owns the runs alerts start.
+ * Work that arrives as an application event or an Alertmanager webhook, posted to this application
+ * on its port, through its run token's filter and its intake controller, onto its queue and board
+ * store. Nothing drains the queue in the scenarios' application, so each scenario reads it itself.
+ * The deployment is Grace Hopper's, so the intake takes an alert, which names no owner, as hers.
  */
 public class IntakeSteps {
 
-    private static final String TOKEN = "intake-scenarios";
+    static final String TOKEN = "intake-scenarios";
 
     private static final String REQUIREMENTS = "Refund a duplicate charge. AC-1: the refund is in the charge's currency.";
+
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+
+    @LocalServerPort
+    private int port;
 
     @Autowired
     private RunIntake queue;
 
     @Autowired
     private MemoryStore memory;
-
-    @Autowired
-    private RunDriver driver;
 
     @Autowired
     private JsonMapper json;
@@ -64,8 +63,6 @@ public class IntakeSteps {
     @Autowired
     @Qualifier("anthropicScript")
     private ScriptedChatModel design;
-
-    private MockMvc mvc;
 
     private String path;
 
@@ -79,7 +76,7 @@ public class IntakeSteps {
 
     private int modelCallsBefore;
 
-    private MockHttpServletResponse response;
+    private HttpResponse<String> response;
 
     @Given("an authenticated application event for {string}")
     public void anAuthenticatedApplicationEvent(String work) {
@@ -93,7 +90,7 @@ public class IntakeSteps {
     }
 
     @When("the event is received")
-    public void theEventIsReceived() throws Exception {
+    public void theEventIsReceived() {
         this.headBefore = this.memory.head(this.work);
         this.modelCallsBefore = this.judge.callCount() + this.design.callCount();
         deliver();
@@ -118,7 +115,7 @@ public class IntakeSteps {
     }
 
     @Given("an Alertmanager v4 payload with fingerprint {string} has already been handled")
-    public void anAlertHasAlreadyBeenHandled(String fingerprint) throws Exception {
+    public void anAlertHasAlreadyBeenHandled(String fingerprint) {
         aWebhookFiring(fingerprint);
         deliver();
         theCallerGets2xx();
@@ -127,19 +124,19 @@ public class IntakeSteps {
     }
 
     @When("the same payload is delivered again")
-    public void theSamePayloadIsDeliveredAgain() throws Exception {
+    public void theSamePayloadIsDeliveredAgain() {
         deliver();
     }
 
     @Then("the caller gets 2xx")
     public void theCallerGets2xx() {
-        assertThat(this.response.getStatus()).isBetween(200, 299);
+        assertThat(this.response.statusCode()).isBetween(200, 299);
     }
 
     @Then("no second run is enqueued")
-    public void noSecondRunIsEnqueued() throws Exception {
+    public void noSecondRunIsEnqueued() {
         assertThat(this.queue.poll(10)).isEmpty();
-        JsonNode receipt = this.json.readTree(this.response.getContentAsString());
+        JsonNode receipt = this.json.readTree(this.response.body());
         assertThat(receipt.path("queued").isEmpty()).isTrue();
         assertThat(receipt.path("duplicates")).hasSize(1);
     }
@@ -151,13 +148,13 @@ public class IntakeSteps {
     }
 
     @When("the payload is delivered")
-    public void thePayloadIsDelivered() throws Exception {
+    public void thePayloadIsDelivered() {
         deliver();
     }
 
     @Then("the caller gets {int}")
     public void theCallerGets(int status) {
-        assertThat(this.response.getStatus()).isEqualTo(status);
+        assertThat(this.response.statusCode()).isEqualTo(status);
     }
 
     @Then("nothing is enqueued")
@@ -180,22 +177,22 @@ public class IntakeSteps {
                 """.formatted(Instant.now().truncatedTo(ChronoUnit.SECONDS), fingerprint);
     }
 
-    private void deliver() throws Exception {
-        this.response = mvc().perform(post(this.path).contentType("application/json").content(this.body)
-                .header("Authorization", "Bearer " + this.token)).andReturn().getResponse();
-    }
-
-    private MockMvc mvc() {
-        if (this.mvc == null) {
-            MockEnvironment environment = new MockEnvironment();
-            environment.setProperty("factory.runs.token", TOKEN);
-            IntakePump pump = new IntakePump(this.queue, this.memory, this.driver, "Grace Hopper");
-            this.mvc = MockMvcBuilders
-                    .standaloneSetup(new IntakeController(pump, new SeenDeliveries(this.memory), this.queue))
-                    .setMessageConverters(new JacksonJsonHttpMessageConverter(this.json))
-                    .addFilters(new RunTokenFilter(environment))
-                    .build();
+    private void deliver() {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + this.port + this.path))
+                .timeout(Duration.ofSeconds(15))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + this.token)
+                .POST(HttpRequest.BodyPublishers.ofString(this.body))
+                .build();
+        try {
+            this.response = this.http.send(request, HttpResponse.BodyHandlers.ofString());
         }
-        return this.mvc;
+        catch (IOException ex) {
+            throw new IllegalStateException("Could not post to " + this.path, ex);
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted posting to " + this.path, ex);
+        }
     }
 }

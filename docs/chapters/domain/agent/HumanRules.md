@@ -14,6 +14,7 @@ Public surface:
 - `static HumanRules none()`: No rules: the agent never asks.
 - `boolean isEmpty()`
 - `List<AskRule> review()`: The rules checked after a successful try, in pack order.
+- `Optional<AskRule> confirm()`: The `confirm` rule, which asks before design, if the pack has one.
 - `Optional<AskRule> failed()`: The `failed` rule, if the pack has one.
 - `List<TryLimit> tryLimits()`: Each `tries` rule as the step's own try limit, in pack order.
 - `AskRule rule(int position)`: The rule at `position`, from 1.
@@ -28,5 +29,5 @@ Public surface:
 ### Answers
 
 1. A pack's `human` block: the rules that ask a person, in the order they are checked, who hears about a request, how long it stays open, and how often a person may send one step back.
-2. `none`, `isEmpty`, `review`, `failed`, `tryLimits`, `rule`, `inboxesFor`.
+2. `none`, `isEmpty`, `review`, `confirm`, `failed`, `tryLimits`, `rule`, `inboxesFor`.
 3. `rulesLeftOutAreEmptyAndAnExpiryLeftOutIsTheDefault` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/HumanRulesTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/HumanRulesTest.java) is the first test of `HumanRules`. It exercises the behavior named by that method: rules left out are empty and an expiry left out is the default. Other tests in that file: `rulesNeedAPositiveExpiryRerunsOfZeroOrMoreAndNumbersInOrder`, `aRuleIsFoundByItsPositionFromOne`.

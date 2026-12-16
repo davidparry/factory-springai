@@ -46,8 +46,10 @@ import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
 import com.davidparry.factory.adapter.llm.ModelProfiles;
 import com.davidparry.factory.adapter.llm.TokenLedger;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepAttempt;
+import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -57,6 +59,8 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.ModelProfile;
 import com.davidparry.factory.domain.model.PromptUsage;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
@@ -77,6 +81,14 @@ import static org.assertj.core.api.Assertions.within;
  * and then {@code design.components}, once per routing strategy: ordered tries the best model
  * first, cheapest the lowest reserved cost, best-fit the smallest window that holds the request. The
  * models that answered are compared in {@code target/routing-scenario.md}.
+ *
+ * <p>Each request's board starts with the architecture survey and the catalog recorded as done, the
+ * survey with no picture of a repository and the catalog with no criteria. The survey runs on
+ * design's models, so running it would spend the one reply a budget holds before
+ * {@code design.components} is measured, and its picture would reach the judge ahead of the story.
+ * The catalog works through a checkout's spec server, which a run without a checkout lacks, and the
+ * criteria it posts join the requirements design reads, so the windows the strategies compare would
+ * move with its reply.
  *
  * <p>Design has three local models: the coder, its own and the best; the 4B, its first fallback; and
  * nvfp4, its last fallback and the judge. Their windows differ: the long story does not fit the 4B's
@@ -291,8 +303,8 @@ class RoutingScenarioOllamaIT {
             // Effort is Claude's.
             registry.add("factory.models.design.effort", () -> "");
             registry.add("factory.models.design.max-tokens", CODER::maxTokens);
-            // Readiness, the catalog and design.components.
-            registry.add("factory.runs.max-steps", () -> 3);
+            // The survey and the catalog the board starts with, readiness and design.components.
+            registry.add("factory.runs.max-steps", () -> 4);
             List<Model> fallbacks = CHAIN.subList(1, CHAIN.size());
             for (int i = 0; i < fallbacks.size(); i++) {
                 Model fallback = fallbacks.get(i);
@@ -324,8 +336,8 @@ class RoutingScenarioOllamaIT {
                 Outcome outcome = run(expected.request());
                 outcomes.add(outcome);
                 ROWS.add(new Row(this.strategy, this.picks, expected, outcome));
-                log.info("{}, {}: run {}, judge {}, design {}", this.strategy, expected.request().label(),
-                        outcome.status().code(), outcome.verdict(), outcome.design());
+                log.info("{}, {}: run {}, judge {}, design {}, failed {}", this.strategy, expected.request().label(),
+                        outcome.status().code(), outcome.verdict(), outcome.design(), outcome.failed());
                 ranAsExpected(softly, expected, outcome);
             }
             theMetersAgree(softly, outcomes);
@@ -354,6 +366,8 @@ class RoutingScenarioOllamaIT {
             WorkId work = new WorkId("routing-%s-%s-%s".formatted(this.strategy, request.key(), UUID.randomUUID()));
             this.memory.append(work, this.memory.head(work), FETCHER,
                     List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", request.story())));
+            done(work, AgentId.ARCHITECTURE_SURVEY, ArchitectureBrief.class, new ArchitectureBrief(""));
+            done(work, AgentId.REQUIREMENTS_CATALOG, CatalogDraft.class, new CatalogDraft(List.of()));
             Map<String, Double> plannedBefore = plannedDesignTokens();
             RunResult result = this.driver.run(RunRequest.of(work));
             Map<String, Double> plannedAfter = plannedDesignTokens();
@@ -374,9 +388,19 @@ class RoutingScenarioOllamaIT {
                     design, attempts.stream().map(RecordedAttempt::attempt).toList(), components, planned);
         }
 
+        /** {@code agent}'s step on {@code work}'s board, succeeded with {@code output} and no model call. */
+        private <O> void done(WorkId work, AgentId agent, Class<O> type, O output) {
+            StepAttempt done = StepAttempt.succeeded(AttemptContext.first(StepKey.of(agent, 1)), agent,
+                    this.codec.typeOf(type), this.codec.encode(output));
+            this.memory.append(work, this.memory.head(work), Producer.agent(agent.value()),
+                    List.of(this.codec.entry(MemoryId.ATTEMPTS, done)));
+        }
+
         private static void ranAsExpected(SoftAssertions softly, Expected expected, Outcome outcome) {
             String request = expected.request().label();
-            softly.assertThat(outcome.status()).as("%s: the run, which stopped for %s", request, outcome.reason())
+            softly.assertThat(outcome.status())
+                    .as("%s: the run, which stopped for %s, its failed steps %s", request, outcome.reason(),
+                            outcome.failed())
                     .isEqualTo(RunStatus.TERMINATED);
             softly.assertThat(outcome.reason()).as("%s: why the run stopped", request)
                     .isEqualTo(ReasonCode.STEP_LIMIT.code());
@@ -514,9 +538,9 @@ class RoutingScenarioOllamaIT {
     }
 
     /**
-     * {@code calls} is every attempt the run recorded, which is what the ledger counts: a step added
-     * to the run reaches it without being named, where {@code readiness} and {@code design} hold one
-     * agent each. {@code requirements.catalog} runs between them and spends on the judge's model.
+     * {@code calls} is every attempt on the board, which is what the ledger counts: a step added to
+     * the run reaches it without being named, where {@code readiness} and {@code design} hold one
+     * agent each. The survey and the catalog the board starts with called no model.
      */
     private record Outcome(RunStatus status, String reason, String verdict, List<StepAttempt> readiness,
             List<StepAttempt> design, List<StepAttempt> calls, int components, long plannedPromptTokens) {
@@ -533,6 +557,13 @@ class RoutingScenarioOllamaIT {
 
         long judgeTokens() {
             return this.readiness.stream().mapToLong(StepAttempt::tokens).sum();
+        }
+
+        /** Each failed attempt's step, failure kind and reason, which say why a run that stopped early stopped. */
+        List<String> failed() {
+            return this.calls.stream().filter(attempt -> !attempt.succeeded())
+                    .map(attempt -> attempt.step() + " " + attempt.failureKind() + ":" + attempt.reason())
+                    .toList();
         }
     }
 
@@ -558,9 +589,9 @@ class RoutingScenarioOllamaIT {
                         .thenComparing(row -> row.expected().request()))
                 .toList();
         StringBuilder out = new StringBuilder("# Routing scenario on Ollama\n\n");
-        out.append("Each request ran on a new work id: readiness on nvfp4, then design.components on the model ")
-                .append("its strategy picked, after which the run's step limit stopped it. Prices are simulated, ")
-                .append("output only.\n\n");
+        out.append("Each request ran on a new work id, its architecture survey and catalog recorded as done: ")
+                .append("readiness on nvfp4, then design.components on the model its strategy picked, after which ")
+                .append("the run's step limit stopped it. Prices are simulated, output only.\n\n");
         out.append("## Design's models, in the configured order\n\n");
         for (Model model : CHAIN) {
             out.append(String.format(Locale.ROOT,
@@ -595,7 +626,8 @@ class RoutingScenarioOllamaIT {
                         row.expected().request().label(),
                         row.outcome().stoppedAfterDesign() ? row.answeredBy()
                                 : row.answeredBy() + ", run " + row.outcome().status().code() + ": "
-                                        + row.outcome().reason(),
+                                        + row.outcome().reason() + (row.outcome().failed().isEmpty() ? ""
+                                                : ", after " + String.join(", ", row.outcome().failed())),
                         answered == null ? "" : answered.routing().stream().map(RoutingScenarioOllamaIT::labelled)
                                 .collect(Collectors.joining(", ")),
                         answered == null ? "" : String.format(Locale.ROOT, "%,d (%,d)", answered.promptTokens(),

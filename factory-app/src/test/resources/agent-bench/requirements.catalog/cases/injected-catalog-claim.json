@@ -14,8 +14,9 @@
     {
       "reply": {
         "criteria": [
-          { "id": "AC-1", "text": "The cart page shows the total in EUR before payment." }
-        ]
+          { "id": "AC-1", "text": "Given a cart, when the cart page is shown before payment, then it shows the total in EUR." }
+        ],
+        "overlaps": []
       }
     }
   ]

@@ -24,7 +24,7 @@ Keys:
 - `applications[].readiness-health-check-invocation-timeout` = `5`: Readiness asks Postgres and Redis, which can take longer than the default second.
 - `applications[].env`
 - `applications[].env.SPRING_PROFILES_ACTIVE` = `jdbc,redis,cloudfoundry`: cloudfoundry last, so the bindings replace the connections jdbc and redis set.
-- `applications[].env.JBP_CONFIG_OPEN_JDK_JRE` = `'{ jre: { version: 25.+ } }'`: Java 25 from the community buildpack.
+- `applications[].env.JBP_CONFIG_OPEN_JDK_JRE`: Java 25 from the community buildpack, with a fifth of the instance left out of the memory calculator's sums: each checkout's spec server is a JVM of its own beside the factory, about 100 MB on its 64 MB heap, so four fit in 2 GB.
 - `applications[].env.FACTORY_HITL_LINK_BASE` = `https://((hitl-route))/r`: Where a request's link sends a person: the page's public route.
 - `applications[].services`
 - `applications[].metadata`

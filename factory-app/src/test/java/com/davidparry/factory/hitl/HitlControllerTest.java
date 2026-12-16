@@ -313,7 +313,7 @@ class HitlControllerTest {
                 "schema-invalid").orElseThrow();
         board.record(new RunState(RunStatus.WAITING, stop.reason(), stop.step(), List.of(), this.clock.millis(),
                 this.clock.millis(), 0, 0));
-        return stop.issued().token();
+        return stop.issued().get("").token();
     }
 
     private static MockHttpServletRequestBuilder answer(String token, String key, String body) {

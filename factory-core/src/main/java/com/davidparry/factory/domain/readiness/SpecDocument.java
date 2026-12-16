@@ -4,562 +4,465 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.MemoryEntry;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.TextDigest;
 
 /**
- * The requirements catalog a checkout holds at {@code requirements/requirements.json}. The shape
- * is the one the spec harness writes: a project, a description, and requirements that are either
- * an ask (the person's request, kept verbatim) or one actionable business requirement derived
- * from it. Each derived requirement is one behavior, small enough to implement and to review.
- * The methods here are the deterministic half of that loop. The model supplies the wording, and
- * it uses the architecture overview and the existing design to keep a behavior that belongs on
- * this project. These methods number the ids, link a child to its ask, and report the same
- * structural and wording findings the harness reports, so the model can reword and ask again.
+ * The requirements catalog a checkout holds under {@code requirements/}, as it reads. The root is
+ * {@code requirements/requirements.json}. It may list child files in {@code includes}, each path
+ * relative to the file that declares it and kept inside {@code requirements/}. The tree reads
+ * depth-first as one backlog, and an id is unique across every file. The shape is the spec tool's:
+ * a project, a description, and requirements that are either an ask (the person's request, kept
+ * verbatim) or a requirement derived from it. Nothing here writes the catalog. The spec server is
+ * its only writer, and the factory calls it with what these methods work out: from the catalog as
+ * it stands, which file a new ask goes in, what an attempt wrote, and what a person reads before
+ * confirming an ask; from a step's reply, each requirement's title, story and criteria, a scenario
+ * written over several lines kept as one criterion.
  */
 public final class SpecDocument {
 
     static final String ASK = "ask_requirement";
 
-    static final String ACTIONABLE = "actionable_requirement";
+    /** How many requirements a catalog file holds before a new ask goes in a file of its own. */
+    public static final int MAX_PER_FILE = 20;
 
-    /** A requirement the technical design adds, after the business requirements are already there. */
-    static final String TECHNICAL = "technical_requirement";
+    /** The file, beside the root, the technical design's requirements go in. */
+    public static final String TECHNICAL = "technical.json";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
-    private static final Pattern ID = Pattern.compile("^[A-Z][A-Z0-9]*-\\d+$");
+    /** A list mark or a criterion id in front of a line: {@code - }, {@code 2) }, {@code AC-1: }. */
+    private static final Pattern MARK = Pattern.compile("^(?:[-*\\u2022]\\s*|\\d+[.)]\\s*|(?i:AC-\\d+)\\s*[:.)-]\\s*)+");
 
-    private static final Pattern AMBIGUOUS = Pattern.compile(
-            "(?i)\\b(should|could|might|handles?|properly|appropriately|quickly|easily|robust|user-friendly|etc)\\b");
+    /** A line that goes on with the scenario above it. */
+    private static final Pattern STEP = Pattern.compile("(?i)^(when|then|and|but)\\b.*");
+
+    /** A Gherkin heading, which only names the scenario under it. */
+    private static final Pattern HEADING = Pattern.compile("(?i)^(scenario|scenario outline|example|feature)\\s*:.*");
+
+    private static final Pattern GIVEN = Pattern.compile("(?i)\\bgiven\\b");
 
     private static final Pattern WHEN = Pattern.compile("(?i)\\bwhen\\b");
 
     private static final Pattern THEN = Pattern.compile("(?i)\\bthen\\b");
 
-    private static final Pattern EDGE = Pattern.compile(
-            "(?i)\\b(empty|blank|invalid|negative|error|missing|null|nan|exceptions?|rejected|refused|fails?|failure)\\b");
+    /** The folder the root is in. Every file of the catalog stays inside it. */
+    private final Path directory;
 
-    private static final Pattern JOINED = Pattern.compile("(?i)\\b(and|or)\\b");
+    /** The folder's name, which opens the path a file is shown under, such as {@code requirements}. */
+    private final String folder;
 
-    private static final String SPLIT = "break it into its own requirement so each can be implemented and looked at";
+    private final int maxPerFile;
 
-    private static final Pattern CONCRETE = Pattern.compile(
-            "[0-9]|\"[^\"]*\"|(?i)\\b(nan|null|nil|none|undefined|true|false|empty|blank|zero|errors?|exceptions?|"
-                    + "invalid|rejected|refused|denied|fails?|failed|failure|throws?|thrown|raises?|raised|valid|"
-                    + "accepted|allowed|permitted|matches|matched)\\b|[A-Z][A-Za-z]*(?:Exception|Error)");
+    /** The root first, then each included file depth-first in listed order. */
+    private final List<Part> parts = new ArrayList<>();
 
-    private final String project;
-
+    /** Every requirement, in catalog order: a file's own before those of the files it includes. */
     private final List<Item> items = new ArrayList<>();
 
-    private String description = "";
+    /** Every file the tree names, in catalog order, whether or not it could be read. */
+    private final List<String> files = new ArrayList<>();
 
-    private boolean changed;
-
-    private SpecDocument(String project) {
-        this.project = project;
+    private SpecDocument(Path catalog, int maxPerFile) {
+        if (maxPerFile < 1) {
+            throw new IllegalArgumentException("A catalog file has to hold at least one requirement.");
+        }
+        this.directory = catalog.toAbsolutePath().getParent();
+        this.folder = Objects.toString(this.directory.getFileName(), "");
+        this.maxPerFile = maxPerFile;
     }
 
-    /** The catalog at {@code catalog}, or an empty one when the file is not there yet. */
-    public static SpecDocument load(Path catalog, String project) throws IOException {
-        SpecDocument document = new SpecDocument(project);
-        if (!Files.isRegularFile(catalog)) {
-            return document;
-        }
-        JsonNode root = JSON.readTree(Files.readString(catalog));
-        if (!root.isObject()) {
-            throw new IOException("not a requirements document");
-        }
-        document.description = root.path("description").asString("");
-        for (JsonNode node : root.path("requirements")) {
-            document.items.add(Item.read(node));
-        }
-        return document;
-    }
-
-    /** Writes this catalog. A directory that is not there yet is created. */
-    public void store(Path catalog) throws IOException {
-        Files.createDirectories(catalog.getParent());
-        Files.writeString(catalog, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(json()));
-    }
-
-    public boolean changed() {
-        return this.changed;
+    /** The catalog at {@code catalog}, twenty requirements a file, or an empty one when the file is not there yet. */
+    public static SpecDocument load(Path catalog) throws IOException {
+        return load(catalog, MAX_PER_FILE);
     }
 
     /**
-     * Writes {@code criteria} as business requirements when this catalog has none yet. The person's
-     * request is the ask. A criterion whose first line is a story and whose other lines are
-     * Given/When/Then becomes one requirement. A catalog the tools already filled is left as they
-     * wrote it.
+     * The catalog at {@code catalog} and every file it includes, or an empty one when the root is not
+     * there yet. A root that is not a requirements document is refused. An include that is missing,
+     * repeated, unreadable, or outside the folder is passed over, and the rest is still read: the spec
+     * server's validation names it.
      */
-    public void capture(String request, List<CatalogDraft.Criterion> criteria) {
-        if (criteria == null || criteria.isEmpty()) {
-            return;
+    public static SpecDocument load(Path catalog, int maxPerFile) throws IOException {
+        SpecDocument document = new SpecDocument(catalog, maxPerFile);
+        String root = catalog.getFileName().toString();
+        document.files.add(root);
+        if (!Files.isRegularFile(catalog)) {
+            document.parts.add(new Part(root));
+            return document;
         }
-        if (this.items.stream().anyMatch(item -> ACTIONABLE.equals(item.type))) {
-            return;
+        document.walk(root, read(catalog));
+        return document;
+    }
+
+    /** Every requirement in catalog order, with the file it is in and a fingerprint of its wording. */
+    public List<Entry> entries() {
+        List<Entry> entries = new ArrayList<>();
+        for (Item item : this.items) {
+            entries.add(new Entry(item.id, item.title, shown(item.part.path), item.isAsk(), wording(item),
+                    item.criteria));
         }
-        String text = businessRequest(request);
-        if (text.isBlank()) {
-            text = firstText(criteria);
+        return List.copyOf(entries);
+    }
+
+    /** Every file the catalog names, relative to the folder, in catalog order, the root first. */
+    public List<String> files() {
+        return List.copyOf(this.files);
+    }
+
+    /**
+     * An ask that holds exactly {@code request}, stripped, with nothing derived from it and no
+     * confirmation: one recorded for these words that no requirement was written under. Empty when
+     * there is none.
+     */
+    public Optional<String> emptyAsk(String request) {
+        String text = request == null ? "" : request.strip();
+        return this.items.stream().filter(item -> item.isAsk() && !text.isEmpty() && text.equals(item.request)
+                && item.derived.isEmpty() && !item.confirmed).map(item -> item.id).findFirst();
+    }
+
+    /** The numbers of each ask's proposals still pending, by ask; an ask with none is left out. */
+    public Map<String, List<Integer>> pending() {
+        Map<String, List<Integer>> pending = new LinkedHashMap<>();
+        for (Item item : this.items) {
+            List<Integer> open = item.proposals.stream().filter(Proposal::open).map(Proposal::number).toList();
+            if (!open.isEmpty()) {
+                pending.put(item.id, open);
+            }
         }
-        if (text.isBlank() || architecturePicture(text)) {
-            return;
+        return Map.copyOf(pending);
+    }
+
+    /** The ask with the highest number, which in a split catalog is not always the last one read. */
+    public Optional<String> latestAsk() {
+        Item latest = null;
+        int highest = -1;
+        for (Item item : this.items) {
+            if (item.isAsk() && number(item.id) >= highest) {
+                highest = number(item.id);
+                latest = item;
+            }
         }
-        ask(text);
-        for (CatalogDraft.Criterion criterion : criteria) {
+        return Optional.ofNullable(latest).map(item -> item.id);
+    }
+
+    /** The requirements {@code ask} lists as derived from it; empty for an id that is not an ask. */
+    public List<String> derived(String ask) {
+        Item item = find(ask);
+        return item == null || !item.isAsk() ? List.of() : List.copyOf(item.derived);
+    }
+
+    /** Whether {@code ask} records its decomposition confirmed, which the spec server lets only {@code by: user} set. */
+    public boolean confirmed(String ask) {
+        Item item = find(ask);
+        return item != null && item.isAsk() && item.confirmed;
+    }
+
+    /** Whether {@code ask} records its decomposition ready, as the spec server judged it when it last decided on it. */
+    public boolean ready(String ask) {
+        Item item = find(ask);
+        return item != null && item.isAsk() && item.ready;
+    }
+
+    /**
+     * The numbers of {@code ask}'s proposals a person's approval accepts: each one the server's review
+     * accepted, and each one still pending. A rejected or excluded proposal stays as it is.
+     */
+    public List<Integer> approvable(String ask) {
+        Item item = find(ask);
+        if (item == null || !item.isAsk()) {
+            return List.of();
+        }
+        return item.proposals.stream().filter(proposal -> proposal.open() || proposal.accepted())
+                .map(Proposal::number).toList();
+    }
+
+    /**
+     * The file, relative to the folder, a new ask for {@code request} goes in: the root while it holds
+     * fewer requirements than a file may, otherwise a file not yet in the catalog, named for the
+     * request's business area. An ask and its requirements stay together even past the limit.
+     */
+    public Placement place(String request) {
+        Part root = this.parts.getFirst();
+        if (count(root) < this.maxPerFile) {
+            return new Placement(root.path, true);
+        }
+        String base = slug(titleFrom(request == null ? "" : request));
+        String name = base + ".json";
+        for (int number = 2; this.files.contains(name) || Files.exists(this.directory.resolve(name)); number++) {
+            name = base + "-" + number + ".json";
+        }
+        return new Placement(name, false);
+    }
+
+    /** Whether the catalog names {@code file}, a path relative to the folder. */
+    public boolean includes(String file) {
+        return this.files.contains(file);
+    }
+
+    /**
+     * What a person reads to confirm {@code ask}: its request and file, then each requirement derived
+     * from it with its file, who accepted its words, its story and its criteria, then each proposal
+     * still pending, which approving accepts as well, and each one the server rejected, which holds
+     * the ask back. Empty for an id that is not an ask.
+     */
+    public String outline(String ask) {
+        Item item = find(ask);
+        if (item == null || !item.isAsk()) {
+            return "";
+        }
+        List<String> lines = new ArrayList<>();
+        lines.add(item.id + " in " + shown(item.part.path) + ": " + item.request);
+        for (String child : item.derived) {
+            Item found = find(child);
+            if (found == null) {
+                continue;
+            }
+            lines.add(found.id + " " + found.title + " (" + shown(found.part.path) + ", "
+                    + (found.acceptedBy.isBlank() ? "not accepted" : "accepted by " + found.acceptedBy) + ")");
+            lines.add("  " + found.story);
+            found.criteria.forEach(criterion -> lines.add("  - " + criterion));
+        }
+        for (Proposal proposal : item.proposals) {
+            if (proposal.open() || proposal.rejected()) {
+                lines.add("Proposal " + proposal.number() + " " + proposal.title() + " is " + proposal.status()
+                        + (proposal.reason().isBlank() ? "" : ": " + proposal.reason()));
+            }
+        }
+        return String.join("\n", lines);
+    }
+
+    /**
+     * The person's request in {@code requirements}, the text the board holds: when it opens with the
+     * architecture overview, only its last paragraph, the request, and nothing when that is all it
+     * holds. The overview and the existing design stay out of an ask; they are how the catalog decides
+     * which business behaviors belong on this project.
+     */
+    public static String request(String requirements) {
+        String text = requirements == null ? "" : requirements.strip();
+        if (!architecturePicture(text)) {
+            return text;
+        }
+        int split = text.lastIndexOf("\n\n");
+        String last = split < 0 ? "" : text.substring(split + 2).strip();
+        return architecturePicture(last) ? "" : last;
+    }
+
+    /**
+     * The person's request on {@code board}: the newest requirements text the catalog step did not
+     * write, as {@link #request(String)} reads it. The criteria the catalog step posts after its
+     * reply are not part of the request.
+     */
+    public static String request(BoardView board) {
+        Producer catalog = Producer.agent(AgentId.REQUIREMENTS_CATALOG.value());
+        List<MemoryEntry> written = board.entries(MemoryId.REQUIREMENTS, String.class).stream()
+                .filter(entry -> !entry.producer().equals(catalog)).toList();
+        return written.isEmpty() ? "" : request(board.decode(written.getLast(), String.class));
+    }
+
+    /**
+     * Each criterion of a catalog reply as the requirement it becomes. Its story line, the one with
+     * "as a" and "so that", is the story; with none, one is made from its first clause. Every other
+     * line is part of a criterion: a line opened by when, then, and or but goes on with the scenario
+     * above it, so a Given, When, Then written over three lines is one criterion; any other line opens
+     * one. List marks and criterion ids in front of a line are dropped, and a Gherkin heading only
+     * closes the scenario above it. A criterion with no text is passed over.
+     */
+    public static List<Drafted> drafted(List<CatalogDraft.Criterion> criteria) {
+        List<Drafted> drafted = new ArrayList<>();
+        for (CatalogDraft.Criterion criterion : criteria == null ? List.<CatalogDraft.Criterion>of() : criteria) {
             String block = criterion == null || criterion.text() == null ? "" : criterion.text().strip();
             if (block.isEmpty()) {
                 continue;
             }
             String story = storyOf(block);
-            create(titleOf(story), story, criteriaOf(block, story));
+            List<String> others = lines(block).stream().filter(line -> !line.equals(story)).toList();
+            drafted.add(new Drafted(titleOf(story), story, scenarios(others)));
         }
+        return List.copyOf(drafted);
+    }
+
+    /** Whether {@code criterion} names a given, a when and a then, as the spec server requires of each. */
+    public static boolean phrased(String criterion) {
+        String text = criterion == null ? "" : criterion;
+        return GIVEN.matcher(text).find() && WHEN.matcher(text).find() && THEN.matcher(text).find();
+    }
+
+    private static List<String> scenarios(List<String> lines) {
+        List<String> scenarios = new ArrayList<>();
+        StringBuilder open = null;
+        for (String raw : lines) {
+            String line = MARK.matcher(raw).replaceFirst("").strip();
+            if (line.isEmpty()) {
+                continue;
+            }
+            if (open != null && STEP.matcher(line).matches()) {
+                while (!open.isEmpty() && ".,;:".indexOf(open.charAt(open.length() - 1)) >= 0) {
+                    open.setLength(open.length() - 1);
+                }
+                open.append(", ").append(Character.toLowerCase(line.charAt(0))).append(line.substring(1));
+                continue;
+            }
+            if (open != null) {
+                scenarios.add(open.toString());
+            }
+            open = HEADING.matcher(line).matches() ? null : new StringBuilder(line);
+        }
+        if (open != null) {
+            scenarios.add(open.toString());
+        }
+        return List.copyOf(scenarios);
     }
 
     /**
-     * Records the person's request as an ask. The same text is not recorded twice. The architecture
-     * overview and the existing design stay out of the ask; they are how the catalog decides which
-     * business behaviors belong on this project.
+     * One requirement as the catalog holds it: its id and title, the file it is in, whether it is an
+     * ask, a fingerprint of its title, story, and criteria, and its criteria.
      */
-    public String ask(String request) {
-        String text = request == null ? "" : request.strip();
-        if (text.isEmpty()) {
-            return "The request is empty.";
+    public record Entry(String id, String title, String file, boolean ask, String wording, List<String> criteria) {
+
+        public Entry {
+            criteria = List.copyOf(criteria);
         }
-        if (architecturePicture(text)) {
-            return "Record the person's request. Leave the architecture overview and the design out of the ask.";
-        }
-        for (Item item : this.items) {
-            if (item.isAsk() && text.equals(item.request)) {
-                return item.id + " recorded.";
-            }
-        }
-        Item ask = new Item();
-        ask.id = nextId("ASK");
-        ask.type = ASK;
-        ask.status = "pending";
-        ask.title = titleFrom(text);
-        ask.story = "As a requester, I want \"" + text.replaceAll("[. ]+$", "")
-                + "\" so that every requirement derived from it is delivered.";
-        ask.request = text;
-        ask.decomposition = new Decomposition("automatic", "open", fingerprint(text), false);
-        this.items.add(ask);
-        refreshAsk(ask);
-        this.description = text;
-        this.changed = true;
-        return ask.id + " recorded.";
     }
 
-    /** Adds one actionable requirement under the latest ask. */
-    public String create(String title, String story, String criteria) {
-        Item ask = latestAsk();
-        if (ask == null) {
-            return "Call requirement_ask before requirement_create.";
-        }
-        String named = title == null ? "" : title.strip();
-        String told = story == null ? "" : story.strip();
-        List<String> lines = lines(criteria);
-        if (named.isEmpty() || told.isEmpty() || lines.isEmpty()) {
-            return "A requirement needs a title, a story, and at least one acceptance criterion.";
-        }
-        Item child = new Item();
-        child.id = nextId("REQ");
-        child.type = ACTIONABLE;
-        child.status = "pending";
-        child.title = named;
-        child.story = told;
-        child.criteria = lines;
-        child.parent = ask.id;
-        child.acceptance = fingerprint(named + "\n" + told + "\n" + String.join("\n", lines));
-        ask.derived.add(child.id);
-        this.items.add(child);
-        refreshAsk(ask);
-        this.changed = true;
-        String review = refine(child.id);
-        return child.id + " recorded.\n" + review;
+    /** Where a new ask goes: a file relative to the folder, and whether the catalog already includes it. */
+    public record Placement(String file, boolean included) {
     }
 
-    /**
-     * Adds technical requirements under the latest ask. Each one keeps the given, when and then the
-     * design supplied. The returned ids are the ones written into the catalog, in the same order.
-     */
-    public List<String> addTechnical(List<Addition> additions) {
-        List<String> ids = new ArrayList<>();
-        if (additions == null) {
-            return ids;
+    /** One requirement of a catalog reply, as the spec server is asked to write it. */
+    public record Drafted(String title, String story, List<String> criteria) {
+
+        public Drafted {
+            criteria = List.copyOf(criteria);
         }
-        for (Addition addition : additions) {
-            String id = addTechnical(addition);
-            if (!id.isBlank()) {
-                ids.add(id);
-            }
-        }
-        return List.copyOf(ids);
     }
 
-    private String addTechnical(Addition addition) {
-        Item ask = latestAsk();
-        if (ask == null || addition == null) {
-            return "";
+    private void walk(String path, ObjectNode node) {
+        Part part = new Part(path);
+        this.parts.add(part);
+        for (JsonNode requirement : node.path("requirements")) {
+            this.items.add(Item.read(requirement, part));
         }
-        String title = addition.title() == null ? "" : addition.title().strip();
-        String story = addition.story() == null ? "" : addition.story().strip();
-        String given = addition.given() == null ? "" : addition.given().strip();
-        String when = addition.when() == null ? "" : addition.when().strip();
-        String then = addition.then() == null ? "" : addition.then().strip();
-        if (title.isEmpty() || story.isEmpty() || given.isEmpty() || when.isEmpty() || then.isEmpty()) {
-            return "";
+        for (JsonNode include : node.path("includes")) {
+            resolve(parentOf(path), include.asString("")).ifPresent(this::visit);
         }
-        Item child = new Item();
-        child.id = nextId("REQ");
-        child.type = TECHNICAL;
-        child.status = "pending";
-        child.title = title;
-        child.story = story;
-        child.criteria = new ArrayList<>(List.of("Given " + given + ", when " + when + ", then " + then));
-        child.parent = ask.id;
-        child.acceptance = fingerprint(title + "\n" + story + "\n" + String.join("\n", child.criteria));
-        ask.derived.add(child.id);
-        this.items.add(child);
-        refreshAsk(ask);
-        this.changed = true;
-        return child.id;
     }
 
-    /** One technical requirement the design step adds to the catalog. */
-    public record Addition(String title, String story, String given, String when, String then) {
-    }
-
-    /** Replaces the wording of one requirement. A blank field keeps what is already there. */
-    public String reword(String id, String title, String story, String criteria) {
-        Item item = find(id);
-        if (item == null) {
-            return "No requirement with id '" + (id == null ? "" : id.strip()) + "'.";
-        }
-        String named = title == null ? "" : title.strip();
-        String told = story == null ? "" : story.strip();
-        List<String> lines = criteria == null || criteria.isBlank() ? List.of() : lines(criteria);
-        if (named.isEmpty() && told.isEmpty() && lines.isEmpty()) {
-            return "Name the title, the story, or the criteria to change.";
-        }
-        if (!named.isEmpty()) {
-            item.title = named;
-        }
-        if (!told.isEmpty()) {
-            item.story = told;
-        }
-        if (!lines.isEmpty()) {
-            item.criteria = lines;
-        }
-        item.acceptance = fingerprint(item.title + "\n" + item.story + "\n" + String.join("\n", item.criteria));
-        Item ask = item.isAsk() ? item : parentOf(item);
-        if (ask != null) {
-            refreshAsk(ask);
-        }
-        this.changed = true;
-        return item.id + " reworded.\n" + refine(item.id);
-    }
-
-    /** Structural findings, or {@code valid}. */
-    public String validate() {
-        List<String> issues = new ArrayList<>();
-        if (this.project == null || this.project.isBlank()) {
-            issues.add("spec: the project name is missing");
-        }
-        if (this.items.isEmpty()) {
-            issues.add("spec: the requirements array is missing or empty");
-            return String.join("\n", issues);
-        }
-        List<String> seen = new ArrayList<>();
-        for (Item item : this.items) {
-            validate(item, seen, issues);
-        }
-        link(issues);
-        return issues.isEmpty() ? "valid" : String.join("\n", issues);
-    }
-
-    /** Wording findings for one requirement, or {@code clean}. */
-    public String refine(String id) {
-        Item item = find(id);
-        if (item == null) {
-            return "No requirement with id '" + (id == null ? "" : id.strip()) + "'.";
-        }
-        List<String> findings = new ArrayList<>();
-        String story = item.story.toLowerCase(Locale.ROOT);
-        if (!story.contains("as a")) {
-            findings.add("story: missing the actor - start with 'As a ...' so we know who this is for");
-        }
-        if (!story.contains("so that")) {
-            findings.add("story: missing the why - finish with 'so that ...' so the value is explicit");
-        }
-        if (!item.isAsk() && joinsBehaviors(item.title)) {
-            findings.add("title: names more than one behavior - " + SPLIT);
-        }
-        if (!item.isAsk() && joinsBehaviors(want(item.story))) {
-            findings.add("story: names more than one behavior - " + SPLIT);
-        }
-        ambiguous(item.story, "story", findings);
-        int behaviors = 0;
-        for (String criterion : item.criteria) {
-            if (WHEN.matcher(criterion).results().count() > 1) {
-                findings.add("criterion \"" + criterion + "\": covers more than one action - split it so each "
-                        + "criterion has a single When");
-            }
-            Matcher then = THEN.matcher(criterion);
-            int start = -1;
-            while (then.find()) {
-                start = then.start();
-            }
-            if (start >= 0 && !CONCRETE.matcher(criterion.substring(start)).find()) {
-                findings.add("criterion \"" + criterion + "\": the outcome is not concrete - state the exact "
-                        + "expected value after 'then'");
-            }
-            ambiguous(criterion, "criterion \"" + criterion + "\"", findings);
-            if (DesignQuestions.asks(criterion)) {
-                findings.add("criterion \"" + criterion + "\": states how to build it - say what the person gets, "
-                        + "and leave the endpoint, the status code, and the dependency for a later phase");
-            }
-            if (!edge(criterion)) {
-                behaviors++;
-            }
-        }
-        if (!item.isAsk() && behaviors > 1) {
-            findings.add("criteria: states more than one business behavior - " + SPLIT);
-        }
-        if (!item.criteria.isEmpty() && item.criteria.stream().noneMatch(line -> EDGE.matcher(line).find()
-                || line.contains("\"\""))) {
-            findings.add("criteria: only happy paths - add at least one edge case (empty, invalid, or error input)");
-        }
-        return findings.isEmpty() ? "clean" : String.join("\n", findings);
-    }
-
-    /** Marks the latest ask complete once every derived requirement is present and the catalog is valid. */
-    public String decide() {
-        Item ask = latestAsk();
-        if (ask == null) {
-            return "Call requirement_ask before requirement_decide.";
-        }
-        if (ask.derived.isEmpty()) {
-            return ask.id + " has no derived requirement.";
-        }
-        String structural = validate();
-        if (!"valid".equals(structural)) {
-            return structural;
-        }
-        for (String child : ask.derived) {
-            String wording = refine(child);
-            if (!"clean".equals(wording)) {
-                return child + "\n" + wording;
-            }
-        }
-        if (ask.decomposition.ready) {
-            return ask.id + " is ready.";
-        }
-        ask.decomposition = new Decomposition("automatic", "complete", fingerprint(ask.request), true);
-        this.changed = true;
-        return ask.id + " is ready.";
-    }
-
-    /** One line per requirement: id, kind, status, title. */
-    public String list() {
-        if (this.items.isEmpty()) {
-            return "The catalog has no requirements.";
-        }
-        List<String> lines = new ArrayList<>();
-        for (Item item : this.items) {
-            lines.add(item.id + " " + (item.isAsk() ? "ask" : "requirement") + " " + item.status + " " + item.title);
-        }
-        return String.join("\n", lines);
-    }
-
-    private void validate(Item item, List<String> seen, List<String> issues) {
-        String id = item.id;
-        if (!ID.matcher(id).matches()) {
-            issues.add(id + ": id must look like REQ-007 (uppercase prefix, dash, number)");
-        }
-        if (seen.contains(id)) {
-            issues.add(id + ": duplicate id - every requirement needs its own");
-        }
-        else {
-            seen.add(id);
-        }
-        if (item.title.isBlank()) {
-            issues.add(id + ": title is missing");
-        }
-        if (item.story.isBlank()) {
-            issues.add(id + ": user story is missing");
-        }
-        if (item.criteria.isEmpty()) {
-            issues.add(id + ": at least one acceptance criterion is required");
-        }
-        for (String criterion : item.criteria) {
-            String lower = criterion.toLowerCase(Locale.ROOT);
-            if (!lower.contains("given") || !lower.contains("when") || !lower.contains("then")) {
-                issues.add(id + ": criterion \"" + criterion + "\" must be phrased Given/When/Then");
-            }
-        }
-        if (!item.status.equalsIgnoreCase("pending") && !item.status.equalsIgnoreCase("implemented")) {
-            issues.add(id + ": status must be 'pending' or 'implemented'");
-        }
-        if (item.type != null && !ASK.equals(item.type) && !ACTIONABLE.equals(item.type)
-                && !TECHNICAL.equals(item.type)) {
-            issues.add(id + ": type must be '" + ASK + "', '" + ACTIONABLE + "' or '" + TECHNICAL + "'");
-        }
-        if (item.isAsk()) {
-            if (item.request.isBlank()) {
-                issues.add(id + ": an ask must keep its original request text");
-            }
-            if (item.decomposition == null) {
-                issues.add(id + ": an ask must record its decomposition");
-            }
+    private void visit(String path) {
+        if (this.files.contains(path)) {
             return;
         }
-        if (!item.derived.isEmpty()) {
-            issues.add(id + ": derived, proposals, and questions belong on an " + ASK);
+        this.files.add(path);
+        Path file = this.directory.resolve(path);
+        try {
+            if (Files.isRegularFile(file) && inside(this.directory, file)) {
+                walk(path, read(file));
+            }
         }
-        if (item.status.equalsIgnoreCase("implemented") && item.featureFile.isBlank()) {
-            issues.add(id + ": implemented requirements must name their featureFile");
+        catch (IOException ex) {
+            // An include that cannot be read is the spec server's validation issue; the rest still reads.
         }
     }
 
-    private void link(List<String> issues) {
-        for (Item item : this.items) {
-            if (item.parent.isBlank()) {
-                continue;
-            }
-            Item parent = find(item.parent);
-            if (parent == null) {
-                issues.add(item.id + ": parent " + item.parent + " is not in the spec");
-            }
-            else if (!parent.isAsk()) {
-                issues.add(item.id + ": parent " + item.parent + " is not an " + ASK);
-            }
-            else if (!parent.derived.contains(item.id)) {
-                issues.add(item.id + ": names " + item.parent + " as its parent but " + item.parent
-                        + " does not list it under derived");
-            }
+    private static ObjectNode read(Path file) throws IOException {
+        JsonNode node;
+        try {
+            node = JSON.readTree(Files.readString(file));
         }
-        for (Item item : this.items) {
-            if (!item.isAsk()) {
-                continue;
-            }
-            for (String child : item.derived) {
-                Item found = find(child);
-                if (found == null) {
-                    issues.add(item.id + ": derived requirement " + child + " is not in the spec");
+        catch (JacksonException ex) {
+            throw new IOException("not a requirements document", ex);
+        }
+        if (!node.isObject()) {
+            throw new IOException("not a requirements document");
+        }
+        return (ObjectNode) node;
+    }
+
+    /** Whether {@code file} is inside {@code folder} once links resolve. */
+    private static boolean inside(Path folder, Path file) throws IOException {
+        return file.toRealPath().startsWith(folder.toRealPath());
+    }
+
+    /**
+     * {@code include} resolved against {@code dir}, both relative to the folder: {@code .} stays and
+     * {@code ..} goes up a level. Empty when the path leaves the folder or names nothing.
+     */
+    private static Optional<String> resolve(String dir, String include) {
+        List<String> segments = new ArrayList<>();
+        if (!dir.isEmpty()) {
+            segments.addAll(List.of(dir.split("/")));
+        }
+        for (String segment : include.replace('\\', '/').split("/")) {
+            switch (segment) {
+                case "", "." -> {
                 }
-                else if (!item.id.equals(found.parent)) {
-                    issues.add(item.id + ": lists " + child + " under derived but " + child
-                            + " does not name it as parent");
+                case ".." -> {
+                    if (segments.isEmpty()) {
+                        return Optional.empty();
+                    }
+                    segments.removeLast();
                 }
+                default -> segments.add(segment);
             }
         }
+        return segments.isEmpty() ? Optional.empty() : Optional.of(String.join("/", segments));
     }
 
-    private void refreshAsk(Item ask) {
-        List<String> criteria = new ArrayList<>();
-        for (String childId : ask.derived) {
-            Item child = find(childId);
-            if (child == null) {
-                continue;
-            }
-            criteria.add("Given the ask " + ask.id + ", when " + child.id + " \"" + child.title
-                    + "\" is implemented, then the derived requirement " + child.id
-                    + " has the status \"implemented\"");
-        }
-        criteria.add("Given the ask " + ask.id
-                + " with a derived requirement still pending, when delivery of " + ask.id
-                + " is requested, then it is refused with \"is still pending\"");
-        ask.criteria = criteria;
+    private static String parentOf(String path) {
+        int cut = path.lastIndexOf('/');
+        return cut < 0 ? "" : path.substring(0, cut);
     }
 
-    private Item latestAsk() {
-        Item ask = null;
-        for (Item item : this.items) {
-            if (item.isAsk()) {
-                ask = item;
-            }
-        }
-        return ask;
+    private String shown(String path) {
+        return Path.of(this.folder, path).toString().replace('\\', '/');
     }
 
-    private Item parentOf(Item child) {
-        return child.parent.isBlank() ? null : find(child.parent);
+    private int count(Part part) {
+        return (int) this.items.stream().filter(item -> item.part == part).count();
     }
 
     private Item find(String id) {
-        if (id == null) {
-            return null;
-        }
-        String key = id.strip();
-        for (Item item : this.items) {
-            if (item.id.equals(key)) {
-                return item;
-            }
-        }
-        return null;
+        String key = id == null ? "" : id.strip();
+        return this.items.stream().filter(item -> !key.isEmpty() && item.id.equals(key)).findFirst().orElse(null);
     }
 
-    private String nextId(String prefix) {
-        int max = 0;
-        int width = 3;
-        for (Item item : this.items) {
-            int dash = item.id.lastIndexOf('-');
-            if (dash <= 0 || !item.id.substring(0, dash).equals(prefix)) {
-                continue;
-            }
-            String digits = item.id.substring(dash + 1);
-            if (!digits.chars().allMatch(Character::isDigit) || digits.isEmpty()) {
-                continue;
-            }
-            max = Math.max(max, Integer.parseInt(digits));
-            width = Math.max(width, digits.length());
-        }
-        return prefix + "-" + String.format(Locale.ROOT, "%0" + width + "d", max + 1);
+    private static int number(String id) {
+        String digits = id.substring(id.lastIndexOf('-') + 1);
+        return !digits.isEmpty() && digits.length() < 10 && digits.chars().allMatch(Character::isDigit)
+                ? Integer.parseInt(digits) : 0;
     }
 
-    private static List<String> lines(String criteria) {
-        if (criteria == null || criteria.isBlank()) {
-            return List.of();
-        }
+    private static String wording(Item item) {
+        return TextDigest.sha256(item.title + "\n" + item.story + "\n" + String.join("\n", item.criteria))
+                .substring(0, 16);
+    }
+
+    private static List<String> lines(String text) {
         List<String> lines = new ArrayList<>();
-        for (String line : criteria.split("\n")) {
-            String text = line.strip();
-            if (!text.isEmpty()) {
-                lines.add(text);
+        for (String line : text.split("\n")) {
+            String stripped = line.strip();
+            if (!stripped.isEmpty()) {
+                lines.add(stripped);
             }
         }
-        return List.copyOf(lines);
-    }
-
-    private static String businessRequest(String request) {
-        String text = request == null ? "" : request.strip();
-        if (!architecturePicture(text)) {
-            return text;
-        }
-        int split = text.lastIndexOf("\n\n");
-        return split < 0 ? "" : text.substring(split + 2).strip();
-    }
-
-    private static String firstText(List<CatalogDraft.Criterion> criteria) {
-        for (CatalogDraft.Criterion criterion : criteria) {
-            if (criterion != null && criterion.text() != null && !criterion.text().isBlank()) {
-                return criterion.text().strip();
-            }
-        }
-        return "";
+        return lines;
     }
 
     private static String storyOf(String block) {
@@ -572,19 +475,6 @@ public final class SpecDocument {
         return "As a user, I want " + titleFrom(block.replaceAll("\\s+", " ")) + ", so that it is delivered.";
     }
 
-    private static String criteriaOf(String block, String story) {
-        List<String> givens = new ArrayList<>();
-        for (String line : lines(block)) {
-            if (!line.equals(story)) {
-                givens.add(line);
-            }
-        }
-        if (givens.isEmpty()) {
-            givens.add("Given the request, when it is met, then the outcome is \"" + titleFrom(story) + "\"");
-        }
-        return String.join("\n", givens);
-    }
-
     private static String titleOf(String story) {
         String clause = want(story).replaceFirst("(?i)^i want\\s+", "").strip();
         return titleFrom(clause.isEmpty() ? story : clause);
@@ -595,7 +485,7 @@ public final class SpecDocument {
         return lower.contains("source-fingerprint:") || lower.startsWith("architecture of ");
     }
 
-    /** The wanted behavior, between "I want" and "so that". A conjunction there is two behaviors. */
+    /** The wanted behavior, between "I want" and "so that". */
     private static String want(String story) {
         String lower = story.toLowerCase(Locale.ROOT);
         int want = lower.indexOf("i want");
@@ -606,31 +496,9 @@ public final class SpecDocument {
         return so < 0 ? story.substring(want) : story.substring(want, so);
     }
 
-    private static boolean joinsBehaviors(String text) {
-        return JOINED.matcher(text).find();
-    }
-
-    private static boolean edge(String criterion) {
-        return EDGE.matcher(criterion).find() || criterion.contains("\"\"");
-    }
-
-    private static void ambiguous(String text, String where, List<String> findings) {
-        Matcher matcher = AMBIGUOUS.matcher(text);
-        List<String> words = new ArrayList<>();
-        while (matcher.find()) {
-            String word = matcher.group().toLowerCase(Locale.ROOT);
-            if (!words.contains(word)) {
-                words.add(word);
-                findings.add(where + ": '" + word + "' is ambiguous - "
-                        + (where.equals("story") ? "describe the observable behavior instead"
-                                : "state exactly what happens"));
-            }
-        }
-    }
-
     private static String titleFrom(String request) {
         String clause = request.split("[.;\\n:]", 2)[0].strip();
-        clause = clause.replaceFirst("^[0-9)\\-*.\\s]+", "").strip();
+        clause = clause.replaceFirst("^[0-9)\\-*.\\s]+", "").replaceAll("[,\\s]+$", "").strip();
         if (clause.length() > 72) {
             int cut = clause.lastIndexOf(' ', 72);
             clause = clause.substring(0, cut > 0 ? cut : 72).strip();
@@ -641,124 +509,91 @@ public final class SpecDocument {
         return Character.toUpperCase(clause.charAt(0)) + clause.substring(1);
     }
 
-    private static String fingerprint(String text) {
-        return TextDigest.sha256(text).substring(0, 16);
+    /** {@code title} as a file name: lowercase words joined by dashes, at most 48 characters. */
+    private static String slug(String title) {
+        String slug = title.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-+|-+$", "");
+        if (slug.length() > 48) {
+            int cut = slug.lastIndexOf('-', 48);
+            slug = slug.substring(0, cut > 0 ? cut : 48);
+        }
+        return slug.isEmpty() ? "request" : slug;
     }
 
-    private ObjectNode json() {
-        ObjectNode root = JSON.createObjectNode();
-        root.put("project", this.project);
-        if (!this.description.isBlank()) {
-            root.put("description", this.description);
+    /** One file of the catalog: its path relative to the folder. */
+    private record Part(String path) {
+    }
+
+    /** One of an ask's proposals: its number and title, its status, and why it is where it is. */
+    private record Proposal(int number, String title, String status, String reason) {
+
+        boolean open() {
+            return "pending".equals(this.status);
         }
-        ArrayNode requirements = root.putArray("requirements");
-        for (Item item : this.items) {
-            requirements.add(item.json());
+
+        boolean accepted() {
+            return "accepted".equals(this.status);
         }
-        return root;
+
+        boolean rejected() {
+            return "rejected".equals(this.status);
+        }
     }
 
     private static final class Item {
+
+        private final Part part;
 
         private String id = "";
 
         private String title = "";
 
-        private String status = "pending";
-
         private String story = "";
 
-        private List<String> criteria = new ArrayList<>();
+        private final List<String> criteria = new ArrayList<>();
 
-        private String type;
+        private String type = "";
 
         private String request = "";
 
-        private String parent = "";
-
         private final List<String> derived = new ArrayList<>();
 
-        private String featureFile = "";
+        private final List<Proposal> proposals = new ArrayList<>();
 
-        private Decomposition decomposition;
+        private boolean confirmed;
 
-        private String acceptance = "";
+        private boolean ready;
+
+        private String acceptedBy = "";
+
+        private Item(Part part) {
+            this.part = part;
+        }
 
         private boolean isAsk() {
             return ASK.equals(this.type);
         }
 
-        private static Item read(JsonNode node) {
-            Item item = new Item();
+        private static Item read(JsonNode node, Part part) {
+            Item item = new Item(part);
             item.id = node.path("id").asString("");
             item.title = node.path("title").asString("");
-            item.status = node.path("status").asString("");
             item.story = node.path("story").asString("");
             for (JsonNode criterion : node.path("acceptanceCriteria")) {
                 item.criteria.add(criterion.asString(""));
             }
-            if (node.hasNonNull("type")) {
-                item.type = node.path("type").asString("");
-            }
+            item.type = node.path("type").asString("");
             item.request = node.path("request").asString("");
-            item.parent = node.path("parent").asString("");
             for (JsonNode child : node.path("derived")) {
                 item.derived.add(child.asString(""));
             }
-            item.featureFile = node.path("featureFile").asString("");
-            if (node.hasNonNull("decomposition")) {
-                JsonNode decomposition = node.path("decomposition");
-                item.decomposition = new Decomposition(decomposition.path("mode").asString(""),
-                        decomposition.path("state").asString(""), decomposition.path("fingerprint").asString(""),
-                        decomposition.path("ready").asBoolean(false));
+            for (JsonNode proposal : node.path("proposals")) {
+                item.proposals.add(new Proposal(proposal.path("number").asInt(), proposal.path("title").asString(""),
+                        proposal.path("status").asString(""), proposal.path("reason").asString("")));
             }
-            if (node.hasNonNull("acceptance")) {
-                item.acceptance = node.path("acceptance").path("wording").asString("");
-            }
+            item.confirmed = node.path("decomposition").path("confirmed").asBoolean(false);
+            item.ready = node.path("decomposition").path("ready").asBoolean(false);
+            item.acceptedBy = node.path("acceptance").path("by").asString("");
             return item;
         }
-
-        private ObjectNode json() {
-            ObjectNode node = JSON.createObjectNode();
-            node.put("id", this.id);
-            node.put("title", this.title);
-            node.put("status", this.status);
-            node.put("story", this.story);
-            ArrayNode criteria = node.putArray("acceptanceCriteria");
-            this.criteria.forEach(criteria::add);
-            if (this.type != null) {
-                node.put("type", this.type);
-            }
-            if (!this.request.isBlank()) {
-                node.put("request", this.request);
-            }
-            if (!this.parent.isBlank()) {
-                node.put("parent", this.parent);
-            }
-            if (!this.derived.isEmpty()) {
-                ArrayNode derived = node.putArray("derived");
-                this.derived.forEach(derived::add);
-            }
-            if (!this.featureFile.isBlank()) {
-                node.put("featureFile", this.featureFile);
-            }
-            if (this.decomposition != null) {
-                ObjectNode decomposition = node.putObject("decomposition");
-                decomposition.put("mode", this.decomposition.mode);
-                decomposition.put("state", this.decomposition.state);
-                decomposition.put("confirmed", false);
-                decomposition.put("fingerprint", this.decomposition.fingerprint);
-                decomposition.put("ready", this.decomposition.ready);
-            }
-            if (!this.acceptance.isBlank()) {
-                ObjectNode acceptance = node.putObject("acceptance");
-                acceptance.put("by", "user");
-                acceptance.put("wording", this.acceptance);
-            }
-            return node;
-        }
-    }
-
-    private record Decomposition(String mode, String state, String fingerprint, boolean ready) {
     }
 }

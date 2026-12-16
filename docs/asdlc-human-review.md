@@ -4,7 +4,7 @@
 
 ## The rules live in the pack
 
-A pack's `agent.md` may hold a `human` block beside its tools, skills and memories. [HumanBlock](chapters/adapter/agent/HumanBlock.md) reads it into [HumanRules](chapters/domain/agent/HumanRules.md) when the factory starts, and a key it does not know fails startup, as in the rest of the front matter. A pack without the block never asks. The catalog pack asks when the sandbox directory cannot be created, and notifies the `sandbox` inbox. The other shipped packs have none.
+A pack's `agent.md` may hold a `human` block beside its tools, skills and memories. [HumanBlock](chapters/adapter/agent/HumanBlock.md) reads it into [HumanRules](chapters/domain/agent/HumanRules.md) when the factory starts, and a key it does not know fails startup, as in the rest of the front matter. A pack without the block never asks. Two shipped packs have one, and both reach the `sandbox` inbox through `default-inboxes`. The catalog pack asks when its step fails, such as when the sandbox directory cannot be created, and when its reply names an overlap with requirements already in the catalog. It also asks a person to confirm the requirements its step wrote, and design does not start until they do. `design.technical` asks when its step fails, and when its design leaves a technology choice open. The other shipped packs never ask.
 
 ```yaml
 human:
@@ -27,16 +27,17 @@ human:
       notify: [on-call]
 ```
 
-After each try of the step, the rules are checked in the order they are written, and the first that holds asks a person. There are four conditions:
+After each try of the step, the rules are checked in the order they are written, and the first that holds asks a person. There are five conditions:
 
 - `always` holds after every successful try. "This agent must always have a person" is one rule: `- when: always`.
 - `output` holds after a successful try whose result matches the JSON Schema, draft 2020-12. Use `const`, `enum`, `minimum`, `exclusiveMaximum` or `pattern` for a value, and `required`, `minItems` or `contains` for a shape.
+- `confirm` is not checked after a try. It holds before the first design step while an ask the catalog step recorded in the checkout's catalog is not yet confirmed and ready, and only the catalog pack's `confirm` rule is read. Without one, such a run escalates with `unconfirmed-catalog`.
 - `tries: N` holds on the Nth failed try in a row since the last success or decision, and it gives the step N tries whatever the global retry settings say. `kinds` narrows the failures it counts to `semantic`, an output that failed its checks, or `transient`, a provider error or a timeout. It counts both when left out.
 - `failed` holds where the step would otherwise end the run: `failed`, or `escalated` with `consecutive-failures`. For readiness it also covers running out of clarification rounds.
 
 A run that stops for a budget, the run deadline, the kill switch or a screen refusal never asks. Those end the run before any rule is read.
 
-A rule may also set its page, its outcomes, its answer form, its `ui` hints and its own `notify` list. The page is Markdown with `{{work}}`, `{{agent}}`, `{{step}}`, `{{reason}}`, `{{tries}}`, `{{output}}` and JSON Pointers into the output such as `{{output/missing}}`. Only the pack's own words are read as Markdown. A value from the board goes in as escaped text, so a model's output cannot add a link, an image or markup. A rule that sets none of these gets the defaults for its side. A review rule (`always`, `output`) offers `approve`, `needs-info` and `reject`. A failure rule (`tries`, `failed`) offers `proceed`, `needs-info` and `reject`. Both default to one comment field, which `needs-info` requires. `answer` adds fields as JSON Schema properties, and `required-for` names the fields an outcome needs:
+A rule may also set its page, its outcomes, its answer form, its `ui` hints and its own `notify` list. The page is Markdown with `{{work}}`, `{{agent}}`, `{{step}}`, `{{reason}}`, `{{tries}}`, `{{output}}` and JSON Pointers into the output such as `{{output/missing}}`. Only the pack's own words are read as Markdown. A value from the board goes in as escaped text, so a model's output cannot add a link, an image or markup. A rule that sets none of these gets the defaults for its side. A review rule (`always`, `output`, `confirm`) offers `approve`, `needs-info` and `reject`. A failure rule (`tries`, `failed`) offers `proceed`, `needs-info` and `reject`. Both default to one comment field, which `needs-info` requires. `answer` adds fields as JSON Schema properties, and `required-for` names the fields an outcome needs:
 
 ```yaml
       answer:
@@ -52,7 +53,7 @@ Startup refuses a rule that can never fire, such as a review rule after `always`
 
 ## What a decision does
 
-While a request is open, the run is `waiting` with reason `awaiting-approval` for a review rule or `awaiting-decision` for a failure rule, and every later pass stops at the request. [HumanGate](chapters/domain/run/HumanGate.md) reads the decision on the next pass:
+While a request is open, the run is `waiting` with reason `awaiting-approval` for a review rule or `awaiting-decision` for a failure rule, interrupted inside the graph's `await-person` node. A later pass that finds no decision waits there again, and sends no link a second time. The pass after a decision reads it from the board and resumes the run inside `await-person` with it, and [HumanGate](chapters/domain/run/HumanGate.md) routes on from it:
 
 - `approve` lets the output stand, and the run moves on.
 - `proceed` runs the failed step again with fresh counts. The board leaves out its earlier attempts.
@@ -60,6 +61,10 @@ While a request is open, the run is `waiting` with reason `awaiting-approval` fo
 - `reject` ends the run `failed` with `rejected-by-person`.
 
 A rule that holds on a step a person has already sent back `max-reruns` times escalates the run with `reruns-exhausted` instead of asking again. A request is checked for expiry on the run's next pass, which escalates with `decision-expired`. Nothing sweeps a run nobody touches. `factory.runs.max-duration` does not count the time a run spends waiting for a decision. It still counts the time spent waiting for clarification answers.
+
+A decision records its outcome, its note, its time, and who it came from ([HumanDecision](chapters/domain/run/HumanDecision.md)). Each of a request's inboxes is sent a link of its own ([HumanLink](chapters/domain/run/HumanLink.md)), so a decision through a link records `inbox:<name>`: the inbox the link went to, not who opened it. An answer through the admin API records `person:<name>` for a person's own token under `factory.admin.people`, `person:admin` for the shared `factory.admin.token`, and `person:local` while the API is open.
+
+The catalog pack's `confirm` rule is the approval the spec server's mark depends on. After the catalog step writes requirements into a checkout's catalog, through the spec server and as `automatic`, design waits until a person approves this request. Only then does the factory send the spec server `by: user` for each requirement the server accepted or left pending, and confirm the ask. `acceptance.by: user` in the catalog therefore means a person approved the run's confirm request, and the board's decision says who. [Who checks the factory's assumptions](asdlc-verification.md) shows what that mark does and does not prove.
 
 ## The link and the page
 
@@ -117,7 +122,7 @@ A notice carries only fixed facts: whether a review or a decision is needed, the
 
 The process that opens a request sends the link, right after the request is on the board, because the GUID is never stored. A send never slows or fails the run. [InboxNotifier](chapters/adapter/human/InboxNotifier.md) paces each Slack and Teams inbox to its service's rate. It retries with backoff and jitter, honours `Retry-After`, and stops after 15 minutes or at the expiry. It does not retry an error that cannot succeed, such as HTTP 400, 401, 403 or 404, or SMTP 5xx. Startup checks that every URL is https, or http on a loopback address, that a Slack URL is on `hooks.slack.com`, that every named secret resolves, and that an `entra` block is complete. Logs name the request and the inbox, never the link or a URL.
 
-Anyone who gets the notice can open the link and answer once, so send it to a private channel or a distribution list. Mail and chat link scanners open links too. Opening changes nothing, and the link expires.
+Anyone who gets the notice can open the link and answer once, and the decision names only the inbox, so send it to a private channel or a distribution list. Mail and chat link scanners open links too. Opening changes nothing, and the link expires.
 
 ### Setting up each inbox
 
@@ -129,7 +134,7 @@ Anyone who gets the notice can open the link and answer once, so send it to a pr
 
 ## What you see
 
-The admin UI's work page lists each request under "Requests for a person": its rule, its reason, its outcomes, the decision, and each inbox's deliveries with attempts and error. For an open request, "New link" makes a new link and sends it to the rule's inboxes again. The old link stops working. Use it for a notice that failed, or to try a request yourself. `GET /api/admin/works/{work}/human-requests` and `POST /api/admin/works/{work}/human-requests/{id}/link` are the API behind it. `app.ai.human.request`, `app.ai.human.decision`, `app.ai.human.notice` and the `app.ai.human.wait` timer count requests, decisions, deliveries and how long a run waited. [Human review](chapters/files/features/human-review-feature.md) is the specification.
+The admin UI's work page lists each request under "Requests for a person": its rule, its reason, its outcomes, the decision, and each inbox's deliveries with attempts and error. For an open request, "New link" sends each of the rule's inboxes a new link of its own, and shows one more, issued to the person whose admin token asked, which records `person:<name>`. The old links stop working. Use it for a notice that failed, or to try a request yourself. The decision's `decidedBy` is in the API's JSON. The work page does not show it yet. `GET /api/admin/works/{work}/human-requests` and `POST /api/admin/works/{work}/human-requests/{id}/link` are the API behind it. `app.ai.human.request`, `app.ai.human.decision`, `app.ai.human.notice` and the `app.ai.human.wait` timer count requests, decisions, deliveries and how long a run waited. [Human review](chapters/files/features/human-review-feature.md) is the specification.
 
 ## Exercise
 

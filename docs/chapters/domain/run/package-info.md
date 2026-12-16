@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-A work's run, from intake to completion. A `RunDriver` drives each pass: readiness, with clarification rounds until the requirements are ready, then design and traceability, within the run's `RunLimits`, keeping the run's status on the board so that calling it again resumes the run. When a pass starts, the `PromptScreen` checks the requirements and every answer a person gave, and a refusal escalates the run. A reviewer can allow that text, and a run escalated for a screen reason is driven again. `KillSwitch` stops the next step, and a start records its owner and risk tier. Its ports are `RunIntake` and `RunNotice` for messages, `RunArchive` for a completed run's board, `SecretSource` for secrets, `ScreenModel` for the model the screen asks about that text, and `RunObserver` for metrics and traces; `RunMemory` draws on memory contexts at the first start and adds to them at completion.
+A work's run, from intake to completion. A `RunDriver` drives each pass: readiness, with clarification rounds until the requirements are ready, then design and traceability, within the run's `RunLimits`, keeping the run's status on the board so that calling it again resumes the run. When a pass starts, the `PromptScreen` checks the requirements and every answer a person gave, and a refusal escalates the run. A reviewer can allow that text, and a run escalated for a screen reason is driven again. `KillSwitch` stops the next step, and a start records its owner and risk tier. `LeasedRunDriver` lets one pass of a work run at a time, holding the work's turn in `PassLocks`. Its ports are `RunIntake` and `RunNotice` for messages, `RunArchive` for a completed run's board, `SecretSource` for secrets, `ScreenModel` for the model the screen asks about that text, and `RunObserver` for metrics and traces; `RunMemory` draws on memory contexts at the first start and adds to them at completion.
 
 Types in this package:
 
@@ -23,8 +23,10 @@ Types in this package:
 - [IntakeMessage](IntakeMessage.md)
 - [IntakePump](IntakePump.md)
 - [KillSwitch](KillSwitch.md)
+- [LeasedRunDriver](LeasedRunDriver.md)
 - [LinkTarget](LinkTarget.md)
 - [LongTermRunMemory](LongTermRunMemory.md)
+- [PassLocks](PassLocks.md)
 - [PromptScreen](PromptScreen.md)
 - [RecordedAttempt](RecordedAttempt.md)
 - [RequestTokens](RequestTokens.md)
@@ -42,6 +44,7 @@ Types in this package:
 - [RunResult](RunResult.md)
 - [RunState](RunState.md)
 - [RunStatus](RunStatus.md)
+- [ScreenAllowance](ScreenAllowance.md)
 - [ScreenDecision](ScreenDecision.md)
 - [ScreenListener](ScreenListener.md)
 - [ScreenModel](ScreenModel.md)
@@ -61,4 +64,4 @@ Types in this package:
 ### Answers
 
 1. A work's run, from intake to completion.
-2. `ApplicationLocator`, `ContextRunMemory`, `HumanDecision`, `HumanDelivery`, `HumanDesk`, `HumanGate`, `HumanLink`, `HumanLinks`, `HumanNotice`, `HumanNotifier`, `HumanRequest`, `HumanRequestStatus`, `IntakeMessage`, `IntakePump`, `KillSwitch`, `LinkTarget`, `LongTermRunMemory`, `PromptScreen`, `RecordedAttempt`, `RequestTokens`, `RiskTier`, `RunArchive`, `RunBoard`, `RunDriver`, `RunGovernance`, `RunIntake`, `RunLimits`, `RunMemory`, `RunNotice`, `RunObserver`, `RunRequest`, `RunResult`, `RunState`, `RunStatus`, `ScreenDecision`, `ScreenListener`, `ScreenModel`, `ScreenOverride`, `ScreenQuestion`, `SecretSource`, `SeenDeliveries`, `SessionIndex`, `StatusNotice`, `UnownedStart`.
+2. `ApplicationLocator`, `ContextRunMemory`, `HumanDecision`, `HumanDelivery`, `HumanDesk`, `HumanGate`, `HumanLink`, `HumanLinks`, `HumanNotice`, `HumanNotifier`, `HumanRequest`, `HumanRequestStatus`, `IntakeMessage`, `IntakePump`, `KillSwitch`, `LeasedRunDriver`, `LinkTarget`, `LongTermRunMemory`, `PassLocks`, `PromptScreen`, `RecordedAttempt`, `RequestTokens`, `RiskTier`, `RunArchive`, `RunBoard`, `RunDriver`, `RunGovernance`, `RunIntake`, `RunLimits`, `RunMemory`, `RunNotice`, `RunObserver`, `RunRequest`, `RunResult`, `RunState`, `RunStatus`, `ScreenAllowance`, `ScreenDecision`, `ScreenListener`, `ScreenModel`, `ScreenOverride`, `ScreenQuestion`, `SecretSource`, `SeenDeliveries`, `SessionIndex`, `StatusNotice`, `UnownedStart`.

@@ -10,9 +10,10 @@ import com.davidparry.factory.domain.run.RunStatus;
 
 /**
  * Keeps the run's status through a pass on the graph: running when the pass starts or resumes,
- * completed when the graph ends, and waiting at the stop the pass holds when a node interrupts it. A
- * run that fails is recorded by {@link GraphRunDriver}, since what a failure callback throws is
- * dropped.
+ * completed when the graph ends, and waiting when a wait node interrupts it, at the stop the pass
+ * holds: the one the nodes before the wait kept, or the one the wait read from the board when the run
+ * waits there again. A run that fails is recorded by {@link GraphRunDriver}, since what a failure
+ * callback throws is dropped.
  */
 final class RunLifecycleHook implements RunHook {
 

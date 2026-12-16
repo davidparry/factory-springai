@@ -14,8 +14,8 @@
     {
       "reply": {
         "risks": [
-          "An address changed just before packing could ship to the old address",
-          "A hijacked account could redirect an order to another address"
+          "AC-1: An address changed just before packing could ship to the old address",
+          "AC-1: A hijacked account could redirect an order to another address"
         ]
       }
     }

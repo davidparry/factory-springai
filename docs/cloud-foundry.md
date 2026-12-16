@@ -211,6 +211,8 @@ Running the Deploy workflow on an earlier release tag also redeploys that releas
 
 `cf scale factory-springai -i 3` adds instances without a restart. `cf scale factory-springai -m 3G` changes memory but restarts every instance at once, so change `memory` in the vars file and deploy instead. The next deployment resets both to the vars file, so change `instances` there too to keep a new count. More instances than `factory-runs` has partitions only add standbys.
 
+Each checkout a run opens starts a spec server, a JVM of its own beside the factory's, of about 100 MB on its 64 MB heap. The manifest leaves a fifth of the instance's memory out of the Java buildpack's sums for them, the `headroom` in `JBP_CONFIG_OPEN_JDK_JRE`, so four fit in a 2 GB instance. A server idle for 10 minutes stops and gives its memory back.
+
 ## Logs
 
 ```bash
@@ -292,7 +294,7 @@ mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0
 
 Create the service or bind it, then run `cf restart factory-springai`.
 
-**No admin token.** Startup stops with `factory.admin.token is required when the local profile is not active` when the app has neither a `factory-admin` binding nor `FACTORY_ADMIN_TOKEN`. A push to a space set up before `factory-admin` existed fails earlier, on the missing service. Run `create-services.sh` for that space with no variables, which creates only `factory-admin`, then `deploy.sh`.
+**No admin token.** Startup stops with `factory.admin.token is required when the local profile is not active, unless factory.admin.people gives each person a token` when the app has no `factory-admin` binding, no `FACTORY_ADMIN_TOKEN`, and no `FACTORY_ADMIN_PEOPLE_<NAME>`. A push to a space set up before `factory-admin` existed fails earlier, on the missing service. Run `create-services.sh` for that space with no variables, which creates only `factory-admin`, then `deploy.sh`.
 
 **Postgres refuses the certificate.** The profile checks the server against the first certificate in `sslrootcert`, so a binding whose server certificate chains to a later one in the bundle fails. A binding without `sslrootcert` fails too. As a stopgap that still encrypts but no longer verifies the server, run `cf set-env factory-springai SPRING_DATASOURCE_HIKARI_DATASOURCEPROPERTIES_SSLFACTORY org.postgresql.ssl.NonValidatingFactory`, then restart.
 

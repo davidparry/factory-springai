@@ -3,6 +3,9 @@
 # a provider.
 factory:
   cloud: local
+  # Off on this machine, where its checks would spend the tokens of the one model a laptop runs.
+  canary:
+    enabled: false
   prometheus:
     # The Cloud Foundry laptop stack stores samples and alerts here, and the Prometheus tab reads them.
     url: ${FACTORY_PROMETHEUS_URL:http://127.0.0.1:9090}

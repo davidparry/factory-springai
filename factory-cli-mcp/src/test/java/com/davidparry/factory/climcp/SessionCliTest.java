@@ -148,6 +148,30 @@ class SessionCliTest {
     }
 
     @Test
+    void outputPastTheCapIsDroppedWhileTheProgramRunsToItsEnd() throws Exception {
+        Path session = Files.createDirectories(this.sandbox.resolve("session-a"));
+        Files.write(session.resolve("big.txt"), new byte[2_000_000]);
+        SessionCli cli = new SessionCli(session, Duration.ofSeconds(30), ProcessBuilder::start);
+
+        String note = "\n[Output cut to 1048576 bytes; 951424 more were dropped.]";
+        assertThat(cli.run("cat", List.of("big.txt"))).endsWith(note).hasSize(SessionCli.MAX_OUTPUT_BYTES + note.length());
+
+        SessionCli failing = new SessionCli(session, Duration.ofSeconds(5),
+                builder -> new ScriptedProcess(1, "", "e".repeat(SessionCli.MAX_OUTPUT_BYTES + 5)));
+        assertThat(failing.run("ls", List.of())).as("an error past the cap is cut the same way")
+                .endsWith("e\n[Output cut to 1048576 bytes; 5 more were dropped.]");
+    }
+
+    @Test
+    void outputAtTheCapIsKeptWhole() {
+        Path session = this.sandbox.resolve("session-a");
+        String whole = "o".repeat(SessionCli.MAX_OUTPUT_BYTES);
+        SessionCli cli = new SessionCli(session, Duration.ofSeconds(5), builder -> new ScriptedProcess(0, whole, ""));
+
+        assertThat(cli.run("ls", List.of())).isEqualTo(whole);
+    }
+
+    @Test
     void theWorkingDirectoryPassedToTheProcessIsTheSessionDirectory() throws Exception {
         Path session = Files.createDirectories(this.sandbox.resolve("session-a"));
         AtomicReference<Path> cwd = new AtomicReference<>();

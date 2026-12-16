@@ -304,6 +304,8 @@ class ReadinessGuardTest {
         assertThat(checked.corrections()).containsExactly(ReasonCode.DESIGN_DEFERRED, ReasonCode.REPOSITORY_REQUIRED);
         assertThat(DesignQuestions.asks(null)).isFalse();
         assertThat(DesignQuestions.asks("  ")).isFalse();
+        assertThat(DesignQuestions.asks("Is a blank name answered with HTTP 400?")).isTrue();
+        assertThat(DesignQuestions.asks("How long is the retention period?")).isFalse();
     }
 
     @Test

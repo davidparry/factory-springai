@@ -50,7 +50,14 @@ public record HumanRules(List<AskRule> ask, List<String> inboxes, Duration expir
 
     /** The rules checked after a successful try, in pack order. */
     public List<AskRule> review() {
-        return this.ask.stream().filter(rule -> rule.kind() == AskKind.REVIEW).toList();
+        return this.ask.stream()
+                .filter(rule -> rule.kind() == AskKind.REVIEW && !(rule.when() instanceof AskCondition.Confirm))
+                .toList();
+    }
+
+    /** The {@code confirm} rule, which asks before design, if the pack has one. */
+    public Optional<AskRule> confirm() {
+        return this.ask.stream().filter(rule -> rule.when() instanceof AskCondition.Confirm).findFirst();
     }
 
     /** The {@code failed} rule, if the pack has one. */

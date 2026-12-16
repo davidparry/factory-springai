@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.readiness`. Source: [factory-core/src/ma
 
 ## The type
 
-The long-term record of a checkout's spec catalog. The subject is `spec:<repository>` on the application context. A later acceptance of the same subject supersedes the active record, and the superseded one stays stored. When the file on disk no longer matches the active content hash, the catalog step asks instead of writing.
+The long-term record of a checkout's spec catalog. The subject is `spec:<repository>` on the application context. A later acceptance of the same subject supersedes the active record, and the superseded one stays stored. When the files on disk, the root and every file it includes, no longer match the active content hash, the catalog step asks instead of writing.
 
 Public surface:
 
@@ -23,4 +23,4 @@ Public surface:
 
 1. The long-term record of a checkout's spec catalog.
 2. `none`, `drift`, `pin`.
-3. `aValidCatalogPinsTheHashBranchVersionAndCommitAndASecondAcceptanceSupersedesIt` in [factory-core/src/test/java/com/davidparry/factory/adapter/readiness/SpecMemoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/readiness/SpecMemoryTest.java) is the first test of `SpecMemory`. It exercises the behavior named by that method: a valid catalog pins the hash branch version and commit and a second acceptance supersedes it. Other tests in that file: `aMissingFileAndAPassWithoutMemoryDoNotWrite`, `aCatalogFileThatCannotBeReadIsNotMeasuredForDrift`.
+3. `aValidCatalogPinsTheHashBranchVersionAndCommitAndASecondAcceptanceSupersedesIt` in [factory-core/src/test/java/com/davidparry/factory/adapter/readiness/SpecMemoryTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/readiness/SpecMemoryTest.java) is the first test of `SpecMemory`. It exercises the behavior named by that method: a valid catalog pins the hash branch version and commit and a second acceptance supersedes it. Other tests in that file: `aSplitCatalogIsPinnedOverEveryFileSoAChangeToAnIncludedFileIsDrift`, `aMissingFileAndAPassWithoutMemoryDoNotWrite`, `aCatalogFileThatCannotBeReadIsNotMeasuredForDrift`.

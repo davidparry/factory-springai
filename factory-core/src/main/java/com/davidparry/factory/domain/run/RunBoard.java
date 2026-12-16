@@ -156,25 +156,37 @@ public final class RunBoard {
         return humanRequests().stream().filter(request -> request.id().equals(id)).findFirst();
     }
 
-    /** The hash of the request's current link: the newest one issued for it. */
-    public Optional<String> currentLink(String request) {
-        String type = this.codec.typeOf(HumanLink.class);
-        return this.memory.visible(this.work, MemoryId.HUMAN_REQUESTS).stream()
-                .filter(entry -> entry.type().equals(type))
-                .map(entry -> this.codec.decode(entry, HumanLink.class))
-                .filter(link -> link.request().equals(request))
-                .reduce((older, newer) -> newer)
-                .map(HumanLink::hash);
+    /**
+     * The request's current links, oldest first: every link of its newest issue. A link from before
+     * issues were counted is current only while it is the newest.
+     */
+    public List<HumanLink> currentLinks(String request) {
+        List<HumanLink> issued = humanLinks(request);
+        if (issued.isEmpty()) {
+            return List.of();
+        }
+        HumanLink newest = issued.getLast();
+        return newest.issue() == 0 ? List.of(newest)
+                : issued.stream().filter(link -> link.issue() == newest.issue()).toList();
+    }
+
+    /** The issue the request's next links belong to: one more than its newest. */
+    public int nextIssue(String request) {
+        List<HumanLink> issued = humanLinks(request);
+        return issued.isEmpty() ? 1 : issued.getLast().issue() + 1;
     }
 
     /** Every link hash issued for the request, oldest first. */
     public List<String> links(String request) {
+        return humanLinks(request).stream().map(HumanLink::hash).toList();
+    }
+
+    private List<HumanLink> humanLinks(String request) {
         String type = this.codec.typeOf(HumanLink.class);
         return this.memory.visible(this.work, MemoryId.HUMAN_REQUESTS).stream()
                 .filter(entry -> entry.type().equals(type))
                 .map(entry -> this.codec.decode(entry, HumanLink.class))
                 .filter(link -> link.request().equals(request))
-                .map(HumanLink::hash)
                 .toList();
     }
 
@@ -221,15 +233,17 @@ public final class RunBoard {
                 .toList();
     }
 
-    /** Records a request with its first link, both at once. */
-    public void record(HumanRequest request, HumanLink link) {
-        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.HUMAN_REQUESTS, request),
-                this.codec.entry(MemoryId.HUMAN_REQUESTS, link)));
+    /** Records a request with its first links, all at once. */
+    public void record(HumanRequest request, List<HumanLink> links) {
+        List<NewEntry> entries = new ArrayList<>();
+        entries.add(this.codec.entry(MemoryId.HUMAN_REQUESTS, request));
+        links.forEach(link -> entries.add(this.codec.entry(MemoryId.HUMAN_REQUESTS, link)));
+        appendAtHead(COORDINATOR, entries);
     }
 
-    /** Records a new link for a request, which makes its older links stop working. */
-    public void record(HumanLink link) {
-        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.HUMAN_REQUESTS, link)));
+    /** Records a new issue of a request's links, which makes its older links stop working. */
+    public void record(List<HumanLink> links) {
+        appendAtHead(COORDINATOR, links.stream().map(link -> this.codec.entry(MemoryId.HUMAN_REQUESTS, link)).toList());
     }
 
     private List<RecordedDecision> decisions() {
@@ -344,10 +358,28 @@ public final class RunBoard {
         appendAtHead(COORDINATOR, List.of(new NewEntry(MemoryId.TECHNICAL_DESIGN, "String", design)));
     }
 
+    /** Records the asks the catalog step wrote, each line a repository and an ask id, in place of the last. */
+    public void recordAsks(List<String> asks) {
+        appendAtHead(COORDINATOR, List.of(new NewEntry(MemoryId.ASKS, "String", String.join("\n", asks))));
+    }
+
+    /** Records the name and version of the spec server that wrote the catalog, unless the newest entry has them. */
+    public void recordSpecRelease(String release) {
+        if (!this.view.latest(MemoryId.SPEC_RELEASE, String.class).filter(release::equals).isPresent()) {
+            appendAtHead(COORDINATOR, List.of(new NewEntry(MemoryId.SPEC_RELEASE, "String", release)));
+        }
+    }
+
     /** Records who owns the run and the tier it started at. */
     public void record(RunGovernance governance) {
         appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.GOVERNANCE, Objects.requireNonNull(governance,
                 "governance"))));
+    }
+
+    /** Records that a person overruled the screen on the work. */
+    public void record(ScreenAllowance allowance) {
+        appendAtHead(Producer.human(), List.of(this.codec.entry(MemoryId.OVERRIDES, Objects.requireNonNull(allowance,
+                "allowance"))));
     }
 
     public void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure) {

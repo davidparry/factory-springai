@@ -7,7 +7,7 @@
     <parent>
         <groupId>com.davidparry</groupId>
         <artifactId>factory-springai</artifactId>
-        <version>0.0.26</version>
+        <version>0.0.27</version>
     </parent>
 
     <artifactId>factory-cli-mcp</artifactId>
@@ -32,6 +32,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- CliMcpArchitectureTest: a program runs only through SessionCli, as a list of arguments. -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit-junit5</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

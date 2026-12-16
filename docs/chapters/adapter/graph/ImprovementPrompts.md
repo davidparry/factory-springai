@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-What the improvement agents are asked, and the paths a draft may change. The replay leaves out judgments and the improvement agents' own calls, and a draft's files must be an allowlisted change of the kind triage named for the agent it named.
+What the improvement agents are asked, and the paths a draft may change. The replay leaves out judgments and the improvement agents' own calls, and a draft's files must be an allowlisted change of the kind triage named for the agent it named. Triage, draft and review run on the `decision` model role that readiness, the catalog and traceability also run on, so the review is a second pass rather than an independent one, and a code change may edit any class under `factory-core/src/main/java/`, the guards included.
 
 Package-private and protected members:
 

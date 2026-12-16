@@ -13,9 +13,9 @@
     {
       "reply": {
         "risks": [
-          "Storing card data brings the shop into PCI DSS scope",
-          "A stolen session could pay with a stored card",
-          "Removing a card while a payment is pending could fail that payment"
+          "AC-1: Storing card data brings the shop into PCI DSS scope",
+          "AC-1: A stolen session could pay with a stored card",
+          "AC-2: Removing a card while a payment is pending could fail that payment"
         ]
       }
     }

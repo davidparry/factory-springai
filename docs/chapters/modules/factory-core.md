@@ -8,34 +8,34 @@ Domain, ports, in-memory adapters, agents and model routing.
 
 Parent: [factory-springai](factory-springai.md).
 
-Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframework.boot:spring-boot-starter-actuator`, `io.micrometer:micrometer-registry-prometheus`, `org.springframework.ai:spring-ai-starter-model-openai`, `org.springframework.ai:spring-ai-starter-model-anthropic`, `org.springframework.ai:spring-ai-starter-model-ollama`, `org.springframework.ai:spring-ai-starter-mcp-client`, `org.springframework.experimental.ai:spring-ai-agent`, `org.springframework.experimental.ai:spring-ai-agent-checkpoint`, `org.springframework.modulith:spring-modulith-api`, `org.commonmark:commonmark`, `org.springframework.boot:spring-boot-starter-mail`, `io.projectreactor:reactor-test` (test), `com.tngtech.archunit:archunit-junit5` (test), `org.springframework.modulith:spring-modulith-core` (test) and `com.icegreen:greenmail-junit5` (test).
+Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframework.boot:spring-boot-starter-actuator`, `io.micrometer:micrometer-registry-prometheus`, `org.springframework.ai:spring-ai-starter-model-openai`, `org.springframework.ai:spring-ai-starter-model-anthropic`, `org.springframework.ai:spring-ai-starter-model-ollama`, `org.springframework.ai:spring-ai-starter-mcp-client`, `org.springframework.experimental.ai:spring-ai-agent`, `org.springframework.experimental.ai:spring-ai-agent-checkpoint`, `org.springframework.modulith:spring-modulith-api`, `org.commonmark:commonmark`, `org.springframework.boot:spring-boot-starter-mail`, `io.projectreactor:reactor-test` (test), `com.tngtech.archunit:archunit-junit5` (test), `tools.jackson.dataformat:jackson-dataformat-yaml` (test), `org.springframework.modulith:spring-modulith-core` (test) and `com.icegreen:greenmail-junit5` (test).
 
 Packages:
 
-- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 41 types
+- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 50 types
 - [`com.davidparry.factory.adapter.archive`](../adapter/archive/ObjectRunArchive.md), in Adapter: run archive: 2 types
 - [`com.davidparry.factory.adapter.cli`](../adapter/cli/CliCalls.md), in Adapter: session commands: 4 types
 - [`com.davidparry.factory.adapter.events`](../adapter/events/BoardEvent.md), in Adapter: board events: 3 types
-- [`com.davidparry.factory.adapter.graph`](../adapter/graph/BoardCheckpointStore.md), in Adapter: Spring AI Agent graphs: 13 types
+- [`com.davidparry.factory.adapter.graph`](../adapter/graph/BoardCheckpointStore.md), in Adapter: Spring AI Agent graphs: 14 types
 - [`com.davidparry.factory.adapter.human`](../adapter/human/AnswerForm.md), in Adapter: asking a person: 21 types
 - [`com.davidparry.factory.adapter.improvement`](../adapter/improvement/GitHubChangePublisher.md), in Adapter: improvement: 11 types
 - [`com.davidparry.factory.adapter.llm`](../adapter/llm/AgentCostBudget.md), in Adapter: models and budgets: 42 types
-- [`com.davidparry.factory.adapter.memory`](../adapter/memory/InMemoryContextLocks.md), in Adapter: board storage: 9 types
+- [`com.davidparry.factory.adapter.memory`](../adapter/memory/BoardPassLocks.md), in Adapter: board storage: 10 types
 - [`com.davidparry.factory.adapter.messages`](../adapter/messages/InMemoryRunIntake.md), in Adapter: run messages: 9 types
-- [`com.davidparry.factory.adapter.readiness`](../adapter/readiness/ApplicationSources.md), in Adapter: accepted requirements: 8 types
+- [`com.davidparry.factory.adapter.readiness`](../adapter/readiness/ApplicationSources.md), in Adapter: accepted requirements: 10 types
 - [`com.davidparry.factory.adapter.secrets`](../adapter/secrets/EnvSecretSource.md), in Adapter: secrets: 3 types
 - [`com.davidparry.factory.adapter.yaml`](../adapter/yaml/YamlBinding.md), in Adapter: YAML: 1 type
 - [`com.davidparry.factory.backend`](../backend/BackendAutoConfigurationFilter.md), in Backend selection: 13 types
-- [`com.davidparry.factory.config`](../config/AgentConfig.md), in Configuration: 21 types
+- [`com.davidparry.factory.config`](../config/AgentConfig.md), in Configuration: 25 types
 - [`com.davidparry.factory.domain`](../domain/package-info.md), in Domain: 0 types
 - [`com.davidparry.factory.domain.agent`](../domain/agent/package-info.md), in Domain: agents: 50 types
-- [`com.davidparry.factory.domain.design`](../domain/design/package-info.md), in Domain: design: 14 types
+- [`com.davidparry.factory.domain.design`](../domain/design/package-info.md), in Domain: design: 15 types
 - [`com.davidparry.factory.domain.improvement`](../domain/improvement/package-info.md), in Domain: improvement: 12 types
 - [`com.davidparry.factory.domain.longterm`](../domain/longterm/package-info.md), in Domain: long-term memory: 14 types
-- [`com.davidparry.factory.domain.memory`](../domain/memory/package-info.md), in Domain: board: 23 types
+- [`com.davidparry.factory.domain.memory`](../domain/memory/package-info.md), in Domain: board: 24 types
 - [`com.davidparry.factory.domain.model`](../domain/model/package-info.md), in Domain: models: 6 types
-- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 25 types
-- [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 44 types
+- [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 27 types
+- [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 47 types
 - [`com.davidparry.factory.observability`](../observability/AppMeters.md), in Observability: 9 types
 
 Registers:
@@ -46,16 +46,16 @@ Registers:
 
 Files:
 
+- [`src/main/resources/golden/readiness/needs-clarification.json`](../../../factory-core/src/main/resources/golden/readiness/needs-clarification.json): Read by [GoldenSet](../adapter/agent/GoldenSet.md).
+- [`src/main/resources/golden/readiness/ready-cited.json`](../../../factory-core/src/main/resources/golden/readiness/ready-cited.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java) and [GoldenSet](../adapter/agent/GoldenSet.md).
 - [`src/main/resources/models/profiles.yml`](../files/configuration/models-profiles-yml.md): What each model can hold and accept.
-- [`src/test/resources/archunit.properties`](../../../factory-core/src/test/resources/archunit.properties): The domain package is deliberately thin until phase 2, so the domain rules match no classes yet.
+- [`src/test/resources/archunit.properties`](../../../factory-core/src/test/resources/archunit.properties): ArchUnit's settings for factory-core's architecture tests.
 - [`src/test/resources/golden/broken/unknown-status.json`](../../../factory-core/src/test/resources/golden/broken/unknown-status.json): Read by [GoldenSetTest](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenSetTest.java).
 - [`src/test/resources/golden/design/cites-ac.json`](../../../factory-core/src/test/resources/golden/design/cites-ac.json): Read by [DesignGoldenTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGoldenTest.java).
 - [`src/test/resources/golden/design/unknown-id.json`](../../../factory-core/src/test/resources/golden/design/unknown-id.json): Read by [DesignGoldenTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGoldenTest.java).
-- [`src/test/resources/golden/readiness/needs-clarification.json`](../../../factory-core/src/test/resources/golden/readiness/needs-clarification.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
-- [`src/test/resources/golden/readiness/ready-cited.json`](../../../factory-core/src/test/resources/golden/readiness/ready-cited.json): Read by [GoldenCases](../../../factory-core/src/test/java/com/davidparry/factory/golden/GoldenCases.java).
 - Agent packs: [architecture.survey](../agents/architecture.survey.md), [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [design.technical](../agents/design.technical.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md), [requirements.catalog](../agents/requirements.catalog.md) and [traceability](../agents/traceability.md).
 
-Test sources: 298 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 331 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

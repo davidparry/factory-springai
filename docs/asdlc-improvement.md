@@ -17,10 +17,12 @@
 3. `pack`, `code`, and `configuration` are publishable. Draft writes the files. Review accepts or rejects them. A rejection, or a path that fails the allowlist, is drafted once more and reviewed once more, by a second draft and review node. A draft or review reply that is not its JSON reads as `The draft reply was not JSON.` or `The review reply was not JSON.`, which review rejects.
 4. Still rejected after that redraft: the stored kind becomes `instruction`, the note is `review rejected the draft`, and the publisher is not called.
 
+Review is a second pass, not an independent one. Triage, draft and review run on the `decision` role, which readiness, the catalog and traceability also use, so the model that reviews a change can be the model whose output failed. The allowlist and the review's instructions live in this repository, beside the code a change may edit. A `code` change may not edit a guard or the other code that checks the factory's work, so the loop cannot loosen what judges it. A `configuration` change can still edit the switches in `application*.yml`, such as `factory.canary.enabled`. [CODEOWNERS](../.github/CODEOWNERS) names who must review the code that checks the factory's work, the settings files and the workflows. GitHub requires that review only when branch protection on trunk requires code-owner review, a setting this repository does not hold.
+
 The allowlist is the same list draft is shown and review is checked against:
 
 - A `pack` change is a `.md` file under that agent's pack directory.
-- A `code` change is a `.java` file under `factory-core/src/main/java/`.
+- A `code` change is a `.java` file under `factory-core/src/main/java/`, other than a file whose name ends in `Guard.java` or one of the files [GitHubChangePublisher](chapters/adapter/improvement/GitHubChangePublisher.md) names as checking the factory's work: the improvement adapter itself, the spec tools an agent is given and the sessions that serve them, the canary, the agent settings, the criterion and conflict readers, the golden cases, the spec catalog reader, and the human gate and desk.
 - A `configuration` change is an `application` file ending in `.yml` under `factory-app/src/main/resources/`.
 - A path that contains `..`, starts with `/`, contains a backslash, or contains `//` is refused. So is a file over 20,000 characters. Workflow files and secrets match none of the three prefixes, so they are refused.
 
@@ -30,7 +32,7 @@ When review accepts and every path is on that list, [LocalChangeBranch](chapters
 
 `factory.improvement.git.enabled` is false in the shipped [application.yml](../factory-app/src/main/resources/application.yml). The publisher then returns the note `No pull request can be completed on the remote because git publishing is off.` A missing `factory-github-token` returns the note that the token is missing. Either way the judgment stays stored, with the local ref and the diff when the files were allowlisted.
 
-The factory run's tools stay `board` and `memorySearch`. They do not open this pull request. A high risk tier does not add an approval step around them.
+The factory run's tools do not open this pull request. They are not read-only, though: every agent runs commands in its session folder, and the catalog and design steps write the checkout's requirements catalog. A high risk tier does not add an approval step around them.
 
 ## What you see
 

@@ -597,8 +597,9 @@ export function agentHelp(value: string): Help {
 const controls: Record<string, Help> = {
   start: { text: "Where a run picks up. The requirements already on the board decide whether readiness runs or the run escalates.", chapter: route },
   "await-answers": { text: "The readiness judge asked the client something. The run waits here until an answer is posted, then readiness runs again.", chapter: route },
+  "await-person": { text: "A step asked a person: to review its output, to decide on its failure, or to confirm the catalog. The run waits here until they decide or the request expires, then goes on from the board.", chapter: humanRequest },
   "rounds-exhausted": { text: "The judge has asked as many rounds as the limits allow and the story is still not ready, so the run stops for a person.", chapter: "domain/run/RunLimits" },
-  escalate: { text: "The run stopped for a person: no requirements were posted, the judge gave no verdict, or the rounds ran out.", chapter: status },
+  escalate: { text: "The run stopped for a person: no requirements were posted, the judge gave no verdict, the rounds ran out, or a person's request was rejected or expired.", chapter: status },
   complete: { text: "Traceability passed, so the workflow is finished and the run's checkpoints are dropped.", chapter: status },
 };
 

@@ -43,6 +43,7 @@ Public surface:
 - `NO_MODEL("no-model-available")`: Every one of an agent's models was passed over or failed in a way another could avoid.
 - `DISABLED("disabled")`: The limits check disabled the model.
 - `MISSING("missing")`: The provider says it has no such model, so it is not asked again for a while.
+- `DRIFTED("drifted")`: The model missed a golden case of the canary, so no agent asks it until a later check passes it.
 - `BUDGET("budget")`: A call would take the model over a token or cost budget, or its account is at its spend limit.
 - `COOLING("cooling")`: The model is cooling down after a failure, so it went after the others.
 - `NEAR_BUDGET("near-budget")`: The model has spent most of a budget, so it went after the others.
@@ -58,6 +59,7 @@ Public surface:
 - `REPOSITORY_KNOWN("repository-known")`: A repository is on the board, or mapped to the work's client id, and the verdict asked for one anyway, so code took that question out rather than send a round back for a URL it holds.
 - `DESIGN_DEFERRED("design-deferred")`: A verdict asked how to build the request.
 - `SANDBOX_UNAVAILABLE("sandbox-unavailable")`: The sandbox directory could not be created, or the path is not a writable directory.
+- `SPEC_REFUSED("spec-refused")`: The spec server refused a requirement the catalog or technical step wrote, or the catalog did not pass its validation afterwards.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
 - `static Optional<ReasonCode> of(String code)`: The reason `code` spells; empty for an `http-<status>` code or one an older build stored.
 - `String toString()`

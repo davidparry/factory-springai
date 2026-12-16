@@ -1,0 +1,340 @@
+---
+title: The factory graph and its checks
+config:
+  htmlLabels: false
+  flowchart:
+    wrappingWidth: 420
+    nodeSpacing: 26
+    rankSpacing: 38
+---
+flowchart TD
+  subgraph entry ["Where a pass comes from"]
+    runsApi["`**POST /api/runs**
+or an answer to a run`"]
+    sessionsApi["`**The admin sessions API**
+a client id, bound to one work`"]
+    eventsApi["`**POST /api/intake/events**
+and /api/intake/alertmanager
+every delivery checked first,
+a repeat not queued again, 202`"]
+    a2aApi["`**An A2A message on /a2a**
+WorkAgent: a reply is an answer
+only while the run waits for answers`"]
+    tokens{{"`**A bearer token**
+factory.runs.token, or
+factory.admin.token for sessions`"}}
+    pumpCheck{{"`**IntakePump.check**
+a reserved work id, or a start
+with no owner and no
+factory.governance.owner?`"}}
+    refusedStart["`**Refused**
+nothing is written`"]
+    pumpAccept["`**IntakePump.accept**
+a start appends the requirements,
+the tier is low when left out,
+an answer appends prior-qa`"]
+    decided["`**A person's decision**
+the request page or the admin work page:
+the answer fits the form, and
+HumanDesk records it once`"]
+    screenOverride["`**A screen override**
+each text the screen refuses is allowed,
+and a ScreenAllowance is recorded`"]
+  end
+  runsApi --> tokens
+  sessionsApi --> tokens
+  eventsApi --> tokens
+  a2aApi --> tokens
+  tokens --> pumpCheck
+  pumpCheck -->|yes| refusedStart
+  pumpCheck -->|no| pumpAccept
+
+  subgraph pass ["One pass: GraphRunDriver.run"]
+    passTurn["`**LeasedRunDriver**
+waits for the work's turn: a lease on
+its pass-lease- board, renewed while
+the pass runs, given back when it stops`"]
+    driver(["`**GraphRunDriver.run**
+the run observers wrap the pass,
+and ImprovementRunObserver records it`"])
+    finalStored{{"`A final status that is
+not a screen escalation?`"}}
+    asStored["`The stored state is returned,
+and no step runs`"]
+    firstStart["`A first start writes the owner,
+the risk tier and the application`"]
+    killStart{"`The kill switch
+is engaged?`"}
+    killedStart["terminated: kill-switch"]
+    lifecycle["`**RunLifecycleHook**
+a first start draws the memory contexts
+and compacts the board, then running`"]
+    screenHook{{"`**ScreenHook**
+the screen passes the requirements,
+a person's answers, the decision notes
+and the application survey?`"}}
+    screened["`escalated: prompt-injection,
+harmful-request, out-of-scope
+or screen-unavailable`"]
+  end
+  pumpAccept --> passTurn
+  decided --> passTurn
+  screenOverride --> passTurn
+  passTurn --> driver
+  driver --> finalStored
+  finalStored -->|yes| asStored
+  finalStored -->|no| firstStart
+  firstStart --> killStart
+  killStart -->|yes| killedStart
+  killStart -->|no| lifecycle
+  lifecycle --> screenHook
+  screenHook -->|no| screened
+
+  subgraph route ["HumanGate.hold, then FactoryRoute.next: the board names the next node, after every node"]
+    startNode(["`**The walker**
+from the start, after the last
+checkpoint, or inside a wait
+with the person's reply`"])
+    escalateNode["`**escalate**
+escalated: no-requirements
+or unknown-verdict`"]
+    survey["`**architecture.survey**
+design model, run_command
+ArchitectureBriefGuard, then the screen
+reuses a picture whose source is unchanged`"]
+    readiness["`**readiness**
+one round per verdict, decision model
+run_command, repositories_for_client
+ReadinessGuard corrects READY: repository-required,
+repository-known, ready-without-citation,
+contradictory-criteria, design-deferred`"]
+    awaitAnswers["`**await-answers**
+an interrupt node, from ask-answers
+waiting: awaiting-answers
+the notice asks up to 5 questions`"]
+    roundsExhausted["`**rounds-exhausted**
+at 3 verdicts, escalated:
+clarification-rounds`"]
+    catalog["`**requirements.catalog**
+decision model, the spec server's tools
+CatalogGuard, then validate_spec
+writes under the ask as automatic`"]
+    confirmGate{{"`**The catalog confirmed?**
+a person approved, and the spec
+server took by: user for every ask`"}}
+    components["`**design.components**
+design model, board, architecture-area
+DesignGuard: each component cites a
+requirement, and every criterion is cited`"]
+    risks["`**design.risks**
+design model
+RiskGuard: each risk names a
+component or a requirement id`"]
+    taskPlan["`**design.task-plan**
+design model
+TaskPlanGuard: each task cites
+an id the draft cites`"]
+    traceability["`**traceability**
+decision model
+TraceabilityGuard: exactly the draft's ids`"]
+    technical["`**design.technical**
+design model, board
+reads the application, and the screen reads its survey
+TechnicalDesignGuard, then validate_spec
+writes design/technical-design.md`"]
+    completeNode(["`**complete**
+adds the run to its memory contexts`"])
+  end
+  screenHook -->|yes| startNode
+  startNode -->|"no requirements"| escalateNode
+  startNode -->|"requirements posted"| survey
+  survey -->|"a checkout refused"| awaitAnswers
+  survey -->|"a picture recorded"| readiness
+  readiness -->|NEEDS_CLARIFICATION| awaitAnswers
+  readiness -->|"rounds spent"| roundsExhausted
+  readiness -->|"no status"| escalateNode
+  awaitAnswers -.->|"next pass: an answer, and the survey never succeeded"| survey
+  awaitAnswers -.->|"next pass: an answer"| readiness
+  readiness -->|READY| catalog
+  catalog -->|"a checkout refused, or the spec file changed"| awaitAnswers
+  catalog --> confirmGate
+  confirmGate -->|yes| components
+  components --> risks
+  risks --> taskPlan
+  taskPlan --> traceability
+  traceability --> technical
+  technical --> completeNode
+
+  subgraph around ["Around every node: PassInterceptors, outermost first"]
+    killNode{"`**KillSwitch**
+engaged?`"}
+    killedNode["terminated: kill-switch"]
+    limitsNode{{"`**StepLimits** on step nodes
+the deadline less a person's wait,
+the tokens, the step count`"}}
+    limitStop["`terminated: run-deadline,
+token-budget or step-limit`"]
+    nodeRuns["The node runs"]
+    interrupted["`A wait with no reply
+interrupts the run: waiting`"]
+    compaction["`**Compaction** after a step succeeds,
+then **CheckpointFeature** saves a checkpoint
+and the first edge reads the route again`"]
+  end
+  screenHook -.->|"then every node runs inside these checks"| killNode
+  killNode -->|yes| killedNode
+  killNode -->|no| limitsNode
+  limitsNode -->|crossed| limitStop
+  limitsNode -->|within| nodeRuns
+  nodeRuns -->|"a wait node"| interrupted
+  nodeRuns --> compaction
+
+  subgraph inside ["Inside every step node: RunPass.step and StepRunner"]
+    stepRunner["`**StepRunner.run**
+with the pack's tries rules and
+a person's needs-info note`"]
+    attemptNode["`**One attempt, through PackAgent**
+ModelFailover, ContextPlanner, CallGuardAdvisor,
+tool caps and the screen on each tool result,
+ReplyParser, mcp-unverified, the output guard,
+BoardWriter at the head it read`"]
+    succeeded["`Succeeded: the node returns,
+and the route reads the board`"]
+    retry{{"`**The failure's kind**
+transient: 2 retries, conflict: 2,
+semantic: 1 with a note, fatal: none`"}}
+    stepOutcome{"StepOutcome"}
+    screenFailure{"`Failed by a
+screen refusal?`"}
+    screenStop["`escalated: prompt-injection,
+harmful-request or screen-unavailable`"]
+    failedRule{"`The pack has
+a failed rule?`"}
+    failedStop["`failed with the reason, or
+escalated: consecutive-failures
+after 3 failures in a row`"]
+    terminatedStop["`terminated: a budget
+or a deadline`"]
+  end
+  screenHook -.->|"and every step node runs this"| stepRunner
+  stepRunner --> attemptNode
+  attemptNode -->|"a success"| succeeded
+  attemptNode -->|"a failure"| retry
+  retry -->|"a retry left"| attemptNode
+  retry -->|"spent, fatal, or a limit"| stepOutcome
+  stepOutcome -->|Failed| screenFailure
+  screenFailure -->|yes| screenStop
+  screenFailure -->|no| failedRule
+  stepOutcome -->|Escalated| failedRule
+  failedRule -->|no| failedStop
+  stepOutcome -->|Terminated| terminatedStop
+
+  subgraph person ["Where a person decides: HumanGate, and the run waits at await-person"]
+    rules["`**Rules in the shipped packs**
+requirements.catalog: failed, an overlap,
+and confirm before design
+design.technical: failed, an open choice`"]
+    rerunsCheck{{"`The step was sent back
+max-reruns times, 2 by default?`"}}
+    rerunsStop["escalated: reruns-exhausted"]
+    request["`**A request opens**
+the pack's page, outcomes and form,
+a link for each inbox, open 72 hours`"]
+    waitingPerson["`**await-person**
+an interrupt node, from ask-person
+waiting: awaiting-approval
+or awaiting-decision`"]
+    decision{{"`The decision, read from the board
+by the next pass, which resumes
+the run inside await-person`"}}
+    approveNode["`approve: the output stands,
+and a confirm sends by: user`"]
+    rerunNode["`proceed or needs-info:
+the step runs again,
+with the note for needs-info`"]
+    rejectNode["failed: rejected-by-person"]
+    expiredNode["escalated: decision-expired"]
+  end
+  rules --> rerunsCheck
+  failedRule -->|yes| rerunsCheck
+  stepOutcome -->|Paused| rerunsCheck
+  confirmGate -->|"no: the confirm rule"| rerunsCheck
+  startNode -.->|"after a success, HumanGate.hold finds a review owed"| rerunsCheck
+  rerunsCheck -->|yes| rerunsStop
+  rerunsCheck -->|no| request
+  request --> waitingPerson
+  waitingPerson -->|"no decision by the expiry"| expiredNode
+  waitingPerson --> decision
+  decision -->|approve| approveNode
+  decision -->|"proceed, needs-info"| rerunNode
+  decision -->|reject| rejectNode
+
+  subgraph finishing ["How a pass ends: at complete, or at any waiting, failed, escalated or terminated stop above"]
+    finish["`**RunPass.finish** records the state
+completed is archived, and waiting, completed
+and escalated publish a status notice
+a request opened in this pass goes to its inboxes`"]
+    isFinal{"A final status?"}
+    deleteCheckpoint["The checkpoint is deleted"]
+    keepCheckpoint["`waiting: the checkpoint of the node
+that prepared the wait stays, and the
+next pass resumes inside the wait`"]
+  end
+  completeNode -->|completed| finish
+  finish --> isFinal
+  isFinal -->|yes| deleteCheckpoint
+  isFinal -->|no| keepCheckpoint
+
+  subgraph limits ["Limits: factory.runs and the packs"]
+    limitList["`16 steps, 600,000 tokens, 30 minutes less a person's wait
+3 clarification rounds, 5 questions a round
+a 5-minute step deadline, and retries 2, 2 and 1
+3 failures in a row, 72-hour requests, 2 reruns of a step
+5 calls of each tool and 20 in all, 1,000-token tool results
+10,000 nodes a run`"]
+  end
+
+  subgraph improvement ["The improvement graph: judged after the pass stops, off the run"]
+    recording(["`**ImprovementRunObserver**
+the stopped pass's recording waits`"])
+    lease["`**ImprovementWorker**
+leases it for 5 minutes`"]
+    triage["`**improvement.triage**`"]
+    kindCheck{"The change kind"}
+    prior["`The agent's 5 most
+recent judgments`"]
+    draft["`**improvement.draft**`"]
+    review["`**improvement.review**`"]
+    acceptCheck{{"`Review accepts, and the
+allowlist allows every edit?`"}}
+    redraft["`**improvement.draft** again,
+with the findings`"]
+    rereview["`**improvement.review** again`"]
+    settle["`**settle**
+still rejected becomes an instruction`"]
+    judged["The judgment is decided"]
+    publishable{{"`Accepted, and a pack, code
+or configuration change?`"}}
+    branch["`A local improve/ branch, and a pull
+request when factory.improvement.git.enabled,
+which never merges`"]
+    storedJudgment["`The judgment and a preview
+of its diff are stored`"]
+  end
+  driver -.->|"recorded, and judged once the pass stops"| recording
+  recording --> lease
+  lease --> triage
+  triage --> kindCheck
+  kindCheck -->|"none or instruction"| judged
+  kindCheck -->|"pack, code or configuration"| prior
+  prior --> draft
+  draft --> review
+  review --> acceptCheck
+  acceptCheck -->|yes| judged
+  acceptCheck -->|no| redraft
+  redraft --> rereview
+  rereview --> settle
+  settle --> judged
+  judged --> publishable
+  publishable -->|yes| branch
+  publishable -->|no| storedJudgment

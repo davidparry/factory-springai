@@ -94,6 +94,11 @@ class HumanRequestControllerTest {
         public boolean onStatusTopic(List<String> inboxes) {
             return false;
         }
+
+        @Override
+        public List<String> recipients(List<String> inboxes) {
+            return inboxes;
+        }
     };
 
     private final HumanDesk desk = new HumanDesk(this.memory, this.codec, this.tokens, this.notifier,
@@ -102,7 +107,7 @@ class HumanRequestControllerTest {
     @Test
     void theWorkPageListsTheQuestionAndHowItsNoticesWent() throws Exception {
         HumanGate.Stop stop = waiting();
-        new HumanLinks(this.memory, this.codec).delivered(HumanLinks.work(stop.issued().hash()),
+        new HumanLinks(this.memory, this.codec).delivered(HumanLinks.work(stop.issued().get("team").hash()),
                 new HumanDelivery("team", "slack", "opened", "failed", 3, "http-429", this.clock.millis()));
 
         JsonNode requests = body(mvc("").perform(get("/api/admin/works/REQ-1/human-requests"))
@@ -116,6 +121,7 @@ class HumanRequestControllerTest {
         assertThat(request.path("reason").asString()).isEqualTo("schema-invalid");
         assertThat(request.path("inboxes").toString()).isEqualTo("[\"team\"]");
         assertThat(request.path("outcome").isNull()).isTrue();
+        assertThat(request.path("decidedBy").isNull()).isTrue();
         assertThat(request.path("question").asString()).contains("Step design.components#1 failed.");
         assertThat(request.path("response").isNull()).isTrue();
         assertThat(request.path("deliveries").get(0).path("error").asString()).isEqualTo("http-429");
@@ -123,10 +129,10 @@ class HumanRequestControllerTest {
     }
 
     @Test
-    void aDecidedRequestShowsItsOutcomeAndWhenItWasDecided() throws Exception {
+    void aDecidedRequestShowsItsOutcomeWhenAndTheInboxWhoseLinkItCameThrough() throws Exception {
         HumanGate.Stop stop = waiting();
         this.clock.advance(Duration.ofMinutes(5));
-        assertThat(this.desk.decide(stop.issued().token(),
+        assertThat(this.desk.decide(token(stop),
                 new HumanDesk.Submission("decide-1", "proceed-once", "proceed", "", "{}")))
             .isInstanceOf(HumanDesk.Decided.Recorded.class);
 
@@ -136,6 +142,7 @@ class HumanRequestControllerTest {
         assertThat(request.path("status").asString()).isEqualTo("answered");
         assertThat(request.path("outcome").asString()).isEqualTo("proceed");
         assertThat(request.path("decidedAt").asString()).isEqualTo("2026-11-30T09:05:00Z");
+        assertThat(request.path("decidedBy").asString()).isEqualTo("inbox:team");
         assertThat(request.path("response").asString()).isEmpty();
     }
 
@@ -151,6 +158,7 @@ class HumanRequestControllerTest {
 
         assertThat(recorded.path("status").asString()).isEqualTo("answered");
         assertThat(recorded.path("outcome").asString()).isEqualTo("needs-info");
+        assertThat(recorded.path("decidedBy").asString()).as("an answer while the API is open").isEqualTo("person:local");
         assertThat(recorded.path("response").asString()).isEqualTo("https://github.com/acme/ledger");
         assertThat(recorded.path("question").asString()).contains("design.components#1");
         assertThat(this.resumed).singleElement().satisfies(request -> assertThat(request.work()).isEqualTo(WORK));
@@ -173,11 +181,26 @@ class HumanRequestControllerTest {
     }
 
     @Test
+    void anIdempotencyKeyThatIsNotVisibleTextOrIsTooLongIsRefused() throws Exception {
+        HumanGate.Stop stop = waiting();
+        String answer = "/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer";
+        String body = "{\"outcome\":\"proceed\"}";
+
+        mvc("").perform(post(answer).header("Idempotency-Key", "answer 1").contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isBadRequest());
+        mvc("").perform(post(answer).header("Idempotency-Key", "k".repeat(256)).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isBadRequest());
+        assertThat(this.resumed).isEmpty();
+        mvc("").perform(post(answer).header("Idempotency-Key", "k".repeat(255)).contentType(MediaType.APPLICATION_JSON)
+                .content(body)).andExpect(status().isAccepted());
+    }
+
+    @Test
     void aDecisionTheDeskCannotRecordIsReported() {
         HumanGate.Stop stop = waiting();
-        HumanDesk.Found found = this.desk.find(stop.issued().token()).orElseThrow();
+        HumanDesk.Found found = this.desk.find(token(stop)).orElseThrow();
         HumanDecision decision = new HumanDecision(stop.request().id(), stop.step(), "proceed", "", "{}",
-                this.clock.millis(), "k", "f");
+                this.clock.millis(), "k", "f", "inbox:team");
         HumanRequestController controller = new HumanRequestController(this.desk, new AnswerReader(), request -> {
             throw new IllegalStateException("down");
         }, Runnable::run);
@@ -208,7 +231,7 @@ class HumanRequestControllerTest {
     }
 
     @Test
-    void aNewLinkReplacesTheOldOneAndIsSentAgain() throws Exception {
+    void newLinksReplaceTheOldOnesEachInboxIsSentItsOwnAndThePersonWhoAskedIsShownTheirs() throws Exception {
         HumanGate.Stop stop = waiting();
         String id = stop.request().id();
 
@@ -217,10 +240,34 @@ class HumanRequestControllerTest {
 
         String token = link.path("link").asString().substring("https://hitl.example.test/r#".length());
         assertThat(link.path("status").asString()).isEqualTo("open");
-        assertThat(this.desk.find(token)).isPresent();
-        assertThat(this.desk.find(stop.issued().token())).isEmpty();
-        assertThat(this.sent).singleElement().satisfies(notice -> assertThat(notice.link())
-                .isEqualTo(link.path("link").asString()));
+        assertThat(this.desk.find(token).orElseThrow().holder()).isEqualTo("person:local");
+        assertThat(this.desk.find(token(stop))).isEmpty();
+        assertThat(this.sent).singleElement().satisfies(notice -> {
+            assertThat(notice.inboxes()).containsExactly("team");
+            assertThat(notice.link()).isNotEqualTo(link.path("link").asString());
+            assertThat(this.desk.find(notice.link().substring("https://hitl.example.test/r#".length()))
+                    .orElseThrow().holder()).isEqualTo("inbox:team");
+        });
+    }
+
+    @Test
+    void aPersonsOwnTokenNamesThemOnTheirAnswerAndOnTheLinkTheyAreShown() throws Exception {
+        HumanGate.Stop stop = waiting();
+        MockMvc alice = mvc(new MockEnvironment().withProperty("factory.admin.people.alice", "alice-token")
+                .withProperty("factory.admin.people.bob", "bob-token"));
+
+        JsonNode link = body(alice.perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id()
+                + "/link").header("Authorization", "Bearer alice-token")).andExpect(status().isOk()));
+        String shown = link.path("link").asString().substring("https://hitl.example.test/r#".length());
+        JsonNode recorded = body(alice.perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id()
+                + "/answer").header("Authorization", "Bearer bob-token").header("Idempotency-Key", "answer-1")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"proceed\"}"))
+                .andExpect(status().isAccepted()));
+
+        assertThat(this.desk.find(shown).orElseThrow().holder()).isEqualTo("person:alice");
+        assertThat(recorded.path("decidedBy").asString()).isEqualTo("person:bob");
+        alice.perform(get("/api/admin/works/REQ-1/human-requests").header("Authorization", "Bearer carol-token"))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -261,7 +308,7 @@ class HumanRequestControllerTest {
                 AskKind.FAILURE.outcomes(), form.schema(), form.ui()), List.of());
         HumanGate gate = new HumanGate(HumanRulebook.of(Map.of(AgentId.DESIGN_COMPONENTS, new HumanRules(List.of(rule),
                 List.of("team"), null, 2))), this.tokens, new HumanLinks(this.memory, this.codec),
-                HumanNotifier.none(), this.clock, "https://hitl.example.test/r");
+                this.notifier, this.clock, "https://hitl.example.test/r");
         RunBoard board = new RunBoard(this.memory, this.codec, WORK);
         HumanGate.Stop stop = gate.failed(board, AgentId.DESIGN_COMPONENTS, StepKey.of(AgentId.DESIGN_COMPONENTS, 1),
                 "schema-invalid").orElseThrow();
@@ -270,11 +317,20 @@ class HumanRequestControllerTest {
         return stop;
     }
 
+    /** The token of the link the request's one inbox was sent. */
+    private static String token(HumanGate.Stop stop) {
+        return stop.issued().get("team").token();
+    }
+
     private MockMvc mvc(String token) {
         MockEnvironment environment = new MockEnvironment();
         if (!token.isEmpty()) {
             environment.setProperty("factory.admin.token", token);
         }
+        return mvc(environment);
+    }
+
+    private MockMvc mvc(MockEnvironment environment) {
         return MockMvcBuilders.standaloneSetup(new HumanRequestController(this.desk, new AnswerReader(), this.runs,
                 Runnable::run))
                 .setControllerAdvice(new AdminConfig.MissingPass())

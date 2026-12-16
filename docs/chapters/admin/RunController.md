@@ -18,7 +18,6 @@ Public surface:
 Nested record `RunController.StartRequest`: A start.
 
 - `StartRequest(String work, String text, List<String> contexts, String owner, String riskTier, String application)`
-- `StartRequest(String work, String text, List<String> contexts, String owner, String riskTier)`: A start that names no application.
 
 Nested record `RunController.AnswerRequest`: The answer that resumes a waiting run.
 
@@ -44,4 +43,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Starts a run and sends the answer that resumes a waiting one.
 2. `start`, `answer`, `status`.
-3. `aStartAnAnswerAndAReadReportStatusWithoutTheText` in [factory-app/src/test/java/com/davidparry/factory/admin/RunControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/RunControllerTest.java) is the first test of `RunController`. It exercises the behavior named by that method: a start an answer and a read report status without the text. Other tests in that file: `aStartWithoutAnOwnerIsRejectedAndWritesNothing`, `aTokenIsRequiredWhenOneIsSet`, `aBlankTierStartsLowAndATierThisFactoryDoesNotNameIsRefused`, `aBoardWrittenBeforeOwnersAndTiersWereRecordedShowsNeither`, `theKillSwitchReadsAsSetAndCanBeReleased`, `anEngagedKillSwitchStopsTheNextPass`, `aReviewerCanOverruleAScreenEscalation`.
+3. `aStartAnAnswerAndAReadReportStatusWithoutTheText` in [factory-app/src/test/java/com/davidparry/factory/admin/RunControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/RunControllerTest.java) is the first test of `RunController`. It exercises the behavior named by that method: a start an answer and a read report status without the text. Other tests in that file: `aStartWithoutAnOwnerIsRejectedAndWritesNothing`, `aTokenIsRequiredWhenOneIsSet`, `aBlankTierStartsLowAndATierThisFactoryDoesNotNameIsRefused`, `aBoardWrittenBeforeOwnersAndTiersWereRecordedShowsNeither`, `theKillSwitchReadsAsSetAndCanBeReleased`, `anEngagedKillSwitchStopsTheNextPass`, `aReviewerCanOverruleAScreenEscalation`, `anOverrideIsRecordedAsThePersonTheAdminTokenNamesWhateverTheRequestSays`.

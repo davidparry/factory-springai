@@ -14,11 +14,21 @@ Public surface:
 - `default Optional<String> surveyInput(BoardView board)`: The area index the survey model reads.
 - `default ArchitectureBrief acceptSurvey(BoardView board, String narrative)`: Pins `narrative` and returns the picture later steps are shown.
 - `default List<RepositoryUrls.Found> projects(BoardView board)`: The projects mapped to the work's client id; none without a client server.
-- `default void capture(BoardView board, CatalogDraft draft)`: Writes `draft` into each checkout's `requirements/requirements.json` when the catalog tools wrote no requirement there.
-- `default void acceptDesign(BoardView board, String narrative, List<SpecDocument.Addition> additions)`: Adds `additions` to each checkout's requirements document and writes `narrative` into `design/technical-design.md`, headed by the requirement ids just added.
-- `default List<String> criteria(BoardView board)`: Acceptance-criterion lines read from a checkout's catalog file.
-- `default void remember(BoardView board)`: Pins the catalog file's content hash, branch, version and commit.
+- `default List<String> write(BoardView board, CatalogDraft draft)`: Writes `draft` into each checkout's catalog through its spec server, under the ask `prepare` recorded the person's request as, unless the catalog agent wrote a requirement under that ask itself, and then has the server validate the catalog.
+- `default void beginDesign(BoardView board)`: Notes what each checkout's catalog holds as an attempt at the technical design begins.
+- `default void acceptDesign(BoardView board, String narrative, List<TechnicalRequirement> requirements)`: Writes `requirements` into each checkout's `requirements/technical.json` through its spec server, under the ask the catalog step recorded, unless the design agent wrote one there itself, then validates the catalog and writes `narrative` into `design/technical-design.md`, headed by the requirements' ids.
+- `default Optional<String> unconfirmed(BoardView board)`: What a person reads to confirm the catalog before design: each ask the catalog step recorded on `board` that no person has confirmed yet, with every requirement under it.
+- `default Optional<String> confirm(BoardView board)`: Records a person's approval of the asks `unconfirmed` shows: the spec server marks each requirement under them accepted by `user` and each ask confirmed.
+- `default List<String> criteria(BoardView board)`: Acceptance-criterion lines of the requirements the catalog step added or reworded, read from each checkout's catalog and the files it includes.
+- `default List<SpecDocument.Entry> existing(BoardView board)`: The requirements each checkout's catalog held when the catalog step began: what a duplicate or a conflict may name.
+- `default void remember(BoardView board)`: Pins the catalog's content hash, over the root and every file it includes, with the branch, version and commit.
+- `default String release()`: The name and version the spec server that wrote the catalog gave, such as `factory-spec-mcp 0.0.26`; blank before a server started.
 - `SessionRepositories NONE = board -> Optional.empty()`: No git server is configured, so a pass does not check a repository out.
+
+Nested record `SessionRepositories.TechnicalRequirement`: One technical requirement of the design, as the spec server is asked to write it.
+
+- `TechnicalRequirement(String title, String story, String given, String when, String then)`
+- `String criterion()`: Its one acceptance criterion, phrased Given, When, Then as the spec server requires.
 
 Implemented by [CheckoutSessions](../../adapter/agent/CheckoutSessions.md).
 
@@ -31,5 +41,5 @@ Implemented by [CheckoutSessions](../../adapter/agent/CheckoutSessions.md).
 ### Answers
 
 1. Checks the repositories named on a board out under that work's session folder.
-2. `prepare`, `open`, `surveyed`, `surveyInput`, `acceptSurvey`, `projects`, `capture`, `acceptDesign`, `criteria`, `remember`.
-3. `withoutAGitServerNothingIsCheckedOutAndNoClientProjectIsMapped` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SessionRepositoriesTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SessionRepositoriesTest.java) is the first test of `SessionRepositories`. It exercises the behavior named by that method: without a git server nothing is checked out and no client project is mapped. Other tests in that file: `aCheckoutThatReadsTheClientServerAnswersWithItsProjects`.
+2. `prepare`, `open`, `surveyed`, `surveyInput`, `acceptSurvey`, `projects`, `write`, `beginDesign`, `acceptDesign`, `unconfirmed`, `confirm`, `criteria`, `existing`, `remember`, `release`.
+3. `withoutAGitServerNothingIsCheckedOutAndNoClientProjectIsMapped` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/SessionRepositoriesTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/SessionRepositoriesTest.java) is the first test of `SessionRepositories`. It exercises the behavior named by that method: without a git server nothing is checked out and no client project is mapped. Other tests in that file: `withoutAGitServerNothingIsWrittenAndNothingWaitsForAPersonsConfirmation`, `aCheckoutThatReadsTheClientServerAnswersWithItsProjects`.

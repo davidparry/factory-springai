@@ -10,7 +10,7 @@ Tags: `@phase1`.
 
 Scenarios:
 
-- guardrail violations reach the Prometheus scrape under their documented name
+- a guardrail's correction reaches the Prometheus scrape under its documented name
 - every meter is stamped with the application and cloud it came from
 
 ## Training
@@ -22,5 +22,5 @@ Scenarios:
 ### Answers
 
 1. The acceptance layer itself has to be trustworthy before it is used to specify the workflow: a real application context, a real scrape, and application meters that reach Prometheus.
-2. "guardrail violations reach the Prometheus scrape under their documented name" and "every meter is stamped with the application and cloud it came from".
-3. [SkeletonSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/SkeletonSteps.java) holds its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. 3 steps match no step definition yet.
+2. "a guardrail's correction reaches the Prometheus scrape under its documented name" and "every meter is stamped with the application and cloud it came from".
+3. [GuardrailSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/GuardrailSteps.java) and [SkeletonSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/SkeletonSteps.java) hold its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it. 4 steps match no step definition yet.

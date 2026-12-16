@@ -12,8 +12,8 @@ import java.util.stream.Stream;
 
 /**
  * What this process has learned about each model from its calls: whether it is cooling down after
- * a failure, and how many tokens its provider last said were left. A cooldown on a provider, for a
- * rejected key or a spend limit, covers every model on it.
+ * a failure, whether a check took it out of routing, and how many tokens its provider last said
+ * were left. A cooldown on a provider, for a rejected key or a spend limit, covers every model on it.
  */
 public final class ModelHealth {
 
@@ -26,12 +26,23 @@ public final class ModelHealth {
         }
     }
 
+    /** Out of routing since {@code since}, because of {@code reason}, until a later check passes it. */
+    public record Dropped(Instant since, String reason) {
+
+        public Dropped {
+            Objects.requireNonNull(since, "since");
+            Objects.requireNonNull(reason, "reason");
+        }
+    }
+
     private record Headroom(long tokens, Instant until) {
     }
 
     private final Clock clock;
 
     private final Map<String, Cooling> models = new ConcurrentHashMap<>();
+
+    private final Map<String, Dropped> dropped = new ConcurrentHashMap<>();
 
     private final Map<ModelProvider, Cooling> providers = new ConcurrentHashMap<>();
 
@@ -68,6 +79,21 @@ public final class ModelHealth {
                 .filter(Objects::nonNull)
                 .filter(cooling -> cooling.until().isAfter(now))
                 .reduce(ModelHealth::later);
+    }
+
+    /** Takes {@code model} out of routing because of {@code reason}, from now until {@link #restore}. */
+    public void drop(ResolvedModel model, String reason) {
+        this.dropped.put(model.key(), new Dropped(this.clock.instant(), reason));
+    }
+
+    /** Puts {@code model} back into routing; nothing when it was not out. */
+    public void restore(ResolvedModel model) {
+        this.dropped.remove(model.key());
+    }
+
+    /** Why and since when {@code model} is out of routing, if it is. */
+    public Optional<Dropped> dropped(ResolvedModel model) {
+        return Optional.ofNullable(this.dropped.get(model.key()));
     }
 
     /** What the provider reported after a call: {@code tokens} left until {@code reset} from now. */

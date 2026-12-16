@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-Turns an intake message into a board write and one pass of the `RunDriver`. A start appends requirements and an answer appends prior-qa from a human; blank text appends nothing but the pass still runs. A start with no owner, and no deployment owner, is refused before that write. A start that omits its risk tier uses `low`. It does not choose the next step. A work id with the prefix of a link's index work, `human-link-`, or of a delivery's, `intake-seen-`, or the session directory's own work, is refused before anything is written. `check` refuses a message the same way without accepting it, for an intake that queues it first. A start that is accepted is recorded in the `SessionIndex`, with no client id, so the session can be listed and opened by its work id.
+Turns an intake message into a board write and one pass of the `RunDriver`. A start appends requirements and an answer appends prior-qa from a human; blank text appends nothing but the pass still runs. A start with no owner, and no deployment owner, is refused before that write. A start that omits its risk tier uses `low`. It does not choose the next step. A work id with the prefix of a link's index work, `human-link-`, of a delivery's, `intake-seen-`, or of a work's lease board, `pass-lease-`, or the session directory's own work, is refused before anything is written. `check` refuses a message the same way without accepting it, for an intake that queues it first. A start that is accepted is recorded in the `SessionIndex`, with no client id, so the session can be listed and opened by its work id.
 
 Public surface:
 

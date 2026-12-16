@@ -1,6 +1,10 @@
 package com.davidparry.factory.admin;
 
+import java.util.Map;
+
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -10,8 +14,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * The admin API's token gate. Outside the local profile the process refuses to start without
- * {@code factory.admin.token}.
+ * The admin API's token gate. The process refuses to start without {@code factory.admin.token} or
+ * a person under {@code factory.admin.people} outside the local profile, and on it too once an inbox
+ * sends notices outside this process.
  */
 @Configuration(proxyBeanMethods = false)
 public class AdminConfig {
@@ -29,12 +34,28 @@ public class AdminConfig {
     @Bean
     ApplicationRunner adminTokenRequired(Environment environment) {
         return args -> {
-            String token = environment.getProperty("factory.admin.token", "");
-            if (!AdminTokenFilter.local(environment) && token.isBlank()) {
-                throw new IllegalStateException(
-                        "factory.admin.token is required when the local profile is not active");
+            if (!AdminTokenFilter.tokens(environment).isEmpty()) {
+                return;
+            }
+            if (!AdminTokenFilter.local(environment)) {
+                throw new IllegalStateException("factory.admin.token is required when the local profile is not "
+                        + "active, unless factory.admin.people gives each person a token");
+            }
+            if (leavesProcess(environment)) {
+                throw new IllegalStateException("factory.admin.token is required when an inbox sends notices "
+                        + "outside this process, unless factory.admin.people gives each person a token");
             }
         };
+    }
+
+    /** Whether an inbox under {@code factory.hitl.inboxes} is of any type but {@code memory}. */
+    static boolean leavesProcess(Environment environment) {
+        return Binder.get(environment).bind("factory.hitl.inboxes", Bindable.mapOf(String.class, InboxType.class))
+                .orElse(Map.of()).values().stream().anyMatch(inbox -> !"memory".equals(inbox.type()));
+    }
+
+    /** The one setting of an inbox this gate reads. */
+    record InboxType(String type) {
     }
 
     /** Turns an unknown pass id into a 404. */

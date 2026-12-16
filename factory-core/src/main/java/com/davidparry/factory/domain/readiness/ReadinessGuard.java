@@ -25,7 +25,9 @@ import com.davidparry.factory.domain.memory.MemoryId;
  * endpoint or a status code, is taken out, {@link ReasonCode#DESIGN_DEFERRED}. When that was all
  * the verdict still asked, and the business behavior is already stated, the verdict is READY so
  * the catalog writes those requirements. A request for a different product is left as a question.
- * The downgraded verdict lists what it is missing.
+ * The downgraded verdict lists what it is missing. A READY verdict that cites any criterion keeps
+ * its status: the guard checks that the list is not empty, not that a cited criterion is in the
+ * requirements or supports READY.
  */
 public final class ReadinessGuard implements OutputGuard<ReadinessVerdict> {
 

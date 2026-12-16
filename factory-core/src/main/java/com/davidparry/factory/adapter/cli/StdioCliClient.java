@@ -49,7 +49,7 @@ public final class StdioCliClient {
         return this.transports.open(parameters, this.timeout);
     }
 
-    static McpSyncClient ready(McpSyncClient client) {
+    public static McpSyncClient ready(McpSyncClient client) {
         try {
             client.initialize();
             return client;
@@ -73,7 +73,7 @@ public final class StdioCliClient {
         return (command, arguments) -> CliCalls.run(client, command, arguments);
     }
 
-    static McpSyncClient connect(ServerParameters parameters, Duration timeout) {
+    public static McpSyncClient connect(ServerParameters parameters, Duration timeout) {
         StdioClientTransport transport = new StdioClientTransport(parameters,
                 new JacksonMcpJsonMapper(JsonMapper.builder().build()));
         return McpClient.sync(transport).requestTimeout(timeout).initializationTimeout(timeout).build();

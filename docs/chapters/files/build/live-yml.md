@@ -4,7 +4,7 @@ GitHub Actions workflow in `.github/workflows`. Source: [.github/workflows/live.
 
 ## The file
 
-Runs the live suites that fit on a GitHub runner, every Monday and by hand: the input screen, the judge and their tokenizers on Qwen3 8B inside the JVM. Each job downloads the 5 GB of weights and runs inference on the runner's CPU, so the screen's job takes over an hour. The Ollama suites stay on a developer's machine, because their default models need more memory and disk than the runner has.
+Runs the live suites that fit on a GitHub runner, every Monday and by hand: the input screen, the judge and their tokenizers on Qwen3 8B inside the JVM. Each job downloads the 5 GB of weights and runs inference on the runner's CPU, so the screen's job takes over an hour. The Ollama suites stay on a developer's machine, because their default models need more memory and disk than the runner has. A release tag deploys only while the latest finished run on trunk passed (deploy.yml).
 
 Keys:
 

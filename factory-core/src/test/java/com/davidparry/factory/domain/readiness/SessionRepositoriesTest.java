@@ -27,6 +27,16 @@ class SessionRepositoriesTest {
         assertThat(SessionRepositories.NONE.prepare(this.board)).isEmpty();
         assertThat(SessionRepositories.NONE.projects(this.board))
                 .as("a checkout that reaches no client server maps no project").isEmpty();
+        assertThat(SessionRepositories.NONE.existing(this.board)).as("no catalog, nothing an overlap can name")
+                .isEmpty();
+    }
+
+    @Test
+    void withoutAGitServerNothingIsWrittenAndNothingWaitsForAPersonsConfirmation() {
+        assertThat(SessionRepositories.NONE.write(this.board,
+                new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "Given a, when b, then c"))))).isEmpty();
+        assertThat(SessionRepositories.NONE.unconfirmed(this.board)).isEmpty();
+        assertThat(SessionRepositories.NONE.confirm(this.board)).as("nothing is held back").isEmpty();
     }
 
     @Test

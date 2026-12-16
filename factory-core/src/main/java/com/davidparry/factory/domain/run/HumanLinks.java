@@ -47,12 +47,13 @@ public final class HumanLinks {
     }
 
     /**
-     * Starts the index work of a new link. It is written at head 0, so a hash that somehow had an
-     * index already is refused with a conflict rather than pointed somewhere else.
+     * Starts the index work of a new link, issued to {@code holder}. It is written at head 0, so a
+     * hash that somehow had an index already is refused with a conflict rather than pointed somewhere
+     * else.
      */
-    public void create(String hash, WorkId run, String request) {
+    public void create(String hash, WorkId run, String request, String holder) {
         this.memory.append(work(hash), 0, WRITER,
-                List.of(this.codec.entry(LINK, new LinkTarget(run.value(), request))));
+                List.of(this.codec.entry(LINK, new LinkTarget(run.value(), request, holder))));
     }
 
     /** The work and request the link with {@code hash} answers, if it was issued. */

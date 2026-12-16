@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-The command tool every agent is given. It runs in the calling session's sandbox folder. The model does not name that folder: the work id on the tool context does.
+The command tool, given only to the agents without the spec tools: the architecture survey and the readiness judge. It runs in the calling session's sandbox folder. The model does not name that folder: the work id on the tool context does. The folder holds the session's checkouts, so a command can change a checkout's requirements catalog without the spec server, which is why an agent that writes the requirements is not given it.
 
 Public surface:
 
@@ -27,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. The command tool every agent is given.
+1. The command tool, given only to the agents without the spec tools: the architecture survey and the readiness judge.
 2. `none`, `runCommand`.
 3. `theToolUsesTheSessionOnTheContextAndRefusesACallWithoutOne` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/SessionCliToolsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/SessionCliToolsTest.java) is the first test of `SessionCliTools`. It exercises the behavior named by that method: the tool uses the session on the context and refuses a call without one. Other tests in that file: `anUnconfiguredServerAnswersWithoutLeavingItsSession`.

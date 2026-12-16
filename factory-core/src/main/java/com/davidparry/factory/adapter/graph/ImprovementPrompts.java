@@ -22,7 +22,10 @@ import com.davidparry.factory.domain.improvement.TurnKind;
 /**
  * What the improvement agents are asked, and the paths a draft may change. The replay leaves out
  * judgments and the improvement agents' own calls, and a draft's files must be an allowlisted
- * change of the kind triage named for the agent it named.
+ * change of the kind triage named for the agent it named. Triage, draft and review run on the
+ * {@code decision} model role that readiness, the catalog and traceability also run on, so the
+ * review is a second pass rather than an independent one, and a code change may edit any class
+ * under {@code factory-core/src/main/java/}, the guards included.
  */
 final class ImprovementPrompts {
 
@@ -153,7 +156,8 @@ final class ImprovementPrompts {
                 String directory = directory(triage.agent());
                 yield directory + "system.md or a skill file under " + directory + "skills/";
             }
-            case CODE -> "a .java file under factory-core/src/main/java/";
+            case CODE -> "a .java file under factory-core/src/main/java/, other than a guard or other code that"
+                    + " checks the factory's work";
             case CONFIGURATION -> "an application yml file under factory-app/src/main/resources/";
             case INSTRUCTION, NONE -> "none";
         };

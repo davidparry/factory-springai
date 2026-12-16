@@ -15,6 +15,7 @@ import com.davidparry.factory.adapter.graph.GraphRunDriver;
 import com.davidparry.factory.adapter.graph.WorkflowView;
 import com.davidparry.factory.adapter.llm.ProviderFailureClassifier;
 import com.davidparry.factory.adapter.llm.Providers;
+import com.davidparry.factory.adapter.memory.BoardPassLocks;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.longterm.AdmissionGates;
 import com.davidparry.factory.domain.memory.ContextLocks;
@@ -31,6 +32,8 @@ import com.davidparry.factory.adapter.readiness.ApplicationSources;
 import com.davidparry.factory.adapter.readiness.FolderRequirements;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
+import com.davidparry.factory.domain.run.LeasedRunDriver;
+import com.davidparry.factory.domain.run.PassLocks;
 import com.davidparry.factory.domain.run.PromptScreen;
 import com.davidparry.factory.domain.run.RunArchive;
 import com.davidparry.factory.domain.run.RunDriver;
@@ -89,22 +92,33 @@ public class RunConfig {
     }
 
     /**
+     * One pass of a work at a time, across every instance that shares the board store, each holding
+     * the work's turn for {@code factory.runs.lease} between renewals.
+     */
+    @Bean
+    BoardPassLocks passLocks(MemoryStore memory, MemoryCodec codec, Clock clock, Sleeper sleeper,
+            RunProperties properties) {
+        return new BoardPassLocks(memory, codec, clock, sleeper, properties.passLease());
+    }
+
+    /**
      * The {@link GraphRunDriver}: readiness first, with clarification rounds until the requirements
      * are ready, then design and traceability, on a Spring AI Agent graph that keeps its checkpoints
-     * on the board.
+     * on the board. Its passes of one work take turns in {@code passLocks}, and a pass's time is
+     * measured once it has its turn.
      */
     @Bean
     RunDriver runDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
             RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
             RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements,
-            SessionRepositories repositories,
+            SessionRepositories repositories, PassLocks passLocks,
             @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
-        return new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock, observer, runMemory,
-                compactor, screen, notice, archive, killSwitch, gate, requirements, repositories,
-                ApplicationSources.reader(), Path.of(sandbox));
+        return new LeasedRunDriver(new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock,
+                observer, runMemory, compactor, screen, notice, archive, killSwitch, gate, requirements, repositories,
+                ApplicationSources.reader(), Path.of(sandbox)), passLocks);
     }
 
     /** The same graph, read-only, so the admin API can show where a run is without driving it. */
@@ -123,7 +137,8 @@ public class RunConfig {
 
     /** A reviewer's allowance of texts the screen refused, then one more pass of the run. */
     @Bean
-    ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs) {
-        return new ScreenOverride(memory, codec, screen, runs);
+    ScreenOverride screenOverride(MemoryStore memory, MemoryCodec codec, PromptScreen screen, RunDriver runs,
+            Clock clock) {
+        return new ScreenOverride(memory, codec, screen, runs, clock);
     }
 }

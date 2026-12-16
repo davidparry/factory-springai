@@ -28,16 +28,22 @@ These are the switches the earlier lessons depend on. The shipped values are in 
 - `factory.governance.kill-switch` and `POST /api/admin/governance/kill-switch` stop the next factory step in this process. They do not delete a judgment already stored.
 - `factory.runs.max-clarification-rounds` is 3. The third readiness verdict that still needs a citation or an answer escalates.
 - `factory.runs.max-questions` is 5. A waiting run's status notice asks at most that many of its verdict's missing items in one round, and asks the rest in a later one.
+- `factory.runs.lease` is 30 seconds. A pass holds its work's turn while it runs, renewing it every third of that, so a second pass of the work waits for the first on every instance that shares the board store. The turn of an instance that dies in a pass frees itself once its lease runs out.
 - `factory.intake.enabled` is false. `true` serves `POST /api/intake/events` and `POST /api/intake/alertmanager`, the two endpoints the next section's receiver sends to.
+- `factory.spec.jar` is `classpath:spec/factory-spec-mcp.jar`, the spec MCP server the factory's own jar carries, and `SPEC_MCP_JAR` names another build of it. The factory starts one server per checkout, on the java it runs on, the first time a step asks for that checkout's spec tools. It stops the server once it has been idle for `factory.spec.idle`, 10 minutes, and starts it again on the next call. A jar that is not there, or a server that does not start within two minutes, leaves a run with checkouts waiting before the catalog step, with the refusal as its clarification question. The name and version of the server that wrote a run's catalog are recorded on its board as `spec-release`, such as `factory-spec-mcp 0.0.26`.
+- `factory.canary.enabled` is true on every profile except `local`, so the live models replay the golden cases. A model that misses one is taken out of routing for every agent until a later check passes it, and a step whose models are all out fails with `no-model-available`. On `local` no live model replays them.
+- `factory.admin.token` is empty on `local`, which leaves the admin API open, screen overrides included, until an inbox sends notices outside the process: then the factory does not start without a token. `factory.admin.people.<name>` gives each person a token of their own, so an answer or a screen override they make records `person:<name>`. The shared token records `person:admin`. While the API is open, an answer records `person:local` and an override records the name its request gives, which nothing checks.
 
 ## Alerts that start a run
 
-[ops/prometheus/rules/guardrails.yml](../ops/prometheus/rules/guardrails.yml) holds four alert rules on the factory's meters, each a warning. `prometheus.yml` loads them, and `guardrails.test.yml` beside them is promtool's test of them.
+[ops/prometheus/rules/guardrails.yml](../ops/prometheus/rules/guardrails.yml) holds six alert rules on the factory's meters, each a warning. `prometheus.yml` loads them, and `guardrails.test.yml` beside them is promtool's test of them.
 
 | Alert | Reads | Fires on |
 | --- | --- | --- |
 | `GuardrailViolationsFiring` | `app_ai_guardrail_violation_total`, by rule and step | any violation in the last 5 minutes, held for 1 minute |
 | `ToolLimitHitRepeatedly` | that counter's `tool-max` series, by step and tool | more than 0.1 refusals a second over 15 minutes, held for 5 minutes |
+| `McpCallsUnverified` | `app_ai_mcp_call_total`'s `unverified` series, by step and tool | any refused call in the last 5 minutes, held for 1 minute |
+| `McpCallsFailing` | `app_ai_mcp_call_total`, by step and tool | more than a fifth of the calls that reached the server failing over 15 minutes, held for 5 minutes |
 | `SchemaRetriesExhausted` | `app_ai_schema_retry_total` | more than 0.1 repair rounds a second over 15 minutes, held for 5 minutes |
 | `RequirementsBacklogStuck` | the gauge `app_ai_requirements_pending_evaluation` | a value above 0, held for 30 minutes |
 
@@ -71,4 +77,4 @@ Decide the settings, and decide what those settings still must not do.
 
 ### Answer
 
-Set `factory.screen.backend` to `modeljars`. Run with the `jdbc` profile so the replay is in Postgres. Set `factory.improvement.git.enabled` to true and provide a secret that resolves `factory-github-token`. The pull request can open. It must not merge. A path outside the allowlist must still be stored as `instruction` with `review rejected the draft`, and the publisher must not be called for it. The factory run's tools stay read-only, so the risk tier still adds no approval step around `board` or `memorySearch`.
+Set `factory.screen.backend` to `modeljars`. Run with the `jdbc` profile so the replay is in Postgres. Set `factory.improvement.git.enabled` to true and provide a secret that resolves `factory-github-token`. The pull request can open. It must not merge. A path outside the allowlist must still be stored as `instruction` with `review rejected the draft`, and the publisher must not be called for it. The risk tier still adds no approval step around the factory run's own tools, though they write the checkout's catalog, and none of these settings makes a person review the requirements before design uses them.

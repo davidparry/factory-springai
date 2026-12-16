@@ -88,6 +88,11 @@ public final class InboxNotifier implements HumanNotifier, AutoCloseable {
         return resolve(names).stream().anyMatch(inbox -> inbox instanceof StatusTopicInbox);
     }
 
+    @Override
+    public List<String> recipients(List<String> names) {
+        return resolve(names).stream().map(Inbox::name).distinct().toList();
+    }
+
     /** Interrupts the sends still waiting to retry, when the executor is this notifier's own. */
     @Override
     public void close() {

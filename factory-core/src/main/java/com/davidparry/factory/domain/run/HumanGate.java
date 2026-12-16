@@ -1,7 +1,11 @@
 package com.davidparry.factory.domain.run;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -20,8 +24,9 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * Asks a person when a rule in an agent's pack says so, and holds the run at the request until they
- * decide. The run's {@link RunDriver} checks it before every step and wherever a step would otherwise
- * end the run; the rules themselves come from each pack's {@code human} block, in pack order.
+ * decide. The run's {@link RunDriver} asks it where the run stands before it routes to the next node,
+ * and wherever a step would otherwise end the run; the rules themselves come from each pack's
+ * {@code human} block, in pack order.
  *
  * <ul>
  * <li>An open request holds the run {@code waiting}; once it expires, the next pass escalates the run
@@ -33,12 +38,20 @@ import com.davidparry.factory.domain.memory.WorkId;
  * names it yet, so a crash between the success and the request does not skip the review.</li>
  * <li>A rule that fires on a step a person has already sent back {@code max-reruns} times escalates
  * the run with {@code reruns-exhausted} instead of asking again.</li>
+ * <li>Requirements the catalog step wrote wait before design for a person's decision on the
+ * catalog pack's {@code confirm} rule: {@code approve} confirms them, and {@code needs-info} sends
+ * the catalog step back.</li>
  * </ul>
  *
- * <p>The link's token is issued here, kept in the request's {@link Stop}, and never stored: the
- * board keeps its hash, in the request's {@link HumanLink} and in the name of the link's index work.
+ * <p>Each inbox the request goes to is issued a link of its own here. The tokens are kept in the
+ * request's {@link Stop} and never stored: the board keeps each hash, in the request's
+ * {@link HumanLink} and in the name of the link's index work. Whoever holds a link decides, and the
+ * decision records the inbox the link was sent to, not the person who used it.
  */
 public final class HumanGate {
+
+    /** Why a run whose catalog no person may confirm stops before design. */
+    static final String UNCONFIRMED = "unconfirmed-catalog";
 
     private final HumanRulebook rules;
 
@@ -88,25 +101,45 @@ public final class HumanGate {
     }
 
     /**
-     * Where the run stands with people before its next step: held at an open request, ended by a
-     * rejection or an expiry, or held at a review the newest success is owed. Empty lets the step run.
+     * Where the run stands with people, read from its board without writing to it: waiting at its
+     * newest request while nobody has decided it, ended once that request expired or a person
+     * rejected it, and waiting, with no request yet, at the review the newest success is owed, which
+     * {@link #review} opens. Empty lets the run go where its board routes.
      */
-    public Optional<Stop> check(RunBoard board) {
+    public Optional<Stop> hold(RunBoard board) {
         List<HumanRequest> requests = board.humanRequests();
         if (!requests.isEmpty()) {
             HumanRequest newest = requests.getLast();
             Optional<HumanDecision> decision = board.decision(newest.id());
             if (decision.isEmpty()) {
-                if (this.clock.millis() >= newest.expiresAtMillis()) {
-                    return Optional.of(Stop.of(RunStatus.ESCALATED, "decision-expired", newest.step()));
-                }
-                return Optional.of(new Stop(RunStatus.WAITING, newest.waitingReason(), newest.step(), newest, null));
+                return Optional.of(expired(newest) ? Stop.of(RunStatus.ESCALATED, "decision-expired", newest.step())
+                        : waitingAt(newest));
             }
             if (HumanOutcome.REJECT.code().equals(decision.get().outcome())) {
                 return Optional.of(Stop.of(RunStatus.FAILED, "rejected-by-person", newest.step()));
             }
         }
-        return owedReview(board, requests);
+        return owed(board, requests)
+                .map(owed -> Stop.of(RunStatus.WAITING, owed.rule().kind().waitingReason(), owed.step().value()));
+    }
+
+    /**
+     * Opens the review {@link #hold} found the newest success owed and holds the run at it, or ends
+     * the run once a person has sent the step back {@code max-reruns} times.
+     */
+    public Stop review(RunBoard board) {
+        Owed owed = owed(board, board.humanRequests()).orElseThrow();
+        return open(board, owed.agent(), owed.step(), owed.rule(), "", 0, owed.output(), owed.sequence());
+    }
+
+    /** Holds the run at {@code request}, which an earlier pass opened, so none of its links go out again. */
+    public Stop waitingAt(HumanRequest request) {
+        return new Stop(RunStatus.WAITING, request.waitingReason(), request.step(), request, Map.of());
+    }
+
+    /** Whether nobody can decide {@code request} any more, because its time ran out. */
+    public boolean expired(HumanRequest request) {
+        return this.clock.millis() >= request.expiresAtMillis();
     }
 
     /** The step's try limits, and the note of the person who last sent it back with {@code needs-info}. */
@@ -134,6 +167,28 @@ public final class HumanGate {
     }
 
     /**
+     * Design waits for a person to confirm the requirements the catalog step wrote: the pack's
+     * {@code confirm} rule asks about the catalog's success at {@code attempt}, and its page shows
+     * {@code reason}. Without the rule the run escalates with {@code unconfirmed-catalog}, because
+     * design does not start from requirements no person confirmed.
+     */
+    public Stop confirm(RunBoard board, AgentId agent, StepKey step, String reason, long attempt) {
+        return this.rules.rules(agent).confirm().map(rule -> open(board, agent, step, rule, reason, 0, "", attempt))
+                .orElseGet(() -> Stop.of(RunStatus.ESCALATED, UNCONFIRMED, step.value()));
+    }
+
+    /** Whether a person approved the newest {@code confirm} request about the success at {@code attempt}. */
+    public boolean approved(RunBoard board, long attempt) {
+        String confirm = new AskCondition.Confirm().code();
+        return board.humanRequests().stream()
+                .filter(request -> confirm.equals(request.rule()) && request.attempt() == attempt)
+                .reduce((older, newer) -> newer)
+                .flatMap(request -> board.decision(request.id()))
+                .filter(decision -> HumanOutcome.APPROVE.code().equals(decision.outcome()))
+                .isPresent();
+    }
+
+    /**
      * Readiness ran out of clarification rounds: its {@code failed} rule asks a person about its newest
      * round. Empty when the pack has none.
      */
@@ -151,29 +206,39 @@ public final class HumanGate {
 
     /**
      * What the run's status notice says of the request it stops at. The link is there only when this
-     * pass opened the request and its inboxes include the status topic.
+     * pass opened the request and one of its inboxes is the status topic, whose own link it is.
      */
     public StatusNotice.Request statusRequest(Stop stop) {
         HumanRequest request = stop.request();
         if (request == null) {
             return null;
         }
-        String link = stop.opened() && this.notifier.onStatusTopic(request.inboxes()) ? link(stop.issued()) : null;
+        String link = stop.issued().entrySet().stream()
+                .filter(issued -> this.notifier.onStatusTopic(inboxes(request, issued.getKey())))
+                .findFirst().map(issued -> link(issued.getValue())).orElse(null);
         return new StatusNotice.Request(request.id(), request.kind(), request.step(), request.expiresAtMillis(), link);
     }
 
-    /** Sends the link of the request this pass opened to the inboxes its rule names. */
+    /** Sends each inbox the request this pass opened goes to the link issued to it. */
     public void notifyOpened(WorkId work, Stop stop) {
-        if (!stop.opened()) {
-            return;
-        }
         HumanRequest request = stop.request();
-        this.notifier.opened(new HumanNotice(work, request.id(), request.kind(), request.agent(), request.step(),
-                request.rule(), request.title(), request.expiresAtMillis(), HumanLinks.work(stop.issued().hash()),
-                link(stop.issued()), "", request.inboxes()));
+        stop.issued().forEach((inbox, issued) -> this.notifier.opened(new HumanNotice(work, request.id(),
+                request.kind(), request.agent(), request.step(), request.rule(), request.title(),
+                request.expiresAtMillis(), HumanLinks.work(issued.hash()), link(issued), "", inboxes(request, inbox))));
     }
 
-    private Optional<Stop> owedReview(RunBoard board, List<HumanRequest> requests) {
+    /** Where the link issued to {@code inbox} goes: that inbox, or the request's inboxes for the unnamed link. */
+    static List<String> inboxes(HumanRequest request, String inbox) {
+        return inbox.isEmpty() ? request.inboxes() : List.of(inbox);
+    }
+
+    /** The inboxes links are issued to: {@code recipients}, or one unnamed link when there are none. */
+    static List<String> named(List<String> recipients) {
+        return recipients.isEmpty() ? List.of("") : recipients;
+    }
+
+    /** The review the newest success is owed: a review rule holds for it, and no request names it yet. */
+    private Optional<Owed> owed(RunBoard board, List<HumanRequest> requests) {
         Optional<RecordedAttempt> success = board.newestSuccess();
         if (success.isEmpty()) {
             return Optional.empty();
@@ -187,8 +252,7 @@ public final class HumanGate {
         }
         for (AskRule rule : block.review()) {
             if (holds(rule, attempt)) {
-                return Optional.of(open(board, agent, new StepKey(attempt.step()), rule, "", 0, attempt.output(),
-                        sequence));
+                return Optional.of(new Owed(agent, new StepKey(attempt.step()), rule, attempt.output(), sequence));
             }
         }
         return Optional.empty();
@@ -205,16 +269,25 @@ public final class HumanGate {
         if (board.reruns(step) >= block.maxReruns()) {
             return Stop.of(RunStatus.ESCALATED, "reruns-exhausted", step.value());
         }
-        RequestTokens.Issued issued = this.tokens.issue();
+        List<String> inboxes = block.inboxesFor(rule);
+        RequestTokens.Issued first = this.tokens.issue();
+        Map<String, RequestTokens.Issued> issued = new LinkedHashMap<>();
+        for (String inbox : named(this.notifier.recipients(inboxes))) {
+            issued.put(inbox, issued.isEmpty() ? first : this.tokens.reissue(first.request()));
+        }
         long now = this.clock.millis();
         String html = rule.page().template().render(new PageValues(board.work().value(), agent.value(), step.value(),
                 reason, tries, output));
-        HumanRequest request = new HumanRequest(issued.request(), agent.value(), step.value(), rule.kind().code(),
-                rule.when().code(), rule.position(), reason, tries, attempt, title(rule.kind(), agent), html,
+        HumanRequest request = new HumanRequest(first.request(), agent.value(), step.value(), rule.kind().code(),
+                rule.when().code(), rule.position(), reason, tries, attempt, title(rule, agent), html,
                 rule.page().schema(), rule.page().ui(), rule.page().outcomes().stream().map(HumanOutcome::code).toList(),
-                block.inboxesFor(rule), now, now + block.expires().toMillis());
-        this.links.create(issued.hash(), board.work(), request.id());
-        board.record(request, new HumanLink(request.id(), issued.hash(), now));
+                inboxes, now, now + block.expires().toMillis());
+        List<HumanLink> links = new ArrayList<>();
+        issued.forEach((inbox, link) -> {
+            this.links.create(link.hash(), board.work(), request.id(), HumanLink.issuedTo(inbox));
+            links.add(new HumanLink(request.id(), link.hash(), now, HumanLink.issuedTo(inbox), 1));
+        });
+        board.record(request, links);
         return new Stop(RunStatus.WAITING, rule.kind().waitingReason(), step.value(), request, issued);
     }
 
@@ -222,32 +295,42 @@ public final class HumanGate {
         return this.linkBase + "#" + issued.token();
     }
 
-    private static String title(AskKind kind, AgentId agent) {
-        return kind == AskKind.REVIEW ? "Review the " + agent.value() + " output"
+    private static String title(AskRule rule, AgentId agent) {
+        if (rule.when() instanceof AskCondition.Confirm) {
+            return "Confirm the " + agent.value() + " requirements before design";
+        }
+        return rule.kind() == AskKind.REVIEW ? "Review the " + agent.value() + " output"
                 : "Decide how " + agent.value() + " goes on";
+    }
+
+    /** A review a success is owed: the step's agent, the step, the rule that asks, its output and its sequence. */
+    private record Owed(AgentId agent, StepKey step, AskRule rule, String output, long sequence) {
     }
 
     /**
      * Where a pass stops because of a person's request.
      *
      * @param request the request the run waits at, or {@code null} when it ends
-     * @param issued the link of a request this pass opened, or {@code null}
+     * @param issued the links of a request this pass opened, by the inbox each was issued to, in the
+     *        order they go out; the empty name stands for a link issued to no inbox of its own. Empty
+     *        when this pass opened no request.
      */
     public record Stop(RunStatus status, String reason, String step, HumanRequest request,
-            RequestTokens.Issued issued) {
+            Map<String, RequestTokens.Issued> issued) {
 
         public Stop {
             Objects.requireNonNull(status, "status");
             Objects.requireNonNull(reason, "reason");
+            issued = issued == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(issued));
         }
 
         static Stop of(RunStatus status, String reason, String step) {
-            return new Stop(status, reason, step, null, null);
+            return new Stop(status, reason, step, null, Map.of());
         }
 
-        /** Whether this pass opened the request, so its link goes out. */
+        /** Whether this pass opened the request, so its links go out. */
         public boolean opened() {
-            return this.issued != null;
+            return !this.issued.isEmpty();
         }
     }
 }

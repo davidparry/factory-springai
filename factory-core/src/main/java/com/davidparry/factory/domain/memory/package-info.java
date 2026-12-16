@@ -5,6 +5,8 @@
  * writes to only after its output guard has passed; a
  * {@link com.davidparry.factory.domain.memory.ContextRepository} keeps what runs learn across
  * works. Adapters implement both ports; the domain names the slices and types.
+ * {@link com.davidparry.factory.domain.memory.RequirementIds} reads the ids a requirements text
+ * defines, for the guards that check an answer against them.
  */
 @ApplicationModule(id = "memory", displayName = "Board", allowedDependencies = "model")
 package com.davidparry.factory.domain.memory;

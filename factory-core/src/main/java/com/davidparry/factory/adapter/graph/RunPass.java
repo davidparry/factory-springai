@@ -2,13 +2,13 @@ package com.davidparry.factory.adapter.graph;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
-import org.springframework.ai.agent.ExecutionContext;
-import org.springframework.ai.agent.InteractionRequiredException;
 
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentId;
@@ -25,7 +25,6 @@ import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.domain.design.ApplicationSurvey;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.TechnicalDesign;
-import com.davidparry.factory.domain.readiness.SpecDocument;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -37,11 +36,14 @@ import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.OpenQuestions;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.domain.design.ApplicationRead;
 import com.davidparry.factory.domain.run.ApplicationLocator;
 import com.davidparry.factory.domain.run.ContextRunMemory;
+import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.HumanGate;
+import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.RiskTier;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunGovernance;
@@ -61,6 +63,16 @@ import com.davidparry.factory.domain.run.StatusNotice;
 final class RunPass {
 
     private static final String CONSECUTIVE_FAILURES = "consecutive-failures";
+
+    /** The screen's refusals that fail a step and escalate the run; a narrative is not a requirement, so not out-of-scope. */
+    private static final Set<ReasonCode> SCREENED = EnumSet.of(ReasonCode.PROMPT_INJECTION, ReasonCode.HARMFUL_REQUEST,
+            ReasonCode.SCREEN_UNAVAILABLE);
+
+    /** The steps that run before design, which a person's confirmation of the catalog does not hold back. */
+    private static final Set<AgentId> BEFORE_DESIGN = Set.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
+            AgentId.REQUIREMENTS_CATALOG);
+
+    private static final StepKey CATALOG = StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1);
 
     private final GraphRunDriver.Wiring wiring;
 
@@ -132,8 +144,8 @@ final class RunPass {
     }
 
     /**
-     * The requirements, then each answer a person gave, oldest first, then each decision note, until
-     * the screen refuses one. The answers a memory context brought in count as a person's: a person
+     * The requirements, then each answer a person gave, oldest first, then each decision note, then
+     * each application survey the technical step recorded, until the screen refuses one. The answers a memory context brought in count as a person's: a person
      * gave them to an earlier run, whose screen may have been weaker.
      */
     Optional<ReasonCode> screen() {
@@ -166,15 +178,21 @@ final class RunPass {
 
     /**
      * The route the board called for when the run last left a node. The first edge out of every node
-     * rereads it, and the walker tries a node's edges in order, so a route is read before any is asked for.
+     * but a preparing one rereads it, and the walker tries a node's edges in order, so a route is read
+     * before any is asked for.
      */
     FactoryRoute.Route route() {
         return this.route;
     }
 
-    /** Reads the board for the route out of the node the run is leaving. */
+    /**
+     * Reads the board for the route out of the node the run is leaving: to a person, or to escalate,
+     * when the {@link HumanGate} holds or ends the run, and where {@link FactoryRoute} sends it
+     * otherwise.
+     */
     FactoryRoute.Route reroute() {
-        this.route = FactoryRoute.next(this.board, this.wiring.limits(), this.wiring.repositories());
+        this.route = this.wiring.gate().hold(this.board).map(FactoryRoute.Route::held)
+                .orElseGet(() -> FactoryRoute.next(this.board, this.wiring.limits(), this.wiring.repositories()));
         return this.route;
     }
 
@@ -204,18 +222,27 @@ final class RunPass {
 
     /**
      * Runs the route's step through the step runner. A step that does not succeed ends the run, or
-     * asks a person when its pack says so.
+     * asks a person when its pack says so, and the pass keeps that request for the run to wait at. A
+     * design step does not run while the run waits for a person to confirm the catalog.
      */
-    String step(String work, ExecutionContext context) {
+    String step(String work) {
         FactoryRoute.Step<?, ?> step = routedStep();
-        String node = route().node();
+        if (!BEFORE_DESIGN.contains(step.agent()) && !catalogConfirmed()) {
+            return work;
+        }
         this.stepsRun++;
         HumanGate gate = this.wiring.gate();
-        return switch (runStep(step)) {
-            case StepOutcome.Succeeded<?> succeeded -> work;
+        switch (runStep(step)) {
+            case StepOutcome.Succeeded<?> succeeded -> {
+            }
             case StepOutcome.Failed<?> failed -> {
                 if (failed.failure().is(ReasonCode.TRACEABILITY)) {
                     this.wiring.observer().guardrailViolated(ReasonCode.TRACEABILITY);
+                }
+                Optional<ReasonCode> screened = ReasonCode.of(failed.failure().reason()).filter(SCREENED::contains);
+                if (screened.isPresent()) {
+                    this.wiring.observer().guardrailViolated(step.agent(), AppMeters.NONE, screened.get());
+                    throw new RunStop(stopped(RunStatus.ESCALATED, screened.get().code(), step.key().value()));
                 }
                 String asked = failed.failure().reason();
                 if (failed.failure().is(ReasonCode.SANDBOX_UNAVAILABLE)) {
@@ -224,20 +251,62 @@ final class RunPass {
                         asked = failed.failure().detail();
                     }
                 }
-                throw stop(gate.failed(this.board, step.agent(), step.key(), asked)
-                        .orElseGet(() -> stopped(RunStatus.FAILED, failed.failure().reason(), step.key().value())),
-                        node, context);
+                keep(gate.failed(this.board, step.agent(), step.key(), asked)
+                        .orElseGet(() -> stopped(RunStatus.FAILED, failed.failure().reason(), step.key().value())));
             }
-            case StepOutcome.Escalated<?> escalated -> throw stop(
+            case StepOutcome.Escalated<?> escalated -> keep(
                     gate.failed(this.board, step.agent(), step.key(), CONSECUTIVE_FAILURES)
-                            .orElseGet(() -> stopped(RunStatus.ESCALATED, CONSECUTIVE_FAILURES, step.key().value())),
-                    node, context);
-            case StepOutcome.Terminated<?> terminated -> throw stop(
-                    stopped(RunStatus.TERMINATED, terminated.failure().reason(), step.key().value()), node, context);
-            case StepOutcome.Paused<?> paused -> throw stop(
-                    gate.paused(this.board, step.agent(), step.key(), paused.rule(), paused.failure().reason()), node,
-                    context);
-        };
+                            .orElseGet(() -> stopped(RunStatus.ESCALATED, CONSECUTIVE_FAILURES, step.key().value())));
+            case StepOutcome.Terminated<?> terminated -> throw new RunStop(
+                    stopped(RunStatus.TERMINATED, terminated.failure().reason(), step.key().value()));
+            case StepOutcome.Paused<?> paused -> keep(
+                    gate.paused(this.board, step.agent(), step.key(), paused.rule(), paused.failure().reason()));
+        }
+        return work;
+    }
+
+    /**
+     * Design starts only from requirements a person confirmed. While an ask the catalog step wrote is
+     * not confirmed and ready in its spec catalog, the run waits at the catalog pack's
+     * {@code confirm} rule, whose page shows each ask and the requirements under it. Once a person
+     * approves, the spec server records the confirmation as theirs; an ask it still finds not ready
+     * asks again, with the server's reasons. False while the run waits.
+     */
+    private boolean catalogConfirmed() {
+        SessionRepositories repositories = this.wiring.repositories();
+        Optional<String> unconfirmed = repositories.unconfirmed(this.board.view());
+        if (unconfirmed.isEmpty()) {
+            return true;
+        }
+        long attempt = this.board.succeeded(CATALOG).map(recorded -> recorded.entry().sequence()).orElse(0L);
+        HumanGate gate = this.wiring.gate();
+        String reason = unconfirmed.get();
+        if (gate.approved(this.board, attempt)) {
+            Optional<String> waiting = repositories.confirm(this.board.view());
+            if (waiting.isEmpty()) {
+                return true;
+            }
+            reason = waiting.get() + "\n\n" + repositories.unconfirmed(this.board.view()).orElse("");
+        }
+        keep(gate.confirm(this.board, AgentId.REQUIREMENTS_CATALOG, CATALOG, reason, attempt));
+        return false;
+    }
+
+    /** Prepares the wait for answers to the newest verdict's questions. */
+    String askAnswers(String work) {
+        waitForAnswers();
+        return work;
+    }
+
+    /**
+     * What the run tells its caller as it waits for answers. A pass that resumed at the wait without
+     * an answer takes the clarification round up where an earlier pass left it.
+     */
+    Waiting waitingForAnswers(String work) {
+        if (this.held == null) {
+            waitForAnswers();
+        }
+        return waiting();
     }
 
     /**
@@ -245,46 +314,100 @@ final class RunPass {
      * questions, unless the run already waited for them when this pass took it up and the pass ran no
      * step, so nothing new asked.
      */
-    String awaitAnswers(String work, ExecutionContext context) {
+    private void waitForAnswers() {
         this.asking = this.stepsRun > 0 || !this.awaitedAnswers;
         if (this.asking) {
             this.wiring.observer().clarificationRound();
         }
-        throw stop(stopped(RunStatus.WAITING, route().reason(), null), FactoryRoute.AWAIT_ANSWERS, context);
+        this.held = stopped(RunStatus.WAITING, RunState.AWAITING_ANSWERS, null);
     }
 
     /**
-     * Readiness ran out of clarification rounds: its pack's {@code failed} rule asks a person, or the
-     * run escalates.
+     * Prepares the wait for a person: at the request this pass opened, else at the open request an
+     * earlier pass opened, else at the review the newest success is owed, which it opens.
      */
-    String roundsExhausted(String work, ExecutionContext context) {
-        throw stop(this.wiring.gate().roundsExhausted(this.board)
-                .orElseGet(() -> stopped(RunStatus.ESCALATED, route().reason(), null)), FactoryRoute.ROUNDS_EXHAUSTED,
-                context);
+    String askPerson(String work) {
+        if (this.held == null) {
+            HumanGate.Stop routed = Objects.requireNonNull(route().stop(), "the gate routes to a person");
+            keep(routed.request() != null ? routed : this.wiring.gate().review(this.board));
+        }
+        return work;
     }
 
-    String escalate(String work, ExecutionContext context) {
-        throw stop(stopped(RunStatus.ESCALATED, route().reason(), null), FactoryRoute.ESCALATE, context);
+    /**
+     * What the run tells its caller as it waits for a person. A pass that resumed at the wait without a
+     * decision holds the newest request, which an earlier pass opened.
+     */
+    Waiting waitingForPerson(String work) {
+        if (this.held == null) {
+            this.held = this.wiring.gate().waitingAt(this.board.humanRequests().getLast());
+        }
+        return waiting();
+    }
+
+    /** The interruption names the reason and the step of the wait, never a request's link. */
+    private Waiting waiting() {
+        return new Waiting(this.held.reason(), this.held.step());
+    }
+
+    /**
+     * What a person did about the wait the run's checkpoint is at, read from the board: at
+     * {@code ask-answers}, an answer newer than the newest verdict; at {@code ask-person}, a decision on
+     * the newest request, or that request's expiry. Empty while they have done neither, so the run
+     * waits there again.
+     */
+    Optional<HumanReply> reply(String node) {
+        if (node.equals(FactoryGraph.ASK_ANSWERS)) {
+            long answer = this.board.newestSequence(MemoryId.PRIOR_QA);
+            return answer > FactoryRoute.verdicts(this.board).getLast().entry().sequence()
+                    ? Optional.of(HumanReply.answered(answer)) : Optional.empty();
+        }
+        HumanRequest newest = this.board.humanRequests().getLast();
+        Optional<HumanDecision> decision = this.board.decision(newest.id());
+        if (decision.isPresent()) {
+            return Optional.of(HumanReply.decided(newest.id(), decision.get().outcome(),
+                    this.board.newestSequence(MemoryId.HUMAN_DECISIONS)));
+        }
+        return this.wiring.gate().expired(newest) ? Optional.of(HumanReply.expired(newest.id())) : Optional.empty();
+    }
+
+    /**
+     * Readiness ran out of clarification rounds: its pack's {@code failed} rule asks a person, whom the
+     * run then waits for, or the run escalates.
+     */
+    String roundsExhausted(String work) {
+        keep(this.wiring.gate().roundsExhausted(this.board)
+                .orElseGet(() -> stopped(RunStatus.ESCALATED, route().reason(), null)));
+        return work;
+    }
+
+    /** Ends the run escalated for the route's reason, or at the stop a person's request ended it with. */
+    String escalate(String work) {
+        FactoryRoute.Route escalated = route();
+        throw new RunStop(escalated.stop() != null ? escalated.stop()
+                : stopped(RunStatus.ESCALATED, escalated.reason(), null));
     }
 
     /** Adds the run to its memory contexts. The run is recorded completed once the graph ends. */
-    String complete(String work, ExecutionContext context) {
+    String complete(String work) {
         this.wiring.runMemory().completed(this.board, this.contexts);
         return work;
     }
 
     /**
-     * Where the pass stops at {@code node}. A wait interrupts the run, and the pass holds the stop
-     * until the run is recorded waiting at it; the interruption names the reason and the step, never
-     * the request's link. Any other status fails the run with a {@link RunStop}.
+     * Keeps a wait for the run to be interrupted at, and recorded waiting at once it is; any other stop
+     * ends the run with a {@link RunStop}.
      */
-    RuntimeException stop(HumanGate.Stop stop, String node, ExecutionContext context) {
+    private void keep(HumanGate.Stop stop) {
         if (stop.status() != RunStatus.WAITING) {
-            return new RunStop(stop);
+            throw new RunStop(stop);
         }
         this.held = stop;
-        return new InteractionRequiredException(new Waiting(stop.reason(), stop.step()), context.getRunId(),
-                context.getPath() + node);
+    }
+
+    /** Whether the pass keeps a wait, so the step it just left asked a person rather than succeeding. */
+    boolean holding() {
+        return this.held != null;
     }
 
     HumanGate.Stop held() {
@@ -407,17 +530,21 @@ final class RunPass {
                         O skipped = (O) new CatalogDraft(List.of());
                         return skipped;
                     }
+                    if (AgentId.DESIGN_TECHNICAL.equals(id)) {
+                        this.wiring.repositories().beginDesign(this.board.view());
+                    }
                     O value = agent.run(shown, new AgentSession(this.board.work(), budget, attempt,
                             this.contexts));
                     if (value != null) {
+                        List<String> asks = write(value);
                         if (this.board.succeeded(step.key()).isEmpty()) {
                             this.board.recordSuccess(attempt, id, value);
                         }
                         if (value instanceof CatalogDraft draft) {
-                            acceptCatalog(draft);
+                            acceptCatalog(draft, asks);
                         }
                         if (value instanceof TechnicalDesign design) {
-                            acceptDesign(design);
+                            this.board.recordTechnicalDesign(design.design());
                         }
                     }
                     return value;
@@ -443,6 +570,7 @@ final class RunPass {
         }
         Optional<ArchitectureBrief> reused = this.wiring.repositories().surveyed(this.board.view());
         if (reused.isPresent()) {
+            screenNarrative(reused.get().narrative());
             this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, reused.get());
             return reused.get();
         }
@@ -457,21 +585,46 @@ final class RunPass {
                 .require(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class);
         ArchitectureBrief written = agent.run(new ArchitectureSurvey(input.get()),
                 new AgentSession(this.board.work(), budget, attempt, this.contexts));
-        ArchitectureBrief stored = this.wiring.repositories().acceptSurvey(this.board.view(),
-                written == null ? "" : written.narrative());
+        String narrative = written == null ? "" : written.narrative();
+        screenNarrative(narrative);
+        ArchitectureBrief stored = this.wiring.repositories().acceptSurvey(this.board.view(), narrative);
         this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, stored);
         return stored;
     }
 
-    /** Writes the technical requirements into the catalog and the design into the design directory. */
-    private void acceptDesign(TechnicalDesign design) {
-        List<SpecDocument.Addition> additions = new ArrayList<>();
-        for (TechnicalDesign.Requirement requirement : design.requirements()) {
-            additions.add(new SpecDocument.Addition(requirement.title(), requirement.story(), requirement.given(),
-                    requirement.when(), requirement.then()));
+    /**
+     * The survey's narrative goes ahead of the requirements in every later prompt, and the model
+     * wrote it from the repository's own files, so the screen reads it before it is kept. It is not
+     * a requirement, so falling outside the readiness scope does not stop it. An injection, a
+     * harmful request or a screen that cannot judge fails the step, and {@link #step} escalates the
+     * run as the screen at the start of a pass does.
+     */
+    private void screenNarrative(String narrative) {
+        Optional<ReasonCode> refused = this.wiring.screen().inspect(narrative).filter(SCREENED::contains);
+        if (refused.isPresent()) {
+            throw new StepFailureException(new StepFailure.Fatal(refused.get(),
+                    "the screen refused the architecture survey's narrative"));
         }
-        this.wiring.repositories().acceptDesign(this.board.view(), design.design(), additions);
-        this.board.recordTechnicalDesign(design.design());
+    }
+
+    /**
+     * Writes a catalog or technical reply into the checkouts' spec catalogs, and the technical design
+     * into their design directories, before the attempt is recorded as succeeded, so a write the spec
+     * server refuses fails the attempt. The asks the catalog step wrote; none for any other reply.
+     */
+    private List<String> write(Object value) {
+        if (value instanceof CatalogDraft draft) {
+            return this.wiring.repositories().write(this.board.view(), draft);
+        }
+        if (value instanceof TechnicalDesign design) {
+            List<SessionRepositories.TechnicalRequirement> requirements = new ArrayList<>();
+            for (TechnicalDesign.Requirement requirement : design.requirements()) {
+                requirements.add(new SessionRepositories.TechnicalRequirement(requirement.title(), requirement.story(),
+                        requirement.given(), requirement.when(), requirement.then()));
+            }
+            this.wiring.repositories().acceptDesign(this.board.view(), design.design(), requirements);
+        }
+        return List.of();
     }
 
     /**
@@ -563,9 +716,18 @@ final class RunPass {
         }
     }
 
-    /** Saves the catalog reply into the checkout, then posts its criteria and records the catalog. */
-    private void acceptCatalog(CatalogDraft draft) {
-        this.wiring.repositories().capture(this.board.view(), draft);
+    /**
+     * Records the asks the catalog step wrote, in place of those of an earlier pass, and the name and
+     * version of the spec server that wrote them, then posts its criteria and records the catalog.
+     */
+    private void acceptCatalog(CatalogDraft draft, List<String> asks) {
+        if (!asks.isEmpty() || this.board.view().latest(MemoryId.ASKS, String.class).isPresent()) {
+            this.board.recordAsks(asks);
+        }
+        String release = this.wiring.repositories().release();
+        if (!asks.isEmpty() && !release.isBlank()) {
+            this.board.recordSpecRelease(release);
+        }
         List<String> lines = new ArrayList<>(this.wiring.repositories().criteria(this.board.view()));
         if (lines.isEmpty()) {
             lines.addAll(draft.lines());

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.design`. Source: [factory-core/src/main/j
 
 ## The type
 
-The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan and the traceability report, with the `RequirementsAndDraft` that shows the task-plan and traceability agents the draft their answers are checked against. `DesignGuard` fails a draft with no component, a component that cites no requirement id, or an id the requirements lack; `TaskPlanGuard` fails a task that cites an id the newest draft lacks; `TraceabilityGuard` fails a report that does not cover exactly that draft's ids, or a task plan that cites an id it lacks. `TechnicalDesign` is the last step's output. `TechnicalDesignGuard` fails one with no design, a requirement that lacks a given, a when and a then, a change that cites an id the draft lacks, or an open choice the `ApplicationSurvey` already settles. `ApplicationReader` is the port that reads the tree; the graph does not open it.
+The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan and the traceability report, with the `RequirementsAndDraft` that shows the task-plan and traceability agents the draft their answers are checked against. `DesignGuard` fails a draft with no component, a component that cites no requirement id, or an id the requirements lack; `RiskGuard` fails a blank or repeated risk, or one that names no component or requirement id the board holds; `TaskPlanGuard` fails a task that cites an id the newest draft lacks; `TraceabilityGuard` fails a report that does not cover exactly that draft's ids, or a task plan that cites an id it lacks. `TechnicalDesign` is the last step's output. `TechnicalDesignGuard` fails one with no design, a requirement that lacks a given, a when and a then, a change that cites an id the draft lacks, or an open choice the `ApplicationSurvey` already settles. `ApplicationReader` is the port that reads the tree; the graph does not open it. Each guard here compares an answer with the requirements text or with the newest draft. None checks that the draft cites every requirement id, so a requirement the draft leaves out is missing from every later output without a failure.
 
 Types in this package:
 
@@ -15,6 +15,7 @@ Types in this package:
 - [DesignGuard](DesignGuard.md)
 - [DesignOutputs](DesignOutputs.md)
 - [RequirementsAndDraft](RequirementsAndDraft.md)
+- [RiskGuard](RiskGuard.md)
 - [RiskList](RiskList.md)
 - [TaskPlan](TaskPlan.md)
 - [TaskPlanGuard](TaskPlanGuard.md)
@@ -31,4 +32,4 @@ Types in this package:
 ### Answers
 
 1. The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan and the traceability report, with the `RequirementsAndDraft` that shows the task-plan and traceability agents the draft their answers are checked against.
-2. `ApplicationRead`, `ApplicationReader`, `ApplicationSurvey`, `ComponentDraft`, `DesignGuard`, `DesignOutputs`, `RequirementsAndDraft`, `RiskList`, `TaskPlan`, `TaskPlanGuard`, `TechnicalDesign`, `TechnicalDesignGuard`, `TraceabilityGuard`, `TraceabilityReport`.
+2. `ApplicationRead`, `ApplicationReader`, `ApplicationSurvey`, `ComponentDraft`, `DesignGuard`, `DesignOutputs`, `RequirementsAndDraft`, `RiskGuard`, `RiskList`, `TaskPlan`, `TaskPlanGuard`, `TechnicalDesign`, `TechnicalDesignGuard`, `TraceabilityGuard`, `TraceabilityReport`.

@@ -8,7 +8,7 @@ Local stdio MCP server that returns the project URLs mapped to a client id's pre
 
 Parent: [factory-springai](factory-springai.md).
 
-Libraries: `org.springframework.ai:spring-ai-starter-mcp-server` and `org.springframework.boot:spring-boot-starter-test` (test).
+Libraries: `org.springframework.ai:spring-ai-starter-mcp-server`, `org.springframework.boot:spring-boot-starter-test` (test) and `com.tngtech.archunit:archunit-junit5` (test).
 
 Packages:
 
@@ -20,7 +20,7 @@ Files:
 - [`src/main/resources/client-projects.txt`](../../../factory-client-mcp/src/main/resources/client-projects.txt): Read by [ClientMcpConfiguration](../clientmcp/ClientMcpConfiguration.md), [ClientProjectsTest](../../../factory-client-mcp/src/test/java/com/davidparry/factory/clientmcp/ClientProjectsTest.java) and [application.yml](../../../factory-client-mcp/src/main/resources/application.yml).
 - [`src/main/resources/logback-spring.xml`](../../../factory-client-mcp/src/main/resources/logback-spring.xml): The client MCP server's log.
 
-Test sources: 1 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 3 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

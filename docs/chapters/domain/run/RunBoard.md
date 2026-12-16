@@ -24,15 +24,16 @@ Public surface:
 - `Optional<RecordedAttempt> newestSuccess()`: The newest success on the board that no person sent back, if any step has succeeded.
 - `List<HumanRequest> humanRequests()`: Every request the run asked a person, oldest first.
 - `Optional<HumanRequest> humanRequest(String id)`: The request with `id`, if the run asked it.
-- `Optional<String> currentLink(String request)`: The hash of the request's current link: the newest one issued for it.
+- `List<HumanLink> currentLinks(String request)`: The request's current links, oldest first: every link of its newest issue.
+- `int nextIssue(String request)`: The issue the request's next links belong to: one more than its newest.
 - `List<String> links(String request)`: Every link hash issued for the request, oldest first.
 - `Optional<HumanDecision> decision(String request)`: The decision a person made on the request; the first one counts.
 - `Optional<HumanDecision> lastRerun(StepKey step)`: The newest decision that sent `step` back, if a person ever did.
 - `int reruns(StepKey step)`: How many times a person sent `step` back with `proceed` or `needs-info`.
 - `long humanWaitMillis(long nowMillis)`: The time requests have kept the run waiting for a person, up to `nowMillis` for one still open.
 - `List<String> decisionNotes()`: The note of every decision a person wrote, oldest first, for the prompt screen.
-- `void record(HumanRequest request, HumanLink link)`: Records a request with its first link, both at once.
-- `void record(HumanLink link)`: Records a new link for a request, which makes its older links stop working.
+- `void record(HumanRequest request, List<HumanLink> links)`: Records a request with its first links, all at once.
+- `void record(List<HumanLink> links)`: Records a new issue of a request's links, which makes its older links stop working.
 - `int stepsStarted()`: Distinct steps that have at least one attempt.
 - `long tokensSpent()`
 - `<T> T output(RecordedAttempt recorded, Class<T> type)`: Decodes the output a successful attempt stored with its record.
@@ -45,7 +46,10 @@ Public surface:
 - `void record(ApplicationLocator locator)`: Records where the technical design reads the application.
 - `void recordSurvey(Object survey)`: Records the survey the technical design is checked against.
 - `void recordTechnicalDesign(String design)`: Records the technical design narrative so a later read can fetch it.
+- `void recordAsks(List<String> asks)`: Records the asks the catalog step wrote, each line a repository and an ask id, in place of the last.
+- `void recordSpecRelease(String release)`: Records the name and version of the spec server that wrote the catalog, unless the newest entry has them.
 - `void record(RunGovernance governance)`: Records who owns the run and the tier it started at.
+- `void record(ScreenAllowance allowance)`: Records that a person overruled the screen on the work.
 - `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`
 - `void recordSuccess(AttemptContext attempt, AgentId agent, Object output)`: For agents that do not write their own record; the output lands in the record alone.
 - `List<MemoryEntry> appendAtHead(Producer producer, List<NewEntry> entries)`: Appends at whatever the head is now, for writes that do not depend on what the board held.
@@ -59,5 +63,5 @@ Public surface:
 ### Answers
 
 1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
-2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLink`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordTechnicalDesign`, `recordFailure`, `recordSuccess`, `appendAtHead`.
+2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLinks`, `nextIssue`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordTechnicalDesign`, `recordAsks`, `recordSpecRelease`, `recordFailure`, `recordSuccess`, `appendAtHead`.
 3. `blankRequirementsAreNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java) is the first test of `RunBoard`. It exercises the behavior named by that method: blank requirements are none. Other tests in that file: `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.

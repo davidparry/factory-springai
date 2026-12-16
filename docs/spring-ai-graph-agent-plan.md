@@ -33,26 +33,34 @@ The running split is:
 
 ## The run graph
 
-The run is one board-routed sequence. `FactoryRoute.STEPS` is `architecture.survey`, `readiness`, `requirements.catalog`, `design.components`, `design.risks`, `design.task-plan`, `traceability`, then `complete`. The survey reads the repository and records a hashed picture before readiness refines the requirements. Clarification is a wait for a `prior-qa` entry newer than the verdict (`await-answers`). It is not a pack. `rounds-exhausted` and `escalate` are terminal side nodes. The `clarification` agent id is reserved and unused.
+The run is one board-routed sequence. `FactoryRoute.STEPS` is `architecture.survey`, `readiness`, `requirements.catalog`, `design.components`, `design.risks`, `design.task-plan`, `traceability` and `design.technical`, and `complete` is a control node after them. The survey reads the repository and records a hashed picture before readiness refines the requirements. Clarification is a wait for a `prior-qa` entry newer than the verdict (`await-answers`). It is not a pack. A checkout refused at the survey or the catalog step is recorded as the next readiness round's verdict, so the run waits there too. `design.components` starts only after a person approves the catalog pack's `confirm` request, which `RunPass` checks before that node. A person's request waits at `await-person`. `escalate` is a terminal side node, and `rounds-exhausted` ends the run unless the readiness pack asks a person. The `clarification` agent id is reserved and unused. [The factory graph and its checks](factory-graph.md) draws every node, check and gate of a pass.
 
-`FactoryGraph` gives every node a conditional edge to every node, so a pass resumed after any node goes where the board says. The walker tries a node's edges in order and re-runs predicates. The first predicate calls `RunPass.reroute()`, which caches `FactoryRoute.next` from the board. Later predicates test that cache. That cache write is the one effect an edge predicate is allowed to have. Further predicates stay free of writes, tool calls, and authorization changes. Leave the single board read on the first edge: reading the board again on every predicate, or moving the read into a write somewhere else, changes the resume behavior the walker depends on.
+`FactoryGraph` gives the start, every step, `rounds-exhausted` and each wait a conditional edge to every node, so a pass resumed after any node goes where the board says. Each wait, `await-answers` and `await-person`, is an `AgentNodes.interrupt` node entered from the node that prepares it over an edge with no condition, so a run resumed at the preparing node's checkpoint goes into the wait, where `resumeResult` hands it the reply the board holds. The walker tries a node's edges in order and re-runs predicates. The first predicate calls `RunPass.reroute()`, which caches the route from the board: the stop `HumanGate.hold` finds, or else `FactoryRoute.next`. Later predicates test that cache. That cache write is the one effect an edge predicate is allowed to have. Further predicates stay free of writes, tool calls, and authorization changes. Leave the single board read on the first edge: reading the board again on every predicate, or moving the read into a write somewhere else, changes the resume behavior the walker depends on.
 
 The improvement graph is the same kind of sequence: triage, prior judgments, draft, review, accept, one redraft, one rereview, settle. It has no parallel nodes.
 
 ```mermaid
 flowchart TD
     startNode[start] --> survey[architecture.survey]
+    startNode -->|no requirements| escalate
     survey --> readiness
-    readiness -->|needs clarification| awaitAnswers[await-answers]
+    survey -->|checkout refused| awaitAnswers[await-answers]
+    readiness -->|needs clarification| awaitAnswers
     awaitAnswers -->|newer answer| readiness
+    awaitAnswers -->|"newer answer, survey never succeeded"| survey
     readiness -->|rounds spent| roundsExhausted[rounds-exhausted]
-    readiness -->|no verdict or no requirements| escalate
+    readiness -->|verdict without a status| escalate
     readiness -->|ready| catalog[requirements.catalog]
-    catalog --> components[design.components]
+    catalog -->|"checkout refused, or spec file changed"| awaitAnswers
+    catalog -->|a person confirms| components[design.components]
     components --> risks[design.risks]
     risks --> taskPlan[design.task-plan]
     taskPlan --> traceability
-    traceability --> completeNode[complete]
+    traceability --> technical[design.technical]
+    technical --> completeNode[complete]
+    components -->|"a person's request"| awaitPerson[await-person]
+    awaitPerson -->|decided| components
+    awaitPerson -->|"rejected or expired"| escalate
 ```
 
 Release authority stays on this path. `PromptScreen` runs before any agent reads the text. `ReadinessGuard` runs after the model. `HumanGate` holds the run on the board. Improvement review can add a finding and cannot suppress a required check or the allowlist.
@@ -63,7 +71,7 @@ Upstream design notes about replaying a whole parallel node, and about ambiguous
 
 ## Checkpoints, identity, and evidence
 
-`CheckpointFeature` saves a checkpoint after each completed node through `BoardCheckpointStore`, on the board's `checkpoints` slice. A pass resumes after the last node that completed, or routes from the start when the board has no checkpoint. `GraphRunDriver` deletes the checkpoint when the run reaches a final status. A final screen escalation (`prompt-injection`, `harmful-request`, `out-of-scope`, `screen-unavailable`) can be driven again. Every other final status is returned as stored.
+`CheckpointFeature` saves a checkpoint after each completed node through `BoardCheckpointStore`, on the board's `checkpoints` slice. A pass resumes after the last node that completed, or routes from the start when the board has no checkpoint. A run waiting for answers or for a person resumes inside its wait, with the reply the board holds. `GraphRunDriver` deletes the checkpoint when the run reaches a final status. A final screen escalation (`prompt-injection`, `harmful-request`, `out-of-scope`, `screen-unavailable`) can be driven again. Every other final status is returned as stored.
 
 Audit evidence is `RunArchive` and the board. The checkpoint is the resume cursor. A checkpoint and a git push or an HTTP call are not one transaction. The improvement publisher is a separate path, off the run: `factory.improvement.git.enabled` is false in the shipped settings, the path is allowlisted, and publishing never merges.
 
@@ -78,7 +86,7 @@ Map a new field onto a type the factory already has before adding a type:
 - Request and scope: `RunRequest`, the work id, the client id, and the requirements on the board.
 - Product: the board slices (`requirements`, `prior-qa`, catalog, design drafts, traceability) and `RunArchive`.
 - Rule outcome: `ReadinessVerdict`, `ReasonCode`, `RunState`, the screen reason, and an improvement `Judgment`.
-- Human decision: `HumanGate`. It records what was decided and when. It does not record who decided. That missing actor is a gap in [factory-gaps.md](factory-gaps.md). It is not a reason to add a second approval service.
+- Human decision: `HumanGate` and `HumanDecision`. A decision records what was decided, when, and who it came through: `inbox:<name>` for a link, `person:<name>` for an admin token. A link names its inbox, not the person who opened it, which is a gap in [factory-gaps.md](factory-gaps.md). It is not a reason to add a second approval service.
 - Run identity: the work id, as `RunIdentification` already sets it, plus the `app.ai.*` meters.
 
 Answer each review question from this tree. Mark a row Not verified when the evidence is an upstream document or an unrun scenario. `SpringAiAgentBehaviourTest`, `GraphRunDriverTest`, `GoldenSetTest`, `DesignGoldenTest`, and the screen suites are the execution evidence. An upstream DESIGN.md sentence is not an application defect until a test or a trace shows it on this factory.
@@ -87,12 +95,12 @@ Answer each review question from this tree. Mark a row Not verified when the evi
 | --- | --- | --- |
 | A1 | Does every agent have one responsibility and an observable success condition? | `AgentId`, the packs under `factory-core/src/main/resources/agents/`, and one accepted and rejected case per pack. |
 | A2 | Can any route skip a mandatory check? | `FactoryRoute` and a trace of a run that is missing requirements, a verdict, or a catalog. |
-| A3 | Are tool permissions enforced in application code, on the server? | Pack tools are read-only (`board`, `memorySearch`). The improvement allowlist is the write boundary. |
+| A3 | Are tool permissions enforced in application code, on the server? | `SpecMcpTools` and each pack's `tools`. The survey and readiness have `run_command` in their session folder, and only readiness has `repositories_for_client`. The catalog and design agents have the spec server's tools instead, and `AutomaticToolCallback` makes every call `by: automatic`, so no agent can mark a requirement accepted by a person. `SessionCli` checks a command's arguments, not what the program does. The improvement allowlist bounds what improvement may change. |
 | A4 | Are conversation, private context, and persisted state chosen on purpose? | Improvement subagents run isolated. History for a run is the board. Chat memory stays excluded. |
 | A5 | Can a restart duplicate an external action? | Board resume is between nodes. The improvement publisher and A2A task memory are the side-effect cases. |
 | A6 | Are model calls, time, repair, and spend bounded for the whole run? | `RunLimits`, `CostGuard`, `spring.ai.tools.limits`, pack tool minimums and maximums, `GraphWalker.MAX_ITERATIONS` at 10,000. |
 | A7 | Are uncertainty, refusal, malformed output, and a down dependency explicit outcomes? | `ReasonCode`, `FinishReasons`, screen escalation, and a verdict with no status. |
-| A8 | Does review check the requirement and the resulting behavior? | `ReadinessGuard`, `GoldenSetTest`, `DesignGoldenTest`, and improvement review, which cannot override the allowlist. |
+| A8 | Does review check the requirement and the resulting behavior? | `ReadinessGuard`, `GoldenSetTest`, `DesignGoldenTest`, and improvement review, which cannot override the allowlist. `DesignGuard` checks that the component draft cites every acceptance criterion. No guard checks that the requirements cover the request, which only the person who confirms the catalog sees: [Who checks the factory's assumptions](asdlc-verification.md). |
 | A9 | Can an operator reconstruct the run without the model's narrative? | The board, `RunArchive`, and `app.ai.*`. Prompt text is omitted on purpose. |
 | A10 | Can the workflow be stopped, reverted, or handed back to a person? | `KillSwitch`, `HumanGate`, and a final status that a later pass returns as stored. |
 
@@ -102,7 +110,7 @@ Scenarios that match gaps already recorded, and that a change in this area has t
 - The default spend ledger and the default memory are in-process. Shared resume and shared budgets require the configured backend.
 - Intake is at-most-once. A crash between commit and handoff loses the delivery. A 202 means queued.
 - Improvement git publishing is off by default, allowlisted, and never merges. There is no sandbox and no per-agent credential.
-- A human answer is not bound to an actor identity. Anyone holding the link can answer it once.
+- An answer through a link is bound to the inbox it was sent to, not to a person. Anyone holding the link can answer it once.
 - A checkpoint does not make a git or HTTP side effect atomic with the node that issued it.
 
 Leave these scenarios out until the composition exists: replay of a parallel branch, resume of a repeated agent-as-tool, and a timeout of a separately operated evaluator service. The factory has none of those.
@@ -119,7 +127,7 @@ A later plan that authorizes trajectory export attaches capture beside `Checkpoi
 
 Per-agent profiles already exist. `ModelRoleCatalog.settingsFor` merges three layers, lowest first: `factory.models.<role>`, the pack's `llm` block, then `factory.models.agents.[id]`. A higher layer wins key by key. Switching provider or model drops the model keys from the layers below it, so one model's `effort` or `num-ctx` cannot land on another model.
 
-`ModelRole.DECISION` resolves temperature to 0, and `ModelSettings` refuses `temperature`, `top-p`, and `top-k` on every decision layer at startup. `ModelRole.DESIGN` defaults to 0.2 when the layer sets no temperature. The decision role covers readiness, traceability, and `memory-selector`. The design role covers the component draft, risks, and the task plan.
+`ModelRole.DECISION` resolves temperature to 0, and `ModelSettings` refuses `temperature`, `top-p`, and `top-k` on every decision layer at startup. `ModelRole.DESIGN` defaults to 0.2 when the layer sets no temperature. The decision role covers readiness, the catalog, traceability, `memory-selector`, and the improvement agents. The design role covers the survey, the component draft, risks, the task plan, and the technical design.
 
 The pinned baseline in `factory-core/src/main/resources/models/profiles.yml` is Qwen 3.6 35B-A3B for design and the live judge, and Qwen3 8B for the decision and screen path. An Ollama model is named by the most specific tag the registry publishes and by its `digest`. Startup fails an Ollama model with no digest, no tag, or the tag `latest`. `native-structured-output` stays off until a live suite has passed with it on for that model.
 

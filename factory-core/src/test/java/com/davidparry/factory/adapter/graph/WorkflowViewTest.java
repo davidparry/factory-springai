@@ -24,6 +24,8 @@ import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.run.HumanDecision;
+import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunState;
@@ -53,7 +55,7 @@ class WorkflowViewTest {
         assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                 .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
                         "design.risks", "design.task-plan", "traceability", "design.technical", "await-answers",
-                        "rounds-exhausted",
+                        "await-person", "rounds-exhausted",
                         "escalate", "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
@@ -66,7 +68,15 @@ class WorkflowViewTest {
                         tuple("await-answers", "readiness", "answer posted"),
                         tuple("readiness", "requirements.catalog", "ready"),
                         tuple("traceability", "design.technical", ""),
-                        tuple("design.technical", "complete", ""));
+                        tuple("design.technical", "complete", ""),
+                        tuple("requirements.catalog", "await-person", "asks a person"),
+                        tuple("await-person", "requirements.catalog", "decided"),
+                        tuple("await-person", "escalate", "rejected or expired"));
+        assertThat(FactoryRoute.STEPS).as("any step's pack may ask a person, and a decision routes on from the board")
+                .allSatisfy(step -> assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to)
+                        .contains(tuple(step, "await-person"), tuple("await-person", step)));
+        assertThat(shape.nodes()).extracting(WorkflowView.Node::id).as("a run never stays on a node that prepares a wait")
+                .doesNotContain(FactoryGraph.ASK_ANSWERS, FactoryGraph.ASK_PERSON);
         assertThat(shape.edges()).as("every route names nodes the shape draws")
                 .allSatisfy(edge -> assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                         .contains(edge.from(), edge.to()));
@@ -170,6 +180,29 @@ class WorkflowViewTest {
         assertThat(workflow.contexts()).containsExactly("ctx-1");
         assertThat(workflow.tokensSpent()).as("the board's own total, not the recorded state's").isZero();
         assertThat(states(workflow, "readiness")).as("the round that ran is still done").isEqualTo("done");
+    }
+
+    @Test
+    void aRunWhoseNewestRequestIsUndecidedIsWaitingOnThePersonsNodeUntilTheyDecide() {
+        complete();
+        HumanRequest request = new HumanRequest("request-1", "design.technical", "design.technical#1", "review",
+                "always", 1, "", 0, 0, "Review the design.technical output", "<p>design</p>", "{}", "{}",
+                List.of("approve", "needs-info", "reject"), List.of(), 10L, 20L);
+        this.board.record(request, List.of());
+        this.board.record(new RunState(RunStatus.WAITING, request.waitingReason(), request.step(), List.of(), 10L, 20L,
+                900L, 5));
+
+        WorkflowView.Workflow waiting = this.view.of(this.work).orElseThrow();
+
+        assertThat(waiting.active()).as("the steps alone would route to complete").isEqualTo("await-person");
+        assertThat(waiting.activeState()).isEqualTo("waiting");
+        assertThat(waiting.activeReason()).isEqualTo("awaiting-approval");
+        assertThat(states(waiting, "design.technical")).isEqualTo("done");
+
+        this.board.appendAtHead(Producer.human(), List.of(JsonFixtures.codec().entry(MemoryId.HUMAN_DECISIONS,
+                new HumanDecision(request.id(), request.step(), "approve", "", "{}", 30L, "key-1", "print-1", ""))));
+
+        assertThat(this.view.of(this.work).orElseThrow().active()).isEqualTo("complete");
     }
 
     @Test

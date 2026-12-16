@@ -60,6 +60,22 @@ class ModelHealthTest {
     }
 
     @Test
+    void aDroppedModelStaysOutWhateverTheClockSaysUntilItIsRestored() {
+        this.health.drop(CLAUDE, "canary case ready-cited: the verdict was READY citing []");
+        this.clock.advance(Duration.ofDays(2));
+
+        assertThat(this.health.dropped(CLAUDE)).hasValue(new ModelHealth.Dropped(
+                Instant.parse("2026-10-30T12:00:00Z"), "canary case ready-cited: the verdict was READY citing []"));
+        assertThat(this.health.dropped(HAIKU)).as("only that model").isEmpty();
+        assertThat(this.health.cooling(CLAUDE)).as("out, not cooling").isEmpty();
+
+        this.health.restore(CLAUDE);
+        this.health.restore(HAIKU);
+
+        assertThat(this.health.dropped(CLAUDE)).isEmpty();
+    }
+
+    @Test
     void reportedHeadroomLastsUntilItsReset() {
         this.health.headroom(CLAUDE, 5000, Duration.ofSeconds(30));
         this.health.headroom(HAIKU, -20, Duration.ofSeconds(30));

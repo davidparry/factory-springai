@@ -2,6 +2,7 @@ package com.davidparry.factory.gitmcp;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -11,9 +12,14 @@ import java.util.concurrent.atomic.AtomicReference;
 /**
  * Runs {@code git} and {@code ssh} as the local user. An anonymous command turns credential helpers
  * off and does not prompt, so a public read cannot use a stored password. A command that is not
- * anonymous keeps the user's environment, including the SSH config.
+ * anonymous keeps the user's environment, including the SSH config. Each output stream keeps its
+ * first {@link #MAX_OUTPUT_BYTES}; the rest is read and dropped, so the command can finish, and the
+ * kept text ends with how much was dropped.
  */
 public final class ProcessCommands implements GitWorkspace.Commands {
+
+    /** The most of one output stream a command keeps. */
+    static final int MAX_OUTPUT_BYTES = 1 << 20;
 
     private final Duration timeout;
 
@@ -82,7 +88,10 @@ public final class ProcessCommands implements GitWorkspace.Commands {
 
     static void readInto(InputStream stream, AtomicReference<String> into, AtomicReference<IOException> failure) {
         try {
-            into.set(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+            String kept = new String(stream.readNBytes(MAX_OUTPUT_BYTES), StandardCharsets.UTF_8);
+            long dropped = stream.transferTo(OutputStream.nullOutputStream());
+            into.set(dropped == 0 ? kept
+                    : kept + "\n[Output cut to %d bytes; %d more were dropped.]".formatted(MAX_OUTPUT_BYTES, dropped));
         }
         catch (IOException ex) {
             failure.set(ex);

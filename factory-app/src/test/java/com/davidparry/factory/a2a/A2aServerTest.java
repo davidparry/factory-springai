@@ -531,7 +531,7 @@ class A2aServerTest {
         WorkId id = new WorkId(work);
         HumanRequest request = board(work).humanRequests().getLast();
         HumanDecision decision = new HumanDecision(request.id(), request.step(), HumanOutcome.APPROVE.code(), "", "{}",
-                System.currentTimeMillis(), "approve-" + work, "approve");
+                System.currentTimeMillis(), "approve-" + work, "approve", "inbox:team");
         this.memory.append(id, this.memory.head(id), Producer.human(),
                 List.of(this.codec.entry(MemoryId.HUMAN_DECISIONS, decision)));
     }

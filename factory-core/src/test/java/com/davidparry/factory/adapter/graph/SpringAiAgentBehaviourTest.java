@@ -150,6 +150,41 @@ class SpringAiAgentBehaviourTest {
                 .as("the interrupt node took the value meant for the interceptor").isEqualTo("work-1: approved");
     }
 
+    /**
+     * A resumed walk tests the edges out of the checkpointed node again, so a route that changed while
+     * the run waited takes it past the interrupt. That is why the factory enters each wait over a fixed
+     * edge from the node that prepares it.
+     */
+    @Test
+    void aResumedRunTestsTheEdgesOutOfItsCheckpointedNodeAgain() {
+        AtomicBoolean answered = new AtomicBoolean();
+        assertThatExceptionOfType(InteractionRequiredException.class)
+                .isThrownBy(() -> routedWait(answered).result("work-1", RUN));
+
+        answered.set(true);
+        AgentRunResult<String> resumed = routedWait(answered).resumeResult(RUN, new Reply(true, "EU only"));
+
+        assertThat(resumed.output()).as("the walk went past the interrupt, and nothing took the reply")
+                .isEqualTo("work-1: work-1");
+    }
+
+    @Test
+    void anInterruptEnteredOverAFixedEdgeTakesTheResumeValueAndItsEdgesRouteAndMapIt() {
+        AtomicInteger prepared = new AtomicInteger();
+        assertThatExceptionOfType(InteractionRequiredException.class)
+                .isThrownBy(() -> review(prepared).result("work-1", RUN))
+                .satisfies(interruption -> assertThat(interruption.getPayload()).isEqualTo("Approve work-1?"));
+
+        assertThatExceptionOfType(InteractionRequiredException.class)
+                .isThrownBy(() -> review(prepared).resumeResult(RUN, new Reply(false, "work-1 in the EU")))
+                .satisfies(interruption -> assertThat(interruption.getPayload()).isEqualTo("Approve work-1 in the EU?"));
+        AgentRunResult<String> approved = review(prepared).resumeResult(RUN, new Reply(true, "ship it"));
+
+        assertThat(approved.output()).isEqualTo("work-1: ship it");
+        assertThat(prepared).as("at the start and when sent back, never on a resume").hasValue(2);
+        assertThat(this.calls).containsExactly("prepare work-1", "prepare work-1 in the EU", "null");
+    }
+
     @Test
     void eachProceedOfANodeInterceptorCountsAgainstTheRunsIterationBudget() {
         AtomicInteger runs = new AtomicInteger();
@@ -331,6 +366,46 @@ class SpringAiAgentBehaviourTest {
         return GraphAgent.builder(graph).enable(new CheckpointFeature(this.checkpoints)).build();
     }
 
+    /** Prepares a wait the run enters only while nobody has answered, and finishes once somebody has. */
+    private GraphAgent<String, String> routedWait(AtomicBoolean answered) {
+        Node<String, String> prepare = preparing(new AtomicInteger());
+        Node<String, Reply> wait = AgentNodes.interrupt("wait", String.class, Reply.class, work -> "Approve " + work + "?");
+        Node<String, String> finish = finish();
+        Graph<String, String> graph = Graph.builder().inputType(String.class).outputType(String.class).build(steps -> {
+            steps.edge(steps.start, prepare);
+            steps.conditionalEdge(prepare, wait, work -> !answered.get());
+            steps.conditionalEdge(prepare, finish, work -> answered.get());
+            steps.transformingEdge(wait, finish, Reply::note);
+            steps.edge(finish, steps.end);
+        });
+        return GraphAgent.builder(graph).enable(new CheckpointFeature(this.checkpoints)).build();
+    }
+
+    /** A wait entered over a fixed edge, whose reply finishes the run or sends its note back to be prepared again. */
+    private GraphAgent<String, String> review(AtomicInteger prepared) {
+        Node<String, String> prepare = preparing(prepared);
+        Node<String, Reply> wait = AgentNodes.interrupt("wait", String.class, Reply.class, work -> "Approve " + work + "?");
+        Node<String, String> finish = finish();
+        Graph<String, String> graph = Graph.builder().inputType(String.class).outputType(String.class).build(steps -> {
+            steps.edge(steps.start, prepare);
+            steps.edge(prepare, wait);
+            steps.edge(wait, finish, Reply::approved, Reply::note);
+            steps.edge(wait, prepare, reply -> !reply.approved(), Reply::note);
+            steps.edge(finish, steps.end);
+        });
+        return GraphAgent.builder(graph).enable(new CheckpointFeature(this.checkpoints)).build();
+    }
+
+    private Node<String, String> preparing(AtomicInteger prepared) {
+        return AgentNodes.builder("prepare").inputType(String.class).outputType(String.class)
+                .action((work, context) -> {
+                    prepared.incrementAndGet();
+                    this.calls.add("prepare " + work);
+                    return work;
+                })
+                .build();
+    }
+
     private Node<String, String> finish() {
         return AgentNodes.builder("finish").inputType(String.class).outputType(String.class)
                 .action((answer, context) -> {
@@ -404,5 +479,8 @@ class SpringAiAgentBehaviourTest {
     }
 
     record Work(String id) {
+    }
+
+    record Reply(boolean approved, String note) {
     }
 }

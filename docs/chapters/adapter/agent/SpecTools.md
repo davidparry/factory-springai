@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-Spec catalog tools for one catalog pass. Empty until that work's repositories are checked out. Other agents are not given them.
+Spec tools for one pass: the requirement and spec tools of the spec server rooted at each of the work's checkouts. Empty until that work's repositories are checked out, and empty for an agent that does not work from the requirements. The catalog and design agents can read and write the requirements and specs through the server with them, but are not made to.
 
 Public surface:
 
@@ -27,6 +27,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Spec catalog tools for one catalog pass.
+1. Spec tools for one pass: the requirement and spec tools of the spec server rooted at each of the work's checkouts.
 2. `forAgent`.
 3. `CheckoutSessions`.

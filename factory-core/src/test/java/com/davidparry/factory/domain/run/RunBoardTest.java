@@ -120,7 +120,7 @@ class RunBoardTest {
 
     private void decide(String request, StepKey step, String outcome, Producer producer) {
         this.memory.append(WORK, this.memory.head(WORK), producer, List.of(this.codec.entry(MemoryId.HUMAN_DECISIONS,
-                new HumanDecision(request, step.value(), outcome, "note on " + request, "{}", 0L, "", ""))));
+                new HumanDecision(request, step.value(), outcome, "note on " + request, "{}", 0L, "", "", ""))));
     }
 
     /** Reads through to {@code store}, but every write conflicts, as if another writer always won. */

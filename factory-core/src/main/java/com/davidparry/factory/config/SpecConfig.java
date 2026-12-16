@@ -1,0 +1,25 @@
+package com.davidparry.factory.config;
+
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import com.davidparry.factory.adapter.agent.SpecJar;
+import com.davidparry.factory.adapter.agent.SpecSessions;
+
+/**
+ * The spec server. Each checkout gets its own factory-spec-mcp process rooted at it, started from the
+ * jar {@code factory.spec.jar} names, the one bundled in the application by default, when a step first
+ * asks for its tools. A server that goes {@code factory.spec.idle} without a call is closed and started
+ * again on the next one, and every server is closed with the application. A checkout whose server does
+ * not start blocks the catalog step, the first step that writes requirements, with the reason.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableConfigurationProperties(SpecProperties.class)
+public class SpecConfig {
+
+    @Bean(destroyMethod = "close")
+    SpecSessions specSessions(SpecProperties properties) {
+        return SpecSessions.start(new SpecJar(properties.jar()), properties.idle());
+    }
+}

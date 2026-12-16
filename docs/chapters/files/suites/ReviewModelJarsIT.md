@@ -6,7 +6,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.live`. Sourc
 
 The readiness review and the traceability report on the judge as `application.yml` ships it, inside this JVM: the golden set a model passes before it may judge. Every other test reads `src/test/resources/config/application.yml` too, which moves the judge to Ollama, so this one reads only the application's own configuration.
 
-Annotations: `@SpringBootTest(properties = "spring.config.location=classpath:/")`, `@Timeout(value = 30, unit = TimeUnit.MINUTES)`.
+Annotations: `@SpringBootTest(properties = { "spring.config.location=classpath:/", "factory.canary.enabled=false" })`, `@Timeout(value = 30, unit = TimeUnit.MINUTES)`.
 
 How it runs: `mvn verify -Pmodeljars` runs it: that profile's failsafe run includes `**/*ModelJarsIT.java`. The live judge, the input screen and their tokenizers, on models ModelJars runs inside the test JVM.
 

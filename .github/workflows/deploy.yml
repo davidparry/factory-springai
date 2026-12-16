@@ -96,6 +96,20 @@ jobs:
             exit 1
           fi
 
+      # A release waits until the judge and the screen pass on their live models: the latest finished
+      # run of live.yml on trunk has to have succeeded. After a red run is fixed, run live.yml by hand.
+      - name: Check that the latest live model run passed
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow live.yml --branch trunk --status completed \
+            --limit 1 --json conclusion --jq '.[0].conclusion // empty')
+          if [[ "$conclusion" != "success" ]]; then
+            echo "::error::The latest live model run on trunk is ${conclusion:-missing}, not success; run live.yml and fix what it found before a release"
+            exit 1
+          fi
+
       - run: >-
           mvn -B package -DskipTests -DskipITs -Dchapters.skip=true -pl factory-app -am
           -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka

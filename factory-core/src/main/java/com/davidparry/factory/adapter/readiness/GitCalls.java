@@ -8,19 +8,23 @@ import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
 import io.modelcontextprotocol.spec.McpSchema.Content;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
 
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentObserver;
+
 /**
- * Calls {@code clone_repository} on the local git MCP server. The server chooses the directory
- * from the session id. A refused URL becomes an {@link IllegalArgumentException} whose message is
- * the clarification the run asks.
+ * Calls {@code clone_repository} on the local git MCP server, through {@link McpCalls}. The server
+ * chooses the directory from the session id. A refused URL becomes an
+ * {@link IllegalArgumentException} whose message is the clarification the run asks.
  */
 public final class GitCalls {
 
     private GitCalls() {
     }
 
-    public static String clone(McpSyncClient client, String url, String session) {
-        CallToolResult result = client.callTool(new CallToolRequest("clone_repository",
-                Map.of("url", url, "session", session)));
+    public static String clone(McpSyncClient client, String url, String session, AgentId step,
+            AgentObserver observer) {
+        CallToolResult result = McpCalls.call(client, new CallToolRequest("clone_repository",
+                Map.of("url", url, "session", session)), step, observer);
         if (Boolean.TRUE.equals(result.isError()) || text(result).isBlank()) {
             String message = text(result);
             throw new IllegalArgumentException(message.isBlank() ? "The repository could not be checked out." : message);

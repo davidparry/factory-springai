@@ -77,6 +77,26 @@ class DesignGuardTest {
         assertThat(this.guard.verify(draft, board())).isSameAs(draft);
     }
 
+    @Test
+    void everyCriterionTheBoardDefinesIsCitedBySomeComponent() {
+        this.memory.append(WORK, 0, Producer.human(), List.of(this.codec.entry(MemoryId.REQUIREMENTS, """
+                REQ-1: Tell a joke about a name.
+                AC-1: the name in the joke is replaced.
+                - AC-2) a failed joke request is answered with an error
+                The error names AC-3 in passing, which defines nothing.
+                """)));
+        ComponentDraft both = new ComponentDraft(List.of(
+                new ComponentDraft.Component("jokes", "Jokes", "tells jokes", List.of("AC-1")),
+                new ComponentDraft.Component("errors", "Errors", "answers failures", List.of(" AC-2"))), "");
+
+        assertThat(this.guard.verify(both, board())).as("the requirement is covered through its criteria")
+                .isSameAs(both);
+        refused(() -> this.guard.verify(citing("REQ-1", "AC-1"), board()),
+                "AC-2 is cited by no component; every criterion needs a component that covers it");
+        refused(() -> this.guard.verify(citing("REQ-1"), board()),
+                "AC-1, AC-2 are cited by no component; every criterion needs a component that covers it");
+    }
+
     private BoardView board() {
         return new BoardView(this.memory, this.codec, WORK);
     }

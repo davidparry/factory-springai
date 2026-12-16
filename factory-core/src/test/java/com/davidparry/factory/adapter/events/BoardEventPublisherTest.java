@@ -12,6 +12,7 @@ import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.PassLocks;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
@@ -86,6 +87,20 @@ class BoardEventPublisherTest {
         BoardEventPublisher publisher = publisher(true);
         publisher.onAppended(List.of(session, entry("REQ-1", 1)));
         publisher.onHidden(session.asHidden());
+
+        assertThat(this.sent).extracting(sent -> CODEC.decode(sent.getValue()).sequence()).containsExactly(1L);
+        assertThat(count("sent")).isEqualTo(1);
+    }
+
+    @Test
+    void theTurnsOfWorksToRunAPassAreNotSent() {
+        MemoryEntry lease = new MemoryEntry(PassLocks.board(new WorkId("REQ-1")), 1, MemoryId.PASS_LEASES, "Lease",
+                "{\"owner\":\"a\",\"expiresAtMillis\":0}", Producer.source("run-driver"),
+                Instant.parse("2026-12-15T12:00:00Z"), false);
+
+        BoardEventPublisher publisher = publisher(true);
+        publisher.onAppended(List.of(lease, entry("REQ-1", 1)));
+        publisher.onHidden(lease.asHidden());
 
         assertThat(this.sent).extracting(sent -> CODEC.decode(sent.getValue()).sequence()).containsExactly(1L);
         assertThat(count("sent")).isEqualTo(1);

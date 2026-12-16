@@ -86,6 +86,12 @@ public class MeteredWorkflowObserver implements AgentObserver, RunObserver {
     }
 
     @Override
+    public void mcpTimed(AgentId agent, String tool, String outcome, Duration took) {
+        Timer.builder(AppMeters.MCP_CALL_DURATION).tags("step", agent.value(), "tool", tool, "outcome", outcome)
+                .register(this.registry).record(took);
+    }
+
+    @Override
     public void modelSpent(AgentId agent, String model, double usd) {
         Counter.builder(AppMeters.MODEL_COST)
                 .baseUnit("usd")

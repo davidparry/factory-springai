@@ -23,6 +23,12 @@ Keys:
 - `tests[].interval` = `1m`: More than one tool-cap refusal every ten seconds, for five minutes, per step and tool.
 - `tests[].input_series`
 - `tests[].alert_rule_test`
+- `tests[].interval` = `1m`: An unverified call fires for its step and tool once refusals have gone on for a minute.
+- `tests[].input_series`
+- `tests[].alert_rule_test`
+- `tests[].interval` = `1m`: Half of the clones fail, so the alert fires once that has held for five minutes.
+- `tests[].input_series`
+- `tests[].alert_rule_test`
 - `tests[].interval` = `1m`: More than one schema retry every ten seconds summed across steps, for five minutes: two steps at four a minute fire together, and one alone does not.
 - `tests[].input_series`
 - `tests[].alert_rule_test`
@@ -45,5 +51,5 @@ Keys:
 ### Answers
 
 1. promtool's unit tests for guardrails.yml.
-2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`.
+2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `McpCallsUnverified`, `McpCallsFailing`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`.
 3. [FactoryStackE2EIT](../suites/FactoryStackE2EIT.md), [rules/guardrails.yml](rules-guardrails-yml.md) and [prometheus.yml](prometheus-yml.md).

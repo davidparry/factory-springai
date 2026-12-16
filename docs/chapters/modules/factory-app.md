@@ -8,7 +8,7 @@ The runnable factory: FactoryApplication, its profiles, context tests, Cucumber 
 
 Parent: [factory-springai](factory-springai.md).
 
-Project modules it uses: [factory-core](factory-core.md), [factory-jdbc](factory-jdbc.md) (scope `${jdbc.scope}`), [factory-aws](factory-aws.md) (scope `${aws.scope}`), [factory-gcp](factory-gcp.md) (scope `${gcp.scope}`), [factory-kafka](factory-kafka.md) (scope `${kafka.scope}`), [factory-redis](factory-redis.md) (scope `${redis.scope}`), [factory-mongodb](factory-mongodb.md) (scope `${mongodb.scope}`), [factory-azure](factory-azure.md) (scope `${azure.scope}`), [factory-obsidian](factory-obsidian.md) (scope `${obsidian.scope}`), [factory-modeljars](factory-modeljars.md) (scope `${modeljars.scope}`), [factory-core](factory-core.md) (test-jar, test) and [factory-test-contracts](factory-test-contracts.md) (test).
+Project modules it uses: [factory-core](factory-core.md), [factory-jdbc](factory-jdbc.md) (scope `${jdbc.scope}`), [factory-aws](factory-aws.md) (scope `${aws.scope}`), [factory-gcp](factory-gcp.md) (scope `${gcp.scope}`), [factory-kafka](factory-kafka.md) (scope `${kafka.scope}`), [factory-redis](factory-redis.md) (scope `${redis.scope}`), [factory-mongodb](factory-mongodb.md) (scope `${mongodb.scope}`), [factory-azure](factory-azure.md) (scope `${azure.scope}`), [factory-obsidian](factory-obsidian.md) (scope `${obsidian.scope}`), [factory-modeljars](factory-modeljars.md) (scope `${modeljars.scope}`), [factory-spec-mcp](factory-spec-mcp.md) (pom, test), [factory-core](factory-core.md) (test-jar, test) and [factory-test-contracts](factory-test-contracts.md) (test).
 
 Libraries: `io.opentelemetry:opentelemetry-context` (runtime), `org.springframework.experimental.ai:spring-ai-agent-a2a-server`, `org.a2aproject.sdk:a2a-java-sdk-transport-jsonrpc`, `org.a2aproject.sdk:a2a-java-sdk-client-transport-jsonrpc` (test), `io.cucumber:cucumber-java` (test), `io.cucumber:cucumber-spring` (test), `io.cucumber:cucumber-junit-platform-engine` (test), `org.junit.platform:junit-platform-suite` (test), `net.datafaker:datafaker` (test), `org.springframework.boot:spring-boot-testcontainers` (test), `org.testcontainers:testcontainers-junit-jupiter` (test), `org.testcontainers:testcontainers-postgresql` (test), `org.testcontainers:testcontainers-kafka` (test), `org.testcontainers:testcontainers-mongodb` (test), `io.floci:testcontainers-floci-aws` (test), `io.floci:testcontainers-floci-gcp` (test) and `io.floci:testcontainers-floci-az` (test).
 
@@ -119,7 +119,7 @@ Files:
 - [`src/test/resources/features/clarification-loop.feature`](../files/features/clarification-loop-feature.md): Questions go out, answers come back into memory, and the loop is bounded so a stubborn requirement escalates to a human instead of burning budget.
 - [`src/test/resources/features/context-budget.feature`](../files/features/context-budget-feature.md): Every agent knows the window of the model it calls.
 - [`src/test/resources/features/design-branch.feature`](../files/features/design-branch-feature.md): A READY verdict produces components, then risks, then a task plan, and every task must cite a requirement id a component on the draft cites.
-- [`src/test/resources/features/guardrails.feature`](../files/features/guardrails-feature.md): Every LLM call is bounded: which tools it may call, how often it must and may call them, how many tokens it may spend, and how many times a malformed answer may be retried.
+- [`src/test/resources/features/guardrails.feature`](../files/features/guardrails-feature.md): Every LLM call is bounded: which tools it may call, how often it must and may call them, how many tokens it may spend, how many times a malformed answer may be retried, and what its step's guard requires of an answer before it is kept.
 - [`src/test/resources/features/human-review.feature`](../files/features/human-review-feature.md): A rule in an agent's pack stops the run for a person: after so many failed tries, or to review what the agent produced.
 - [`src/test/resources/features/input-screen.feature`](../files/features/input-screen-feature.md): The requirements and every answer a person gives are screened on each pass, before any agent reads them.
 - [`src/test/resources/features/intake.feature`](../files/features/intake-feature.md): Work arrives as an application event, or as an Alertmanager webhook for health and guardrail alerts.
@@ -135,7 +135,7 @@ Files:
 - [`src/test/resources/hitl-packs/agents/design-risks/agent.md`](../../../factory-app/src/test/resources/hitl-packs/agents/design-risks/agent.md): Read by [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [ClasspathAgentPackLoaderTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ClasspathAgentPackLoaderTest.java), [CloudConfig](../config/CloudConfig.md), [GitHubChangePublisher](../adapter/improvement/GitHubChangePublisher.md), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [HitlProperties](../config/HitlProperties.md), [HumanBlock](../adapter/agent/HumanBlock.md) and 3 more.
 - [`src/test/resources/hitl-packs/agents/design-risks/system.md`](../../../factory-app/src/test/resources/hitl-packs/agents/design-risks/system.md): Read by [AdminControllerTest](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java), [AdminPreview](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminPreview.java), [ClasspathAgentPackLoader](../adapter/agent/ClasspathAgentPackLoader.md), [ClasspathAgentPackLoaderTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/ClasspathAgentPackLoaderTest.java), [FileEditTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/improvement/FileEditTest.java), [GitHubChangePublisherTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/GitHubChangePublisherTest.java), [GraphImprovementWorkflowTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/GraphImprovementWorkflowTest.java), [HttpGitHubClientTest](../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java) and 17 more.
 
-Test sources: 65 files under `src/test/java` and 37 under `src/integration/java`.
+Test sources: 66 files under `src/test/java` and 38 under `src/integration/java`.
 
 Profiles:
 
@@ -161,6 +161,7 @@ Plugins:
 - `spring-boot-maven-plugin`
 - `maven-surefire-plugin`
 - `jacoco-maven-plugin`
+- `maven-dependency-plugin`
 - `exec-maven-plugin`
 
 ## Training
@@ -172,5 +173,5 @@ Plugins:
 ### Answers
 
 1. The runnable factory: FactoryApplication, its profiles, context tests, Cucumber and E2E.
-2. `factory-core`, `factory-jdbc` (scope `${jdbc.scope}`), `factory-aws` (scope `${aws.scope}`), `factory-gcp` (scope `${gcp.scope}`), `factory-kafka` (scope `${kafka.scope}`), `factory-redis` (scope `${redis.scope}`), `factory-mongodb` (scope `${mongodb.scope}`), `factory-azure` (scope `${azure.scope}`), `factory-obsidian` (scope `${obsidian.scope}`), `factory-modeljars` (scope `${modeljars.scope}`), `factory-core` (test-jar, test) and `factory-test-contracts` (test).
+2. `factory-core`, `factory-jdbc` (scope `${jdbc.scope}`), `factory-aws` (scope `${aws.scope}`), `factory-gcp` (scope `${gcp.scope}`), `factory-kafka` (scope `${kafka.scope}`), `factory-redis` (scope `${redis.scope}`), `factory-mongodb` (scope `${mongodb.scope}`), `factory-azure` (scope `${azure.scope}`), `factory-obsidian` (scope `${obsidian.scope}`), `factory-modeljars` (scope `${modeljars.scope}`), `factory-spec-mcp` (pom, test), `factory-core` (test-jar, test) and `factory-test-contracts` (test).
 3. `META-INF/services/org.a2aproject.sdk.server.TransportMetadata` names `JsonRpcTransport`.

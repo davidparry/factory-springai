@@ -59,8 +59,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * another packaged marker with {@code -Dlive.decision.model}, with its thinking on or off with
  * {@code -Dlive.decision.think}, and with room for that thinking with
  * {@code -Dlive.decision.max-tokens}. Design keeps its configured model, which this suite never calls.
+ * The canary is off, so its checks do not share the CPU with the reviews or drop the judge midway.
  */
-@SpringBootTest(properties = "spring.config.location=classpath:/")
+@SpringBootTest(properties = { "spring.config.location=classpath:/", "factory.canary.enabled=false" })
 @Timeout(value = 30, unit = TimeUnit.MINUTES)
 class ReviewModelJarsIT {
 

@@ -9,6 +9,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.core.importer.Location;
 import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.agent.ExecutionContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.modulith.core.ApplicationModules;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,7 @@ import com.davidparry.factory.backend.ConditionalOnBackend;
 import com.davidparry.factory.backend.CoreModule;
 import com.davidparry.factory.contract.fixture.BringsAModelProvider;
 import com.davidparry.factory.contract.fixture.BringsAModelProviderAndAClient;
+import com.davidparry.factory.contract.fixture.DrivesARun;
 import com.davidparry.factory.contract.fixture.KeepsTheRules;
 import com.davidparry.factory.contract.fixture.ReachesAnotherModule;
 import com.davidparry.factory.contract.fixture.ReachesIntoAModule;
@@ -39,6 +41,7 @@ class ModuleArchitectureTest {
         assertThat(ModuleArchitecture.declaresNoDomainClasses.evaluate(module).hasViolation()).isFalse();
         assertThat(ModuleArchitecture.dependsOnNoOtherFactoryModule.evaluate(module).hasViolation()).isFalse();
         assertThat(ModuleArchitecture.readsTimeFromTheInjectedClock.evaluate(module).hasViolation()).isFalse();
+        assertThat(ModuleArchitecture.leavesTheAgentRuntimeToCore.evaluate(module).hasViolation()).isFalse();
         assertThat(ModuleArchitecture.usesOnlyWhatEachDomainModuleExposes.evaluate(module).hasViolation()).isFalse();
         assertThat(ModuleArchitecture.autoConfigurationsWaitForTheirBackend.evaluate(module).hasViolation()).isFalse();
         assertThat(ModuleArchitecture.onlyAutoConfigurationsDeclareBeans.evaluate(module).hasViolation()).isFalse();
@@ -66,6 +69,15 @@ class ModuleArchitectureTest {
         JavaClasses module = new ClassFileImporter().importClasses(ReadsTheSystemClock.class);
 
         assertThat(ModuleArchitecture.readsTimeFromTheInjectedClock.evaluate(module).hasViolation()).isTrue();
+    }
+
+    @Test
+    void reachingARunsEngineFromAModuleIsRefused() {
+        JavaClasses module = new ClassFileImporter().importClasses(DrivesARun.class);
+
+        assertThat(ModuleArchitecture.leavesTheAgentRuntimeToCore.evaluate(module).getFailureReport().getDetails())
+            .anySatisfy(detail -> assertThat(detail).contains(DrivesARun.class.getName())
+                .contains(ExecutionContext.class.getName()));
     }
 
     @Test

@@ -23,7 +23,7 @@ Nested class `OutputGuard.Identity`: The guard `OutputGuard.none()` returns.
 
 - `Object verify(Object output)`
 
-Implemented by [DesignGuard](../design/DesignGuard.md), [OutputGuard.Identity](OutputGuard.md), [ReadinessGuard](../readiness/ReadinessGuard.md), [TaskPlanGuard](../design/TaskPlanGuard.md), [TechnicalDesignGuard](../design/TechnicalDesignGuard.md) and [TraceabilityGuard](../design/TraceabilityGuard.md).
+Implemented by [ArchitectureBriefGuard](../readiness/ArchitectureBriefGuard.md), [CatalogGuard](../readiness/CatalogGuard.md), [DesignGuard](../design/DesignGuard.md), [OutputGuard.Identity](OutputGuard.md), [ReadinessGuard](../readiness/ReadinessGuard.md), [RiskGuard](../design/RiskGuard.md), [TaskPlanGuard](../design/TaskPlanGuard.md), [TechnicalDesignGuard](../design/TechnicalDesignGuard.md) and [TraceabilityGuard](../design/TraceabilityGuard.md).
 
 ## Training
 

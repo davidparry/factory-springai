@@ -15,4 +15,5 @@ Feature: Design branch
     And the design model will invent a task with no source requirement
     When the design branch runs
     Then the task plan step fails traceability
-    And a guardrail violation is counted for rule "traceability"
+    And 2 guardrail violations are counted for rule "traceability" on step "design.task-plan"
+    And a guardrail violation is counted for rule "traceability" on step "run"

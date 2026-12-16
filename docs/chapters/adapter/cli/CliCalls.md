@@ -14,7 +14,7 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **MCP Java SDK.** The Model Context Protocol client. The factory calls clone_repository on the local git server for the checkout the catalog tools then write. `CliCalls.run` uses `McpSyncClient`.
+- **MCP Java SDK.** The Model Context Protocol, client and server. The factory calls clone_repository on the local git server for the checkout the catalog tools then write, and factory-spec-mcp serves each checkout's catalog tools on the SDK's own stdio server, without Spring. `CliCalls.run` uses `McpSyncClient`.
 
 ## Training
 

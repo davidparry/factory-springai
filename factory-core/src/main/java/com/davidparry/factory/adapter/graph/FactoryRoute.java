@@ -24,10 +24,12 @@ import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
 
 /**
  * Where a run on the graph goes next, read from its board alone, so a pass resumed from any
@@ -57,6 +59,9 @@ import com.davidparry.factory.domain.run.RunState;
 final class FactoryRoute {
 
     static final String AWAIT_ANSWERS = "await-answers";
+
+    /** Where a run waits for a person's decision; {@link HumanGate} routes there, never the board alone. */
+    static final String AWAIT_PERSON = "await-person";
 
     static final String ROUNDS_EXHAUSTED = "rounds-exhausted";
 
@@ -204,11 +209,19 @@ final class FactoryRoute {
         return new Step<>(StepKey.of(agent, 1), agent, input, inputType, outputType).route();
     }
 
-    /** The node a run goes to and why, and for a step node the step it runs. */
-    record Route(String node, String reason, @Nullable Step<?, ?> step) {
+    /**
+     * The node a run goes to and why, for a step node the step it runs, and for a route the
+     * {@link HumanGate} chose the stop it holds the run at or ends it with.
+     */
+    record Route(String node, String reason, @Nullable Step<?, ?> step, HumanGate.@Nullable Stop stop) {
 
         static Route to(String node, String reason) {
-            return new Route(node, reason, null);
+            return new Route(node, reason, null, null);
+        }
+
+        /** To a person while {@code stop} waits for one, and to escalate, ending the run with it, otherwise. */
+        static Route held(HumanGate.Stop stop) {
+            return new Route(stop.status() == RunStatus.WAITING ? AWAIT_PERSON : ESCALATE, stop.reason(), null, stop);
         }
     }
 
@@ -216,7 +229,7 @@ final class FactoryRoute {
     record Step<I, O>(StepKey key, AgentId agent, I input, Class<I> inputType, Class<O> outputType) {
 
         Route route() {
-            return new Route(this.agent.value(), "", this);
+            return new Route(this.agent.value(), "", this, null);
         }
     }
 }

@@ -103,6 +103,30 @@ class HumanBlockTest {
     }
 
     @Test
+    void aConfirmRuleAsksBeforeDesignOnItsOwnPageAndNotAfterATry() {
+        HumanRules rules = parse("""
+                ask:
+                  - when: always
+                  - when: confirm
+                """);
+        AskRule confirm = rules.ask().get(1);
+
+        assertThat(confirm.when()).isInstanceOf(AskCondition.Confirm.class);
+        assertThat(rules.confirm()).contains(confirm);
+        assertThat(rules.review()).as("an always rule still reviews each success").singleElement()
+                .isSameAs(rules.ask().getFirst());
+        assertThat(confirm.page().outcomes()).containsExactly(HumanOutcome.APPROVE, HumanOutcome.NEEDS_INFO,
+                HumanOutcome.REJECT);
+        assertThat(confirm.page().template().render(new PageValues("REQ-1", "requirements.catalog",
+                "requirements.catalog#1", "ASK-001 in requirements/requirements.json: Refunds are audited.", 0, "")))
+                .contains("Design starts only from requirements a person confirmed")
+                .contains("ASK-001 in requirements/requirements.json: Refunds are audited.");
+        assertThat(parse("ask: [{ when: always }]").confirm()).isEmpty();
+        refused("ask: [{ when: confirm }, { when: confirm }]",
+                "has human.ask[2] (confirm), which can never ask, because human.ask[1] (confirm) asks first");
+    }
+
+    @Test
     void anOutputRuleChecksTheOutputAgainstItsSchemaKeysAsWritten() {
         HumanRules rules = parse("""
                 ask:
@@ -238,8 +262,9 @@ class HumanBlockTest {
         refused("notify: [x]", "needs at least one rule under human.ask");
         refused("ask: []", "needs at least one rule under human.ask");
         refused("ask: [always]", "needs a mapping under human.ask[1]");
-        refused("ask: [{ page: x }]", "needs human.ask[1].when: always, failed, { tries: <n> } or { output: <schema> }");
-        refused("ask: [{ when: sometimes }]", "has 'sometimes' in human.ask[1].when; use always, failed");
+        refused("ask: [{ page: x }]",
+                "needs human.ask[1].when: always, confirm, failed, { tries: <n> } or { output: <schema> }");
+        refused("ask: [{ when: sometimes }]", "has 'sometimes' in human.ask[1].when; use always, confirm, failed");
         refused("ask: [{ when: { tries: 2, output: {} } }]", "needs exactly one of output or tries in human.ask[1].when");
         refused("ask: [{ when: {} }]", "needs exactly one of output or tries in human.ask[1].when");
         refused("ask: [{ when: { output: {}, kinds: [semantic] } }]", "has kinds in human.ask[1].when");

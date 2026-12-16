@@ -97,6 +97,10 @@ class IntakePumpTest {
                 .hasMessage("The work id factory-sessions is reserved");
         assertThatThrownBy(() -> this.pump.accept(start(SessionIndex.WORK)))
                 .hasMessage("The work id factory-sessions is reserved");
+        assertThatThrownBy(() -> this.pump.check(start(PassLocks.board(WORK))))
+                .hasMessage("Work ids starting with pass-lease- are reserved");
+        assertThatThrownBy(() -> this.pump.accept(start(PassLocks.board(WORK))))
+                .hasMessage("Work ids starting with pass-lease- are reserved");
         assertThatThrownBy(() -> unowned.check(start(WORK))).isInstanceOf(UnownedStart.class);
         unowned.check(new IntakeMessage(WORK, IntakeMessage.Kind.ANSWER, "EUR.", List.of()));
         this.pump.check(start(WORK));

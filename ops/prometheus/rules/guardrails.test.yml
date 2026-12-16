@@ -54,6 +54,56 @@ tests:
             exp_annotations:
               summary: 'Step readiness keeps exhausting its cap for tool searchRequirements'
 
+  # An unverified call fires for its step and tool once refusals have gone on for a minute. A
+  # counter that stopped rising does not fire.
+  - interval: 1m
+    input_series:
+      - series: 'app_ai_mcp_call_total{step="readiness", tool="lookup", outcome="unverified"}'
+        values: '0+1x10'
+      - series: 'app_ai_mcp_call_total{step="design.components", tool="lookup", outcome="unverified"}'
+        values: '3x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: McpCallsUnverified
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: McpCallsUnverified
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              step: readiness
+              tool: lookup
+            exp_annotations:
+              summary: 'MCP calls on lookup from step readiness were refused as unverified'
+
+  # Half of the clones fail, so the alert fires once that has held for five minutes. One lookup in
+  # twenty failing stays under a fifth, and refused calls are not in the share.
+  - interval: 1m
+    input_series:
+      - series: 'app_ai_mcp_call_total{step="architecture.survey", tool="clone_repository", outcome="traced"}'
+        values: '0+1x40'
+      - series: 'app_ai_mcp_call_total{step="architecture.survey", tool="clone_repository", outcome="failed"}'
+        values: '0+1x40'
+      - series: 'app_ai_mcp_call_total{step="readiness", tool="repositories_for_client", outcome="traced"}'
+        values: '0+19x40'
+      - series: 'app_ai_mcp_call_total{step="readiness", tool="repositories_for_client", outcome="failed"}'
+        values: '0+1x40'
+      - series: 'app_ai_mcp_call_total{step="readiness", tool="repositories_for_client", outcome="unverified"}'
+        values: '0+50x40'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: McpCallsFailing
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: McpCallsFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              step: architecture.survey
+              tool: clone_repository
+            exp_annotations:
+              summary: 'MCP tool clone_repository keeps failing for step architecture.survey'
+
   # More than one schema retry every ten seconds summed across steps, for five minutes: two steps
   # at four a minute fire together, and one alone does not.
   - interval: 1m

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting at the stop the pass holds when a node interrupts it. A run that fails is recorded by `GraphRunDriver`, since what a failure callback throws is dropped.
+Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting when a wait node interrupts it, at the stop the pass holds: the one the nodes before the wait kept, or the one the wait read from the board when the run waits there again. A run that fails is recorded by `GraphRunDriver`, since what a failure callback throws is dropped.
 
 Public surface:
 
@@ -26,6 +26,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting at the stop the pass holds when a node interrupts it.
+1. Keeps the run's status through a pass on the graph: running when the pass starts or resumes, completed when the graph ends, and waiting when a wait node interrupts it, at the stop the pass holds: the one the nodes before the wait kept, or the one the wait read from the board when the run waits there again.
 2. `onRunStart`, `onRunCompletion`, `onRunInterruption`.
 3. [GraphRunDriver](GraphRunDriver.md).

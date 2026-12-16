@@ -195,12 +195,6 @@ public class SessionController {
      */
     public record StartRequest(String clientId, String serverSessionId, String text, List<String> contexts,
             String owner, String riskTier, String application) {
-
-        /** A start that names no application. */
-        public StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner,
-                String riskTier) {
-            this(clientId, serverSessionId, text, contexts, owner, riskTier, null);
-        }
     }
 
     /** The posting that continues a session. */

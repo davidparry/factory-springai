@@ -4,11 +4,12 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one.
+What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, the `router` that orders an agent's models and decides when a call moves to the next one, and the `screen` that reads each tool's result before the model does.
 
 Public surface:
 
-- `AgentRuntime(ContextSettings settings, AgentObserver observer, LongTermMemory longTerm, ModelRouter router)`
+- `AgentRuntime(ContextSettings settings, AgentObserver observer, LongTermMemory longTerm, ModelRouter router, PromptScreen screen)`
+- `AgentRuntime(ContextSettings settings, AgentObserver observer, LongTermMemory longTerm, ModelRouter router)`: A runtime whose screen looks only for instruction overrides from its fixed list.
 
 ## Training
 
@@ -18,6 +19,6 @@ Public surface:
 
 ### Answers
 
-1. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, and the `router` that orders an agent's models and decides when a call moves to the next one.
-2. `AgentRuntime(ContextSettings settings, AgentObserver observer, LongTermMemory longTerm, ModelRouter router)`
+1. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, the `router` that orders an agent's models and decides when a call moves to the next one, and the `screen` that reads each tool's result before the model does.
+2. `AgentRuntime(ContextSettings settings, AgentObserver observer, LongTermMemory longTerm, ModelRouter router, PromptScreen screen)`
 3. [ModelFailover](ModelFailover.md), [PackAgent](PackAgent.md) and [PackAgentFactory](PackAgentFactory.md).

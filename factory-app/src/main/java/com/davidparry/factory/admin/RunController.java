@@ -90,11 +90,6 @@ public class RunController {
      */
     public record StartRequest(String work, String text, List<String> contexts, String owner, String riskTier,
             String application) {
-
-        /** A start that names no application. */
-        public StartRequest(String work, String text, List<String> contexts, String owner, String riskTier) {
-            this(work, text, contexts, owner, riskTier, null);
-        }
     }
 
     /** The answer that resumes a waiting run. */

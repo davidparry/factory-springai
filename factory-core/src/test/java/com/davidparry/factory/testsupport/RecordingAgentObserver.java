@@ -1,5 +1,6 @@
 package com.davidparry.factory.testsupport;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Supplier;
@@ -37,6 +38,8 @@ public class RecordingAgentObserver implements AgentObserver {
     private final List<String> calls = new CopyOnWriteArrayList<>();
 
     private final List<String> mcpCalls = new CopyOnWriteArrayList<>();
+
+    private final List<String> mcpTimes = new CopyOnWriteArrayList<>();
 
     @Override
     public <T> T observeCall(AgentId agent, String model, Supplier<T> call) {
@@ -94,6 +97,14 @@ public class RecordingAgentObserver implements AgentObserver {
         this.mcpCalls.add(agent.value() + "/" + tool + "/" + outcome);
     }
 
+    @Override
+    public void mcpTimed(AgentId agent, String tool, String outcome, Duration took) {
+        if (took.isNegative()) {
+            throw new AssertionError("an MCP call cannot take " + took);
+        }
+        this.mcpTimes.add(agent.value() + "/" + tool + "/" + outcome);
+    }
+
     /** {@code agent/rule} per violation, in order. */
     public List<String> violations() {
         return List.copyOf(this.violations);
@@ -146,5 +157,10 @@ public class RecordingAgentObserver implements AgentObserver {
     /** {@code agent/tool/outcome} per MCP tool call, in order. */
     public List<String> mcpCalls() {
         return List.copyOf(this.mcpCalls);
+    }
+
+    /** {@code agent/tool/outcome} per timed MCP tool call, in order. */
+    public List<String> mcpTimes() {
+        return List.copyOf(this.mcpTimes);
     }
 }

@@ -66,7 +66,9 @@ class MeterNamesTest {
         assertThat(AppMeters.MODEL_COST).isEqualTo("app.ai.model.cost");
         assertThat(AppMeters.MODEL_TOKENS).isEqualTo("app.ai.model.tokens");
         assertThat(AppMeters.MCP_CALL).isEqualTo("app.ai.mcp.call");
+        assertThat(AppMeters.MCP_CALL_DURATION).isEqualTo("app.ai.mcp.call.duration");
         assertThat(AppMeters.SCREEN).isEqualTo("app.ai.screen");
+        assertThat(AppMeters.CANARY).isEqualTo("app.ai.canary");
     }
 
     @Test
@@ -84,6 +86,8 @@ class MeterNamesTest {
         assertThat(AppMeters.MODEL_COST).startsWith(AppMeters.PREFIX);
         assertThat(AppMeters.MODEL_TOKENS).startsWith(AppMeters.PREFIX);
         assertThat(AppMeters.MCP_CALL).startsWith(AppMeters.PREFIX);
+        assertThat(AppMeters.MCP_CALL_DURATION).startsWith(AppMeters.PREFIX);
         assertThat(AppMeters.SCREEN).startsWith(AppMeters.PREFIX);
+        assertThat(AppMeters.CANARY).startsWith(AppMeters.PREFIX);
     }
 }

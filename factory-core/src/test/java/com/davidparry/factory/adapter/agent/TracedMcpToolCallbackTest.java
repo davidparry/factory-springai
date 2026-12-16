@@ -69,6 +69,7 @@ class TracedMcpToolCallbackTest {
         assertThat(this.report.mcpMatched()).isEqualTo(1);
         assertThat(this.report.mcpVerified()).isTrue();
         assertThat(this.observer.mcpCalls()).containsExactly("readiness/lookup/traced");
+        assertThat(this.observer.mcpTimes()).containsExactly("readiness/lookup/traced");
         Map<String, Object> meta = this.converter.convert(tool.seen);
         assertThat(meta).containsOnlyKeys(FactoryMcpMetaConverter.AGENT, FactoryMcpMetaConverter.CALL);
         assertThat(meta).containsEntry(FactoryMcpMetaConverter.AGENT, "readiness");
@@ -93,6 +94,7 @@ class TracedMcpToolCallbackTest {
         assertThat(this.report.mcpMatched()).isZero();
         assertThat(this.report.mcpVerified()).isFalse();
         assertThat(this.observer.mcpCalls()).containsExactly("readiness/lookup/unverified");
+        assertThat(this.observer.mcpTimes()).as("a refused call never reached the server").isEmpty();
         assertThat(this.observer.violations()).containsExactly("readiness/" + ReasonCode.MCP_UNVERIFIED.code());
     }
 
@@ -191,6 +193,7 @@ class TracedMcpToolCallbackTest {
         assertThat(tool.calls).isEqualTo(1);
         assertThat(this.report.mcpVerified()).isTrue();
         assertThat(this.observer.mcpCalls()).containsExactly("readiness/lookup/failed");
+        assertThat(this.observer.mcpTimes()).containsExactly("readiness/lookup/failed");
         assertThat(this.observer.violations()).isEmpty();
     }
 

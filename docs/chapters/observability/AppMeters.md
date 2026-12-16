@@ -27,10 +27,12 @@ Public surface:
 - `String STEP = PREFIX + "step"`: An observation of one step, all its attempts included, timed by step and how the step ended.
 - `String MODEL_CALL = PREFIX + "model.call"`: An observation of one call on a model, repairs and tool rounds included, timed by step and model.
 - `String MCP_CALL = PREFIX + "mcp.call"`: MCP tool calls, by step, tool and outcome: `traced`, `unverified` or `failed`.
+- `String MCP_CALL_DURATION = PREFIX + "mcp.call.duration"`: The time MCP tool calls that reached their server took, by step, tool and outcome: `traced` or `failed`.
 - `String HUMAN_REQUEST = PREFIX + "human.request"`: Requests a pack's rules opened for a person, by step, type (`review` or `failure`) and rule (`always`, `output`, `failed` or `tries`).
 - `String HUMAN_DECISION = PREFIX + "human.decision"`: Decisions people recorded, by type and outcome: approve, proceed, needs-info or reject.
 - `String HUMAN_NOTICE = PREFIX + "human.notice"`: Notices about requests, by type (the inbox's: slack, teams, email, webhook, status-topic or memory), outcome (`delivered` or `failed`) and error, such as `http-429`.
 - `String HUMAN_WAIT = PREFIX + "human.wait"`: How long each request waited for its decision, by type and outcome.
+- `String CANARY = PREFIX + "canary"`: Canary checks of readiness's models, by model and outcome: `passed`, `failed`, `error` or `skipped`.
 - `Set<String> ALLOWED_TAG_KEYS`: Tag keys allowed on `PREFIX` meters.
 - `String NONE = "none"`: The value of a tag that does not apply to the event, such as the step of a model-limits check or the model of an unverified MCP call.
 - `String REFUSED = "refused"`: The `GUARDRAIL_VIOLATION` outcome when the rule stopped a call, rejected its reply or stopped a run.

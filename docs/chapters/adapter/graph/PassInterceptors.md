@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-What runs around each node of a pass, from the outermost in: the kill switch, the human gate, a step's limits, and compaction after a step. None of them asks a person except the gate.
+What runs around each node of a pass, from the outermost in: the kill switch, a step's limits, and compaction after a step. None of them asks a person; the graph's routes and nodes do.
 
 ## Libraries in this chapter
 
@@ -21,6 +21,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. What runs around each node of a pass, from the outermost in: the kill switch, the human gate, a step's limits, and compaction after a step.
+1. What runs around each node of a pass, from the outermost in: the kill switch, a step's limits, and compaction after a step.
 2. `factory-core/src/main/java/com/davidparry/factory/adapter/graph/PassInterceptors.java`.
 3. [GraphRunDriver](GraphRunDriver.md).

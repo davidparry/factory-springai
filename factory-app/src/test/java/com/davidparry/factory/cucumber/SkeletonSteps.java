@@ -1,14 +1,12 @@
 package com.davidparry.factory.cucumber;
 
+import java.util.List;
+
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import io.micrometer.core.instrument.Counter;
-import io.micrometer.core.instrument.MeterRegistry;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
-import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.HttpProbe;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,22 +16,16 @@ public class SkeletonSteps {
     @LocalServerPort
     private int port;
 
-    @Autowired
-    private MeterRegistry registry;
+    private String before;
 
     private String scrape;
 
+    /** Up, and scraped once, so a scenario can tell its own meters from those earlier scenarios left. */
     @Given("the factory application is running on the local profile")
     public void theApplicationIsRunning() {
-        assertThat(HttpProbe.onLocalPort(this.port).health()).contains("\"status\":\"UP\"");
-    }
-
-    @When("a guardrail violation is recorded for step {string} and rule {string}")
-    public void aGuardrailViolationIsRecorded(String step, String rule) {
-        Counter.builder(AppMeters.GUARDRAIL_VIOLATION)
-                .tags(AppMeters.guardrailTags(rule, step, null, AppMeters.REFUSED))
-                .register(this.registry)
-                .increment();
+        HttpProbe probe = HttpProbe.onLocalPort(this.port);
+        assertThat(probe.health()).contains("\"status\":\"UP\"");
+        this.before = probe.prometheusScrape();
     }
 
     @When("the metrics endpoint is scraped")
@@ -44,6 +36,36 @@ public class SkeletonSteps {
     @Then("the scrape contains {string}")
     public void theScrapeContains(String expected) {
         assertThat(this.scrape).isNotNull().contains(expected);
+    }
+
+    /** The scraped series of {@code app.ai.guardrail.violation} for {@code rule}, tags and all. */
+    @Then("the guardrail line for rule {string} contains {string}")
+    public void theGuardrailLineContains(String rule, String expected) {
+        assertThat(guardrailLines(scrape(), rule))
+            .as("the scrape holds a guardrail series for rule %s", rule)
+            .isNotEmpty()
+            .allSatisfy(line -> assertThat(line).contains(expected));
+    }
+
+    /** How far the scenario moved the guardrail series for {@code rule} since it found the application up. */
+    @Then("the guardrail count for rule {string} rose by {int}")
+    public void theGuardrailCountRose(String rule, int by) {
+        assertThat(this.before).as("the scenario found the application running").isNotNull();
+        assertThat(guardrailCount(scrape(), rule) - guardrailCount(this.before, rule)).isEqualTo(by);
+    }
+
+    private static List<String> guardrailLines(String scrape, String rule) {
+        return scrape.lines()
+            .filter(line -> line.startsWith("app_ai_guardrail_violation_total{") && line.contains("rule=\"" + rule + "\""))
+            .toList();
+    }
+
+    private static double guardrailCount(String scrape, String rule) {
+        double count = 0;
+        for (String line : guardrailLines(scrape, rule)) {
+            count += Double.parseDouble(line.substring(line.lastIndexOf("} ") + 2).split(" ")[0]);
+        }
+        return count;
     }
 
     /** What the last scrape in this scenario returned. */

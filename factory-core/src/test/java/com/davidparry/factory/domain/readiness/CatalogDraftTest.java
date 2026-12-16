@@ -15,6 +15,20 @@ class CatalogDraftTest {
     void aDraftWithoutCriteriaHasNoLines() {
         assertThat(new CatalogDraft(null).criteria()).isEmpty();
         assertThat(new CatalogDraft(null).lines()).isEmpty();
+        assertThat(new CatalogDraft(null).overlaps()).as("a draft from before overlaps repeats nothing").isEmpty();
+        assertThat(new CatalogDraft(null, null).overlaps()).isEmpty();
+    }
+
+    @Test
+    void theDraftKeepsItsOwnCopyOfTheOverlaps() {
+        List<CatalogDraft.Overlap> given = new ArrayList<>(List.of(new CatalogDraft.Overlap("REQ-004",
+                CatalogDraft.Kind.DUPLICATE, "Gift cards are sold.", "Gift cards", "requirements/gift-cards.json")));
+        CatalogDraft draft = new CatalogDraft(List.of(), given);
+        given.clear();
+
+        assertThat(draft.overlaps()).extracting(CatalogDraft.Overlap::requirement).containsExactly("REQ-004");
+        assertThat(draft.lines()).isEmpty();
+        assertThat(CatalogDraft.Kind.valueOf("CONFLICT")).isEqualTo(CatalogDraft.Kind.CONFLICT);
     }
 
     @Test
@@ -33,6 +47,8 @@ class CatalogDraftTest {
 
         assertThat(draft.lines()).containsExactly("AC-7: The name is not empty.",
                 "AC-2: The API failure is reported.", "AC-3: The joke is cached.");
+        assertThat(draft.ids()).containsExactly("AC-7", "AC-2", "AC-3");
+        assertThat(draft.criteria()).extracting(Criterion::numbered).containsExactly(false, true, true);
     }
 
     @Test

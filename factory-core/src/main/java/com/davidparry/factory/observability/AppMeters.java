@@ -81,6 +81,11 @@ public final class AppMeters {
      */
     public static final String MCP_CALL = PREFIX + "mcp.call";
     /**
+     * The time MCP tool calls that reached their server took, by step, tool and outcome:
+     * {@code traced} or {@code failed}. An unverified call is refused before it is sent.
+     */
+    public static final String MCP_CALL_DURATION = PREFIX + "mcp.call.duration";
+    /**
      * Requests a pack's rules opened for a person, by step, type ({@code review} or {@code failure})
      * and rule ({@code always}, {@code output}, {@code failed} or {@code tries}).
      */
@@ -94,6 +99,11 @@ public final class AppMeters {
     public static final String HUMAN_NOTICE = PREFIX + "human.notice";
     /** How long each request waited for its decision, by type and outcome. */
     public static final String HUMAN_WAIT = PREFIX + "human.wait";
+    /**
+     * Canary checks of readiness's models, by model and outcome: {@code passed}, {@code failed},
+     * {@code error} or {@code skipped}. A failed check cools the model down.
+     */
+    public static final String CANARY = PREFIX + "canary";
 
     /**
      * Tag keys allowed on {@link #PREFIX} meters. Anything carrying a session id, a requirement id

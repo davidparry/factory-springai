@@ -13,7 +13,7 @@ Public surface:
 - `HumanLinks(MemoryStore memory, MemoryCodec codec)`
 - `static WorkId work(String hash)`: The index work of the link whose token hashes to `hash`.
 - `static boolean reserved(WorkId work)`: Whether `work` is a link's index work rather than a run's.
-- `void create(String hash, WorkId run, String request)`: Starts the index work of a new link.
+- `void create(String hash, WorkId run, String request, String holder)`: Starts the index work of a new link, issued to `holder`.
 - `Optional<LinkTarget> target(String hash)`: The work and request the link with `hash` answers, if it was issued.
 - `void delivered(WorkId linkWork, HumanDelivery delivery)`: Records how a notice went for one inbox.
 - `List<HumanDelivery> deliveries(String hash)`: Every delivery recorded for the link with `hash`, oldest first.

@@ -236,6 +236,39 @@ class PackAgentTest {
         assertThat(observer.verified()).isEmpty();
     }
 
+    @Test
+    void anAnswerTheGuardRefusesIsAGuardrailViolationUnderItsRuleAndIsNotWritten() {
+        AgentSpec<String, Answer> spec = probe().writeMemories(MemoryId.DECISIONS)
+                .guard(refusing(new StepFailure.Semantic(ReasonCode.SCHEMA_INVALID, "a draft needs a component")))
+                .build();
+        List<String> violations = new ArrayList<>();
+        AgentObserver observer = new AgentObserver() {
+            @Override
+            public void guardrailViolated(AgentId agent, String model, ReasonCode rule) {
+                violations.add(agent.value() + "/" + model + "/" + rule.code());
+            }
+        };
+
+        assertThatThrownBy(() -> agent(spec, ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}"),
+                observer).run("are we ready?", new AgentSession(WORK)))
+                .isInstanceOfSatisfying(StepFailureException.class,
+                        refused -> assertThat(refused.failure().detail()).isEqualTo("a draft needs a component"));
+        assertThat(violations).containsExactly("probe/unprofiled/schema-invalid");
+        assertThat(this.memory.latest(WORK, MemoryId.DECISIONS)).isEmpty();
+
+        AgentSpec<String, Answer> unnamed = probe().guard(refusing(new StepFailure.Semantic("http-418", "teapot")))
+                .build();
+        assertThatThrownBy(() -> agent(unnamed, ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}"),
+                observer).run("are we ready?", new AgentSession(WORK))).isInstanceOf(StepFailureException.class);
+        assertThat(violations).as("a code no rule spells is not tagged").hasSize(1);
+    }
+
+    private static OutputGuard<Answer> refusing(StepFailure failure) {
+        return output -> {
+            throw new StepFailureException(failure);
+        };
+    }
+
     /** Turns READY into NEEDS_CLARIFICATION under the citation rule. */
     private static OutputGuard<Answer> correcting() {
         return new OutputGuard<>() {
