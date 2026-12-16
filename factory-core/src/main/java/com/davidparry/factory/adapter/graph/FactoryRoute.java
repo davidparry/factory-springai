@@ -156,12 +156,23 @@ final class FactoryRoute {
 
     /** The survey's picture ahead of the requirements, when this run recorded one. */
     private static String withArchitecture(RunBoard board, String requirements) {
-        Optional<RecordedAttempt> survey = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1));
-        if (survey.isEmpty()) {
-            return requirements;
-        }
-        String narrative = board.output(survey.get(), ArchitectureBrief.class).narrative().strip();
-        return narrative.isEmpty() ? requirements : narrative + "\n\n" + requirements;
+        return architecture(board).map(narrative -> narrative + "\n\n" + requirements).orElse(requirements);
+    }
+
+    /**
+     * The catalog's task: the survey's picture alone, since the catalog reads the request from memory
+     * and a second copy passes for a requirement already in the catalog. With no picture, the request,
+     * which the planner then leaves out of memory.
+     */
+    private static RequirementsDocument catalogTask(RunBoard board, String requirements) {
+        return new RequirementsDocument(architecture(board).orElse(requirements));
+    }
+
+    /** The survey's picture of the repository, when this run recorded one that says anything. */
+    private static Optional<String> architecture(RunBoard board) {
+        return board.succeeded(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1))
+                .map(survey -> board.output(survey, ArchitectureBrief.class).narrative().strip())
+                .filter(narrative -> !narrative.isEmpty());
     }
 
     /**
@@ -182,7 +193,8 @@ final class FactoryRoute {
         String story = withArchitecture(board, requirements);
         RequirementsDocument document = new RequirementsDocument(story);
         if (board.succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).isEmpty()) {
-            return step(AgentId.REQUIREMENTS_CATALOG, document, RequirementsDocument.class, CatalogDraft.class);
+            return step(AgentId.REQUIREMENTS_CATALOG, catalogTask(board, requirements), RequirementsDocument.class,
+                    CatalogDraft.class);
         }
         Optional<RecordedAttempt> components = board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 1));
         if (components.isEmpty()) {

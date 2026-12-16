@@ -2,6 +2,7 @@ package com.davidparry.factory.domain.readiness;
 
 import java.time.Clock;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,6 +35,17 @@ class CatalogGuardTest {
     private static final String EMAILED = "Given a charge, when it succeeds, then the receipt is emailed";
 
     private static final String EXPIRES = "Given a gift card, when a year passes, then it expires";
+
+    private static final String ADOPT = "As a customer, I want to adopt a pet that is already in the catalog, so "
+            + "that the store records that adoption.";
+
+    private static final String ACCEPTED = "Given a pet named \"Fido\" is in the catalog, when a customer adopts "
+            + "\"Fido\", then the adoption is accepted.";
+
+    private static final String REFUSED = "Given no pet named \"Fido\" is in the catalog, when a customer adopts "
+            + "\"Fido\", then the adoption is refused.";
+
+    private static final String ADOPTION = ADOPT + "\n\n" + ACCEPTED + "\n" + REFUSED;
 
     private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
 
@@ -185,6 +197,43 @@ class CatalogGuardTest {
                 "Gift cards are sold."))), board()), "REQ-004 was not in the catalog when this step began; an overlap "
                         + "names a requirement list_requirements showed before anything was written");
         assertThatThrownBy(() -> new CatalogGuard(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void anOverlapThatNamesTheRequestItselfIsLeftOutWhenTheCriteriaStateEachOfItsScenarios() {
+        requirements(ADOPTION);
+        Criterion adoption = new Criterion(null, ADOPTION.replace("\n\n", "\n"));
+        CatalogDraft draft = new CatalogDraft(List.of(adoption), List.of(
+                overlap(ADOPTION.replace("\n\n", "\n"), Kind.DUPLICATE, "Adopt a pet that is in the catalog."),
+                overlap(" " + ADOPT.toUpperCase(Locale.ROOT) + " ", Kind.DUPLICATE, REFUSED.replace("\"", "")),
+                overlap(ACCEPTED, Kind.DUPLICATE, "Adopt Fido.")));
+
+        assertThat(this.guard.verify(draft, board())).isEqualTo(new CatalogDraft(List.of(adoption)));
+        CatalogGuard known = new CatalogGuard(board -> List.of(giftCards()));
+        CatalogDraft mixed = new CatalogDraft(List.of(adoption), List.of(overlap(ADOPTION, Kind.DUPLICATE,
+                "Adopt a pet."), overlap("REQ-004", Kind.CONFLICT, "Gift cards never expire.")));
+        assertThat(known.verify(mixed, board()).overlaps()).extracting(CatalogDraft.Overlap::requirement)
+                .containsExactly("REQ-004");
+    }
+
+    @Test
+    void anOverlapThatNamesTheRequestItselfIsRefusedUnlessTheCriteriaStateEachOfItsScenarios() {
+        requirements(ADOPTION);
+        String itself = "an overlap names the request itself, not a requirement the catalog held when this step "
+                + "began; write each of its behaviors as a criterion";
+        Criterion accepted = new Criterion(null, ADOPT + "\n" + ACCEPTED);
+
+        rejected(() -> this.guard.verify(new CatalogDraft(List.of(accepted), List.of(overlap(REFUSED, Kind.DUPLICATE,
+                "Refuse the adoption."))), board()), itself);
+        rejected(() -> this.guard.verify(new CatalogDraft(List.of(accepted), List.of(overlap(ADOPTION,
+                Kind.DUPLICATE, "Adopt a pet."))), board()), itself);
+        rejected(() -> this.guard.verify(new CatalogDraft(List.of(accepted), List.of(overlap(ADOPT, Kind.DUPLICATE,
+                "Adopt a pet."))), board()), itself);
+        rejected(() -> this.guard.verify(new CatalogDraft(List.of(), List.of(overlap(ADOPTION, Kind.DUPLICATE,
+                "Adopt a pet."))), board()), itself);
+        rejected(() -> this.guard.verify(new CatalogDraft(List.of(accepted), List.of(overlap("Adopt Fido",
+                Kind.DUPLICATE, "Adopt a pet."))), board()), "Adopt Fido was not in the catalog when this step "
+                        + "began; an overlap names a requirement list_requirements showed before anything was written");
     }
 
     private static SpecDocument.Entry giftCards() {

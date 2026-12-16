@@ -33,6 +33,7 @@ import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.PromptCache;
+import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
@@ -141,6 +142,28 @@ class AgentWiringTest {
                 .hasValueSatisfying(payload -> assertThat(payload).contains("second pass"));
         assertThat(appendedByReadiness() - appendedBefore).as("every write reaches the metered listener")
                 .isEqualTo(2);
+    }
+
+    @Test
+    void theCatalogReadsThePersonsRequestOnceFromMemoryAheadOfThePictureItIsHanded() {
+        this.ollama.respondsWith("{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"Given a pet named Fido is in the catalog, "
+                + "when a customer adopts Fido, then the adoption is accepted.\"}],\"overlaps\":[]}");
+        AgentSession session = Sessions.fresh();
+        RequirementsDocument request = posted(session, "As a customer, I want to adopt a pet, so that the store "
+                + "records the adoption.\nGiven a pet named Fido is in the catalog, when a customer adopts Fido, then "
+                + "the adoption is accepted.");
+        RequirementsDocument picture = new RequirementsDocument("petstore-factory is a Spring Boot service that "
+                + "keeps the store's pets in a catalog.");
+
+        CatalogDraft draft = this.catalog.require(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class,
+                CatalogDraft.class).run(picture, session);
+
+        assertThat(draft.criteria()).hasSize(1);
+        assertThat(this.ollama.lastPrompt().getUserMessage().getText())
+                .as("shown twice, the request passes for a requirement already in the catalog")
+                .startsWith("## Memory: requirements\n" + request.text())
+                .containsOnlyOnce(request.text())
+                .contains(picture.text());
     }
 
     @Test

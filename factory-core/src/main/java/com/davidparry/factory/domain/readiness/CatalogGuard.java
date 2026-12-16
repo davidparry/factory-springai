@@ -32,8 +32,11 @@ import com.davidparry.factory.domain.memory.RequirementIds;
  * number must not be one the requirements already define for other text. A scenario that a
  * requirement the catalog held when the step began already states is a duplicate, which the reply
  * reports as an overlap instead. An overlap names a requirement that was in the catalog when the
- * step began, and is given that requirement's title and file. A draft that breaks a rule fails the
- * attempt as {@code schema-invalid}.
+ * step began, and is given that requirement's title and file. An overlap that names the person's
+ * request itself, by its whole text or by one of its lines, is left out when the criteria state each
+ * scenario it names: the request is what the step writes, not a requirement it repeats. One that
+ * names no scenario, or one no criterion states, is refused, so no behavior of the request is
+ * dropped unwritten. A draft that breaks a rule fails the attempt as {@code schema-invalid}.
  */
 public final class CatalogGuard implements OutputGuard<CatalogDraft> {
 
@@ -106,6 +109,8 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
     /**
      * Checks the draft, then each numbered criterion's id against the newest requirements on
      * {@code board}, and each scenario and overlap against the catalog as it was when the step began.
+     * An overlap that names the person's request itself is left out when the criteria state each
+     * scenario it names, and refused otherwise.
      */
     @Override
     public CatalogDraft verify(CatalogDraft output, BoardView board) {
@@ -130,6 +135,7 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
                 held.putIfAbsent(key(criterion), entry.id());
             }
         }
+        Set<String> written = new HashSet<>();
         for (int index = 0; index < ids.size(); index++) {
             for (String scenario : scenarios(checked.criteria().get(index))) {
                 String holder = held.get(key(scenario));
@@ -137,15 +143,25 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
                     throw rejected(ids.get(index) + " states a scenario " + holder + " already holds; report it as "
                             + "a DUPLICATE overlap with " + holder + " instead of a criterion");
                 }
+                written.add(key(scenario));
             }
         }
         if (checked.overlaps().isEmpty()) {
             return checked;
         }
+        Set<String> asked = asked(requirements);
         List<CatalogDraft.Overlap> overlaps = new ArrayList<>();
         for (CatalogDraft.Overlap overlap : checked.overlaps()) {
             String id = overlap.requirement().strip();
             SpecDocument.Entry entry = before.get(id);
+            if (entry == null && asked.contains(key(id))) {
+                Set<String> named = named(overlap);
+                if (named.isEmpty() || !written.containsAll(named)) {
+                    throw rejected("an overlap names the request itself, not a requirement the catalog held when "
+                            + "this step began; write each of its behaviors as a criterion");
+                }
+                continue;
+            }
             if (entry == null) {
                 throw rejected(id + " was not in the catalog when this step began; an overlap names a requirement "
                         + "list_requirements showed before anything was written");
@@ -154,6 +170,30 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
                     entry.file()));
         }
         return new CatalogDraft(checked.criteria(), overlaps);
+    }
+
+    /** The scenarios {@code overlap} states in its requirement and its request, as {@link #key} reads them. */
+    private static Set<String> named(CatalogDraft.Overlap overlap) {
+        Set<String> named = new HashSet<>();
+        for (String text : List.of(overlap.requirement(), overlap.request())) {
+            for (String scenario : scenarios(new CatalogDraft.Criterion(null, text))) {
+                if (SpecDocument.phrased(scenario)) {
+                    named.add(key(scenario));
+                }
+            }
+        }
+        return named;
+    }
+
+    /** The request on the board as a whole and each of its lines, as {@link #key} reads them. */
+    private static Set<String> asked(String requirements) {
+        Set<String> asked = new HashSet<>();
+        asked.add(key(requirements));
+        for (String line : requirements.split("\\R")) {
+            asked.add(key(line));
+        }
+        asked.remove("");
+        return asked;
     }
 
     /** The scenarios the catalog step writes for {@code criterion}, each one acceptance criterion. */

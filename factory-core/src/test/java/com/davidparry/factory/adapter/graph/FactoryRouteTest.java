@@ -117,13 +117,27 @@ class FactoryRouteTest {
                 - billing
 
                 """ + STORY));
-        judged(1, ReadinessStatus.READY);
-        assertThat(next().step().agent()).isEqualTo(AgentId.REQUIREMENTS_CATALOG);
-        assertThat(next().step().input()).isEqualTo(new RequirementsDocument("""
-                A modular monolith. Areas:
-                - billing
+    }
 
-                """ + STORY));
+    @Test
+    void theCatalogIsHandedThePictureAloneSinceItReadsTheRequestFromMemory() {
+        this.board.appendAtHead(Producer.source("requirements-fetcher"),
+                List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_SURVEY, 1)),
+                AgentId.ARCHITECTURE_SURVEY, new ArchitectureBrief("A modular monolith. Areas:\n- billing"));
+        judged(1, ReadinessStatus.READY);
+
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1),
+                AgentId.REQUIREMENTS_CATALOG, new RequirementsDocument("""
+                        A modular monolith. Areas:
+                        - billing"""), RequirementsDocument.class, CatalogDraft.class).route());
+        recorded(AgentId.REQUIREMENTS_CATALOG, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
+        assertThat(next().step().input()).as("design is still handed the requirements after the picture")
+                .isEqualTo(new RequirementsDocument("""
+                        A modular monolith. Areas:
+                        - billing
+
+                        """ + STORY));
     }
 
     @Test
