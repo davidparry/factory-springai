@@ -269,7 +269,7 @@ class HumanGateTest {
         HumanRequest request = board().humanRequests().getFirst();
         assertThat(request.kind()).isEqualTo("failure");
         assertThat(request.rule()).isEqualTo("failed");
-        assertThat(request.reason()).isEqualTo("schema-invalid");
+        assertThat(request.reason()).as("the person reads what the failure said").isEqualTo("no components");
         assertThat(request.tries()).isEqualTo(2);
         assertThat(request.title()).isEqualTo("Decide how design.components goes on");
         assertThat(request.outcomes()).containsExactly("proceed", "needs-info", "reject");
@@ -311,6 +311,21 @@ class HumanGateTest {
         RunResult held = driver().run(RunRequest.of(WORK));
 
         assertThat(held.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(board().humanRequests().getFirst().reason()).isEqualTo("HTTP 429");
+    }
+
+    @Test
+    void failuresInARowThatSayNothingAskWithTheirCode() {
+        ready();
+        for (int i = 0; i < 3; i++) {
+            this.design.add(session -> {
+                throw new StepFailureException(new StepFailure.Transient("rate-limited", ""));
+            });
+        }
+        ask(AgentId.DESIGN_COMPONENTS, rule(1, new AskCondition.Failed()));
+
+        driver().run(RunRequest.of(WORK));
+
         assertThat(board().humanRequests().getFirst().reason()).isEqualTo("consecutive-failures");
     }
 
@@ -330,6 +345,7 @@ class HumanGateTest {
         assertThat(held.status()).isEqualTo(RunStatus.WAITING);
         HumanRequest request = board().humanRequests().getFirst();
         assertThat(request.rule()).isEqualTo("tries");
+        assertThat(request.reason()).isEqualTo("no components");
         assertThat(request.tries()).isEqualTo(4);
         assertThat(this.calls.get(AgentId.DESIGN_COMPONENTS)).isEqualTo(4);
 

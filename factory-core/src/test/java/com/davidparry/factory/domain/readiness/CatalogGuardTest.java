@@ -187,16 +187,33 @@ class CatalogGuardTest {
         assertThat(checked.overlaps()).containsExactly(new CatalogDraft.Overlap("REQ-004", Kind.CONFLICT,
                 "Gift cards never expire.", "Gift card expiry", "requirements/gift-cards.json"));
         rejected(() -> known.verify(new CatalogDraft(List.of(), List.of(overlap("REQ-009", Kind.DUPLICATE,
-                "Refunds are audited."))), board()), "REQ-009 was not in the catalog when this step began; an overlap "
-                        + "names a requirement list_requirements showed before anything was written");
+                "Refunds are audited."))), board()), "REQ-009 was not in the catalog when this step began, which "
+                        + "held REQ-004; an overlap names a requirement list_requirements showed before anything was "
+                        + "written");
         CatalogDraft writtenThisStep = new CatalogDraft(List.of(new Criterion(null, AUDITED)),
                 List.of(overlap("REQ-005", Kind.DUPLICATE, "Refunds are audited.")));
         rejected(() -> known.verify(writtenThisStep, board()), "REQ-005 was not in the catalog when this step "
-                + "began; an overlap names a requirement list_requirements showed before anything was written");
+                + "began, which held REQ-004; an overlap names a requirement list_requirements showed before anything "
+                + "was written");
         rejected(() -> this.guard.verify(new CatalogDraft(List.of(), List.of(overlap("REQ-004", Kind.DUPLICATE,
-                "Gift cards are sold."))), board()), "REQ-004 was not in the catalog when this step began; an overlap "
-                        + "names a requirement list_requirements showed before anything was written");
+                "Gift cards are sold."))), board()), "REQ-004 was not in the catalog when this step began, which "
+                        + "held no requirement; an overlap names a requirement list_requirements showed before "
+                        + "anything was written");
         assertThatThrownBy(() -> new CatalogGuard(null)).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void anOverlapWithARequirementTheCatalogLacksIsToldTheFirstTenItHeld() {
+        CatalogGuard large = new CatalogGuard(board -> java.util.stream.IntStream.rangeClosed(1, 12)
+                .mapToObj(n -> new SpecDocument.Entry("REQ-%03d".formatted(13 - n), "Rule " + n,
+                        "requirements/requirements.json", false, "h" + n, List.of()))
+                .toList());
+
+        rejected(() -> large.verify(new CatalogDraft(List.of(), List.of(overlap("REQ-099", Kind.CONFLICT,
+                "Refunds are audited."))), board()), "REQ-099 was not in the catalog when this step began, which "
+                        + "held REQ-001, REQ-002, REQ-003, REQ-004, REQ-005, REQ-006, REQ-007, REQ-008, REQ-009, "
+                        + "REQ-010 and 2 more; an overlap names a requirement list_requirements showed before anything "
+                        + "was written");
     }
 
     @Test
@@ -233,7 +250,8 @@ class CatalogGuardTest {
                 "Adopt a pet."))), board()), itself);
         rejected(() -> this.guard.verify(new CatalogDraft(List.of(accepted), List.of(overlap("Adopt Fido",
                 Kind.DUPLICATE, "Adopt a pet."))), board()), "Adopt Fido was not in the catalog when this step "
-                        + "began; an overlap names a requirement list_requirements showed before anything was written");
+                        + "began, which held no requirement; an overlap names a requirement list_requirements showed "
+                        + "before anything was written");
     }
 
     private static SpecDocument.Entry giftCards() {

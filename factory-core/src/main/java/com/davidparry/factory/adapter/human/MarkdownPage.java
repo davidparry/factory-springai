@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.human;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -19,7 +20,8 @@ import tools.jackson.databind.node.JsonNodeFactory;
  * A pack's Markdown page for a person's decision. It is rendered to HTML once, when the pack loads,
  * with raw HTML escaped and unsafe link addresses dropped, and filled with the board's values for
  * each request. Every value is escaped where it lands: standing alone in a paragraph, a list of
- * plain values becomes a list and anything else nested becomes formatted JSON; inside text it stays
+ * plain values becomes a list, a list of records of plain values becomes a table with a column for
+ * each name the records use, and anything else nested becomes formatted JSON; inside text it stays
  * text.
  *
  * <p>A placeholder is {@code {{work}}}, {@code {{agent}}}, {@code {{step}}}, {@code {{reason}}},
@@ -134,11 +136,44 @@ public final class MarkdownPage implements HumanPage.PageTemplate {
             value.forEach(item -> list.append("<li>").append(escape(scalar(item))).append("</li>\n"));
             return list.append("</ul>").toString();
         }
+        if (value.isArray() && records(value)) {
+            return table(value);
+        }
         if (value.isContainer() && !value.isEmpty()) {
             return "<pre><code class=\"language-json\">" + escape(JsonSchemas.JSON.writerWithDefaultPrettyPrinter()
                     .writeValueAsString(value)) + "</code></pre>";
         }
-        return "<p>" + escape(inlineText(value)).replace("\n", "<br />\n") + "</p>";
+        return "<p>" + lines(inlineText(value)) + "</p>";
+    }
+
+    private static String table(JsonNode records) {
+        Set<String> columns = new LinkedHashSet<>();
+        records.forEach(row -> row.properties().forEach(cell -> columns.add(cell.getKey())));
+        StringBuilder table = new StringBuilder("<table>\n<thead>\n<tr>");
+        columns.forEach(column -> table.append("<th>").append(escape(column)).append("</th>"));
+        table.append("</tr>\n</thead>\n<tbody>\n");
+        records.forEach(row -> {
+            table.append("<tr>");
+            columns.forEach(column -> table.append("<td>").append(lines(inlineText(row.path(column)))).append("</td>"));
+            table.append("</tr>\n");
+        });
+        return table.append("</tbody>\n</table>").toString();
+    }
+
+    /** Whether every item of {@code array} is a record of plain values, and some record names one. */
+    private static boolean records(JsonNode array) {
+        boolean named = false;
+        for (JsonNode item : array) {
+            if (!item.isObject() || !scalars(item)) {
+                return false;
+            }
+            named |= !item.isEmpty();
+        }
+        return named;
+    }
+
+    private static String lines(String text) {
+        return escape(text).replace("\n", "<br />\n");
     }
 
     private static String inline(JsonNode value) {
@@ -157,8 +192,8 @@ public final class MarkdownPage implements HumanPage.PageTemplate {
         return value.isContainer() ? JsonSchemas.JSON.writeValueAsString(value) : scalar(value);
     }
 
-    private static boolean scalars(JsonNode array) {
-        for (JsonNode item : array) {
+    private static boolean scalars(JsonNode container) {
+        for (JsonNode item : container.values()) {
             if (item.isContainer()) {
                 return false;
             }

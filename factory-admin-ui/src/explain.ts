@@ -209,7 +209,11 @@ export const fields = {
     chapter: "adapter/agent/HumanBlock",
   },
   requestReason: {
-    text: "Why the step could not go on by itself, and how many tries in a row failed before the rule asked.",
+    text: "Why the step could not go on by itself: what its last failure said, such as its guard's refusal, and how many tries in a row failed before the rule asked.",
+    chapter: humanRequest,
+  },
+  earlierAnswers: {
+    text: "The requests this step opened before, oldest first, with the answer sent back to each. A needs-info note is what the step read on its next try.",
     chapter: humanRequest,
   },
   requestOutcomes: {

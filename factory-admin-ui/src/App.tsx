@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { createContext, createElement, Fragment, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link, Route, Routes, useParams } from "react-router-dom";
-import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
+import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowAttempt, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
 import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, nodeHelp, nodeStateHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
 import { harnessPrompt } from "./harness";
 import { ChapterPage, Tip } from "./help";
@@ -843,8 +843,16 @@ function WorkPage() {
   );
 }
 
-function HumanRequests({ work }: { work: string }) {
-  const { data, error, reload } = useLoad<HumanRequestView[]>(`/api/admin/works/${encodeURIComponent(work)}/human-requests`);
+function requestsPath(work: string): string {
+  return `/api/admin/works/${encodeURIComponent(work)}/human-requests`;
+}
+
+/**
+ * Every request a pack opened on this work. Where the workflow page lists them, an open one is
+ * answered on the node the run waits on, so the list offers no second form for it.
+ */
+function HumanRequests({ work, answerable = true }: { work: string; answerable?: boolean }) {
+  const { data, error, reload } = useLoad<HumanRequestView[]>(requestsPath(work), answerable ? 0 : livePollMs);
   if (error !== "") {
     return <p className="error">{error}</p>;
   }
@@ -852,40 +860,55 @@ function HumanRequests({ work }: { work: string }) {
     return <p>Loading the requests for a person.</p>;
   }
   return (
-    <section className="level">
+    <section className="level" aria-label="Requests for a person">
       <h2><Tip help={fields.humanRequests}>Requests for a person</Tip></h2>
       {data.length === 0 ? <p>No rule has asked a person about this work.</p> : data.map((request) => (
-        <article className="run" key={request.id} aria-label={`Request ${request.id}`}>
-          <h3>
-            <Tip help={fields.humanRequest}>{request.title}</Tip>
-            {" · "}
-            <Tip help={requestStatusHelp(request.status)}>{request.status}</Tip>
-          </h3>
-          <table className="pairs">
-            <tbody>
-              <tr><th><Tip help={agentHelp(request.agent)}>Step</Tip></th><td>{request.step}</td></tr>
-              <tr><th><Tip help={fields.requestRule}>Rule</Tip></th><td>{`${request.rule}, ask[${request.position}]`}</td></tr>
-              {request.reason === "" ? null : (
-                <tr>
-                  <th><Tip help={fields.requestReason}>Reason</Tip></th>
-                  <td>{request.tries > 0 ? `${request.reason}, after ${request.tries} tries` : request.reason}</td>
-                </tr>
-              )}
-              <tr><th><Tip help={fields.requestOutcomes}>Outcomes</Tip></th><td>{request.outcomes.join(", ")}</td></tr>
-              <tr><th><Tip help={fields.requestExpires}>Open</Tip></th><td>{`${request.openedAt} until ${request.expiresAt}`}</td></tr>
-              <tr>
-                <th><Tip help={fields.requestDecision}>Decision</Tip></th>
-                <td>{request.outcome === null ? "none yet" : `${request.outcome} at ${request.decidedAt}`}</td>
-              </tr>
-            </tbody>
-          </table>
-          <Question request={request} />
-          <Deliveries request={request} />
-          {request.status === "open" ? <AnswerForm work={work} request={request} onAnswered={reload} /> : null}
-          {request.status === "open" ? <NewLinkButton work={work} request={request.id} onIssued={reload} /> : null}
-        </article>
+        <RequestArticle key={request.id} work={work} request={request} onAnswered={reload} answerable={answerable} />
       ))}
     </section>
+  );
+}
+
+function RequestArticle({ work, request, onAnswered, answerable, children }: {
+  work: string;
+  request: HumanRequestView;
+  onAnswered: () => void;
+  answerable: boolean;
+  children?: ReactNode;
+}) {
+  const open = request.status === "open";
+  return (
+    <article className="run" aria-label={`Request ${request.id}`}>
+      <h3>
+        <Tip help={fields.humanRequest}>{request.title}</Tip>
+        {" · "}
+        <Tip help={requestStatusHelp(request.status)}>{request.status}</Tip>
+      </h3>
+      <table className="pairs">
+        <tbody>
+          <tr><th><Tip help={agentHelp(request.agent)}>Step</Tip></th><td>{request.step}</td></tr>
+          <tr><th><Tip help={fields.requestRule}>Rule</Tip></th><td>{`${request.rule}, ask[${request.position}]`}</td></tr>
+          {request.reason === "" ? null : (
+            <tr>
+              <th><Tip help={fields.requestReason}>Reason</Tip></th>
+              <td>{request.tries > 0 ? `${request.reason}, after ${request.tries} tries` : request.reason}</td>
+            </tr>
+          )}
+          <tr><th><Tip help={fields.requestOutcomes}>Outcomes</Tip></th><td>{request.outcomes.join(", ")}</td></tr>
+          <tr><th><Tip help={fields.requestExpires}>Open</Tip></th><td>{`${request.openedAt} until ${request.expiresAt}`}</td></tr>
+          <tr>
+            <th><Tip help={fields.requestDecision}>Decision</Tip></th>
+            <td>{request.outcome === null ? "none yet" : `${request.outcome} at ${request.decidedAt}`}</td>
+          </tr>
+        </tbody>
+      </table>
+      <Question request={request} />
+      <Deliveries request={request} />
+      {children}
+      {open && answerable ? <AnswerForm work={work} request={request} onAnswered={onAnswered} /> : null}
+      {open && answerable ? <NewLinkButton work={work} request={request.id} onIssued={onAnswered} /> : null}
+      {open && !answerable ? <p>{`Answer it on the ${AWAIT_PERSON} node above.`}</p> : null}
+    </article>
   );
 }
 
@@ -896,21 +919,57 @@ const ANSWERS: Record<string, { label: string; meaning: string }> = {
   reject: { label: "Reject", meaning: "Stop the run here." },
 };
 
-function asked(html: string): string {
-  return html
-    .replace(/<\/p>/gi, "\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
+/** The tags the factory's Markdown pages are made of. */
+const PAGE_TAGS = new Set(["p", "br", "hr", "ul", "ol", "li", "strong", "em", "code", "pre", "blockquote",
+  "h1", "h2", "h3", "h4", "h5", "h6", "table", "thead", "tbody", "tr", "th", "td", "a"]);
+/** A list or table holds no text of its own, so the white space between its rows is left out. */
+const PAGE_HOLDERS = new Set(["ul", "ol", "table", "thead", "tbody", "tr"]);
+const PAGE_DROPPED = new Set(["script", "style", "template", "noscript", "iframe", "object", "svg", "math"]);
+
+/**
+ * A request's page as the factory rendered it, every value escaped. It is drawn from the tags its
+ * Markdown makes, with a link kept only to an http or https address; any other markup is dropped
+ * and its text kept, and a script or frame is dropped whole.
+ */
+function PageHtml({ html }: { html: string }) {
+  const body = new DOMParser().parseFromString(html, "text/html").body;
+  return <div className="page">{drawn(body.childNodes, false)}</div>;
+}
+
+function drawn(nodes: NodeListOf<ChildNode>, holder: boolean): ReactNode[] {
+  const parts: ReactNode[] = [];
+  nodes.forEach((child, index) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const text = child.textContent ?? "";
+      if (!holder || text.trim() !== "") {
+        parts.push(text);
+      }
+      return;
+    }
+    if (!(child instanceof Element)) {
+      return;
+    }
+    const tag = child.tagName.toLowerCase();
+    if (PAGE_DROPPED.has(tag)) {
+      return;
+    }
+    const inner = drawn(child.childNodes, PAGE_HOLDERS.has(tag));
+    const href = child.getAttribute("href") ?? "";
+    if (!PAGE_TAGS.has(tag) || (tag === "a" && !/^https?:\/\//i.test(href))) {
+      parts.push(<Fragment key={index}>{inner}</Fragment>);
+    }
+    else if (tag === "a") {
+      parts.push(<a key={index} href={href} rel="nofollow noreferrer" target="_blank">{inner}</a>);
+    }
+    else {
+      parts.push(createElement(tag, { key: index }, ...(tag === "br" || tag === "hr" ? [] : inner)));
+    }
+  });
+  return parts;
 }
 
 function Question({ request }: { request: HumanRequestView }) {
-  const question = asked(request.question ?? "");
+  const question = (request.question ?? "").trim();
   const response = (request.response ?? "").trim();
   if (question === "" && response === "") {
     return null;
@@ -920,7 +979,7 @@ function Question({ request }: { request: HumanRequestView }) {
       {question === "" ? null : (
         <blockquote className="hitl-question" aria-label="Question">
           <p className="who">Question</p>
-          <p>{question}</p>
+          <PageHtml html={question} />
         </blockquote>
       )}
       {request.status === "answered" ? (
@@ -985,11 +1044,11 @@ function AnswerForm({ work, request, onAnswered }: { work: string; request: Huma
       <label>
         Note for the step
         <span className="hint">{needsNote
-          ? "This note is required. A local directory or a public https URL is what design.technical reads."
+          ? "This note is required. The step reads it on its next try, so say what it got wrong or what to do instead."
           : "Optional, unless you choose Needs more info."}</span>
         <textarea
           aria-label="Note for the step"
-          placeholder="A local directory, or a public https URL"
+          placeholder="What the step should know, or do differently"
           value={note}
           onChange={(event) => setNote(event.target.value)}
           disabled={sending}
@@ -1418,10 +1477,60 @@ function WorkflowPage() {
     <>
       <h1><Tip help={fields.workflow}>{data.clientId ?? data.work}</Tip></h1>
       <WorkflowFacts workflow={data} />
+      {data.active === AWAIT_PERSON && selected !== AWAIT_PERSON ? (
+        <p className="notice" role="status">
+          {"The run is waiting for a person. "}
+          <button type="button" onClick={() => setPicked(AWAIT_PERSON)}>Open the request</button>
+        </p>
+      ) : null}
       <WorkflowGraph shape={shape.data.shape} states={states} active={data.active} selected={selected} onPick={setPicked} />
-      {node === null ? null : <NodePanel node={node} active={data.active === node.id} />}
+      {node === null ? null : node.id === AWAIT_PERSON
+        ? <PersonPanel workflow={data} node={node} active={data.active === node.id} />
+        : <NodePanel node={node} active={data.active === node.id} />}
       <WorkflowMemory work={data.work} />
     </>
+  );
+}
+
+/** The node a run waits on while a step's pack asks a person. */
+const AWAIT_PERSON = "await-person";
+
+/**
+ * The node a run waits on for a person: each open request with why its step stopped, what that
+ * step tried, the earlier answers sent back to it, and the form that sends the run on.
+ */
+function PersonPanel({ workflow, node, active }: { workflow: Workflow; node: WorkflowNodeState; active: boolean }) {
+  const { data, error, reload } = useLoad<HumanRequestView[]>(requestsPath(workflow.work), livePollMs);
+  const open = (data ?? []).filter((request) => request.status === "open");
+  return (
+    <section className="level" aria-label={`Node ${node.id}`}>
+      <h2>
+        <Tip help={nodeHelp(node.id)}>{node.id}</Tip>
+        {" · "}
+        <Tip help={nodeStateHelp(node.state)}>{node.state}</Tip>
+        {active ? " · the run is here" : ""}
+      </h2>
+      {error !== "" ? <p className="error">{error}</p> : null}
+      {error === "" && data === null ? <p>Loading the requests for a person.</p> : null}
+      {data !== null && open.length === 0 ? <p>No request is waiting for a person on this work.</p> : null}
+      {open.map((request) => {
+        const earlier = (data ?? []).filter((item) => item.agent === request.agent && item.status !== "open");
+        return (
+          <RequestArticle key={request.id} work={workflow.work} request={request} onAnswered={reload} answerable>
+            <h4><Tip help={fields.attempts}>{`What ${request.agent} tried`}</Tip></h4>
+            <AttemptsTable attempts={workflow.nodes.find((item) => item.id === request.agent)?.attempts ?? []} />
+            {earlier.length === 0 ? null : (
+              <>
+                <h4><Tip help={fields.earlierAnswers}>Earlier answers on this step</Tip></h4>
+                {earlier.map((item) => (
+                  <RequestArticle key={item.id} work={workflow.work} request={item} onAnswered={reload} answerable={false} />
+                ))}
+              </>
+            )}
+          </RequestArticle>
+        );
+      })}
+    </section>
   );
 }
 
@@ -1636,40 +1745,51 @@ function NodePanel({ node, active }: { node: WorkflowNodeState; active: boolean 
       </h2>
       <AgentCard id={node.id} />
       <h3><Tip help={fields.attempts}>Attempts</Tip></h3>
-      {node.attempts.length === 0 ? <p>No attempt has been recorded on this node.</p> : (
-        <table>
-          <thead>
-            <tr>
-              <th>Step</th>
-              <th>Result</th>
-              <th>Model</th>
-              <th>Calls</th>
-              <th>Tokens</th>
-              <th>Cost</th>
-              <th>Failure</th>
-            </tr>
-          </thead>
-          <tbody>
-            {node.attempts.map((attempt) => (
-              <tr key={`${attempt.step}-${attempt.number}`}>
-                <td>{`${attempt.step}, try ${attempt.number}`}</td>
-                <td>{attempt.result}</td>
-                <td>{attempt.model ?? "none"}</td>
-                <td>{`${attempt.modelCalls}${attempt.repairs === 0 ? "" : `, ${attempt.repairs} repaired`}`}</td>
-                <td>{`${attempt.promptTokens} in, ${attempt.completionTokens} out`}</td>
-                <td>{money(attempt.costUsd)}</td>
-                <td>{attempt.failureKind === null || attempt.failureKind === "" ? "none" : `${attempt.failureKind}: ${attempt.reason ?? ""}`}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <AttemptsTable attempts={node.attempts} />
       {node.attempts.filter((attempt) => attempt.routing.length > 0).map((attempt) => (
         <p key={`${attempt.step}-${attempt.number}-routing`}>
           {`${attempt.step}, try ${attempt.number}, chose its model: ${attempt.routing.join(", ")}`}
         </p>
       ))}
     </section>
+  );
+}
+
+/** Every attempt at a step, oldest first, with what a failed one said under its code. */
+function AttemptsTable({ attempts }: { attempts: WorkflowAttempt[] }) {
+  if (attempts.length === 0) {
+    return <p>No attempt has been recorded on this node.</p>;
+  }
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Step</th>
+          <th>Result</th>
+          <th>Model</th>
+          <th>Calls</th>
+          <th>Tokens</th>
+          <th>Cost</th>
+          <th>Failure</th>
+        </tr>
+      </thead>
+      <tbody>
+        {attempts.map((attempt) => (
+          <tr key={`${attempt.step}-${attempt.number}`}>
+            <td>{`${attempt.step}, try ${attempt.number}`}</td>
+            <td>{attempt.result}</td>
+            <td>{attempt.model ?? "none"}</td>
+            <td>{`${attempt.modelCalls}${attempt.repairs === 0 ? "" : `, ${attempt.repairs} repaired`}`}</td>
+            <td>{`${attempt.promptTokens} in, ${attempt.completionTokens} out`}</td>
+            <td>{money(attempt.costUsd)}</td>
+            <td>
+              {attempt.failureKind === null || attempt.failureKind === "" ? "none" : `${attempt.failureKind}: ${attempt.reason ?? ""}`}
+              {attempt.detail === null || attempt.detail === "" ? null : <span className="why">{attempt.detail}</span>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -1839,7 +1959,7 @@ function WorkflowMemory({ work }: { work: string }) {
       <h2>Memory</h2>
       <p>What this work's agents can read: the board they share now, the contexts that outlive it, and the long-term propositions drawn from both.</p>
       <RunLinks runs={data.runs} />
-      <HumanRequests work={data.work} />
+      <HumanRequests work={data.work} answerable={false} />
       <MemoryView memory={data.memory} />
     </>
   );

@@ -11,11 +11,11 @@ human:
   ask:
     - when: failed
       page: |
-        The catalog step stopped on **{{work}}**.
+        The catalog step stopped on **{{work}}**. Its last try failed for this reason:
 
         {{reason}}
 
-        Fix what it names, such as creating the sandbox directory, and choose proceed to try again.
+        Choose needs-info and tell the catalog step what it got wrong, such as which behaviors the request asks for, or that the catalog held no requirement yet; it reads your note on its next try. Choose proceed to try again without a note, once you have fixed what the reason names, such as a sandbox directory that could not be created. Reject ends the run.
     - when:
         output:
           required: [overlaps]
@@ -23,11 +23,15 @@ human:
             overlaps:
               minItems: 1
       page: |
-        **{{agent}}** found that the request on **{{work}}** repeats or contradicts requirements already in the catalog, and wrote nothing for those behaviors.
+        **{{agent}}** found that the request on **{{work}}** repeats or contradicts requirements already in the spec catalog. It wrote nothing for those behaviors, and it changed none of these requirements:
 
-        {{output}}
+        {{output/overlaps}}
 
-        Approve to keep the existing requirements as they are, or choose needs-info and say what to write instead, such as which requirement stands.
+        It wrote the request's other behaviors as new requirements:
+
+        {{output/criteria}}
+
+        Approve to keep the existing requirements as they are. Choose needs-info and say what to write instead, such as which requirement stands, or what new requirement to write in its place; the catalog step reads your note on its next try. Reject ends the run.
     - when: confirm
       page: |
         **{{agent}}** wrote these requirements into the spec catalog on **{{work}}**. Design starts only from requirements a person confirmed.

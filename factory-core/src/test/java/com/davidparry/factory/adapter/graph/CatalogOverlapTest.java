@@ -23,6 +23,7 @@ import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.HumanRulebook;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.RetryPolicy;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
@@ -111,6 +112,8 @@ class CatalogOverlapTest {
 
     private final Deque<CatalogDraft> drafts = new ArrayDeque<>();
 
+    private final Deque<StepFailure> failures = new ArrayDeque<>();
+
     private final List<String> notes = new ArrayList<>();
 
     private final Map<AgentId, Integer> calls = new HashMap<>();
@@ -129,9 +132,40 @@ class CatalogOverlapTest {
         assertThat(request.rule()).isEqualTo("output");
         assertThat(request.agent()).isEqualTo("requirements.catalog");
         assertThat(request.outcomes()).containsExactly("approve", "needs-info", "reject");
-        assertThat(request.contentHtml()).contains("repeats or contradicts").contains("REQ-004")
-                .contains("Gift cards never expire.");
+        assertThat(request.contentHtml()).contains("repeats or contradicts")
+                .contains("It wrote nothing for those behaviors, and it changed none of these requirements")
+                .contains("<tr><th>requirement</th><th>kind</th><th>request</th><th>title</th><th>file</th></tr>")
+                .contains("<tr><td>REQ-004</td><td>CONFLICT</td><td>Gift cards never expire.</td>"
+                        + "<td>Gift card expiry</td><td>requirements/gift-cards.json</td></tr>")
+                .contains("as new requirements:</p>\n<p>(none)</p>");
         assertThat(this.calls).doesNotContainKey(AgentId.DESIGN_COMPONENTS);
+    }
+
+    @Test
+    void aRefusedCatalogTellsThePersonWhyAndTheirNoteIsWhatTheNextTryReads() {
+        String why = "REQ-001 was not in the catalog when this step began, which held no requirement; an overlap "
+                + "names a requirement list_requirements showed before anything was written";
+        this.failures.add(new StepFailure.Semantic(ReasonCode.SCHEMA_INVALID, why));
+        this.failures.add(new StepFailure.Semantic(ReasonCode.SCHEMA_INVALID, why));
+        this.drafts.add(WRITTEN);
+
+        RunResult held = driver().run(RunRequest.of(WORK));
+
+        assertThat(held.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(held.state().reason()).isEqualTo("awaiting-decision");
+        HumanRequest request = board().humanRequests().getFirst();
+        assertThat(request.kind()).isEqualTo("failure");
+        assertThat(request.reason()).isEqualTo(why);
+        assertThat(request.tries()).isEqualTo(2);
+        assertThat(request.contentHtml()).contains("Its last try failed for this reason:</p>\n<p>" + why + "</p>")
+                .contains("it reads your note on its next try");
+
+        decide("needs-info", "The catalog holds no requirement yet; write each behavior as a new requirement");
+        RunResult done = driver().run(RunRequest.of(WORK));
+
+        assertThat(done.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.notes).containsExactly("",
+                "The catalog holds no requirement yet; write each behavior as a new requirement");
     }
 
     @Test
@@ -213,6 +247,10 @@ class CatalogOverlapTest {
                     String note = session.attempt().retryNote();
                     if (note == null || !note.startsWith("Your previous")) {
                         this.notes.add(note == null ? "" : note);
+                    }
+                    StepFailure failure = this.failures.pollFirst();
+                    if (failure != null) {
+                        throw new StepFailureException(failure);
                     }
                     return this.drafts.removeFirst();
                 }));

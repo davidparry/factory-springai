@@ -23,11 +23,11 @@ human:
   ask:
     - when: failed
       page: |
-        The session sandbox for **{{work}}** could not be read.
+        The technical design step stopped on **{{work}}**. Its last try failed for this reason:
 
         {{reason}}
 
-        That step reads the folder named by this session id, including a checkout inside it. A needs-info note can name a local directory or a public https URL.
+        That step reads the folder named by this session id, including a checkout inside it. A needs-info note can name a local directory or a public https URL, or tell the step what it got wrong; it reads your note on its next try.
     - when:
         output:
           required: [openDecisions]

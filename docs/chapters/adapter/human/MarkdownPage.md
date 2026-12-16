@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.human`. Source: [factory-core/src/main/j
 
 ## The type
 
-A pack's Markdown page for a person's decision. It is rendered to HTML once, when the pack loads, with raw HTML escaped and unsafe link addresses dropped, and filled with the board's values for each request. Every value is escaped where it lands: standing alone in a paragraph, a list of plain values becomes a list and anything else nested becomes formatted JSON; inside text it stays text.
+A pack's Markdown page for a person's decision. It is rendered to HTML once, when the pack loads, with raw HTML escaped and unsafe link addresses dropped, and filled with the board's values for each request. Every value is escaped where it lands: standing alone in a paragraph, a list of plain values becomes a list, a list of records of plain values becomes a table with a column for each name the records use, and anything else nested becomes formatted JSON; inside text it stays text.
 
 Public surface:
 
@@ -28,4 +28,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. A pack's Markdown page for a person's decision.
 2. `compile`, `render`.
-3. `theBoardsValuesAreEscapedWhereTheyLand` in [factory-core/src/test/java/com/davidparry/factory/adapter/human/MarkdownPageTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/human/MarkdownPageTest.java) is the first test of `MarkdownPage`. It exercises the behavior named by that method: the boards values are escaped where they land. Other tests in that file: `aListOfPlainValuesStandingAloneBecomesAList`, `nestedValuesBecomeJsonAndMissingOnesSayNone`, `anOutputThatIsNotJsonIsShownAsText`, `thePagesOwnHtmlIsEscapedAndUnsafeAddressesAreDropped`, `placeholdersThePageDoesNotKnowOrThatStandInAnAddressAreRefused`, `aValueThatOpensAParagraphStaysInItsTextAndANullSaysNone`, `aValueIsCutAtSixtyFourKilobytes`.
+3. `theBoardsValuesAreEscapedWhereTheyLand` in [factory-core/src/test/java/com/davidparry/factory/adapter/human/MarkdownPageTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/human/MarkdownPageTest.java) is the first test of `MarkdownPage`. It exercises the behavior named by that method: the boards values are escaped where they land. Other tests in that file: `aListOfPlainValuesStandingAloneBecomesAList`, `nestedValuesBecomeJsonAndMissingOnesSayNone`, `aListOfRecordsOfPlainValuesStandingAloneBecomesATable`, `aListThatMixesRecordsWithOtherValuesBecomesJson`, `anOutputThatIsNotJsonIsShownAsText`, `thePagesOwnHtmlIsEscapedAndUnsafeAddressesAreDropped`, `placeholdersThePageDoesNotKnowOrThatStandInAnAddressAreRefused`, `aValueThatOpensAParagraphStaysInItsTextAndANullSaysNone`, `aValueIsCutAtSixtyFourKilobytes`.

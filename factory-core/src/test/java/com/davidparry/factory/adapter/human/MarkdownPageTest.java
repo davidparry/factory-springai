@@ -48,15 +48,49 @@ class MarkdownPageTest {
                 {{output/empty}}
 
                 {{output/count}}
+
+                {{output/blank}}
                 """);
 
         String html = page.render(values("REQ-1", "", 0,
-                "{\"parts\":[{\"name\":\"a\"}],\"empty\":[],\"count\":42}"));
+                "{\"parts\":[{\"name\":\"a\",\"tags\":[\"x\"]}],\"empty\":[],\"count\":42,\"blank\":[{}]}"));
 
-        assertThat(html).startsWith("<pre><code class=\"language-json\">[ {\n  &quot;name&quot; : &quot;a&quot;\n} ]"
-                + "</code></pre>\n")
-                .contains("<p>Inline [{&quot;name&quot;:&quot;a&quot;}] and (none) and (none).</p>\n")
-                .contains("<p>(none)</p>\n<p>42</p>\n");
+        assertThat(html).startsWith("<pre><code class=\"language-json\">[ {\n  &quot;name&quot; : &quot;a&quot;,\n"
+                + "  &quot;tags&quot; : [ &quot;x&quot; ]\n} ]</code></pre>\n")
+                .contains("<p>Inline [{&quot;name&quot;:&quot;a&quot;,&quot;tags&quot;:[&quot;x&quot;]}] and (none) and "
+                        + "(none).</p>\n")
+                .contains("<p>(none)</p>\n<p>42</p>\n")
+                .as("records that name nothing are no table")
+                .endsWith("<pre><code class=\"language-json\">[ { } ]</code></pre>\n");
+    }
+
+    @Test
+    void aListOfRecordsOfPlainValuesStandingAloneBecomesATable() {
+        MarkdownPage page = MarkdownPage.compile("{{output/overlaps}}\n\nInline {{output/overlaps}}\n");
+
+        String html = page.render(values("REQ-1", "", 0, """
+                {"overlaps":[{"requirement":"REQ-4","kind":"CONFLICT","request":"Cards <never>\\nexpire."},
+                {"requirement":"REQ-5","file":null,"<title>":"Refunds"}]}"""));
+
+        assertThat(html).isEqualTo("<table>\n<thead>\n<tr><th>requirement</th><th>kind</th><th>request</th>"
+                + "<th>file</th><th>&lt;title&gt;</th></tr>\n</thead>\n<tbody>\n"
+                + "<tr><td>REQ-4</td><td>CONFLICT</td><td>Cards &lt;never&gt;<br />\nexpire.</td><td>(none)</td>"
+                + "<td>(none)</td></tr>\n"
+                + "<tr><td>REQ-5</td><td>(none)</td><td>(none)</td><td>(none)</td><td>Refunds</td></tr>\n"
+                + "</tbody>\n</table>\n"
+                + "<p>Inline [{&quot;requirement&quot;:&quot;REQ-4&quot;,&quot;kind&quot;:&quot;CONFLICT&quot;,"
+                + "&quot;request&quot;:&quot;Cards &lt;never&gt;\\nexpire.&quot;},{&quot;requirement&quot;:"
+                + "&quot;REQ-5&quot;,&quot;file&quot;:null,&quot;&lt;title&gt;&quot;:&quot;Refunds&quot;}]</p>\n");
+    }
+
+    @Test
+    void aListThatMixesRecordsWithOtherValuesBecomesJson() {
+        MarkdownPage page = MarkdownPage.compile("{{output/overlaps}}\n");
+
+        String html = page.render(values("REQ-1", "", 0, "{\"overlaps\":[{\"requirement\":\"REQ-4\"},\"REQ-5\"]}"));
+
+        assertThat(html).isEqualTo("<pre><code class=\"language-json\">[ {\n  &quot;requirement&quot; : "
+                + "&quot;REQ-4&quot;\n}, &quot;REQ-5&quot; ]</code></pre>\n");
     }
 
     @Test

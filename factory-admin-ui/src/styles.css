@@ -582,6 +582,49 @@ main:has(.client-shell) {
   border-left-color: #1c1917;
 }
 
+.hitl-question .page {
+  white-space: normal;
+}
+
+.hitl-question .page p {
+  margin: 0 0 0.6rem;
+}
+
+.hitl-question .page pre {
+  white-space: pre-wrap;
+}
+
+.hitl-question .page table {
+  margin: 0.3rem 0 0.8rem;
+}
+
+.why {
+  display: block;
+  margin-top: 0.2rem;
+  color: #57534e;
+  font-size: 0.85rem;
+}
+
+.notice {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.55rem 0.8rem;
+  border-left: 3px solid #c2410c;
+  background: #fff7ed;
+}
+
+.notice button {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.35rem 0.75rem;
+  border: 0;
+  border-radius: 0.55rem;
+  background: #1c1917;
+  color: #f6f3ee;
+  cursor: pointer;
+}
+
 .hitl-question .who,
 .hitl-response .who {
   margin: 0 0 0.3rem;
@@ -614,6 +657,20 @@ main:has(.client-shell) {
 .hitl fieldset label span {
   display: flex;
   flex-direction: column;
+}
+
+.hitl > label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-weight: 600;
+}
+
+.hitl .hint {
+  color: #78716c;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.35;
 }
 
 .hitl button,

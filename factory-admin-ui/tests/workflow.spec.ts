@@ -83,9 +83,9 @@ const refused: Attempt = {
 };
 
 /** One run's nodes: the steps behind the node it is on are done, everything after is pending. */
-function nodes(active: string, state: string, made: Record<string, Attempt[]> = {}): unknown[] {
-  const reached = shape.nodes.findIndex((node) => node.id === active);
-  return shape.nodes.map((node, index) => ({
+function nodes(active: string, state: string, made: Record<string, Attempt[]> = {}, drawn = shape): unknown[] {
+  const reached = drawn.nodes.findIndex((node) => node.id === active);
+  return drawn.nodes.map((node, index) => ({
     id: node.id,
     state: node.id === active ? state : index < reached && node.kind === "step" ? "done" : "pending",
     attempts: made[node.id] ?? [],
@@ -127,6 +127,93 @@ const stopped = {
   reason: "no-verdict",
   activeState: "failed",
   nodes: nodes("design.components", "failed", { readiness: [judged], "design.components": [refused] }),
+};
+
+/** The shape with the node a run waits on for a person, which every step can route to. */
+const asking = {
+  nodes: [...shape.nodes, { id: "await-person", kind: "control", title: "Waiting for a person" }],
+  edges: [
+    ...shape.edges,
+    { from: "requirements.catalog", to: "await-person", label: "asks a person" },
+    { from: "await-person", to: "requirements.catalog", label: "decided" },
+  ],
+};
+
+const why = "REQ-001 was not in the catalog when this step began, which held no requirement";
+
+const catalogRefused: Attempt = {
+  step: "requirements.catalog#1",
+  number: 2,
+  result: "FAILED",
+  failureKind: "semantic",
+  reason: "schema-invalid",
+  detail: why,
+  promptTokens: 2100,
+  completionTokens: 180,
+  modelCalls: 1,
+  repairs: 0,
+  costUsd: 0,
+  model: "qwen3:8b",
+  routing: [],
+};
+
+const waitingForPerson = {
+  ...running,
+  status: "waiting",
+  reason: "awaiting-decision",
+  active: "await-person",
+  activeState: "waiting",
+  activeReason: "awaiting-decision",
+  nodes: nodes("await-person", "waiting", { readiness: [judged], "requirements.catalog": [catalogRefused] }, asking),
+};
+
+/** The catalog's duplicate review, answered with a note that sent the step back. */
+const reviewed = {
+  id: "req-6",
+  status: "answered",
+  kind: "review",
+  agent: "requirements.catalog",
+  step: "requirements.catalog#1",
+  rule: "output",
+  position: 2,
+  reason: "",
+  tries: 0,
+  title: "Review the requirements.catalog output",
+  question: "<p><strong>requirements.catalog</strong> found that the request repeats or contradicts requirements already "
+    + "in the spec catalog. It wrote nothing for those behaviors, and it changed none of these requirements:</p>\n"
+    + "<table>\n<thead>\n<tr><th>requirement</th><th>kind</th><th>request</th><th>title</th><th>file</th></tr>\n"
+    + "</thead>\n<tbody>\n<tr><td>REQ-004</td><td>DUPLICATE</td><td>Adopt Fido.</td><td>Adoption</td>"
+    + "<td>requirements/pets.json</td></tr>\n</tbody>\n</table>\n"
+    + "<p>Approve to keep the existing requirements as they are.</p>\n"
+    + "<img src=x onerror=\"alert(1)\"><script>alert(2)</script><a href=\"javascript:alert(3)\">unsafe</a>",
+  outcomes: ["approve", "needs-info", "reject"],
+  inboxes: ["team"],
+  openedAt: "2026-12-16T09:00:00Z",
+  expiresAt: "2026-12-19T09:00:00Z",
+  outcome: "needs-info",
+  response: "REQ-004 belongs to another store; write the adoption as new requirements",
+  decidedAt: "2026-12-16T09:05:00Z",
+  deliveries: [],
+};
+
+/** The catalog's next try was refused, so the run asks how it goes on. */
+const refusal = {
+  ...reviewed,
+  id: "req-7",
+  status: "open",
+  kind: "failure",
+  rule: "failed",
+  position: 1,
+  reason: why,
+  tries: 2,
+  title: "Decide how requirements.catalog goes on",
+  question: `<p>The catalog step stopped on <strong>${work}</strong>. Its last try failed for this reason:</p>\n`
+    + `<p>${why}</p>\n<p>Choose needs-info and tell the catalog step what it got wrong; it reads your note on its next `
+    + "try.</p>",
+  outcomes: ["proceed", "needs-info", "reject"],
+  outcome: null,
+  response: null,
+  decidedAt: null,
 };
 
 const summary = {
@@ -392,11 +479,100 @@ test("a step that failed shows the failure, the tries and the calls it took", as
   await expect(row).toContainText("design.components#1, try 2");
   await expect(row).toContainText("FAILED");
   await expect(row).toContainText("semantic: no-components");
+  await expect(row).toContainText("the draft named nothing");
   await expect(row).toContainText("3, 1 repaired");
   await expect(row).toContainText("900 in, 0 out");
   await expect(row).toContainText("$0.00");
   await expect(row).toContainText("none");
   await expect(page.getByLabel("Node design.components")).not.toContainText("chose its model");
+});
+
+test("a run waiting for a person asks on the node it waits on, says why the step stopped and takes the answer", async ({ page }) => {
+  const posted: unknown[] = [];
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  page.on("request", (request) => {
+    if (request.method() === "POST") {
+      posted.push(request.postDataJSON());
+    }
+  });
+  await api(page, answers({
+    "/api/admin/workflows": { shape: asking, workflows: [summary] },
+    [`/api/admin/workflows/${work}`]: waitingForPerson,
+    [`/api/admin/works/${work}/human-requests`]: [reviewed, refusal],
+    [`/api/admin/works/${work}/human-requests/req-7/answer`]: { ...refusal, status: "answered" },
+  }));
+
+  await page.goto(`/workflow/${work}`);
+  await expect(page.getByRole("button", { name: "await-person waiting" })).toBeVisible();
+  const panel = page.getByLabel("Node await-person");
+  await expect(panel.getByRole("heading").first()).toContainText("await-person · waiting · the run is here");
+
+  const open = panel.getByRole("article", { name: "Request req-7" });
+  await expect(open.getByRole("heading").first()).toContainText("Decide how requirements.catalog goes on · open");
+  await expect(open.getByRole("row", { name: /Reason/ })).toContainText(`${why}, after 2 tries`);
+  const question = open.getByLabel("Question").first();
+  await expect(question.getByRole("paragraph").filter({ hasText: why })).toBeVisible();
+  await expect(question.locator("strong")).toHaveText(work);
+
+  await expect(open.getByRole("heading", { name: "What requirements.catalog tried" })).toBeVisible();
+  const tried = open.getByRole("row", { name: /requirements\.catalog#1, try 2/ });
+  await expect(tried).toContainText("semantic: schema-invalid");
+  await expect(tried).toContainText(why);
+
+  await expect(open.getByRole("heading", { name: "Earlier answers on this step" })).toBeVisible();
+  const earlier = open.getByRole("article", { name: "Request req-6" });
+  const duplicate = earlier.getByLabel("Question").getByRole("row", { name: /REQ-004/ });
+  await expect(duplicate).toContainText("DUPLICATE");
+  await expect(duplicate).toContainText("requirements/pets.json");
+  await expect(earlier.getByLabel("Response")).toContainText("REQ-004 belongs to another store");
+  await expect(earlier.locator("img, script")).toHaveCount(0);
+  await expect(earlier.getByRole("link", { name: "unsafe" })).toHaveCount(0);
+  await expect(earlier.getByRole("button", { name: "Send answer" })).toHaveCount(0);
+
+  await open.getByRole("radio", { name: /Needs more info/ }).check();
+  await expect(open.getByText("The step reads it on its next try")).toBeVisible();
+  await open.getByLabel("Note for the step").fill("The catalog holds no requirement yet; write each behavior as new");
+  await open.getByRole("button", { name: "Send answer" }).click();
+  await expect.poll(() => posted).toEqual([
+    { outcome: "needs-info", comment: "The catalog holds no requirement yet; write each behavior as new" },
+  ]);
+
+  const listed = page.getByRole("region", { name: "Requests for a person" });
+  await expect(listed.getByRole("article", { name: "Request req-7" })).toContainText("Answer it on the await-person node");
+  await expect(listed.getByRole("button", { name: "Send answer" })).toHaveCount(0);
+  expect(dialogs).toEqual([]);
+});
+
+test("a run waiting for a person while another node is picked offers to open the request", async ({ page }) => {
+  await api(page, answers({
+    "/api/admin/workflows": { shape: asking, workflows: [summary] },
+    [`/api/admin/workflows/${work}`]: waitingForPerson,
+    [`/api/admin/works/${work}/human-requests`]: [refusal],
+  }));
+
+  await page.goto(`/workflow/${work}`);
+  await expect(page.getByRole("button", { name: "Open the request" })).toHaveCount(0);
+  await page.getByRole("button", { name: "readiness done" }).click();
+  await expect(page.getByLabel("Node readiness")).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("The run is waiting for a person.");
+
+  await page.getByRole("button", { name: "Open the request" }).click();
+  await expect(page.getByLabel("Node await-person").getByRole("article", { name: "Request req-7" })).toBeVisible();
+});
+
+test("the node a run waits on says so when no request is open", async ({ page }) => {
+  await api(page, answers({
+    "/api/admin/workflows": { shape: asking, workflows: [summary] },
+    [`/api/admin/workflows/${work}`]: waitingForPerson,
+    [`/api/admin/works/${work}/human-requests`]: [reviewed],
+  }));
+
+  await page.goto(`/workflow/${work}`);
+  await expect(page.getByLabel("Node await-person")).toContainText("No request is waiting for a person on this work.");
 });
 
 test("a node is picked with the keyboard as well as the pointer", async ({ page }) => {

@@ -32,13 +32,17 @@ import com.davidparry.factory.domain.memory.RequirementIds;
  * number must not be one the requirements already define for other text. A scenario that a
  * requirement the catalog held when the step began already states is a duplicate, which the reply
  * reports as an overlap instead. An overlap names a requirement that was in the catalog when the
- * step began, and is given that requirement's title and file. An overlap that names the person's
+ * step began, and is given that requirement's title and file; one that names another is refused
+ * with the first ten ids the catalog held, or with the word that it held none, so the person who
+ * reads the refusal sees whether anything was there to repeat. An overlap that names the person's
  * request itself, by its whole text or by one of its lines, is left out when the criteria state each
  * scenario it names: the request is what the step writes, not a requirement it repeats. One that
  * names no scenario, or one no criterion states, is refused, so no behavior of the request is
  * dropped unwritten. A draft that breaks a rule fails the attempt as {@code schema-invalid}.
  */
 public final class CatalogGuard implements OutputGuard<CatalogDraft> {
+
+    private static final int HELD_SHOWN = 10;
 
     private final Function<BoardView, List<SpecDocument.Entry>> existing;
 
@@ -163,8 +167,8 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
                 continue;
             }
             if (entry == null) {
-                throw rejected(id + " was not in the catalog when this step began; an overlap names a requirement "
-                        + "list_requirements showed before anything was written");
+                throw rejected(id + " was not in the catalog when this step began, which held " + held(before.keySet())
+                        + "; an overlap names a requirement list_requirements showed before anything was written");
             }
             overlaps.add(new CatalogDraft.Overlap(id, overlap.kind(), overlap.request().strip(), entry.title(),
                     entry.file()));
@@ -204,6 +208,16 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
     /** {@code scenario} without case, spacing or punctuation, so a restatement is found. */
     private static String key(String scenario) {
         return scenario.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+    }
+
+    /** The first {@value #HELD_SHOWN} ids the catalog held and how many more, or that it held none. */
+    private static String held(Set<String> ids) {
+        if (ids.isEmpty()) {
+            return "no requirement";
+        }
+        List<String> sorted = ids.stream().sorted().toList();
+        String shown = String.join(", ", sorted.subList(0, Math.min(HELD_SHOWN, sorted.size())));
+        return sorted.size() > HELD_SHOWN ? shown + " and " + (sorted.size() - HELD_SHOWN) + " more" : shown;
     }
 
     private static StepFailureException rejected(String detail) {

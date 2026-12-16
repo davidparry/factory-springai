@@ -157,6 +157,27 @@ test("an unknown link and a link with no token read the same, and never send an 
   expect(sent.answers).toHaveLength(0);
 });
 
+test("a page that lists the requirements already in the catalog shows them as a ruled table", async ({ page }) => {
+  const view = {
+    ...request("open"),
+    contentHtml: "<p>It changed none of these requirements:</p>\n<table>\n<thead>\n<tr><th>requirement</th>"
+      + "<th>kind</th><th>file</th></tr>\n</thead>\n<tbody>\n<tr><td>REQ-004</td><td>DUPLICATE</td>"
+      + "<td>requirements/pets.json</td></tr>\n</tbody>\n</table>",
+  };
+  await factory(
+    page,
+    () => view,
+    (route) => json(route, 500, {}),
+  );
+
+  await page.goto(`/r#${token}`);
+  const content = page.getByLabel("Request");
+  await expect(content.getByRole("columnheader", { name: "requirement" })).toBeVisible();
+  await expect(content.getByRole("row", { name: /REQ-004/ })).toContainText("DUPLICATE");
+  await expect(content.locator("table")).toHaveCSS("border-collapse", "collapse");
+  await expect(content.getByRole("cell", { name: "REQ-004" })).toHaveCSS("border-bottom-style", "solid");
+});
+
 test("an expired or closed request says so and offers no outcome", async ({ page }) => {
   let view = request("expired");
   await factory(

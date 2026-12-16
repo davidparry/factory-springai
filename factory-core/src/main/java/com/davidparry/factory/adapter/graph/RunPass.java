@@ -222,8 +222,10 @@ final class RunPass {
 
     /**
      * Runs the route's step through the step runner. A step that does not succeed ends the run, or
-     * asks a person when its pack says so, and the pass keeps that request for the run to wait at. A
-     * design step does not run while the run waits for a person to confirm the catalog.
+     * asks a person when its pack says so, and the pass keeps that request for the run to wait at.
+     * The request's reason is what the step's last failure said, such as the guard's refusal, so the
+     * person reads why it stopped. A design step does not run while the run waits for a person to
+     * confirm the catalog.
      */
     String step(String work) {
         FactoryRoute.Step<?, ?> step = routedStep();
@@ -244,25 +246,30 @@ final class RunPass {
                     this.wiring.observer().guardrailViolated(step.agent(), AppMeters.NONE, screened.get());
                     throw new RunStop(stopped(RunStatus.ESCALATED, screened.get().code(), step.key().value()));
                 }
-                String asked = failed.failure().reason();
                 if (failed.failure().is(ReasonCode.SANDBOX_UNAVAILABLE)) {
                     this.wiring.observer().guardrailViolated(step.agent(), AppMeters.NONE, ReasonCode.SANDBOX_UNAVAILABLE);
-                    if (!failed.failure().detail().isBlank()) {
-                        asked = failed.failure().detail();
-                    }
                 }
+                String asked = said(failed.failure(), failed.failure().reason());
                 keep(gate.failed(this.board, step.agent(), step.key(), asked)
                         .orElseGet(() -> stopped(RunStatus.FAILED, failed.failure().reason(), step.key().value())));
             }
             case StepOutcome.Escalated<?> escalated -> keep(
-                    gate.failed(this.board, step.agent(), step.key(), CONSECUTIVE_FAILURES)
+                    gate.failed(this.board, step.agent(), step.key(), said(escalated.failure(), CONSECUTIVE_FAILURES))
                             .orElseGet(() -> stopped(RunStatus.ESCALATED, CONSECUTIVE_FAILURES, step.key().value())));
             case StepOutcome.Terminated<?> terminated -> throw new RunStop(
                     stopped(RunStatus.TERMINATED, terminated.failure().reason(), step.key().value()));
-            case StepOutcome.Paused<?> paused -> keep(
-                    gate.paused(this.board, step.agent(), step.key(), paused.rule(), paused.failure().reason()));
+            case StepOutcome.Paused<?> paused -> keep(gate.paused(this.board, step.agent(), step.key(), paused.rule(),
+                    said(paused.failure(), paused.failure().reason())));
         }
         return work;
+    }
+
+    /**
+     * The reason a person reads for a step that stopped: what its last failure said, or {@code code}
+     * when it said nothing.
+     */
+    private static String said(StepFailure failure, String code) {
+        return failure.detail().isBlank() ? code : failure.detail();
     }
 
     /**
