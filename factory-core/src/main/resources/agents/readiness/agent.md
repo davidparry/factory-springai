@@ -1,6 +1,8 @@
 ---
 id: readiness
 model-role: decision
+# The factory does not start unless this agent's output passes these checks.
+required-checks: [readiness-guard]
 # This agent reads the requirements and people's answers first, so with the screen's model on,
 # text sent to the factory that is not this is refused before any agent reads it.
 scope: >-
@@ -26,4 +28,7 @@ long-term:
   min-confidence: 0.5
   eager: { order: importance, limit: 5 }
   search-tool: false
+# How this agent's earlier steps ended and what they taught, kept out of its prompts until
+# factory.memory.v2.compose.agents names it.
+episodes: { staged: true }
 ---

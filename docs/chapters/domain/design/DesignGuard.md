@@ -8,6 +8,8 @@ Checks that the design-components agent's draft covers the requirements: it need
 
 Public surface:
 
+- `CheckId CHECK = new CheckId("design-guard")`: The id a pack's `required-checks` and a profile's rules name this guard by.
+- `Set<CheckId> checks()`
 - `ComponentDraft verify(ComponentDraft output)`: Checks the draft alone: its cited ids are not compared with any requirements.
 - `ComponentDraft verify(ComponentDraft output, BoardView board)`: Checks the draft, comparing its cited ids with the newest requirements on `board`.
 
@@ -20,5 +22,5 @@ Public surface:
 ### Answers
 
 1. Checks that the design-components agent's draft covers the requirements: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text and every acceptance criterion that text defines, as `RequirementIds.covered` reads it, has to be cited by some component.
-2. `verify`.
+2. `checks`, `verify`.
 3. `aDraftNeedsAComponentAndEachComponentCitesARequirement` in [factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGuardTest.java) is the first test of `DesignGuard`. It exercises the behavior named by that method: a draft needs a component and each component cites a requirement. Other tests in that file: `withoutRequirementsOnTheBoardAnyCitationPasses`, `aDraftCheckedAloneIsNotComparedWithAnyRequirements`, `everyCitedIdMustAppearInTheRequirements`, `aCatalogThatPostsAc1LetsADesignDraftCiteIt`, `everyCriterionTheBoardDefinesIsCitedBySomeComponent`.

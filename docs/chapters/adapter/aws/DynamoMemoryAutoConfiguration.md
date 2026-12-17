@@ -6,7 +6,7 @@ Package `com.davidparry.factory.adapter.aws`. Source: [backends/factory-aws/src/
 
 The DynamoDB adapters for each memory part whose backend is `dynamodb`, on the endpoint `factory.aws` names. The tables are created before any adapter is handed out; spend on `dynamodb` alone creates none of them.
 
-Annotations: `@AutoConfiguration`, `@ConditionalOnBackend(value = "dynamodb", component = { BackendComponent.BOARD, BackendComponent.CONTEXT, BackendComponent.LONG_TERM, BackendComponent.LOCKS })`, `@EnableConfigurationProperties({ AwsProperties.class, DynamoMemoryProperties.class })`.
+Annotations: `@AutoConfiguration`, `@ConditionalOnBackend(value = "dynamodb", component = { BackendComponent.BOARD, BackendComponent.CONTEXT, BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.EPISODES })`, `@EnableConfigurationProperties({ AwsProperties.class, DynamoMemoryProperties.class })`.
 
 Beans:
 
@@ -14,6 +14,7 @@ Beans:
 - `MemoryStore dynamoMemoryStore(DynamoMemoryTables tables, Clock clock)` when `@ConditionalOnBackend(component = BackendComponent.BOARD, value = "dynamodb")`
 - `ContextRepository dynamoContextRepository(DynamoMemoryTables tables)` when `@ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "dynamodb")`
 - `PropositionRepository dynamoPropositionRepository(DynamoMemoryTables tables)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "dynamodb")`
+- `EpisodeRepository dynamoEpisodeRepository(DynamoMemoryTables tables)` when `@ConditionalOnBackend(component = BackendComponent.EPISODES, value = "dynamodb")`
 - `LeaseContextLocks dynamoContextLocks(DynamoMemoryTables tables, Clock clock, DynamoMemoryProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.LOCKS, value = "dynamodb")`
 
 Registered as an auto-configuration in [META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports](../../../../backends/factory-aws/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports).
@@ -34,5 +35,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The DynamoDB adapters for each memory part whose backend is `dynamodb`, on the endpoint `factory.aws` names.
-2. `dynamoMemoryTables`, `dynamoMemoryStore`, `dynamoContextRepository`, `dynamoPropositionRepository`, `dynamoContextLocks`.
-3. `everyMemoryPartOnDynamodbGetsItsAdapter` in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java): Puts every memory part on `dynamodb` and checks that each gets its DynamoDB adapter, that `DynamoMemoryProperties` binds the table prefix and lock lease, and that the board takes an append. Other tests in that file: `onePartOnDynamodbLeavesTheOthersToTheirBackends`, `spendOnDynamodbAloneCreatesNoMemoryTables`, `aSecondInstanceStartsOnTheTablesTheFirstCreated`, `otherBackendsLeaveTheModuleOut`.
+2. `dynamoMemoryTables`, `dynamoMemoryStore`, `dynamoContextRepository`, `dynamoPropositionRepository`, `dynamoEpisodeRepository`, `dynamoContextLocks`.
+3. `everyMemoryPartOnDynamodbGetsItsAdapter` in [backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java](../../../../backends/factory-aws/src/integration/java/com/davidparry/factory/adapter/aws/DynamoMemoryAutoConfigurationIT.java): Puts every memory part on `dynamodb` and checks that each gets its DynamoDB adapter, that `DynamoMemoryProperties` binds the table prefix and lock lease, and that the board takes an append. Other tests in that file: `onePartOnDynamodbLeavesTheOthersToTheirBackends`, `episodesOnDynamodbAloneCreateTheTablesTheyNeed`, `spendOnDynamodbAloneCreatesNoMemoryTables`, `aSecondInstanceStartsOnTheTablesTheFirstCreated`, `otherBackendsLeaveTheModuleOut`.

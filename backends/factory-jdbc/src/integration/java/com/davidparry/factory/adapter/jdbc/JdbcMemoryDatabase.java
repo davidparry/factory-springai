@@ -13,6 +13,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextLocks;
@@ -56,7 +57,7 @@ final class JdbcMemoryDatabase {
     static void clear() {
         JDBC.sql("""
                 TRUNCATE TABLE memory_entry, memory_board, context_entry, context_binding, memory_context,
-                proposition, improvement_judgment, improvement_turn, improvement_pass RESTART IDENTITY CASCADE
+                proposition, improvement_judgment, improvement_turn, improvement_pass, episode RESTART IDENTITY CASCADE
                 """)
                 .update();
     }
@@ -87,6 +88,11 @@ final class JdbcMemoryDatabase {
 
     static ImprovementStore anotherImprovementStore() {
         return new JdbcImprovementStore(JDBC, TRANSACTIONS);
+    }
+
+    static EpisodeRepository episodeRepository() {
+        clear();
+        return new JdbcEpisodeRepository(JDBC, JsonMapper.builder().build());
     }
 
     /** For tests that migrate a schema of their own. */

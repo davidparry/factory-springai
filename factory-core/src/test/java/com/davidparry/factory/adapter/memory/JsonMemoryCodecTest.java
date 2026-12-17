@@ -58,6 +58,19 @@ class JsonMemoryCodecTest {
     }
 
     @Test
+    void aRunStateStoredBeforeRunsCouldPublishReadsAsPublishingNowhereInParticular() {
+        MemoryEntry entry = stored(new NewEntry(MemoryId.RUN_STATUS, "RunState",
+                "{\"status\":\"WAITING\",\"reason\":\"awaiting-answers\",\"contexts\":[\"factory\"],"
+                        + "\"startedAtMillis\":2,\"updatedAtMillis\":3,\"tokensSpent\":4,\"stepsRun\":1}"));
+
+        RunState state = this.codec.decode(entry, RunState.class);
+
+        assertThat(state).isEqualTo(new RunState(RunStatus.WAITING, RunState.AWAITING_ANSWERS, null,
+                List.of("factory"), 2, 3, 4, 1));
+        assertThat(state.publishTo()).isEmpty();
+    }
+
+    @Test
     void aStatusWrittenInAnyCaseStillReads() {
         MemoryEntry entry = stored(new NewEntry(MemoryId.DECISIONS, "ReadinessVerdict",
                 "{\"status\":\"Needs_Clarification\",\"confidence\":0.4,\"missing\":[\"scope\"]}"));

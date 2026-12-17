@@ -4,7 +4,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.config`. Sou
 
 ## The suite
 
-The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and every memory port gets its Postgres adapter.
+The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and every memory port, episodes too, gets its Postgres adapter.
 
 Annotations: `@SpringBootTest`, `@ActiveProfiles({ "local", "jdbc" })`, `@Testcontainers`, `@Timeout(value = 2, unit = TimeUnit.MINUTES)`.
 
@@ -28,6 +28,6 @@ Helpers it uses:
 
 ### Answers
 
-1. The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and every memory port gets its Postgres adapter.
+1. The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service connection, Boot's Flyway applies the migrations, and every memory port, episodes too, gets its Postgres adapter.
 2. `bootsOnBootsPoolAndMigrations`, `aBoardWriteLandsInPostgres`.
 3. every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/*E2EIT.java`, `**/*OllamaIT.java`, `**/*ModelJarsIT.java`, `**/*AnthropicIT.java`.

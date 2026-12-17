@@ -6,7 +6,7 @@ Package `com.davidparry.factory.adapter.azure`. Source: [backends/factory-azure/
 
 The Cosmos DB adapters for each memory part whose backend is `cosmos`. The account comes from `AZURE_COSMOS_ENDPOINT` and `AZURE_COSMOS_KEY` in the environment, and the database and containers are created before any adapter is handed out.
 
-Annotations: `@AutoConfiguration`, `@ConditionalOnBackend(value = "cosmos", component = { BackendComponent.BOARD, BackendComponent.CONTEXT, BackendComponent.LONG_TERM, BackendComponent.LOCKS })`, `@EnableConfigurationProperties(CosmosMemoryProperties.class)`.
+Annotations: `@AutoConfiguration`, `@ConditionalOnBackend(value = "cosmos", component = { BackendComponent.BOARD, BackendComponent.CONTEXT, BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.EPISODES })`, `@EnableConfigurationProperties(CosmosMemoryProperties.class)`.
 
 Beans:
 
@@ -15,6 +15,7 @@ Beans:
 - `MemoryStore cosmosMemoryStore(CosmosMemoryContainers containers, Clock clock)` when `@ConditionalOnBackend(component = BackendComponent.BOARD, value = "cosmos")`
 - `ContextRepository cosmosContextRepository(CosmosMemoryContainers containers)` when `@ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "cosmos")`
 - `PropositionRepository cosmosPropositionRepository(CosmosMemoryContainers containers)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "cosmos")`
+- `EpisodeRepository cosmosEpisodeRepository(CosmosMemoryContainers containers)` when `@ConditionalOnBackend(component = BackendComponent.EPISODES, value = "cosmos")`
 - `LeaseContextLocks cosmosContextLocks(CosmosMemoryContainers containers, Clock clock, CosmosMemoryProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.LOCKS, value = "cosmos")`
 
 Registered as an auto-configuration in [META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports](../../../../backends/factory-azure/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports).
@@ -35,5 +36,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The Cosmos DB adapters for each memory part whose backend is `cosmos`.
-2. `cosmosAccount`, `cosmosMemoryContainers`, `cosmosMemoryStore`, `cosmosContextRepository`, `cosmosPropositionRepository`, `cosmosContextLocks`.
-3. `theAccountIsTheOneTheProcessEnvironmentNames` in [backends/factory-azure/src/test/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationTest.java](../../../../backends/factory-azure/src/test/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationTest.java) is the first test of `CosmosMemoryAutoConfiguration`. It exercises the behavior named by that method: the account is the one the process environment names. Tests in [backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java](../../../../backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java): `everyMemoryPartOnCosmosGetsItsAdapter`, `onePartOnCosmosLeavesTheOthersToTheirBackends`, `anAccountInConfigurationIsNotReadAndStartupSaysWhereItGoes`, `anAccountThatCannotBeReachedFailsStartupWithoutItsKey`, `otherBackendsLeaveTheModuleOut`.
+2. `cosmosAccount`, `cosmosMemoryContainers`, `cosmosMemoryStore`, `cosmosContextRepository`, `cosmosPropositionRepository`, `cosmosEpisodeRepository`, `cosmosContextLocks`.
+3. `theAccountIsTheOneTheProcessEnvironmentNames` in [backends/factory-azure/src/test/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationTest.java](../../../../backends/factory-azure/src/test/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationTest.java) is the first test of `CosmosMemoryAutoConfiguration`. It exercises the behavior named by that method: the account is the one the process environment names. Tests in [backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java](../../../../backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java): `everyMemoryPartOnCosmosGetsItsAdapter`, `onePartOnCosmosLeavesTheOthersToTheirBackends`, `episodesOnCosmosAloneGetTheirAdapter`, `anAccountInConfigurationIsNotReadAndStartupSaysWhereItGoes`, `anAccountThatCannotBeReachedFailsStartupWithoutItsKey`, `otherBackendsLeaveTheModuleOut`.

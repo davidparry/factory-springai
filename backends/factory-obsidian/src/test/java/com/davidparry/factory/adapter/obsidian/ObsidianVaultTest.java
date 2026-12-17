@@ -11,6 +11,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.memory.ContextId;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -92,15 +93,27 @@ class ObsidianVaultTest {
     }
 
     @Test
-    void contextFoldersAreTheVisibleFolders() throws IOException {
+    void contextFoldersAreTheVisibleFoldersButTheEpisodes() throws IOException {
         ObsidianVault vault = opened();
         Files.createDirectories(vault.folder().resolve("search"));
         Files.createDirectories(vault.folder().resolve("billing"));
         Files.createDirectories(vault.folder().resolve(".obsidian"));
+        Files.createDirectories(vault.episodeFolder(AgentId.READINESS));
         Files.writeString(vault.folder().resolve("stray.md"), "not in a context folder");
 
         assertThat(vault.contextFolders()).containsExactly(vault.folder().resolve("billing"),
                 vault.folder().resolve("search"));
+    }
+
+    @Test
+    void anAgentsEpisodesHaveAFolderNamedAsAContextsIs() {
+        ObsidianVault vault = new ObsidianVault(this.root.resolve("factory"));
+
+        assertThat(vault.episodeFolder(AgentId.READINESS)).isEqualTo(vault.folder().resolve("_episodes/readiness"));
+        assertThat(vault.episodeFolder(AgentId.DESIGN_TASK_PLAN).getFileName().toString())
+                .matches("design-task-plan-[0-9a-f]{8}");
+        assertThat(vault.episodeFolder(new AgentId("日本語")).getFileName().toString()).matches("agent-[0-9a-f]{8}");
+        assertThat(ObsidianVault.folderName(new ContextId("_episodes"))).isNotEqualTo(ObsidianVault.EPISODES);
     }
 
     @Test

@@ -14,12 +14,11 @@ import com.davidparry.factory.domain.memory.ContextId;
 /**
  * After a run's proposals are admitted, joins a context's active level-0 propositions of one type
  * into one level-1 summary once at least {@code consolidateAfter} of them are active. The summary
- * supersedes that type's previous one, and the propositions it joins stay active. Deterministic:
- * the texts are joined, never rewritten by a model.
+ * supersedes that type's previous one on every pass, and the propositions it joins stay active.
+ * Deterministic: the texts are joined, never rewritten by a model. {@link TopicViewBuilder} takes
+ * its place when {@code factory.memory.v2.knowledge.enabled} is set.
  */
-public final class ConsolidationPass {
-
-    static final String SUBJECT_PREFIX = "summary:";
+public final class ConsolidationPass implements Consolidator {
 
     static final String PRODUCER = "source:consolidation";
 
@@ -32,6 +31,7 @@ public final class ConsolidationPass {
         this.settings = Objects.requireNonNull(settings, "settings");
     }
 
+    @Override
     public void consolidate(ContextId context, Instant now) {
         Objects.requireNonNull(context, "context");
         Objects.requireNonNull(now, "now");

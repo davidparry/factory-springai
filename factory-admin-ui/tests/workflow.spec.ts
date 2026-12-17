@@ -303,6 +303,8 @@ const directory = {
 
 const memory = {
   tokensSpent: 1440,
+  scope: { tenant: "default", factory: "factory", project: "Pets", repository: null },
+  sessionGeneration: null,
   sessionContexts: ["ctx-pets"],
   board: [
     {
@@ -317,7 +319,7 @@ const memory = {
   contexts: [
     {
       id: "ctx-pets",
-      entries: [{ slice: "decisions", type: "String", payload: "pets are audited", producer: "readiness" }],
+      entries: [{ slice: "decisions", type: "String", payload: "pets are audited", producer: "readiness", origin: null }],
     },
   ],
   longTerm: [
@@ -331,6 +333,7 @@ const memory = {
           text: "a checkout always takes a card",
           type: "fact",
           level: 1,
+          authority: "agent-observation",
           status: "active",
         },
       ],

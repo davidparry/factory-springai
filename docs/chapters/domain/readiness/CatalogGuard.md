@@ -8,8 +8,10 @@ Checks the catalog agent's reply before anything of it is written. The guard doe
 
 Public surface:
 
+- `CheckId CHECK = new CheckId("catalog-guard")`: The id a pack's `required-checks` and a profile's rules name this guard by.
 - `CatalogGuard()`: A guard for a catalog that held nothing when the step began, so it takes no overlap.
 - `CatalogGuard(Function<BoardView, List<SpecDocument.Entry>> existing)`: `existing` gives the requirements the catalog held when the step began on a board.
+- `Set<CheckId> checks()`
 - `CatalogDraft verify(CatalogDraft output)`: Checks the draft alone: its ids are not compared with the requirements or the catalog.
 - `CatalogDraft verify(CatalogDraft output, BoardView board)`: Checks the draft, then each numbered criterion's id against the newest requirements on `board`, and each scenario and overlap against the catalog as it was when the step began.
 
@@ -22,5 +24,5 @@ Public surface:
 ### Answers
 
 1. Checks the catalog agent's reply before anything of it is written.
-2. `verify`.
+2. `checks`, `verify`.
 3. `aReadyStoryNeedsACriterionAndEveryCriterionNeedsText` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/CatalogGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/CatalogGuardTest.java) is the first test of `CatalogGuard`. It exercises the behavior named by that method: a ready story needs a criterion and every criterion needs text. Other tests in that file: `twoCriteriaPostedUnderOneIdAreRefusedEvenWhenThePositionGaveIt`, `eachScenarioOfACriterionNamesAGivenAWhenAndAThen`, `aScenarioIsStatedOnceInTheReplyWhateverItsCaseOrPunctuation`, `aCriterionThatNamesAnIdTheBoardDefinesRefinesThatCriterion`, `aNumberedCriterionMayRepeatTheBoardsTextButNotTakeItsIdForOtherText`, `aBoardWithoutRequirementsLeavesNothingToCollideWith`, `aScenarioTheCatalogAlreadyHeldIsAnOverlapAndNotACriterion`, `anOverlapNamesTheRequirementItCollidesWithHowAndWhatTheRequestSays`, `anOverlapIsGivenTheTitleAndFileOfARequirementThatWasThereWhenTheStepBegan`, `anOverlapWithARequirementTheCatalogLacksIsToldTheFirstTenItHeld`, `anOverlapThatNamesTheRequestItselfIsLeftOutWhenTheCriteriaStateEachOfItsScenarios`, `anOverlapThatNamesTheRequestItselfIsRefusedUnlessTheCriteriaStateEachOfItsScenarios`.

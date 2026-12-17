@@ -87,7 +87,7 @@ public class SessionController {
         String clientId = clientId(request.clientId());
         WorkId work = workId(request.serverSessionId());
         IntakeMessage message = new IntakeMessage(work, IntakeMessage.Kind.START, request.text(), request.contexts(),
-                request.owner(), tier(request.riskTier()), request.application());
+                request.owner(), tier(request.riskTier()), request.application(), request.publishTo());
         this.intake.check(message);
         if (clientId != null) {
             this.sessions.bind(clientId, work);
@@ -190,11 +190,11 @@ public class SessionController {
     }
 
     /**
-     * A start. The client id, the server session id and the application locator may be omitted.
-     * The locator is a local directory or a public https URL.
+     * A start. The client id, the server session id, the application locator and the contexts to
+     * publish to may be omitted. The locator is a local directory or a public https URL.
      */
     public record StartRequest(String clientId, String serverSessionId, String text, List<String> contexts,
-            String owner, String riskTier, String application) {
+            String owner, String riskTier, String application, List<String> publishTo) {
     }
 
     /** The posting that continues a session. */

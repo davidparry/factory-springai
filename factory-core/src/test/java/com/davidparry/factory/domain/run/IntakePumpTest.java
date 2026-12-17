@@ -97,6 +97,10 @@ class IntakePumpTest {
                 .hasMessage("The work id factory-sessions is reserved");
         assertThatThrownBy(() -> this.pump.accept(start(SessionIndex.WORK)))
                 .hasMessage("The work id factory-sessions is reserved");
+        assertThatThrownBy(() -> this.pump.check(start(BoardMemoryJobs.WORK)))
+                .hasMessage("The work id factory-memory-jobs is reserved");
+        assertThatThrownBy(() -> this.pump.accept(start(BoardMemoryJobs.WORK)))
+                .hasMessage("The work id factory-memory-jobs is reserved");
         assertThatThrownBy(() -> this.pump.check(start(PassLocks.board(WORK))))
                 .hasMessage("Work ids starting with pass-lease- are reserved");
         assertThatThrownBy(() -> this.pump.accept(start(PassLocks.board(WORK))))
@@ -118,6 +122,16 @@ class IntakePumpTest {
 
         assertThat(this.requests).extracting(RunRequest::owner, RunRequest::riskTier)
                 .containsExactly(tuple("Grace Hopper", RiskTier.HIGH), tuple("Ada Lovelace", RiskTier.LOW));
+    }
+
+    @Test
+    void aStartPassesTheContextsItAsksToPublishToOnToItsRun() {
+        this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.",
+                List.of("factory", "project:ledger"), "", null, "", List.of("project:ledger")));
+        this.pump.accept(start(new WorkId("REQ-2")));
+
+        assertThat(this.requests).extracting(RunRequest::publishTo).containsExactly(
+                List.of(new ContextId("project:ledger")), List.of());
     }
 
     @Test

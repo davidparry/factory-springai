@@ -7,7 +7,7 @@ import com.davidparry.factory.backend.FactoryModule;
 
 /**
  * The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as
- * {@code aws}, and spend and every memory part on DynamoDB as {@code dynamodb}.
+ * {@code aws}, and spend, every memory part and episodes on DynamoDB as {@code dynamodb}.
  */
 public final class AwsModule implements FactoryModule {
 
@@ -20,7 +20,7 @@ public final class AwsModule implements FactoryModule {
     public Set<String> backends(BackendComponent component) {
         return switch (component) {
             case MESSAGES, ARCHIVE, SECRETS -> Set.of("aws");
-            case BOARD, CONTEXT, LONG_TERM, LOCKS, SPEND -> Set.of("dynamodb");
+            case BOARD, CONTEXT, LONG_TERM, LOCKS, SPEND, EPISODES -> Set.of("dynamodb");
             default -> Set.of();
         };
     }

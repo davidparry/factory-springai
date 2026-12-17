@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.CheckId;
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -23,10 +24,18 @@ import com.davidparry.factory.domain.memory.MemoryId;
  */
 public final class TechnicalDesignGuard implements OutputGuard<TechnicalDesign> {
 
+    /** The id a pack's {@code required-checks} and a profile's rules name this guard by. */
+    public static final CheckId CHECK = new CheckId("technical-design-guard");
+
     private final MemoryCodec codec;
 
     public TechnicalDesignGuard(MemoryCodec codec) {
         this.codec = Objects.requireNonNull(codec, "codec");
+    }
+
+    @Override
+    public Set<CheckId> checks() {
+        return Set.of(CHECK);
     }
 
     @Override

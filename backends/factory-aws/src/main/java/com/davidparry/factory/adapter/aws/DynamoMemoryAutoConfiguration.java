@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -20,7 +21,7 @@ import com.davidparry.factory.domain.memory.MemoryStore;
  */
 @AutoConfiguration
 @ConditionalOnBackend(value = "dynamodb", component = { BackendComponent.BOARD, BackendComponent.CONTEXT,
-        BackendComponent.LONG_TERM, BackendComponent.LOCKS })
+        BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.EPISODES })
 @EnableConfigurationProperties({ AwsProperties.class, DynamoMemoryProperties.class })
 public class DynamoMemoryAutoConfiguration {
 
@@ -45,6 +46,12 @@ public class DynamoMemoryAutoConfiguration {
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "dynamodb")
     PropositionRepository dynamoPropositionRepository(DynamoMemoryTables tables) {
         return new DynamoPropositionRepository(tables);
+    }
+
+    @Bean
+    @ConditionalOnBackend(component = BackendComponent.EPISODES, value = "dynamodb")
+    EpisodeRepository dynamoEpisodeRepository(DynamoMemoryTables tables) {
+        return new DynamoEpisodeRepository(tables);
     }
 
     @Bean(destroyMethod = "close")

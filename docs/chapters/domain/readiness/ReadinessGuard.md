@@ -8,9 +8,11 @@ Rules the judge cannot override from the prompt. When the requirements, the answ
 
 Public surface:
 
+- `CheckId CHECK = new CheckId("readiness-guard")`: The id a pack's `required-checks` and a profile's rules name this guard by.
 - `String REPOSITORY_MISSING = "the public https repository URL or URLs to check out"`: The question a round asks before any other when no repository URL is on the board.
 - `ReadinessGuard()`: A guard that does not consult a client server.
 - `ReadinessGuard(ProjectCatalog projects)`: `projects` are the URLs `repositories_for_client` returned for the work's client id.
+- `Set<CheckId> checks()`
 - `ReadinessVerdict verify(ReadinessVerdict output)`: The citation rule alone, for a caller without a board.
 - `ReadinessVerdict verify(ReadinessVerdict output, BoardView board)`
 - `Checked<ReadinessVerdict> check(ReadinessVerdict output, BoardView board)`
@@ -24,5 +26,5 @@ Public surface:
 ### Answers
 
 1. Rules the judge cannot override from the prompt.
-2. `verify`, `check`.
+2. `checks`, `verify`, `check`.
 3. `readyWithACitationPassesThrough` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/ReadinessGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/ReadinessGuardTest.java) is the first test of `ReadinessGuard`. It exercises the behavior named by that method: ready with a citation passes through. Other tests in that file: `readyWithoutACitationIsDowngraded`, `needsClarificationIsLeftAlone`, `aVerdictWithoutAStatusIsLeftForThePolicy`, `theCitationRuleIsNamedWhenItDowngrades`, `readyWithoutARepositoryAsksForOneFirst`, `aClarificationWithoutARepositoryKeepsItsBusinessQuestion`, `aClarificationThatAlreadyAsksForTheRepositoryIsUnchanged`, `aMappedProjectSatisfiesTheRepositoryQuestion`, `aMappedProjectTakesTheJudgesRepositoryQuestionOutAndLeavesItReady`, `aMappedProjectLeavesTheOtherQuestionsOfARoundStanding`, `aRepositoryOnTheBoardTakesTheJudgesRepositoryQuestionOut`, `aMappedProjectCarriesAReadyVerdictOnABoardWithoutRequirements`, `aQuestionAboutARepositoryThatIsNotItsUrlStands`, `anApiUrlInTheStoryDoesNotSatisfyTheRepositoryQuestion`, `aRepositoryNamedInAnAnswerIsEnough`, `aVerdictWithoutAStatusOnABoardIsLeftForThePolicy`, `readyOnContradictoryCriteriaIsDowngradedWithTheQuestion`, `readyOnCriteriaThatHoldTogetherIsKept`, `onlyTheNewestRequirementsAreRead`, `designQuestionsAreDroppedAndAStatedBehaviorBecomesReady`, `aRequestForADifferentProductStaysAQuestion`, `aBusinessQuestionStaysWhenADesignQuestionIsDropped`, `aReadyVerdictThatAlsoListedADesignQuestionDropsOnlyThatQuestion`, `designQuestionsWithNoRequirementsStayUncited`, `designQuestionsAloneCiteTheRequirementsAndBecomeReady`, `aBoardWithoutRequirementsAsksForARepository`.

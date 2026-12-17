@@ -8,6 +8,7 @@ import java.util.TreeSet;
 import java.util.regex.Pattern;
 
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.CheckId;
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -27,10 +28,18 @@ import com.davidparry.factory.domain.memory.RequirementIds;
  */
 public final class RiskGuard implements OutputGuard<RiskList> {
 
+    /** The id a pack's {@code required-checks} and a profile's rules name this guard by. */
+    public static final CheckId CHECK = new CheckId("risk-guard");
+
     private final MemoryCodec codec;
 
     public RiskGuard(MemoryCodec codec) {
         this.codec = Objects.requireNonNull(codec, "codec");
+    }
+
+    @Override
+    public Set<CheckId> checks() {
+        return Set.of(CHECK);
     }
 
     /** Checks the list alone: no risk is compared with the board's ids. */

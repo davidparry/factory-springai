@@ -10,7 +10,7 @@ Annotations: `@RestController`, `@RequestMapping("/api/admin")`, `@CrossOrigin(o
 
 Public surface:
 
-- `AdminController(ImprovementStore store, Environment environment, MeterRegistry meters, MemoryStore boards, ContextRepository contexts, PropositionRepository propositions, MemoryCodec codec, LocalChanges local)`
+- `AdminController(ImprovementStore store, Environment environment, MeterRegistry meters, MemoryStore boards, ContextRepository contexts, PropositionRepository propositions, MemoryCodec codec, LocalChanges local, MemoryScope scope)`
 - `Overview overview()`: Backends, pass counts and the `app.ai` meters this process is publishing.
 - `List<RunSummary> runs()`: Every recorded pass, oldest first.
 - `RunDetail run(UUID id)`: One pass, its ordered replay and its judgments.
@@ -18,7 +18,7 @@ Public surface:
 - `List<ImprovementView> improvements()`: Every suggestion, with the conversation stored as its evidence.
 - `void deleteImprovement(UUID id, String agent)`: Removes one suggestion.
 - `WorkView work(String work)`: The board and the passes that share one work id.
-- `ContextView context(String id)`: One context, its long-term propositions, and the passes whose session includes it.
+- `ContextView context(String id)`: One context, the version a typed edit names, its long-term propositions, and the passes whose session includes it.
 
 Nested record `AdminController.Overview`:
 
@@ -28,9 +28,13 @@ Nested record `AdminController.RunSummary`:
 
 - `RunSummary(UUID id, String work, String status, String state, String opened, String metrics, MemoryAreas memory)`
 
-Nested record `AdminController.MemoryAreas`: The session token total and the three memory areas for one work: the board, the contexts that outlive it, and the long-term propositions grouped by level.
+Nested record `AdminController.MemoryAreas`: The session token total, whose memory it is, and the three memory areas for one work: the board, the contexts that outlive it, and the long-term propositions grouped by level.
 
-- `MemoryAreas(Long tokensSpent, List<String> sessionContexts, List<BoardEntryView> board, List<ContextArea> contexts, List<LevelView> longTerm)`
+- `MemoryAreas(Long tokensSpent, ScopeView scope, Long sessionGeneration, List<String> sessionContexts, List<BoardEntryView> board, List<ContextArea> contexts, List<LevelView> longTerm)`
+
+Nested record `AdminController.ScopeView`: Whose memory a run's episodes are: the repository is null when its start named none it may read.
+
+- `ScopeView(String tenant, String factory, String project, String repository)`
 
 Nested record `AdminController.BoardEntryView`: One board entry, hidden ones included.
 
@@ -40,17 +44,17 @@ Nested record `AdminController.ContextArea`: One memory context the session draw
 
 - `ContextArea(String id, List<ContextEntryView> entries)`
 
-Nested record `AdminController.ContextEntryView`: One entry copied between a context and a board.
+Nested record `AdminController.ContextEntryView`: One entry copied between a context and a board, with the board entry it came from as `work#sequence`.
 
-- `ContextEntryView(String slice, String type, String payload, String producer)`
+- `ContextEntryView(String slice, String type, String payload, String producer, String origin)`
 
 Nested record `AdminController.LevelView`: Long-term propositions of one level.
 
 - `LevelView(int level, List<PropositionView> propositions)`
 
-Nested record `AdminController.PropositionView`: One long-term proposition.
+Nested record `AdminController.PropositionView`: One long-term proposition, with the authority it counts with against a disagreeing one.
 
-- `PropositionView(UUID id, String context, String subject, String text, String type, int level, String status)`
+- `PropositionView(UUID id, String context, String subject, String text, String type, int level, String authority, String status)`
 
 Nested record `AdminController.TurnView`:
 
@@ -82,7 +86,7 @@ Nested record `AdminController.WorkView`: The ids that connect passes sharing on
 
 Nested record `AdminController.ContextView`: A context, the long-term propositions drawn for it, and the passes whose session includes it.
 
-- `ContextView(String id, List<ContextEntryView> entries, List<LevelView> longTerm, List<RunLink> runs)`
+- `ContextView(String id, String version, List<ContextEntryView> entries, List<LevelView> longTerm, List<RunLink> runs)`
 
 Nested record `AdminController.RunLink`: A pass id, the work it belongs to, and where that pass stopped.
 
@@ -99,10 +103,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `AdminController` responsible for?
 2. Which methods does `AdminController` expose?
-3. What does the test `runsAndJudgmentsAreReturned` cover?
+3. What does the test `theViewsShowScopeAuthorityStatusGenerationVersionAndOrigin` cover?
 
 ### Answers
 
 1. The admin API for the factory: passes, their replay, and the judgments and pull requests that came out of them.
 2. `overview`, `runs`, `run`, `events`, `improvements`, `deleteImprovement`, `work`, `context`.
-3. `runsAndJudgmentsAreReturned` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java) is the first test of `AdminController`. It exercises the behavior named by that method: runs and judgments are returned. Other tests in that file: `theBoardLeavesOutTheRunEnginesCheckpoints`, `anOpenPassHasNoStatusOrEventsAndAPendingOneShowsOnlyItsDossier`, `unknownWorkAnUnknownContextAndAMissingSuggestionAreNotFound`, `aContextIsFoundThroughTheRunsThatUsedItOrThroughItsPropositionsAlone`, `theSessionTakesInEachContextItsBoardEntriesCameFromOnce`, `aTokenIsRequiredWhenOneIsSet`.
+3. `theViewsShowScopeAuthorityStatusGenerationVersionAndOrigin` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminControllerTest.java): A run's memory names whose it is, with the repository only when the run may read it, and the newest session projection; a context shows its version and where each entry came from, and a statement the authority it counts with. Other tests in that file: `runsAndJudgmentsAreReturned`, `theBoardLeavesOutTheRunEnginesCheckpoints`, `anOpenPassHasNoStatusOrEventsAndAPendingOneShowsOnlyItsDossier`, `unknownWorkAnUnknownContextAndAMissingSuggestionAreNotFound`, `aContextIsFoundThroughTheRunsThatUsedItOrThroughItsPropositionsAlone`, `theSessionTakesInEachContextItsBoardEntriesCameFromOnce`, `aTokenIsRequiredWhenOneIsSet`.

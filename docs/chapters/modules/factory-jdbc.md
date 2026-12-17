@@ -14,7 +14,7 @@ Libraries: `org.springframework.boot:spring-boot-starter-jdbc`, `org.springframe
 
 Packages:
 
-- [`com.davidparry.factory.adapter.jdbc`](../adapter/jdbc/JdbcContextLocks.md), in Adapter: JDBC: 7 types
+- [`com.davidparry.factory.adapter.jdbc`](../adapter/jdbc/JdbcContextLocks.md), in Adapter: JDBC: 8 types
 
 Registers:
 
@@ -24,8 +24,10 @@ Registers:
 Files:
 
 - [`src/main/resources/db/migration/V1__memory.sql`](../files/migrations/V1__memory-sql.md): The tables the jdbc backend keeps memory in, which Flyway creates on the first startup a component uses jdbc: memory\_board and memory\_entry for the board JdbcMemoryStore keeps, memory\_context, context\_entry and context\_binding for the contexts of JdbcContextRepository, and proposition for the long-term memory of JdbcPropositionRepository, and improvement\_pass, improvement\_turn and improvement\_judgment for the replay a finished pass leaves for the improvement workflow.
+- [`src/main/resources/db/migration/V2__memory_provenance.sql`](../files/migrations/V2__memory_provenance-sql.md): Where memory comes from: the authority a proposition was stated with and the time it held, and the board entry a context entry was promoted from.
+- [`src/main/resources/db/migration/V3__episodes.sql`](../files/migrations/V3__episodes-sql.md): Episodes: what each step of a finished run did and how it ended, one row each.
 
-Test sources: 3 files under `src/test/java` and 9 under `src/integration/java`.
+Test sources: 3 files under `src/test/java` and 11 under `src/integration/java`.
 
 ## Training
 

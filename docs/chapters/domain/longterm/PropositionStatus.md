@@ -12,6 +12,8 @@ Public surface:
 - `SUPERSEDED`: A newer proposition about the same subject replaced it.
 - `CONTRADICTED`: A newer proposition of the same type gave a different answer to a similar question.
 - `STALE`: Its confidence decayed below the sweep's floor.
+- `CONTESTED`: It disagrees with the active proposition on its subject, which has more authority, so it is kept beside that one for a person to settle instead of replacing it.
+- `REVOKED`: Withdrawn: what it was drawn from turned out wrong or was taken back.
 
 ## Training
 
@@ -22,5 +24,5 @@ Public surface:
 ### Answers
 
 1. Where a proposition stands.
-2. `ACTIVE`, `SUPERSEDED`, `CONTRADICTED`, `STALE`.
-3. [AdminController](../../admin/AdminController.md), [AdmissionGates](AdmissionGates.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [CosmosPropositionRepository](../../adapter/azure/CosmosPropositionRepository.md), [DynamoPropositionRepository](../../adapter/aws/DynamoPropositionRepository.md), [InMemoryPropositionRepository](../../adapter/memory/InMemoryPropositionRepository.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md) and 9 more.
+2. `ACTIVE`, `SUPERSEDED`, `CONTRADICTED`, `STALE`, `CONTESTED`, `REVOKED`.
+3. [AdminController](../../admin/AdminController.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [CosmosPropositionRepository](../../adapter/azure/CosmosPropositionRepository.md), [DynamoPropositionRepository](../../adapter/aws/DynamoPropositionRepository.md), [FactAdmissionPolicy](FactAdmissionPolicy.md), [FactCandidates](../agent/FactCandidates.md), [GateAdmissionPolicy](GateAdmissionPolicy.md) and 13 more.

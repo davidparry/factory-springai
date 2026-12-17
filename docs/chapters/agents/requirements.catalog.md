@@ -11,12 +11,17 @@ Front matter:
 ```yaml
 id: requirements.catalog
 model-role: decision
+# The factory does not start unless this agent's output passes these checks.
+required-checks: [catalog-guard]
 memories:
   read:
     - { slice: requirements, priority: required }
   read-all:
     - prior-qa
   write: []
+# How this agent's earlier steps ended and what they taught, kept out of its prompts until
+# factory.memory.v2.compose.agents names it.
+episodes: { staged: true }
 human:
   ask:
     - when: failed

@@ -33,12 +33,19 @@ import com.davidparry.factory.adapter.llm.RoutingSettings;
 import com.davidparry.factory.adapter.llm.TokenEstimators;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.Agent;
+import com.davidparry.factory.domain.agent.AgentBinding;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.CompiledProfile;
 import com.davidparry.factory.domain.agent.MemorySelector;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ProfileCompiler;
+import com.davidparry.factory.domain.agent.ProfileRule;
+import com.davidparry.factory.domain.agent.ProfileSource;
 import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.RuleKind;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.ToolContract;
 import com.davidparry.factory.domain.agent.ToolId;
@@ -102,6 +109,32 @@ class PackAgentFactoryTest {
                 .isPositive();
         assertThat(typedBudget.reserved()).isEqualTo(1024 + settings.safetyMarginTokens());
         assertThat(typedBudget.usable()).isEqualTo(16384);
+    }
+
+    @Test
+    void aProfilesInstructionsAreCountedOnceAsPartOfTheSystemPrompt() {
+        CompiledProfile profile = new ProfileCompiler().compile(new ProfileSource("profiles/factory.yml", List.of(
+                new ProfileRule("tone", RuleKind.DEFAULT, "Answer in English, in short sentences.", null, null))),
+                List.of());
+        AgentBinding<String, String> binding = AgentBinding.of(new AgentId("probe"), String.class, String.class,
+                input -> input);
+        AgentSpec<String, String> plain = AgentSpec.compose(probe(CompiledProfile.empty()), binding);
+        AgentSpec<String, String> profiled = AgentSpec.compose(probe(profile), binding);
+        ResolvedModel model = model(32768, 1024);
+        ContextSettings settings = ContextSettings.defaults();
+
+        int extra = PackAgentFactory.budget(profiled, model, this.estimator, List.of(), settings).fixed()
+                - PackAgentFactory.budget(plain, model, this.estimator, List.of(), settings).fixed();
+
+        assertThat(profiled.composedSystemPrompt()).isEqualTo(plain.composedSystemPrompt()
+                + "\n\n## Profile\n- Default: Answer in English, in short sentences.");
+        assertThat(extra).isPositive().isEqualTo(this.estimator.estimate(profiled.composedSystemPrompt())
+                - this.estimator.estimate(plain.composedSystemPrompt()));
+    }
+
+    private static AgentPack probe(CompiledProfile profile) {
+        return new AgentPack(new AgentId("probe"), ModelRole.DECISION, "You are a probe. ".repeat(20), List.of(),
+                List.of(), List.of(), List.of(), null, null, null, null, null, null, null, profile);
     }
 
     @Test
@@ -194,7 +227,7 @@ class PackAgentFactoryTest {
                 new MappingToolBinder(List.of(new NamedTool(lookupId, lookup))),
                 new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
                 new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(observer),
-                TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
                 new FactoryMcpMetaConverter(), null);
         AgentSpec<String, String> spec = AgentSpec.of(new AgentId("probe"), String.class, String.class)
                 .modelRole(ModelRole.DECISION)
@@ -227,7 +260,7 @@ class PackAgentFactoryTest {
                 new MappingToolBinder(List.of(new NamedTool(lookupId, new LookupTool()))),
                 new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
                 new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(observer),
-                TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
                 new FactoryMcpMetaConverter(), null, (agent, work) -> List.of(catalog), SessionCliTools.none(),
                 new PromptScreen());
         AgentSpec<String, String> spec = AgentSpec.of(new AgentId("probe"), String.class, String.class)
@@ -261,7 +294,7 @@ class PackAgentFactoryTest {
         PackAgentFactory factory = new PackAgentFactory(chatClients, OfflineProviders.all(),
                 new MappingToolBinder(List.of()), new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
                 JsonFixtures.MAPPER, new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(),
-                List.of(), TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                List.of(), TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
                 new FactoryMcpMetaConverter(), null, SpecTools.NONE, SessionCliTools.none(), new PromptScreen());
 
         factory.create(plain(AgentId.REQUIREMENTS_CATALOG), MemorySelector.none())
@@ -301,7 +334,7 @@ class PackAgentFactoryTest {
         PackAgentFactory factory = new PackAgentFactory(chatClients, OfflineProviders.all(),
                 new MappingToolBinder(List.of()), factoryBoard, JsonFixtures.codec(), JsonFixtures.MAPPER,
                 new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(factoryObserver),
-                TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
                 new FactoryMcpMetaConverter(), null);
         AgentSpec<RequirementsDocument, ReadinessVerdict> readiness = AgentSpec
                 .of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
@@ -387,7 +420,7 @@ class PackAgentFactoryTest {
         PackAgentFactory factory = new PackAgentFactory(chatClients, OfflineProviders.all(),
                 new MappingToolBinder(List.of()), new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
                 JsonFixtures.MAPPER, new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(),
-                List.of(), TestAgents.longTerm(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                List.of(), TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
                 new FactoryMcpMetaConverter(), provider);
         AgentSpec<String, String> catalogAgent = AgentSpec.of(AgentId.REQUIREMENTS_CATALOG, String.class, String.class)
                 .modelRole(ModelRole.DECISION)
@@ -435,7 +468,7 @@ class PackAgentFactoryTest {
         return new PackAgentFactory(chatClients, OfflineProviders.all(), new MappingToolBinder(List.of()),
                 new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
                 new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(),
-                TestAgents.longTerm(), router, new FactoryMcpMetaConverter(), null);
+                TestAgents.composer(), router, new FactoryMcpMetaConverter(), null);
     }
 
     /** A router whose only budget is {@code agent}'s per-call limit of {@code usd} on {@code model}. */

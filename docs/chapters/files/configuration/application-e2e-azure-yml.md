@@ -4,7 +4,7 @@ Spring Boot test configuration in `factory-app`. Source: [factory-app/src/integr
 
 ## The file
 
-The azure E2E stack, beside the aws profile: every memory part on Cosmos DB, while messages, the archive, secrets and spend stay on AWS. The Cosmos DB account comes from the environment in production, so the test brings Floci Azure's as a bean.
+The azure E2E stack, beside the aws profile: every memory part and episodes on Cosmos DB, while messages, the archive, secrets and spend stay on AWS. The Cosmos DB account comes from the environment in production, so the test brings Floci Azure's as a bean.
 
 Settings:
 
@@ -19,6 +19,6 @@ Settings:
 
 ### Answers
 
-1. The azure E2E stack, beside the aws profile: every memory part on Cosmos DB, while messages, the archive, secrets and spend stay on AWS.
+1. The azure E2E stack, beside the aws profile: every memory part and episodes on Cosmos DB, while messages, the archive, secrets and spend stay on AWS.
 2. `factory.memory`.
 3. [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

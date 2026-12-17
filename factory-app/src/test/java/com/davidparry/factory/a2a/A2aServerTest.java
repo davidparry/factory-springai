@@ -134,8 +134,8 @@ class A2aServerTest {
     void aRunWaitingForAnswersAsksForThemAndTheReplyCompletesItWithItsDesign() throws Exception {
         MockMvc mvc = mvc("", "");
 
-        JsonNode asked = task(call(mvc, "SendMessage", send("REQ-1", null, text(REQUIREMENTS),
-                data("{\"owner\":\"Ada Lovelace\",\"riskTier\":\"medium\",\"contexts\":[\"billing\"]}"))));
+        JsonNode asked = task(call(mvc, "SendMessage", send("REQ-1", null, text(REQUIREMENTS), data(
+                "{\"owner\":\"Ada Lovelace\",\"riskTier\":\"medium\",\"contexts\":[\"billing\"],\"publishTo\":[\"billing\"]}"))));
         assertThat(asked.get("contextId").asString()).isEqualTo("REQ-1");
         assertThat(state(asked)).isEqualTo("TASK_STATE_INPUT_REQUIRED");
         JsonNode question = asked.get("status").get("message").get("parts");
@@ -161,6 +161,7 @@ class A2aServerTest {
         RunBoard board = board("REQ-1");
         assertThat(board.state().orElseThrow().status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(board.state().orElseThrow().contexts()).containsExactly("billing");
+        assertThat(board.state().orElseThrow().publishTo()).containsExactly("billing");
         assertThat(board.governance().orElseThrow().owner()).isEqualTo("Ada Lovelace");
         assertThat(board.governance().orElseThrow().tier()).isEqualTo(RiskTier.MEDIUM);
         assertThat(answers("REQ-1")).containsExactly("EUR is required.");

@@ -31,6 +31,7 @@ import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
@@ -132,6 +133,11 @@ public class WorkflowSteps {
         }
     }
 
+    @Given("work {string} has the prior answer {string}")
+    public void workHasThePriorAnswer(String work, String answer) {
+        post(new WorkId(work), Producer.human(), MemoryId.PRIOR_QA, answer);
+    }
+
     @Given("the memory selector is unsure which answers matter")
     public void theMemorySelectorIsUnsure() {
         this.judge.respondsWith("{\"ids\":[\"e2\"],\"confidence\":0.3,\"reason\":\"cannot tell\"}");
@@ -141,6 +147,17 @@ public class WorkflowSteps {
     public void theJudgeAnswers(String status) {
         this.judge.respondsWith(verdict(status));
         if ("READY".equals(status)) {
+            this.judge.respondsWith(CATALOG);
+        }
+    }
+
+    /** Before each of the judge's steps that has more memory than room, the selector is asked first. */
+    @Given("the judge answers {string}, unsure at each step which answers matter")
+    public void theJudgeAnswersUnsureWhichAnswersMatter(String status) {
+        theMemorySelectorIsUnsure();
+        this.judge.respondsWith(verdict(status));
+        if ("READY".equals(status)) {
+            theMemorySelectorIsUnsure();
             this.judge.respondsWith(CATALOG);
         }
     }
@@ -363,6 +380,17 @@ public class WorkflowSteps {
                     assertThat(answer.type()).isEqualTo(KnowledgeType.PROCEDURAL);
                     assertThat(answer.pinned()).isTrue();
                 });
+    }
+
+    @Then("no entry on the board of work {string} is hidden")
+    public void noEntryOnTheBoardIsHidden(String work) {
+        assertThat(this.memory.history(new WorkId(work))).isNotEmpty().noneMatch(MemoryEntry::hidden);
+    }
+
+    @Then("the board of work {string} still holds the prior answer {string}")
+    public void theBoardStillHoldsThePriorAnswer(String work, String answer) {
+        assertThat(this.memory.visible(new WorkId(work), MemoryId.PRIOR_QA)).extracting(MemoryEntry::payload)
+                .anyMatch(payload -> payload.startsWith(answer));
     }
 
     @Then("the run status {string} is counted")

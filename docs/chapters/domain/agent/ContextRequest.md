@@ -4,13 +4,13 @@ Package `com.davidparry.factory.domain.agent`. Source: [factory-core/src/main/ja
 
 ## The type
 
-Everything the `ContextPlanner` needs to build one prompt: the task, the memory reads and the board they draw on, extra candidates, the model's context budget, and what an earlier attempt chose and why it failed.
+Everything the `ContextPlanner` needs to build one prompt: the task, the memory candidates the `MemoryComposer` gathered, the model's context budget, and what an earlier attempt chose and why it failed.
 
 Public surface:
 
-- `ContextRequest(AgentId agent, String task, List<MemoryRead> reads, MemoryStore memory, WorkId work, ContextBudget budget, List<ContextCandidate> extra, boolean boardTools, ContextSelection prior, String priorFingerprint, String retryNote)`
-- `static ContextRequest of(AgentId agent, String task, List<MemoryRead> reads, MemoryStore memory, WorkId work, ContextBudget budget)`: A request with no extra candidates, no board tools and no earlier attempt.
-- `ContextRequest withExtra(List<ContextCandidate> extra)`
+- `ContextRequest(AgentId agent, String task, List<ContextCandidate> candidates, ContextBudget budget, boolean boardTools, ContextSelection prior, String priorFingerprint, String retryNote, String profileRevision, long sessionGeneration)`
+- `static ContextRequest of(AgentId agent, String task, List<ContextCandidate> candidates, ContextBudget budget)`: A request with no board tools, no earlier attempt, no profile and no projection.
+- `ContextRequest withMemory(List<ContextCandidate> candidates, String profileRevision, long sessionGeneration)`: These candidates, read at `sessionGeneration` for an agent with profile `profileRevision`.
 - `ContextRequest withBoardTools(boolean boardTools)`
 - `ContextRequest withPrior(ContextSelection prior, String fingerprint)`
 - `ContextRequest withRetryNote(String note)`
@@ -20,10 +20,10 @@ Public surface:
 
 1. What is `ContextRequest` responsible for?
 2. Which methods does `ContextRequest` expose?
-3. What does the test `aRequestWithoutReadsOrExtraCandidatesHasNone` cover?
+3. What does the test `eachWitherKeepsWhatTheOthersSet` cover?
 
 ### Answers
 
-1. Everything the `ContextPlanner` needs to build one prompt: the task, the memory reads and the board they draw on, extra candidates, the model's context budget, and what an earlier attempt chose and why it failed.
-2. `of`, `withExtra`, `withBoardTools`, `withPrior`, `withRetryNote`, `closing`.
-3. `aRequestWithoutReadsOrExtraCandidatesHasNone` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextRequestTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextRequestTest.java) is the first test of `ContextRequest`. It exercises the behavior named by that method: a request without reads or extra candidates has none. Other tests in that file: `aBlankRetryNoteIsNoneAndANoteClosesThePromptTrimmed`.
+1. Everything the `ContextPlanner` needs to build one prompt: the task, the memory candidates the `MemoryComposer` gathered, the model's context budget, and what an earlier attempt chose and why it failed.
+2. `of`, `withMemory`, `withBoardTools`, `withPrior`, `withRetryNote`, `closing`.
+3. `eachWitherKeepsWhatTheOthersSet` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextRequestTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ContextRequestTest.java): Each wither changes its own part and keeps the rest, so a frame can be given its memory last. Other tests in that file: `aRequestWithoutCandidatesHasNoneAndNoProfileOrProjection`, `aBlankRetryNoteIsNoneAndANoteClosesThePromptTrimmed`, `aSessionGenerationIsABoardSequence`.

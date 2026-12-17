@@ -4,7 +4,7 @@ Spring Boot test configuration in `factory-app`. Source: [factory-app/src/integr
 
 ## The file
 
-The redis E2E stack, beside the aws profile: every memory part and spend on Redis, run messages and board events on Kafka, and the archive and secrets on AWS.
+The redis E2E stack, beside the aws profile: every memory part, episodes and spend on Redis, run messages and board events on Kafka, and the archive and secrets on AWS.
 
 Settings:
 
@@ -21,6 +21,6 @@ Settings:
 
 ### Answers
 
-1. The redis E2E stack, beside the aws profile: every memory part and spend on Redis, run messages and board events on Kafka, and the archive and secrets on AWS.
+1. The redis E2E stack, beside the aws profile: every memory part, episodes and spend on Redis, run messages and board events on Kafka, and the archive and secrets on AWS.
 2. `factory.memory`, `factory.spend`, `factory.messages`.
 3. [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

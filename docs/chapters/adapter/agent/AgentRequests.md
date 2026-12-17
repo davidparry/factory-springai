@@ -4,11 +4,11 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. A typed reply goes through Spring AI's structured output: the format instructions, or the schema sent to the provider when the model's profile allows it, and the validation advisor, which asks the model to fix an invalid reply up to three times.
+Builds one agent's calls: the memory pack the `MemoryComposer` fits to a model's budget, then the request carrying the tool context and the `CallTrace`. A typed reply goes through Spring AI's structured output: the format instructions, or the schema sent to the provider when the model's profile allows it, and the validation advisor, which asks the model to fix an invalid reply up to three times.
 
 Package-private and protected members:
 
-- `ContextPlan plan(ModelCandidate candidate, String taskInput, AgentSession session, ContextSelection prior, String priorFingerprint)`: What fits `candidate`'s budget, keeping the `prior` selection while its memories are unchanged.
+- `MemoryPack plan(ModelCandidate candidate, String taskInput, AgentSession session, long head, ContextSelection prior, String priorFingerprint)`: The memory pack that fits `candidate`'s budget for a call reading the board at `head`, keeping the `prior` selection while its memories are unchanged.
 - `ResponseEntity<ChatResponse, O> send(ModelCandidate candidate, String user, AgentSession session, CallTrace trace)`: The final reply, and for a typed agent what Spring AI converted it to; no value for a text agent.
 - `PreparedCall prepare(AgentSession session, CallTrace trace)`: One ledger for this attempt, shared by the advisor context and the tool context.
 
@@ -31,6 +31,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`.
+1. Builds one agent's calls: the memory pack the `MemoryComposer` fits to a model's budget, then the request carrying the tool context and the `CallTrace`.
 2. `plan`, `send`, `prepare`.
 3. `theAdvisorContextAndTheToolContextShareOneLedger` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentRequestsLedgerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/AgentRequestsLedgerTest.java): `AgentRequests` puts one `ToolCallLedger` on both the advisor context and the tool context, and names the running agent on the tool context.

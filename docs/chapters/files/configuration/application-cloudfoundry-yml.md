@@ -25,6 +25,7 @@ Settings:
 - `factory.messages`
 - `factory.models`: bound to [ModelsProperties](../../config/ModelsProperties.md).
 - `factory.models.decision`: The judge stays on the factory-ollama binding, as the ollama-judge profile has it, until the in-JVM judge's speed and memory are weighed against an instance's.
+- `factory.models.agents`: The catalog step's longer reply and wider window, as the ollama-judge profile has them.
 - `factory.screen`: The screen looks only for phrases: its model runs in the module the deploy builds leave out. Bound to [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md).
 - `factory.hitl`: The manifest sets the page's public route; on the laptop it is compose.yaml's nginx. Bound to [HitlProperties](../../config/HitlProperties.md).
 - `management`

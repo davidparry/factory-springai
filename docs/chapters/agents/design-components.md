@@ -11,6 +11,8 @@ Front matter:
 ```yaml
 id: design.components
 model-role: design
+# The factory does not start unless this agent's output passes these checks.
+required-checks: [design-guard]
 # board: fetch an entry the prompt had to leave out.
 tools:
   - board
@@ -29,6 +31,9 @@ long-term:
   min-confidence: 0.5
   eager: { order: importance, limit: 5 }
   search-tool: true
+# How this agent's earlier steps ended and what they taught, kept out of its prompts until
+# factory.memory.v2.compose.agents names it.
+episodes: { staged: true }
 ```
 
 System prompt, first line:

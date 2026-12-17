@@ -1,0 +1,10 @@
+# A project overlay for the tests: the ledger project's technical design states money its own way.
+rules:
+  - id: amounts-in-minor-units
+    kind: required-procedure
+    text: State every amount in minor units, such as cents, never as a decimal.
+    agents: [design.technical]
+  - id: name-the-currency
+    kind: default
+    text: Name the currency of every amount a change touches.
+    agents: [design.technical]

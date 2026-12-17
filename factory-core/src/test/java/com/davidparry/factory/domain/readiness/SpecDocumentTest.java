@@ -278,6 +278,27 @@ class SpecDocumentTest {
     }
 
     @Test
+    void criteriaThatTellTheSameStoryAreOneRequirementWithTheScenariosOfEach() {
+        String story = "As a customer, I want to adopt a pet that is already in the catalog, so that the store records "
+                + "that adoption.";
+        String accepted = "Given a pet named \"Fido\" is in the catalog, when a customer adopts \"Fido\", then the "
+                + "adoption is accepted.";
+        String refused = "Given no pet named \"Fido\" is in the catalog, when a customer adopts \"Fido\", then the "
+                + "adoption is refused.";
+        String listing = "As a clerk, I want to list the pets, so that I can see them.";
+        List<SpecDocument.Drafted> drafted = SpecDocument.drafted(List.of(new Criterion("AC-1", story + "\n" + accepted),
+                new Criterion("AC-2", listing + "\nGiven two pets, when the clerk lists them, then both are shown."),
+                new Criterion("AC-3", "as a CUSTOMER i want to adopt a pet that is already in the catalog so that the "
+                        + "store records that adoption\n" + refused)));
+
+        assertThat(drafted).containsExactly(
+                new SpecDocument.Drafted("To adopt a pet that is already in the catalog", story,
+                        List.of(accepted, refused)),
+                new SpecDocument.Drafted("To list the pets", listing,
+                        List.of("Given two pets, when the clerk lists them, then both are shown.")));
+    }
+
+    @Test
     void aStepWithNothingOpenOpensAScenarioAndPunctuationAloneIsDropped() {
         List<SpecDocument.Drafted> drafted = SpecDocument.drafted(List.of(new Criterion("AC-1", """
                 As a clerk, so that the books close.

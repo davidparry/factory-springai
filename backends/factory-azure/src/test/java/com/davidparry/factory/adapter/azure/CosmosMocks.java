@@ -48,6 +48,8 @@ final class CosmosMocks {
 
     final CosmosContainer locks = mock(CosmosContainer.class);
 
+    final CosmosContainer episodes = mock(CosmosContainer.class);
+
     final CosmosMemoryContainers containers;
 
     CosmosMocks() {
@@ -56,6 +58,7 @@ final class CosmosMocks {
         given(this.database.getContainer("contexts")).willReturn(this.contexts);
         given(this.database.getContainer("propositions")).willReturn(this.propositions);
         given(this.database.getContainer("context-locks")).willReturn(this.locks);
+        given(this.database.getContainer("episodes")).willReturn(this.episodes);
         this.containers = new CosmosMemoryContainers(this.client, "factory-test");
     }
 

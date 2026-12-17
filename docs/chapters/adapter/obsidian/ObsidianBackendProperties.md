@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.obsidian`. Source: [backends/factory-obs
 
 ## The type
 
-`factory.obsidian.*`: which vault holds long-term memory, and the folder in it the factory owns.
+`factory.obsidian.*`: the vault that holds long-term memory or episodes, and the factory's folder in it.
 
 Annotations: `@ConfigurationProperties("factory.obsidian")`.
 
@@ -29,6 +29,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. `factory.obsidian.*`: which vault holds long-term memory, and the folder in it the factory owns.
+1. `factory.obsidian.*`: the vault that holds long-term memory or episodes, and the factory's folder in it.
 2. `getVault`, `setVault`, `getFolder`, `setFolder`.
 3. `theFactoryKeepsItsNotesInAFolderOfTheVault` in [backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianBackendPropertiesTest.java](../../../../backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianBackendPropertiesTest.java) is the first test of `ObsidianBackendProperties`. It exercises the behavior named by that method: the factory keeps its notes in a folder of the vault. Other tests in that file: `withoutAVaultTheSettingIsNamed`, `aBlankFolderIsRefused`, `aFolderOutsideTheVaultIsRefused`.

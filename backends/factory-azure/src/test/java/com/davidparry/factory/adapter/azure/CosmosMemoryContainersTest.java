@@ -53,9 +53,10 @@ class CosmosMemoryContainersTest {
 
         assertThat(containers.name()).isEqualTo("factory-test");
         assertThat(containers.database()).isSameAs(database);
-        assertThat(List.of(containers.board(), containers.contexts(), containers.propositions(), containers.locks()))
+        assertThat(List.of(containers.board(), containers.contexts(), containers.propositions(), containers.locks(),
+                containers.episodes()))
                 .extracting(CosmosContainer::getId)
-                .containsExactly("board", "contexts", "propositions", "context-locks");
+                .containsExactly("board", "contexts", "propositions", "context-locks", "episodes");
     }
 
     @Test
@@ -140,16 +141,18 @@ class CosmosMemoryContainersTest {
         given(cosmos.contexts.getId()).willReturn("contexts");
         given(cosmos.propositions.getId()).willReturn("propositions");
         given(cosmos.locks.getId()).willReturn("context-locks");
+        given(cosmos.episodes.getId()).willReturn("episodes");
 
         assertThat(CosmosMemoryContainers.ensured(cosmos.client, "factory-test").name()).isEqualTo("factory-test");
 
         verify(cosmos.client).createDatabaseIfNotExists("factory-test");
         ArgumentCaptor<CosmosContainerProperties> created = ArgumentCaptor.forClass(CosmosContainerProperties.class);
-        verify(cosmos.database, times(4)).createContainerIfNotExists(created.capture());
+        verify(cosmos.database, times(5)).createContainerIfNotExists(created.capture());
         assertThat(created.getAllValues()).extracting(CosmosContainerProperties::getId,
                 properties -> properties.getPartitionKeyDefinition().getPaths().get(0))
                 .containsExactly(tuple("board", "/work"), tuple("contexts", "/context"),
-                        tuple("propositions", "/context"), tuple("context-locks", "/context"));
+                        tuple("propositions", "/context"), tuple("context-locks", "/context"),
+                        tuple("episodes", "/partition"));
         assertThat(created.getAllValues().get(3).getDefaultTimeToLiveInSeconds()).as("leases expire by their ttl")
                 .isEqualTo(-1);
         verify(cosmos.client, never()).close();

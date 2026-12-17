@@ -31,7 +31,8 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
  * daily dollar budget on Claude, and a per-call and daily one for the design agent on Claude, for
  * the scenarios that spend them. The fixture packs' human rules stay off until a scenario turns
  * them on, and send their links to a memory inbox. The intake's endpoints are on behind a run token,
- * for a deployment Grace Hopper owns.
+ * for a deployment Grace Hopper owns. Session projection, fact-keyed knowledge and memory-pack
+ * manifests are on, so every scenario runs the memory those flags select.
  */
 @CucumberContextConfiguration
 @SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -39,7 +40,9 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
                 "factory.models.agent-cost-budgets.[design.components].[claude-sonnet-5-5].per-call=0.30",
                 "factory.models.agent-cost-budgets.[design.components].[claude-sonnet-5-5].per-day=5",
                 "factory.hitl.inboxes.local.type=memory", "factory.intake.enabled=true",
-                "factory.runs.token=" + IntakeSteps.TOKEN, "factory.governance.owner=Grace Hopper" })
+                "factory.runs.token=" + IntakeSteps.TOKEN, "factory.governance.owner=Grace Hopper",
+                "factory.memory.v2.session-projection.enabled=true", "factory.memory.v2.knowledge.enabled=true",
+                "factory.memory.v2.manifests.enabled=true" })
 @ActiveProfiles("local")
 @Import({ ScriptedModels.class, CucumberSpringConfiguration.NoBackoff.class,
         CucumberSpringConfiguration.FreshRouting.class, CucumberSpringConfiguration.UnlistedTools.class,

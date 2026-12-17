@@ -27,9 +27,9 @@ class DomainModulesTest {
     private static final String PAGE = "docs/domain-modules.md";
 
     @Test
-    void theDomainIsExactlyTheEightModules() {
+    void theDomainIsExactlyTheNineModules() {
         assertThat(MODULES.stream().map(DomainModulesTest::id)).containsExactlyInAnyOrder("agent", "design",
-                "improvement", "longterm", "memory", "model", "readiness", "run");
+                "episodic", "improvement", "longterm", "memory", "model", "readiness", "run");
     }
 
     @Test
@@ -74,7 +74,7 @@ class DomainModulesTest {
         out.add("");
         out.add("# Domain modules");
         out.add("");
-        out.add("The eight domain packages are Spring Modulith application modules. Each one's package-info names its"
+        out.add("The nine domain packages are Spring Modulith application modules. Each one's package-info names its"
                 + " module with `@ApplicationModule` and lists the modules it may depend on, and DomainModulesTest holds"
                 + " those lists to the compiled classes: no cycle between modules, no dependency a module does not list,"
                 + " and no listed module it does not use. ArchitectureTest makes every domain package declare its"

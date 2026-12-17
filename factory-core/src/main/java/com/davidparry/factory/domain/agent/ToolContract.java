@@ -16,6 +16,9 @@ import java.util.Set;
  */
 public record ToolContract(Map<ToolId, Integer> minimums, Map<ToolId, Integer> maximums) {
 
+    /** The check a pack with a contract that is not empty has bound, by the id a rule names it with. */
+    public static final CheckId CHECK = new CheckId("tool-contract");
+
     public ToolContract {
         minimums = counts(minimums, "minimum");
         maximums = counts(maximums, "maximum");

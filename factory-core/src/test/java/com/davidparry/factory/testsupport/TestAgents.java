@@ -20,6 +20,9 @@ import com.davidparry.factory.adapter.llm.RoutingSettings;
 import com.davidparry.factory.adapter.memory.InMemoryPropositionRepository;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.ContextPlanner;
+import com.davidparry.factory.domain.agent.ManifestPolicy;
+import com.davidparry.factory.domain.agent.MemoryComposer;
+import com.davidparry.factory.domain.agent.MemoryRollout;
 import com.davidparry.factory.domain.agent.MemorySelector;
 import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
@@ -50,12 +53,24 @@ public final class TestAgents {
         return runtime(observer, longTerm(), router(ModelGate.open(), Clock.systemUTC()));
     }
 
+    /** Each attempt is written with its memory pack's manifest. */
     public static AgentRuntime runtime(AgentObserver observer, LongTermMemory longTerm, ModelRouter router) {
-        return new AgentRuntime(ContextSettings.defaults(), observer, longTerm, router);
+        return runtime(observer, longTerm, router, ManifestPolicy.onAttempt());
+    }
+
+    public static AgentRuntime runtime(AgentObserver observer, LongTermMemory longTerm, ModelRouter router,
+            ManifestPolicy manifests) {
+        return new AgentRuntime(ContextSettings.defaults(), observer,
+                MemoryComposer.standard(longTerm, List.of(), manifests, MemoryRollout.none()), router);
     }
 
     public static LongTermMemory longTerm() {
         return new LongTermMemory(new InMemoryPropositionRepository(), Clock.systemUTC(), LongTermSettings.defaults());
+    }
+
+    /** The board and long-term memory that holds nothing, with each attempt written with its manifest. */
+    public static MemoryComposer composer() {
+        return MemoryComposer.standard(longTerm(), List.of(), ManifestPolicy.onAttempt(), MemoryRollout.none());
     }
 
     /** One model with no profile and no window, so nothing is routed or measured. */

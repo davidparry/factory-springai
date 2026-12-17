@@ -21,7 +21,7 @@ class RedisModuleTest {
     @Test
     void itServesEveryMemoryPartAndSpendButNoMessaging() {
         for (BackendComponent component : Set.of(BackendComponent.BOARD, BackendComponent.CONTEXT,
-                BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.SPEND)) {
+                BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.SPEND, BackendComponent.EPISODES)) {
             assertThat(this.modules.backends(component)).as(component.name()).contains("redis");
         }
         assertThat(this.modules.backends(BackendComponent.MESSAGES)).doesNotContain("redis");

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.jdbc`. Source: [backends/factory-jdbc/sr
 
 ## The type
 
-The jdbc module: every memory part, and the improvement replay, on Postgres.
+The jdbc module: every memory part, the improvement replay and episodes, on Postgres.
 
 Public surface:
 
@@ -18,10 +18,10 @@ Registered as a `FactoryModule` service in [META-INF/services/com.davidparry.fac
 
 1. What is `JdbcModule` responsible for?
 2. Which methods does `JdbcModule` expose?
-3. What does the test `jdbcServesMemoryPartsAndTheImprovementReplay` cover?
+3. What does the test `jdbcServesMemoryPartsTheImprovementReplayAndEpisodes` cover?
 
 ### Answers
 
-1. The jdbc module: every memory part, and the improvement replay, on Postgres.
+1. The jdbc module: every memory part, the improvement replay and episodes, on Postgres.
 2. `name`, `backends`, `autoConfigurations`.
-3. `jdbcServesMemoryPartsAndTheImprovementReplay` in [backends/factory-jdbc/src/test/java/com/davidparry/factory/adapter/jdbc/JdbcModuleTest.java](../../../../backends/factory-jdbc/src/test/java/com/davidparry/factory/adapter/jdbc/JdbcModuleTest.java) is the first test of `JdbcModule`. It exercises the behavior named by that method: jdbc serves memory parts and the improvement replay. Other tests in that file: `theAutoConfigurationBuildsEachAdapter`.
+3. `jdbcServesMemoryPartsTheImprovementReplayAndEpisodes` in [backends/factory-jdbc/src/test/java/com/davidparry/factory/adapter/jdbc/JdbcModuleTest.java](../../../../backends/factory-jdbc/src/test/java/com/davidparry/factory/adapter/jdbc/JdbcModuleTest.java) is the first test of `JdbcModule`. It exercises the behavior named by that method: jdbc serves memory parts the improvement replay and episodes. Other tests in that file: `theAutoConfigurationBuildsEachAdapter`.

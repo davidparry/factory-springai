@@ -4,7 +4,7 @@ Integration suite in `factory-app`, package `com.davidparry.factory.e2e`. Source
 
 ## The suite
 
-One live requirements pass for `CL:chuck-smoke`, which its owner confirms before design. The client prefix checks petstore-factory out under the session folder. The catalog step's requirements go into its spec catalog through the checkout's spec server, accepted by `automatic`, and the run waits for a person. Chuck confirms them with his own admin token: the decision names `person:chuck`, and the catalog records each business requirement accepted by `user` and the ask confirmed and ready. The technical design step then adds requirements to `requirements/technical.json`, accepted by `automatic`, and writes `design/technical-design.md`, and `validate_spec` passes on the catalog, asked of a spec server the test starts from the jar the factory carries. It answers up to three clarifications, because a live judge may ask again. It checks shapes and words, not coverage: a behavior of the request that no requirement holds does not fail it. It is skipped when Ollama or the git and client MCP jars are absent, so the stack suite can still run without them. Each run gets an application and a sandbox of its own: the factory remembers the catalog it wrote for petstore-factory, so a run again in the same application would find that catalog drifted.
+One live run of a pet adoption request for `CL:petstore-smoke` through every step of the graph, which its owner confirms before design. The client id's `CL` prefix looks up petstore-factory, the pet store the request is about, and the run checks it out under the session folder. The architecture survey reads that checkout and the readiness judge calls the request ready; the test answers up to three clarifications, because a live judge may ask anyway. The catalog step's requirements go into the checkout's spec catalog through its spec server, accepted by `automatic`, and the run waits for a person. Chuck confirms them with his own admin token: the decision names `person:chuck`, and the catalog records each business requirement accepted by `user` and the ask confirmed and ready. The component draft, the risks, the task plan and the traceability report follow, each tracing the criteria the draft cites, and the technical design adds requirements to `requirements/technical.json`, accepted by `automatic`, and writes `design/technical-design.md`. A technology choice it leaves open waits for a person, and Chuck approves it unread. The run completes with every step of the graph done, and `validate_spec` passes on the catalog, asked of a spec server the test starts from the jar the factory carries. It checks shapes and words, not coverage: a behavior of the request that no requirement holds does not fail it. It is skipped when Ollama or the git and client MCP jars are absent, so the stack suite can still run without them. Each run gets an application and a sandbox of its own: the factory remembers the catalog it wrote for petstore-factory, so a run again in the same application would find that catalog drifted.
 
 Annotations: `@SpringBootTest`, `@ActiveProfiles({ "local", "ollama-judge", "git-mcp", "client-mcp" })`, `@Timeout(value = 20, unit = TimeUnit.MINUTES)`.
 
@@ -12,7 +12,7 @@ How it runs: `mvn verify -Pe2e` runs it: that profile's failsafe run includes `*
 
 Tests:
 
-- `aChuckSmokeRequirementIsConfirmedByItsOwnerBeforeItsDesign`: A chuck smoke requirement is confirmed by its owner before its design.
+- `anAdoptionRequestRunsEveryStepAndItsOwnerConfirmsTheCatalogBeforeDesign`: An adoption request runs every step and its owner confirms the catalog before design.
 
 Helpers it uses:
 
@@ -26,6 +26,6 @@ Helpers it uses:
 
 ### Answers
 
-1. One live requirements pass for `CL:chuck-smoke`, which its owner confirms before design.
-2. `aChuckSmokeRequirementIsConfirmedByItsOwnerBeforeItsDesign`.
+1. One live run of a pet adoption request for `CL:petstore-smoke` through every step of the graph, which its owner confirms before design.
+2. `anAdoptionRequestRunsEveryStepAndItsOwnerConfirmsTheCatalogBeforeDesign`.
 3. `mvn verify -Pe2e` runs it: that profile's failsafe run includes `**/*E2EIT.java`. E2E runs the app, with a real Prometheus scraping it, on one stack of backends: -Dstack names one of E2EStack's stacks (default aws), and E2EStack starts the Floci emulators and engine containers that stack selects.

@@ -7,6 +7,7 @@ import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactor
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import com.davidparry.factory.contract.UnreachableBackendContract;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -35,5 +36,10 @@ class RedisUnreachableIT extends UnreachableBackendContract {
     @Override
     protected PropositionRepository unreachablePropositions() {
         return new RedisPropositionRepository(TEMPLATE, "factory");
+    }
+
+    @Override
+    protected EpisodeRepository unreachableEpisodes() {
+        return new RedisEpisodeRepository(TEMPLATE, "factory");
     }
 }

@@ -22,8 +22,10 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.davidparry.factory.adapter.jdbc.JdbcContextRepository;
+import com.davidparry.factory.adapter.jdbc.JdbcEpisodeRepository;
 import com.davidparry.factory.adapter.jdbc.JdbcPropositionRepository;
 import com.davidparry.factory.adapter.memory.ObservedMemoryStore;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -38,7 +40,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The jdbc profile on Boot's own JDBC stack: the pooled DataSource comes from the service
- * connection, Boot's Flyway applies the migrations, and every memory port gets its Postgres adapter.
+ * connection, Boot's Flyway applies the migrations, and every memory port, episodes too, gets its
+ * Postgres adapter.
  */
 @SpringBootTest
 @ActiveProfiles({ "local", "jdbc" })
@@ -75,13 +78,18 @@ class JdbcProfileIT {
     @Autowired
     private PropositionRepository propositions;
 
+    @Autowired
+    private EpisodeRepository episodes;
+
     @Test
     void bootsOnBootsPoolAndMigrations() {
         assertThat(this.dataSource).isInstanceOf(HikariDataSource.class);
-        assertThat(this.flyway.info().applied()).extracting(MigrationInfo::getScript).contains("V1__memory.sql");
+        assertThat(this.flyway.info().applied()).extracting(MigrationInfo::getScript)
+                .contains("V1__memory.sql", "V2__memory_provenance.sql", "V3__episodes.sql");
         assertThat(this.contexts).isInstanceOf(JdbcContextRepository.class);
         assertThat(this.propositions).isInstanceOf(JdbcPropositionRepository.class);
         assertThat(this.memory).isInstanceOf(ObservedMemoryStore.class);
+        assertThat(this.episodes).isInstanceOf(JdbcEpisodeRepository.class);
     }
 
     @Test

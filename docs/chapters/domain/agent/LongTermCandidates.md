@@ -11,6 +11,7 @@ Public surface:
 - `String SECTION = "long-term"`
 - `String PREFIX = "p"`
 - `static List<ContextCandidate> of(List<Proposition> propositions, TokenEstimator estimator)`: One optional candidate per proposition, so the board's own memory is cut later than these.
+- `static ContextCandidate of(Proposition proposition, TokenEstimator estimator)`: The optional candidate for `proposition`.
 - `static List<UUID> propositionIds(Collection<String> candidateIds)`: The proposition ids among these candidate ids; board entries and ids that are not `p` followed by a GUID are skipped.
 
 ## Training

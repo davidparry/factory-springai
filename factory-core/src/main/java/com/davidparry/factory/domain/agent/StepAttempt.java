@@ -1,7 +1,12 @@
 package com.davidparry.factory.domain.agent;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.NewEntry;
 
 /**
  * The durable record of one attempt at a step, kept in the {@code attempts} slice of the work's
@@ -17,11 +22,17 @@ import java.util.Objects;
  * have neither.
  * {@code costUsd} is what its calls cost in US dollars at the models' prices, 0 in records written
  * before prices existed.
+ *
+ * <p>{@code packDigest}, {@code profileRevision} and {@code sessionGeneration} come from the
+ * {@link MemoryPackManifest} of the latest call's memory, whose details land in the
+ * {@code memory-packs} slice in the same write. An attempt that never planned a call, and a record
+ * written before manifests existed, have none of them.
  */
 public record StepAttempt(String step, String agent, int number, Result result, String failureKind, String reason,
         String detail, long promptTokens, long completionTokens, int modelCalls, int repairs, double costUsd,
         List<String> selectedIds, Double selectionConfidence, String selectionReason, String fingerprint,
-        String outputType, String output, String model, List<String> routing) {
+        String outputType, String output, String model, List<String> routing, String packDigest,
+        String profileRevision, Long sessionGeneration) {
 
     public enum Result {
         SUCCEEDED, FAILED
@@ -47,22 +58,38 @@ public record StepAttempt(String step, String agent, int number, Result result, 
     public static StepAttempt succeeded(AttemptContext attempt, AgentId agent, String outputType, String output) {
         AttemptReport report = attempt.report();
         ContextSelection selection = report.selection();
+        MemoryPackManifest pack = report.pack();
         return new StepAttempt(attempt.step().value(), agent.value(), attempt.number(), Result.SUCCEEDED, null, null,
                 null, report.promptTokens(), report.completionTokens(), report.modelCalls(), report.repairs(),
                 report.costUsd(), selection == null ? List.of() : selection.ids(),
                 selection == null ? null : selection.confidence(),
                 selection == null ? null : selection.reason(), report.fingerprint(), outputType, output,
-                report.model(), report.routing());
+                report.model(), report.routing(), pack == null ? null : pack.digest(),
+                pack == null ? null : pack.profileRevision(), pack == null ? null : pack.sessionGeneration());
     }
 
     public static StepAttempt failed(AttemptContext attempt, AgentId agent, StepFailure failure) {
         AttemptReport report = attempt.report();
         ContextSelection selection = report.selection();
+        MemoryPackManifest pack = report.pack();
         return new StepAttempt(attempt.step().value(), agent.value(), attempt.number(), Result.FAILED, failure.kind(),
                 failure.reason(), failure.detail(), report.promptTokens(), report.completionTokens(),
                 report.modelCalls(), report.repairs(), report.costUsd(), selection == null ? List.of() : selection.ids(),
                 selection == null ? null : selection.confidence(), selection == null ? null : selection.reason(),
-                report.fingerprint(), null, null, report.model(), report.routing());
+                report.fingerprint(), null, null, report.model(), report.routing(), pack == null ? null : pack.digest(),
+                pack == null ? null : pack.profileRevision(), pack == null ? null : pack.sessionGeneration());
+    }
+
+    /**
+     * What records this attempt on the board: this record in the {@code attempts} slice, then
+     * {@code pack}, the manifest it names, in the {@code memory-packs} slice when there is one.
+     */
+    public List<NewEntry> entries(MemoryCodec codec, MemoryPackManifest pack) {
+        List<NewEntry> entries = new ArrayList<>(List.of(codec.entry(MemoryId.ATTEMPTS, this)));
+        if (pack != null) {
+            entries.add(codec.entry(MemoryId.MEMORY_PACKS, pack));
+        }
+        return entries;
     }
 
     public boolean succeeded() {

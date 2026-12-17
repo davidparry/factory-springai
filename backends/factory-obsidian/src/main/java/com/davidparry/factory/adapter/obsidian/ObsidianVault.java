@@ -19,13 +19,14 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
+import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.TextDigest;
 
 /**
- * The factory's folder in a vault: a folder of notes per context, and a {@code .factory} folder,
- * hidden from Obsidian, for the factory's own files: the write lock, the id counter and the last
- * access times.
+ * The factory's folder in a vault: a folder of notes per context, an {@value #EPISODES} folder with
+ * a folder of notes per agent, and a {@code .factory} folder, hidden from Obsidian, for the
+ * factory's own files: the write lock, the id counter and the last access times.
  *
  * <p>Writers take a lock shared by every repository on the same folder in this JVM, then a file lock
  * that other processes on this host honour. Each file is written beside its target and moved over
@@ -36,7 +37,10 @@ final class ObsidianVault {
 
     static final String NOTE = ".md";
 
-    /** Context ids already fit to be folder names: lowercase, so case-insensitive file systems keep them apart. */
+    /** The folder of episodes, which no context folder is named, since none starts with an underscore. */
+    static final String EPISODES = "_episodes";
+
+    /** Ids already fit to be folder names: lowercase, so case-insensitive file systems keep them apart. */
     private static final Pattern PLAIN = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
 
     /** Names Windows keeps for devices, which no folder can take there. */
@@ -90,10 +94,19 @@ final class ObsidianVault {
         return this.folder.resolve(folderName(context));
     }
 
-    /** The context folders, each a folder of the factory's folder whose name does not start with a dot. */
+    /** The folder of an agent's episodes, named as a context's folder is. */
+    Path episodeFolder(AgentId agent) {
+        return this.folder.resolve(EPISODES).resolve(folderName(agent.value(), "agent"));
+    }
+
+    /**
+     * The context folders, each a folder of the factory's folder whose name does not start with a dot,
+     * other than the folder of episodes.
+     */
     List<Path> contextFolders() throws IOException {
         try (Stream<Path> entries = Files.list(this.folder)) {
-            return entries.filter(Files::isDirectory).filter(ObsidianVault::visible).sorted().toList();
+            return entries.filter(Files::isDirectory).filter(ObsidianVault::visible)
+                    .filter(path -> !path.getFileName().toString().equals(EPISODES)).sorted().toList();
         }
     }
 
@@ -157,13 +170,17 @@ final class ObsidianVault {
      * only while its {@code factory-context} names that context.
      */
     static String folderName(ContextId context) {
-        String id = context.value();
+        return folderName(context.value(), "context");
+    }
+
+    /** The folder named for {@code id}, or for {@code fallback} when no letter or digit of it is left. */
+    private static String folderName(String id, String fallback) {
         if (PLAIN.matcher(id).matches() && !RESERVED.matcher(id).matches()) {
             return id;
         }
         String slug = id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-");
         slug = slug.substring(0, Math.min(slug.length(), SLUG_LENGTH)).replaceAll("^-+|-+$", "");
-        return (slug.isEmpty() ? "context" : slug) + "-" + TextDigest.sha256(id).substring(0, 8);
+        return (slug.isEmpty() ? fallback : slug) + "-" + TextDigest.sha256(id).substring(0, 8);
     }
 
     private static boolean visible(Path path) {

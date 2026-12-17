@@ -8,7 +8,7 @@ The long-term picture of a repository. The rollup's subject is `architecture:<ur
 
 Public surface:
 
-- `ArchitectureMemory(PropositionRepository propositions, AdmissionGates gates, ContextLocks locks, Clock clock)`
+- `ArchitectureMemory(PropositionRepository propositions, MemoryAdmissionService admissions, Clock clock)`
 - `static ArchitectureMemory none()`: A pass that does not record an architecture.
 - `Optional<ArchitectureRecord> active(String url)`: The active rollup of `url`, or empty when none is stored.
 - `Optional<AreaBrief> activeArea(String url, String areaId)`: The active brief of one area, or empty when none is stored.

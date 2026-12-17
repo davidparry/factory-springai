@@ -17,11 +17,12 @@ class ObsidianModuleTest {
     }
 
     @Test
-    void itServesLongTermMemoryAndNothingElse() {
-        assertThat(this.modules.components("obsidian")).containsExactly(BackendComponent.LONG_TERM);
+    void itServesLongTermMemoryAndEpisodesAndNothingElse() {
+        assertThat(this.modules.components("obsidian")).containsExactlyInAnyOrder(BackendComponent.LONG_TERM,
+                BackendComponent.EPISODES);
         for (BackendComponent component : BackendComponent.values()) {
             assertThat(this.modules.provides(component, "obsidian")).as(component.id())
-                .isEqualTo(component == BackendComponent.LONG_TERM);
+                .isEqualTo(component == BackendComponent.LONG_TERM || component == BackendComponent.EPISODES);
         }
     }
 

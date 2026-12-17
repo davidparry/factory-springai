@@ -1,6 +1,6 @@
 import { createContext, createElement, Fragment, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link, Route, Routes, useParams } from "react-router-dom";
-import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowAttempt, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
+import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextEntry, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type MemoryScope, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type PropositionItem, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowAttempt, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
 import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, nodeHelp, nodeStateHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
 import { harnessPrompt } from "./harness";
 import { ChapterPage, Tip } from "./help";
@@ -463,6 +463,18 @@ function formatSample(value: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 }).format(value);
 }
 
+function contextLine(entry: ContextEntry) {
+  return `${entry.slice} · ${entry.producer}${entry.origin === null ? "" : ` · from ${entry.origin}`}\n${entry.payload}`;
+}
+
+function propositionLine(item: PropositionItem) {
+  return `${item.subject} · ${item.type} · ${item.authority} · ${item.status}\n${item.text}`;
+}
+
+function scopeLine(scope: MemoryScope) {
+  return [scope.tenant, scope.factory, scope.project, scope.repository].filter((part) => part !== null).join(" / ");
+}
+
 function MemoryView({ memory }: { memory: MemoryAreas }) {
   const slices = new Map<string, MemoryAreas["board"]>();
   for (const entry of memory.board) {
@@ -476,6 +488,14 @@ function MemoryView({ memory }: { memory: MemoryAreas }) {
         <Tip help={fields.sessionTokens}>Session tokens</Tip>
         {": "}
         <Tip help={fields.sessionTokens}>{memory.tokensSpent ?? "none yet"}</Tip>
+      </p>
+      <p>
+        <Tip help={fields.memoryScope}>Scope</Tip>
+        {`: ${scopeLine(memory.scope)}`}
+      </p>
+      <p>
+        <Tip help={fields.sessionGeneration}>Session generation</Tip>
+        {`: ${memory.sessionGeneration ?? "no projection yet"}`}
       </p>
       <section className="level">
         <h3><Tip help={fields.board}>Board</Tip></h3>
@@ -496,7 +516,7 @@ function MemoryView({ memory }: { memory: MemoryAreas }) {
           <section key={context.id}>
             <h4><Link to={`/contexts/${encodeURIComponent(context.id)}`}>{context.id}</Link></h4>
             {context.entries.length === 0 ? <p>Empty.</p> : context.entries.map((entry, index) => (
-              <pre key={`${context.id}-${index}`}>{`${entry.slice} · ${entry.producer}\n${entry.payload}`}</pre>
+              <pre key={`${context.id}-${index}`}>{contextLine(entry)}</pre>
             ))}
           </section>
         ))}
@@ -509,7 +529,7 @@ function MemoryView({ memory }: { memory: MemoryAreas }) {
             {level.propositions.map((item) => (
               <pre key={item.id} id={`p${item.id}`}>
                 <Link to={`/contexts/${encodeURIComponent(item.context)}#p${item.id}`}>{`#${item.id}`}</Link>
-                {` ${item.subject} · ${item.type} · ${item.status}\n${item.text}`}
+                {` ${propositionLine(item)}`}
               </pre>
             ))}
           </section>
@@ -1143,8 +1163,12 @@ function ContextPage() {
       <RunLinks runs={data.runs} />
       <section className="level">
         <h2>Context</h2>
+        <p>
+          <Tip help={fields.contextVersion}>Version</Tip>
+          {`: ${data.version ?? "not stored"}`}
+        </p>
         {data.entries.length === 0 ? <p>No entries stored.</p> : data.entries.map((entry, index) => (
-          <pre key={`${entry.slice}-${index}`}>{`${entry.slice} · ${entry.producer}\n${entry.payload}`}</pre>
+          <pre key={`${entry.slice}-${index}`}>{contextLine(entry)}</pre>
         ))}
       </section>
       <section className="level">
@@ -1154,7 +1178,7 @@ function ContextPage() {
             <h3>Level {level.level}</h3>
             {level.propositions.map((item) => (
               <pre key={item.id} id={`p${item.id}`}>
-                {`#${item.id} ${item.subject} · ${item.type} · ${item.status}\n${item.text}`}
+                {`#${item.id} ${propositionLine(item)}`}
               </pre>
             ))}
           </section>

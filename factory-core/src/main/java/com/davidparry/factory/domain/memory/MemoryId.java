@@ -80,6 +80,22 @@ public record MemoryId(String value) {
      */
     public static final MemoryId SESSIONS = new MemoryId("sessions");
 
+    /**
+     * Each {@link SessionProjection} of an advisory slice, which prompts read in place of the slice's
+     * entries up to the board head it covers; the newest projection of a slice wins. Written by the
+     * session projector rather than by a pack.
+     */
+    public static final MemoryId SESSION_VIEW = new MemoryId("session-view");
+
+    /** What each agent call's memory held, written with the attempt it served rather than by a pack. */
+    public static final MemoryId MEMORY_PACKS = new MemoryId("memory-packs");
+
+    /** Memory work a run left to do when it ended, and a marker for each piece that was done. */
+    public static final MemoryId MEMORY_JOBS = new MemoryId("memory-jobs");
+
+    /** Where each entry a memory context copied onto the board came from, written with the copies. */
+    public static final MemoryId CONTEXT_LINEAGE = new MemoryId("context-lineage");
+
     public MemoryId {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException("A memory slice needs an id");

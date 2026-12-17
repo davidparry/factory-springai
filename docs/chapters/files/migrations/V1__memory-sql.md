@@ -4,7 +4,7 @@ Flyway migration in `backends/factory-jdbc`. Source: [backends/factory-jdbc/src/
 
 ## The file
 
-The tables the jdbc backend keeps memory in, which Flyway creates on the first startup a component uses jdbc: memory\_board and memory\_entry for the board JdbcMemoryStore keeps, memory\_context, context\_entry and context\_binding for the contexts of JdbcContextRepository, and proposition for the long-term memory of JdbcPropositionRepository, and improvement\_pass, improvement\_turn and improvement\_judgment for the replay a finished pass leaves for the improvement workflow. publish\_note says why a remote pull request was not opened. branch and diff are the local change, kept even when no pull request was opened. One active proposition per subject is a unique index on proposition. The context locks need no table: they are Postgres advisory locks. Nothing is deployed, so this script is the whole schema.
+The tables the jdbc backend keeps memory in, which Flyway creates on the first startup a component uses jdbc: memory\_board and memory\_entry for the board JdbcMemoryStore keeps, memory\_context, context\_entry and context\_binding for the contexts of JdbcContextRepository, and proposition for the long-term memory of JdbcPropositionRepository, and improvement\_pass, improvement\_turn and improvement\_judgment for the replay a finished pass leaves for the improvement workflow. publish\_note says why a remote pull request was not opened. branch and diff are the local change, kept even when no pull request was opened. One active proposition per subject is a unique index on proposition. The context locks need no table: they are Postgres advisory locks. Later migrations only add to it.
 
 Statements:
 

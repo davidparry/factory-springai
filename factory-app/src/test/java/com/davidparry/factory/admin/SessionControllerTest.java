@@ -1,6 +1,7 @@
 package com.davidparry.factory.admin;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -31,6 +32,7 @@ import com.davidparry.factory.domain.run.RiskTier;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunGovernance;
+import com.davidparry.factory.domain.run.RunRequest;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
@@ -48,9 +50,21 @@ class SessionControllerTest {
 
     private final MemoryCodec codec = new JsonMemoryCodec(JsonMapper.builder().build());
 
+    private final List<RunRequest> requests = new ArrayList<>();
+
     private final IntakePump intake = new IntakePump(new InMemoryRunIntake(), this.memory, driver());
 
     private final JsonMapper json = JsonMapper.builder().build();
+
+    @Test
+    void aStartMayNameTheContextsItsRunPublishesTo() throws Exception {
+        mvc("").perform(post("/api/admin/sessions").contentType(MediaType.APPLICATION_JSON).content("""
+                {"serverSessionId":"REQ-5","text":"Charge the card.","contexts":["factory","billing"],"publishTo":["billing"],"owner":"Ada Lovelace"}
+                """)).andExpect(status().isOk());
+
+        assertThat(this.requests).extracting(RunRequest::publishTo)
+                .containsExactly(List.of(new ContextId("billing")));
+    }
 
     @Test
     void aStartReturnsTheThreadAndEitherIdReadsAndContinuesIt() throws Exception {
@@ -253,6 +267,7 @@ class SessionControllerTest {
     /** Writes the readiness verdict the pack would, then the run's status and its owner. */
     private RunDriver driver() {
         return request -> {
+            this.requests.add(request);
             WorkId work = request.work();
             boolean answered = !this.memory.visible(work, MemoryId.PRIOR_QA).isEmpty();
             ReadinessVerdict verdict = answered

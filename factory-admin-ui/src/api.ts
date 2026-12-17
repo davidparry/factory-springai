@@ -28,6 +28,7 @@ export type ContextEntry = {
   type: string;
   payload: string;
   producer: string;
+  origin: string | null;
 };
 
 export type ContextArea = {
@@ -42,6 +43,7 @@ export type PropositionItem = {
   text: string;
   type: string;
   level: number;
+  authority: string;
   status: string;
 };
 
@@ -50,8 +52,17 @@ export type MemoryLevel = {
   propositions: PropositionItem[];
 };
 
+export type MemoryScope = {
+  tenant: string;
+  factory: string;
+  project: string;
+  repository: string | null;
+};
+
 export type MemoryAreas = {
   tokensSpent: number | null;
+  scope: MemoryScope;
+  sessionGeneration: number | null;
   sessionContexts: string[];
   board: BoardEntry[];
   contexts: ContextArea[];
@@ -159,6 +170,7 @@ export type WorkView = {
 
 export type ContextView = {
   id: string;
+  version: string | null;
   entries: ContextEntry[];
   longTerm: MemoryLevel[];
   runs: RunLink[];

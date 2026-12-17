@@ -12,7 +12,7 @@ Public surface:
 
 - `void compact(WorkId work)`: Shrinks `work`'s board where it has outgrown the prompts drawn from it.
 
-Implemented by [BoardCompactor](BoardCompactor.md).
+Implemented by [BoardCompactor](BoardCompactor.md) and [SessionProjector](SessionProjector.md).
 
 ## Training
 
@@ -24,4 +24,4 @@ Implemented by [BoardCompactor](BoardCompactor.md).
 
 1. Keeps a work's board small enough for the prompts drawn from it.
 2. `compact`.
-3. `BoardCompactor`.
+3. `BoardCompactor`, `SessionProjector`.

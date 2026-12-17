@@ -8,6 +8,7 @@ The board agents share for one piece of work: an append-only log of typed entrie
 
 Public surface:
 
+- `int MAX_PAYLOAD_BYTES = 350 * 1024`: The most bytes one entry's payload may take and still fit on every board backend: DynamoDB's 400 KB item, less room for the entry's other attributes.
 - `long head(WorkId work)`: The board's current head, which every append and hide passes back as `expectedHead`; 0 for a board nobody has written to.
 - `List<MemoryEntry> append(WorkId work, long expectedHead, Producer producer, List<NewEntry> entries)`: Stores `entries` in order as the board's next entries, if its head is still `expectedHead`, and returns them as stored.
 - `MemoryEntry hide(WorkId work, long expectedHead, long sequence)`: Takes the entry with this `sequence` out of every read, if the board's head is still `expectedHead`, and returns it marked hidden; it stays in `history`.

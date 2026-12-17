@@ -12,6 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.core.convert.ConversionService;
 import org.springframework.core.io.Resource;
@@ -21,8 +22,12 @@ import org.springframework.core.io.support.ResourcePatternUtils;
 import org.springframework.stereotype.Component;
 
 import com.davidparry.factory.adapter.yaml.YamlBinding;
+import com.davidparry.factory.domain.agent.AgentContract;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
+import com.davidparry.factory.domain.agent.CheckId;
+import com.davidparry.factory.domain.agent.CompiledProfile;
+import com.davidparry.factory.domain.agent.EpisodesReference;
 import com.davidparry.factory.domain.agent.HumanRules;
 import com.davidparry.factory.domain.agent.LlmOptions;
 import com.davidparry.factory.domain.agent.ModelRole;
@@ -42,10 +47,11 @@ import com.davidparry.factory.domain.model.PromptCache;
 
 /**
  * Loads every agent pack on the classpath, each {@code agents/<pack>/agent.md} with its sibling
- * {@code system.md} and the {@code skills/*.md} files it lists, as an {@link AgentPack}. A pack
- * without an {@code id}, a {@code model-role} or a non-blank {@code system.md}, a pack whose
- * {@code scope} is blank, a listed skill without its file, a skill file the pack does not list,
- * and a classpath without any pack all fail startup.
+ * {@code system.md} and the {@code skills/*.md} files it lists, as an {@link AgentPack} composed
+ * with the factory's {@link CompiledProfile}. A pack without an {@code id}, a {@code model-role} or
+ * a non-blank {@code system.md}, a pack whose {@code scope} is blank, a listed skill without its
+ * file, a skill file the pack does not list, a profile rule for an agent no pack defines, and a
+ * classpath without any pack all fail startup.
  *
  * <p>Front matter is bound onto {@link Manifest} with Boot's binder, so its keys are relaxed the way
  * {@code application.yml}'s are, and a key nothing reads is refused rather than ignored, because a
@@ -63,6 +69,9 @@ public class ClasspathAgentPackLoader {
     /** The block {@link HumanBlock} reads, kept away from the binder so its schemas keep their keys. */
     private static final String HUMAN = "human";
 
+    /** The block that shows the agent earlier steps like its own, even when it sets nothing. */
+    private static final String EPISODES = "episodes";
+
     static final double DEFAULT_MIN_CONFIDENCE = 0.5;
 
     static final int DEFAULT_EAGER_LIMIT = 5;
@@ -73,7 +82,10 @@ public class ClasspathAgentPackLoader {
     /** What {@code agent.md}'s front matter may set. */
     record Manifest(String id, ModelRole modelRole, String scope, List<String> skills, List<String> tools,
             Map<String, Integer> toolMinimums, Map<String, Integer> toolMaximums, Memories memories,
-            LongTerm longTerm, Llm llm) {
+            LongTerm longTerm, Llm llm, Integer contractVersion, List<String> requiredChecks, Episodes episodes) {
+    }
+
+    record Episodes(Integer limit, Boolean staged) {
     }
 
     record Memories(List<ReadItem> read, List<ReadItem> readAll, List<String> write) {
@@ -82,7 +94,8 @@ public class ClasspathAgentPackLoader {
     record ReadItem(String slice, ReadPriority priority, ReadOrder order) {
     }
 
-    record LongTerm(String topic, List<KnowledgeType> types, Double minConfidence, Eager eager, Boolean searchTool) {
+    record LongTerm(String topic, List<KnowledgeType> types, Double minConfidence, Eager eager, Boolean searchTool,
+            Boolean staged) {
     }
 
     record Eager(EagerOrder order, Integer limit) {
@@ -113,8 +126,17 @@ public class ClasspathAgentPackLoader {
 
     private final ResourcePatternResolver resolver;
 
+    private final CompiledProfile profile;
+
+    /** Packs composed with no profile, so each prompt is its pack's alone. */
     public ClasspathAgentPackLoader(ResourceLoader resourceLoader) {
+        this(resourceLoader, CompiledProfile.empty());
+    }
+
+    @Autowired
+    public ClasspathAgentPackLoader(ResourceLoader resourceLoader, CompiledProfile profile) {
         this.resolver = ResourcePatternUtils.getResourcePatternResolver(resourceLoader);
+        this.profile = Objects.requireNonNull(profile, "profile");
     }
 
     /**
@@ -133,7 +155,7 @@ public class ClasspathAgentPackLoader {
         return Optional.empty();
     }
 
-    /** Every pack on the classpath, sorted by agent id. */
+    /** Every pack on the classpath, sorted by agent id, each composed with the profile. */
     public List<AgentPack> load() {
         Resource[] manifests = manifests();
         if (manifests.length == 0) {
@@ -144,6 +166,7 @@ public class ClasspathAgentPackLoader {
             packs.add(loadPack(manifest));
         }
         packs.sort(Comparator.comparing(pack -> pack.id().value()));
+        this.profile.requireKnownAgents(packs.stream().map(AgentPack::id).toList());
         return List.copyOf(packs);
     }
 
@@ -165,7 +188,8 @@ public class ClasspathAgentPackLoader {
         Map<String, Object> attributes = new LinkedHashMap<>(parsed.attributes());
         Object human = attributes.remove(HUMAN);
         Manifest declared = bind(subject, attributes, "", Manifest.class)
-                .orElseGet(() -> new Manifest(null, null, null, null, null, null, null, null, null, null));
+                .orElseGet(() -> new Manifest(null, null, null, null, null, null, null, null, null, null, null, null,
+                        null));
 
         AgentId id = new AgentId(required(text(declared.id()), "id", directory));
         ModelRole role = required(declared.modelRole(), "model-role", directory);
@@ -187,14 +211,47 @@ public class ClasspathAgentPackLoader {
         if (longTerm != null && longTerm.searchTool() && !tools.contains(MemorySearchTools.ID)) {
             tools = Stream.concat(tools.stream(), Stream.of(MemorySearchTools.ID)).toList();
         }
-        ToolContract contract = parseToolContract(id, tools, declared.toolMinimums(), declared.toolMaximums());
+        ToolContract toolContract = parseToolContract(id, tools, declared.toolMinimums(), declared.toolMaximums());
         HumanRules rules = HumanBlock.parse(id, human);
         if (!rules.isEmpty() && reads.stream().noneMatch(read -> read.slice().equals(MemoryId.HUMAN_DECISIONS))) {
             reads = Stream.concat(reads.stream(), Stream.of(MemoryRead.all(MemoryId.HUMAN_DECISIONS))).toList();
         }
+        AgentContract contract = contract(subject, declared);
+        EpisodesReference episodes = attributes.containsKey(EPISODES) ? episodes(subject, declared.episodes()) : null;
 
-        return new AgentPack(id, role, systemPrompt, skills, tools, reads, write, longTerm, llm, contract,
-                text(declared.scope()), rules);
+        return new AgentPack(id, role, systemPrompt, skills, tools, reads, write, longTerm, llm, toolContract,
+                text(declared.scope()), rules, contract, episodes, this.profile);
+    }
+
+    /**
+     * {@code contract-version} is 1 unless set, and {@code required-checks} names the checks, such
+     * as {@code readiness-guard}, that must be bound to the agent before the factory starts.
+     */
+    private static AgentContract contract(String subject, Manifest declared) {
+        try {
+            return new AgentContract(declared.contractVersion() == null ? 1 : declared.contractVersion(),
+                    names(declared.requiredChecks()).stream().map(CheckId::new).toList());
+        }
+        catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("%s has an invalid contract: %s".formatted(subject, ex.getMessage()), ex);
+        }
+    }
+
+    /**
+     * An {@code episodes} block, even an empty one, shows the agent up to {@code limit} episodes, 3
+     * unless set; {@code staged: true} holds them back from its prompts until
+     * {@code factory.memory.v2.compose.agents} names it.
+     */
+    private static EpisodesReference episodes(String subject, Episodes block) {
+        try {
+            return block == null ? new EpisodesReference(EpisodesReference.DEFAULT_LIMIT)
+                    : new EpisodesReference(block.limit() == null ? EpisodesReference.DEFAULT_LIMIT : block.limit(),
+                            Boolean.TRUE.equals(block.staged()));
+        }
+        catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("%s has an invalid episodes block: %s".formatted(subject,
+                    ex.getMessage()), ex);
+        }
     }
 
     /**
@@ -268,7 +325,9 @@ public class ClasspathAgentPackLoader {
      * {@code long-term} names the long-term memory an agent sees: a {@code topic}, the knowledge
      * {@code types}, a {@code min-confidence}, how many propositions go into the prompt up front
      * ({@code eager: { order: importance, limit: 5 }}, ordered by confidence, importance or
-     * recency), and whether the model gets the {@code memorySearch} tool ({@code search-tool}).
+     * recency), whether the model gets the {@code memorySearch} tool ({@code search-tool}), and
+     * whether the facts wait for {@code factory.memory.v2.compose.agents} to name the agent
+     * ({@code staged}).
      */
     static LongTermReference parseLongTerm(AgentId id, Object raw) {
         return longTerm(id, bind(named(id), block("long-term", raw), "long-term", LongTerm.class).orElse(null));
@@ -288,7 +347,8 @@ public class ClasspathAgentPackLoader {
                     : new LinkedHashSet<>(block.types()),
                     block.minConfidence() == null ? DEFAULT_MIN_CONFIDENCE : block.minConfidence(),
                     eager.order() == null ? PropositionQuery.Order.IMPORTANCE : eager.order().order,
-                    eager.limit() == null ? DEFAULT_EAGER_LIMIT : eager.limit(), Boolean.TRUE.equals(block.searchTool()));
+                    eager.limit() == null ? DEFAULT_EAGER_LIMIT : eager.limit(), Boolean.TRUE.equals(block.searchTool()),
+                    Boolean.TRUE.equals(block.staged()));
         }
         catch (IllegalArgumentException ex) {
             throw new IllegalStateException("Agent pack '%s' has an invalid long-term block: %s".formatted(id,
@@ -451,7 +511,7 @@ public class ClasspathAgentPackLoader {
         return filename.substring(0, filename.length() - 3);
     }
 
-    private static String read(Resource resource) {
+    static String read(Resource resource) {
         try {
             return resource.getContentAsString(StandardCharsets.UTF_8);
         }

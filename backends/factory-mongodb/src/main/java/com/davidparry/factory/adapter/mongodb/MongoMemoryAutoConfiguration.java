@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.MongoDatabaseFactory;
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -48,6 +49,12 @@ public class MongoMemoryAutoConfiguration {
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "mongodb")
     PropositionRepository mongoPropositionRepository(MongoMemoryCollections collections) {
         return new MongoPropositionRepository(collections);
+    }
+
+    @Bean
+    @ConditionalOnBackend(component = BackendComponent.EPISODES, value = "mongodb")
+    EpisodeRepository mongoEpisodeRepository(MongoMemoryCollections collections) {
+        return new MongoEpisodeRepository(collections);
     }
 
     @Bean(destroyMethod = "close")

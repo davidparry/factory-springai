@@ -29,8 +29,9 @@ class OutputGuardTest {
     }
 
     @Test
-    void theNoneGuardKeepsEveryOutput() {
+    void theNoneGuardKeepsEveryOutputAndEnforcesNoCheck() {
         assertThat(OutputGuard.<String>none().check("ready", this.board)).isEqualTo(new Checked<>("ready", List.of()));
+        assertThat(OutputGuard.none().checks()).isEmpty();
     }
 
     @Test

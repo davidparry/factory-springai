@@ -19,6 +19,13 @@ import java.util.Optional;
 public interface MemoryStore {
 
     /**
+     * The most bytes one entry's payload may take and still fit on every board backend: DynamoDB's
+     * 400 KB item, less room for the entry's other attributes. Writers of large entries, such as a
+     * run's checkpoint or a session projection, refuse anything larger.
+     */
+    int MAX_PAYLOAD_BYTES = 350 * 1024;
+
+    /**
      * The board's current head, which every append and hide passes back as {@code expectedHead}; 0
      * for a board nobody has written to. It moves by one for each entry appended and each entry
      * hidden.

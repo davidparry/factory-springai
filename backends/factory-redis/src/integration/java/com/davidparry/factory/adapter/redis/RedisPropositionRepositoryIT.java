@@ -31,7 +31,7 @@ class RedisPropositionRepositoryIT extends PropositionRepositoryContract {
         Proposition moved = new Proposition(saved.id(), SEARCH, saved.subject(), saved.text(), saved.type(),
                 saved.confidence(), saved.importance(), saved.decay(), saved.level(), saved.status(), saved.pinned(),
                 saved.reinforceCount(), saved.sources(), saved.producer(), saved.created(), saved.revised(),
-                saved.lastAccessed());
+                saved.lastAccessed(), saved.authority(), saved.validity());
 
         assertThatIllegalStateException().isThrownBy(() -> repository.save(moved));
         assertThat(repository.findById(saved.id())).hasValueSatisfying(

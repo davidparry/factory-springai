@@ -106,10 +106,60 @@ class PropositionTest {
         assertThat(unpinned.absorbEvidence(unpinned, NOW).pinned()).isFalse();
     }
 
+    @Test
+    void retiringAPropositionClosesWhenItHeldAndKeepsEverythingElse() {
+        Instant later = NOW.plus(Duration.ofDays(2));
+        Proposition decision = decision(0.8, 0.05).withSubject("readiness:w2");
+
+        Proposition retired = decision.retired(PropositionStatus.SUPERSEDED, later);
+
+        assertThat(decision.validity()).isEqualTo(Validity.since(NOW));
+        assertThat(retired.status()).isEqualTo(PropositionStatus.SUPERSEDED);
+        assertThat(retired.validity()).isEqualTo(new Validity(NOW, later));
+        assertThat(retired.subject()).isEqualTo("readiness:w2");
+        assertThat(retired.withStatus(PropositionStatus.ACTIVE).validity()).as("a status alone leaves validity")
+                .isEqualTo(new Validity(NOW, later));
+        assertThat(retired.toString()).endsWith("authority=AGENT_OBSERVATION]");
+    }
+
+    @Test
+    void corroboratingKeepsTheStatusAndCountsOnlyANewOriginGroup() {
+        Instant later = NOW.plus(Duration.ofDays(3));
+        Proposition contested = decision(0.6, 0.05).withStatus(PropositionStatus.CONTESTED);
+        Proposition sameOrigin = decision(0.5, 0.05).withSources(java.util.List.of(new SourceRef(new WorkId("w1"), 2)));
+        Proposition unsourced = decision(0.5, 0.05).withSources(null);
+        Proposition elsewhere = decision(0.5, 0.05).withSources(java.util.List.of(new SourceRef(new WorkId("w9"), 1)))
+                .withAuthority(Authority.HUMAN_ANSWER);
+
+        assertThat(contested.corroborate(sameOrigin, later)).isEqualTo(contested);
+        assertThat(contested.corroborate(unsourced, later)).isEqualTo(contested);
+        assertThat(contested.corroborate(elsewhere, later)).satisfies(corroborated -> {
+            assertThat(corroborated.status()).isEqualTo(PropositionStatus.CONTESTED);
+            assertThat(corroborated.confidence()).isCloseTo(0.8, within(1e-9));
+            assertThat(corroborated.reinforceCount()).isEqualTo(1);
+            assertThat(corroborated.revised()).isEqualTo(later);
+            assertThat(corroborated.authority()).isEqualTo(Authority.HUMAN_ANSWER);
+        });
+        assertThat(elsewhere.corroborate(contested, later).authority()).isEqualTo(Authority.HUMAN_ANSWER);
+    }
+
+    @Test
+    void anEntryIsItsOwnOriginGroupUnlessItIsGivenOne() {
+        SourceRef own = new SourceRef(new WorkId("w1"), 2);
+        SourceRef grouped = new SourceRef(new WorkId("w1"), 2, " agent:readiness on w1 ");
+
+        assertThat(own.originGroup()).isEqualTo("w1#2");
+        assertThat(own.ownGroup()).isTrue();
+        assertThat(new SourceRef(new WorkId("w1"), 2, " ")).isEqualTo(own);
+        assertThat(grouped.originGroup()).isEqualTo("agent:readiness on w1");
+        assertThat(grouped.ownGroup()).isFalse();
+        assertThat(grouped).isNotEqualTo(own);
+    }
+
     private static Proposition stored(int level, int reinforceCount, java.util.List<SourceRef> sources) {
         return new Proposition(null, BILLING, "readiness:w1", "Requirements w1 were judged READY.",
                 KnowledgeType.EPISODIC, 0.8, 0.5, 0.05, level, PropositionStatus.ACTIVE, false, reinforceCount, sources,
-                "agent:readiness", NOW, NOW, null);
+                "agent:readiness", NOW, NOW, null, null, null);
     }
 
     private static Proposition decision(double confidence, double decay) {

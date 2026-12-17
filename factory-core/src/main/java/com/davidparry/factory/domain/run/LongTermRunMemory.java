@@ -6,23 +6,22 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 
-import com.davidparry.factory.domain.longterm.AdmissionGates;
-import com.davidparry.factory.domain.longterm.ConsolidationPass;
+import com.davidparry.factory.domain.longterm.Consolidator;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.Proposer;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.ContextLocks;
 
 /**
- * When a run completes, proposes what it learned to each of its contexts, passes the proposals
- * through the {@link AdmissionGates}, runs the {@link ConsolidationPass}, then sweeps the contexts:
- * an active, unpinned proposition whose effective confidence fell below the {@code stale-below}
- * setting is marked STALE. Nothing is deleted. Each context is worked on under its
- * {@link ContextLocks lock}, because the gates decide from what the context already holds.
+ * When a run completes, proposes what it learned to each of its contexts, admits the proposals
+ * through the {@link MemoryAdmissionService}, runs the {@link Consolidator}, then sweeps the
+ * contexts: an active, unpinned proposition whose effective confidence fell below the
+ * {@code stale-below} setting is marked STALE. Nothing is deleted. All of it happens in one hold of
+ * each context's lock, because admission decides from what the context already holds.
  */
 public final class LongTermRunMemory implements RunMemory {
 
@@ -30,23 +29,20 @@ public final class LongTermRunMemory implements RunMemory {
 
     private final List<Proposer> proposers;
 
-    private final AdmissionGates gates;
+    private final MemoryAdmissionService admissions;
 
-    private final ConsolidationPass consolidation;
-
-    private final ContextLocks locks;
+    private final Consolidator consolidator;
 
     private final LongTermSettings settings;
 
     private final Clock clock;
 
-    public LongTermRunMemory(PropositionRepository repository, List<Proposer> proposers, AdmissionGates gates,
-            ConsolidationPass consolidation, ContextLocks locks, LongTermSettings settings, Clock clock) {
+    public LongTermRunMemory(PropositionRepository repository, List<Proposer> proposers,
+            MemoryAdmissionService admissions, Consolidator consolidator, LongTermSettings settings, Clock clock) {
         this.repository = Objects.requireNonNull(repository, "repository");
         this.proposers = List.copyOf(proposers);
-        this.gates = Objects.requireNonNull(gates, "gates");
-        this.consolidation = Objects.requireNonNull(consolidation, "consolidation");
-        this.locks = Objects.requireNonNull(locks, "locks");
+        this.admissions = Objects.requireNonNull(admissions, "admissions");
+        this.consolidator = Objects.requireNonNull(consolidator, "consolidator");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
@@ -55,11 +51,11 @@ public final class LongTermRunMemory implements RunMemory {
     public void completed(RunBoard board, List<ContextId> contexts) {
         Instant now = this.clock.instant();
         for (ContextId context : contexts) {
-            this.locks.withLock(context, () -> {
+            this.admissions.holding(context, admitter -> {
                 for (Proposer proposer : this.proposers) {
-                    proposer.propose(board.view(), context, now).forEach(proposal -> this.gates.admit(proposal, now));
+                    proposer.propose(board.view(), context, now).forEach(proposal -> admitter.admit(proposal, now));
                 }
-                this.consolidation.consolidate(context, now);
+                this.consolidator.consolidate(context, now);
                 sweep(context, now);
             });
         }

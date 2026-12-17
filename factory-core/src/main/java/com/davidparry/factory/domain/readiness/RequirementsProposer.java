@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposer;
 import com.davidparry.factory.domain.longterm.Proposition;
@@ -14,10 +15,10 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
- * A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the
- * application, and they do not fade the way the verdict's episodic note does. The subject is the
- * work, so a later acceptance of the same work supersedes it. The text is the requirements
- * document the next stage reads.
+ * A READY verdict's requirements become a pinned SEMANTIC proposition with the authority of an
+ * {@link Authority#ACCEPTED_REQUIREMENT}: they are a fact about the application, and they do not
+ * fade the way the verdict's episodic note does. The subject is the work, so a later acceptance of
+ * the same work supersedes it. The text is the requirements document the next stage reads.
  */
 public final class RequirementsProposer implements Proposer {
 
@@ -56,6 +57,7 @@ public final class RequirementsProposer implements Proposer {
     private static Proposition stated(ContextId context, String subject, String text, WorkId work, long sequence,
             Instant now) {
         return Proposition.stated(Objects.requireNonNull(context, "context"), subject, text, KnowledgeType.SEMANTIC,
-                1.0, 1.0, 0, true, new SourceRef(work, sequence), PRODUCER, now);
+                1.0, 1.0, 0, true, new SourceRef(work, sequence), PRODUCER, now)
+                .withAuthority(Authority.ACCEPTED_REQUIREMENT);
     }
 }

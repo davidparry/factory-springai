@@ -55,6 +55,8 @@ public final class DynamoMemoryTables implements AutoCloseable {
 
     private final String locks;
 
+    private final String episodes;
+
     public DynamoMemoryTables(DynamoDbClient dynamo, String prefix) {
         this.dynamo = Objects.requireNonNull(dynamo, "dynamo");
         if (prefix == null || !PREFIX.matcher(prefix).matches()) {
@@ -65,6 +67,7 @@ public final class DynamoMemoryTables implements AutoCloseable {
         this.contexts = prefix + "-contexts";
         this.propositions = prefix + "-propositions";
         this.locks = prefix + "-context-locks";
+        this.episodes = prefix + "-episodes";
     }
 
     /** Connects to DynamoDB and creates whatever {@link #ensure()} creates. */
@@ -100,6 +103,7 @@ public final class DynamoMemoryTables implements AutoCloseable {
             this.dynamo.updateTimeToLive(request -> request.tableName(this.locks)
                     .timeToLiveSpecification(ttl -> ttl.enabled(true).attributeName("ttl")));
         }
+        create(table(this.episodes, "partition", true));
     }
 
     @Override
@@ -125,6 +129,10 @@ public final class DynamoMemoryTables implements AutoCloseable {
 
     String locks() {
         return this.locks;
+    }
+
+    String episodes() {
+        return this.episodes;
     }
 
     /** The item under the key, read after every write before it; null if there is none. */

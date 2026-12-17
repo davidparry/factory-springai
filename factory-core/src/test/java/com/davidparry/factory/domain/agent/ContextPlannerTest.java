@@ -8,15 +8,22 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.domain.memory.CompactSettings;
+import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryRead;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.ReadOrder;
 import com.davidparry.factory.domain.memory.ReadPriority;
+import com.davidparry.factory.domain.memory.SessionProjector;
+import com.davidparry.factory.domain.memory.SessionReducer;
+import com.davidparry.factory.domain.memory.SessionView;
+import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.ContextBudget;
 import com.davidparry.factory.domain.model.TokenEstimator;
+import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,15 +39,45 @@ class ContextPlannerTest {
 
     private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
 
+    private final SessionView board = new SessionView(this.memory, JsonFixtures.codec());
+
     private final ContextPlanner planner = new ContextPlanner(CHARS, MemorySelector.none());
 
     @Test
     void aPlannerWithoutASelectorPlansAsOneThatNeverChooses() {
         post(MemoryId.REQUIREMENTS, "Must do X.");
-        ContextRequest request = ContextRequest.of(AGENT, "task", List.of(MemoryRead.latest(MemoryId.REQUIREMENTS)),
-                this.memory, WORK, ContextBudget.unbounded());
+        ContextRequest request = request("task", List.of(MemoryRead.latest(MemoryId.REQUIREMENTS)),
+                ContextBudget.unbounded());
 
         assertThat(new ContextPlanner(CHARS, null).plan(request)).isEqualTo(this.planner.plan(request));
+    }
+
+    /**
+     * Without a profile or a projection the fingerprint is what it always was, so a retry recorded
+     * before either existed still reuses its selection; with either, it names a new competition.
+     */
+    @Test
+    void theProfileAndTheSessionGenerationJoinTheFingerprintOnlyWhenThereIsOne() {
+        ContextCandidate answer = new ContextCandidate("e1", "prior-qa", "Q: currency? A: EUR", ReadPriority.PREFERRED,
+                1, 10);
+        ContextRequest plain = ContextRequest.of(AGENT, "task", List.of(answer), ContextBudget.unbounded());
+
+        String fingerprint = this.planner.plan(plain).fingerprint();
+
+        assertThat(fingerprint).isEqualTo(TextDigest.sha256("|e1:PREFERRED:10").substring(0, 16));
+        assertThat(this.planner.plan(plain.withMemory(List.of(answer), "revision", 0)).fingerprint())
+                .isNotEqualTo(fingerprint);
+        assertThat(this.planner.plan(plain.withMemory(List.of(answer), null, 4)).fingerprint())
+                .isNotEqualTo(fingerprint);
+    }
+
+    @Test
+    void aPlanNamesTheRoomMemoryHadAfterTheTask() {
+        ContextBudget budget = new ContextBudget(490, 40, 50);
+
+        ContextPlan plan = plan("task", List.of(), budget);
+
+        assertThat(plan.memoryBudget()).isEqualTo(budget.availableForMemory(plan.taskTokens()));
     }
 
     @Test
@@ -103,6 +140,32 @@ class ContextPlannerTest {
                 ContextBudget.unbounded()).userMessage();
 
         assertThat(assembled).isEqualTo("## Memory: prior-qa\nQ: currency? (open)\n\nnow decide");
+    }
+
+    @Test
+    void anAllReadOfAProjectedSliceShowsTheCurrentAnswersAndNamesTheReplacedOnes() {
+        post(MemoryId.PRIOR_QA, "Q: currency? A: EUR");
+        post(MemoryId.PRIOR_QA, "Q: scope? A: billing only");
+        post(MemoryId.PRIOR_QA, "Q: currency? A: USD");
+        new SessionProjector(this.memory, JsonFixtures.codec(), text -> text.startsWith("Q:") ? 100 : 1,
+                new CompactSettings(List.of(MemoryId.PRIOR_QA), 20, 20)).compact(WORK);
+        post(MemoryId.PRIOR_QA, "Q: region? A: eu-west-1");
+
+        ContextPlan plan = plan("now decide", List.of(MemoryRead.all(MemoryId.PRIOR_QA)), ContextBudget.unbounded());
+
+        assertThat(plan.userMessage()).isEqualTo("""
+                ## Memory: prior-qa
+                Q: scope? A: billing only
+
+                Q: currency? A: USD
+
+                %s e1 by e3.
+
+                Q: region? A: eu-west-1
+
+                now decide""".formatted(SessionReducer.NARRATIVE_HEADING));
+        assertThat(plan.included()).containsExactly("e5", "e4", "e3", "e2");
+        assertThat(this.memory.history(WORK)).noneMatch(MemoryEntry::hidden);
     }
 
     @Test
@@ -203,8 +266,8 @@ class ContextPlannerTest {
             return Optional.empty();
         });
 
-        ContextPlan plan = watched.plan(ContextRequest.of(AGENT, "task", List.of(MemoryRead.all(MemoryId.PRIOR_QA)),
-                this.memory, WORK, ContextBudget.unbounded()));
+        ContextPlan plan = watched.plan(request("task", List.of(MemoryRead.all(MemoryId.PRIOR_QA)),
+                ContextBudget.unbounded()));
 
         assertThat(plan.outcome()).isEqualTo(ContextPlan.Outcome.FIT);
         assertThat(asked).isEmpty();
@@ -265,20 +328,6 @@ class ContextPlannerTest {
         assertThat(changed.outcome()).isEqualTo(ContextPlan.Outcome.FALLBACK);
     }
 
-    @Test
-    void anEntryThatOnlyRepeatsTheTaskIsLeftOut() {
-        post(MemoryId.REQUIREMENTS, "  Must do X. AC-1: X happens.\n");
-        post(MemoryId.DECISIONS, "previous READY");
-
-        ContextPlan plan = plan("Must do X. AC-1: X happens.", List.of(
-                MemoryRead.latest(MemoryId.REQUIREMENTS).withPriority(ReadPriority.REQUIRED),
-                MemoryRead.latest(MemoryId.DECISIONS)), ContextBudget.unbounded());
-
-        assertThat(plan.userMessage()).isEqualTo(
-                "## Memory: decisions\nprevious READY\n\nMust do X. AC-1: X happens.");
-        assertThat(plan.included()).containsExactly("e2");
-    }
-
     /**
      * The note from {@link ContextRequest#withRetryNote} follows the task under
      * {@code ## Previous attempt}, counts as task tokens, and leaves the fingerprint unchanged.
@@ -304,33 +353,19 @@ class ContextPlannerTest {
     }
 
     @Test
-    void extraCandidatesFollowTheBoardsSections() {
+    void sectionsFollowTheOrderTheCandidatesWereGatheredIn() {
         post(MemoryId.REQUIREMENTS, "Must do X.");
         ContextCandidate convention = new ContextCandidate("p1", "long-term", "Prices are in EUR.",
                 ReadPriority.PREFERRED, 1, 20);
+        ContextRequest board = request("task", List.of(MemoryRead.latest(MemoryId.REQUIREMENTS)),
+                ContextBudget.unbounded());
+        List<ContextCandidate> gathered = new ArrayList<>(board.candidates());
+        gathered.add(convention);
 
-        ContextPlan plan = this.planner.plan(ContextRequest.of(AGENT, "task",
-                List.of(MemoryRead.latest(MemoryId.REQUIREMENTS)), this.memory, WORK, ContextBudget.unbounded())
-                .withExtra(List.of(convention)));
+        ContextPlan plan = this.planner.plan(board.withMemory(gathered, null, 0));
 
         assertThat(plan.userMessage()).isEqualTo(
                 "## Memory: requirements\nMust do X.\n\n## Memory: long-term\nPrices are in EUR.\n\ntask");
-    }
-
-    @Test
-    void anExtraCandidateThatRepeatsABoardEntryIsLeftOut() {
-        post(MemoryId.PRIOR_QA, "Q: currency? A: EUR");
-        ContextCandidate copy = new ContextCandidate("p1", "long-term", "Q: currency? A: EUR", ReadPriority.OPTIONAL, 1,
-                20);
-        ContextCandidate other = new ContextCandidate("p2", "long-term", "Q: scope? A: billing", ReadPriority.OPTIONAL,
-                2, 20);
-
-        ContextPlan plan = this.planner.plan(ContextRequest.of(AGENT, "task", List.of(MemoryRead.all(MemoryId.PRIOR_QA)),
-                this.memory, WORK, ContextBudget.unbounded()).withExtra(List.of(copy, other)));
-
-        assertThat(plan.included()).containsExactly("e1", "p2");
-        assertThat(plan.userMessage()).isEqualTo("## Memory: prior-qa\nQ: currency? A: EUR\n\n"
-                + "## Memory: long-term\nQ: scope? A: billing\n\ntask");
     }
 
     /**
@@ -353,12 +388,27 @@ class ContextPlannerTest {
     }
 
     private ContextRequest overflowRequest() {
-        return ContextRequest.of(AGENT, "task", List.of(MemoryRead.all(MemoryId.PRIOR_QA)), this.memory, WORK,
-                new ContextBudget(490, 0, 0));
+        return request("task", List.of(MemoryRead.all(MemoryId.PRIOR_QA)), new ContextBudget(490, 0, 0));
     }
 
     private ContextPlan plan(String task, List<MemoryRead> reads, ContextBudget budget) {
-        return this.planner.plan(ContextRequest.of(AGENT, task, reads, this.memory, WORK, budget));
+        return this.planner.plan(request(task, reads, budget));
+    }
+
+    /** A request for what {@code reads} draw from the board now. */
+    private ContextRequest request(String task, List<MemoryRead> reads, ContextBudget budget) {
+        AgentSpec<String, String> spec = AgentSpec.of(AGENT, String.class, String.class)
+                .modelRole(ModelRole.DECISION)
+                .systemPrompt("You plan.")
+                .reads(reads.toArray(MemoryRead[]::new))
+                .userMessage(input -> input)
+                .build();
+        List<ContextCandidate> candidates = new BoardCandidates()
+                .offer(new MemoryQuery(spec, task, WORK, this.memory.head(WORK), List.of(), this.board, CHARS))
+                .candidates().stream()
+                .map(OfferedCandidate::candidate)
+                .toList();
+        return ContextRequest.of(AGENT, task, candidates, budget);
     }
 
     private void post(MemoryId slice, String text) {

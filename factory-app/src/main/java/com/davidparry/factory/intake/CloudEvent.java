@@ -12,7 +12,8 @@ import com.davidparry.factory.domain.run.RiskTier;
  * A CloudEvents 1.0 event, in structured JSON, that starts a run or answers one. Its type is
  * {@code com.davidparry.factory.run.start} or {@code com.davidparry.factory.run.answer}, its subject
  * is the work's id, and its data holds the text: the requirements, or the answer. A start's data may
- * also name the run's memory contexts, owner and risk tier, as {@code POST /api/runs} does. Events
+ * also name the run's memory contexts, owner, risk tier and the contexts to publish to, as
+ * {@code POST /api/runs} does. Events
  * with the same source and id are the same event, as CloudEvents defines it, so those two are the
  * delivery's key. Other attributes and extensions are read past.
  *
@@ -41,7 +42,7 @@ public record CloudEvent(String specversion, String id, String source, String ty
         Data given = this.data == null ? new Data(null, null, null, null) : this.data;
         IntakeMessage message = switch (required(this.type, "a type")) {
             case START -> new IntakeMessage(work, IntakeMessage.Kind.START, given.text(), given.contexts(),
-                    given.owner(), tier(given.riskTier()));
+                    given.owner(), tier(given.riskTier()), null, given.publishTo());
             case ANSWER -> new IntakeMessage(work, IntakeMessage.Kind.ANSWER, given.text(), List.of());
             default -> throw new IllegalArgumentException(
                     "A CloudEvent of type %s neither starts nor answers a run; send %s or %s".formatted(this.type,
@@ -71,8 +72,14 @@ public record CloudEvent(String specversion, String id, String source, String ty
      * @param contexts the memory contexts a start's run begins with
      * @param owner who owns a start's run, or none for the deployment's owner
      * @param riskTier a start's risk tier, {@code low}, {@code medium} or {@code high}, or none for low
+     * @param publishTo the contexts a start's run asks to add what it learned to
      */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    public record Data(String text, List<String> contexts, String owner, String riskTier) {
+    public record Data(String text, List<String> contexts, String owner, String riskTier, List<String> publishTo) {
+
+        /** Data that asks to publish nowhere in particular. */
+        public Data(String text, List<String> contexts, String owner, String riskTier) {
+            this(text, contexts, owner, riskTier, null);
+        }
     }
 }

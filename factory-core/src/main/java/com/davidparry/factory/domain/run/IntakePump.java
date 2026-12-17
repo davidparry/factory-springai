@@ -16,7 +16,7 @@ import com.davidparry.factory.domain.memory.Producer;
  * write. A start that omits its risk tier uses {@code low}. It does not choose the next step. A
  * work id with the prefix of a link's index work, {@code human-link-}, of a delivery's,
  * {@code intake-seen-}, or of a work's lease board, {@code pass-lease-}, or the session directory's
- * own work, is refused before anything is written.
+ * or the memory jobs' own work, is refused before anything is written.
  * {@link #check} refuses a message the same way without accepting it, for an intake that queues it
  * first. A start that is accepted is recorded in the {@link SessionIndex}, with no client id, so
  * the session can be listed and opened by its work id.
@@ -77,6 +77,9 @@ public final class IntakePump {
         if (SessionIndex.reserved(message.work())) {
             throw new IllegalArgumentException("The work id factory-sessions is reserved");
         }
+        if (BoardMemoryJobs.reserved(message.work())) {
+            throw new IllegalArgumentException("The work id " + BoardMemoryJobs.WORK.value() + " is reserved");
+        }
         if (PassLocks.reserved(message.work())) {
             throw new IllegalArgumentException("Work ids starting with " + PassLocks.PREFIX + " are reserved");
         }
@@ -100,7 +103,7 @@ public final class IntakePump {
             tier = RiskTier.LOW;
         }
         RunResult result = this.runs.run(new RunRequest(message.work(), contexts, owner, tier,
-                message.application()));
+                message.application(), message.publishTo().stream().map(ContextId::new).toList()));
         if (message.kind() == IntakeMessage.Kind.START) {
             this.sessions.record(message.work());
         }

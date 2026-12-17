@@ -2,6 +2,7 @@ package com.davidparry.factory.domain.agent;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import com.davidparry.factory.domain.memory.BoardView;
 
@@ -34,6 +35,14 @@ public interface OutputGuard<O> {
      */
     default Checked<O> check(O output, BoardView board) {
         return new Checked<>(verify(output, board), List.of());
+    }
+
+    /**
+     * The checks this guard enforces, which a pack's {@code required-checks} and a profile's rules
+     * name to bind themselves to it. By default none.
+     */
+    default Set<CheckId> checks() {
+        return Set.of();
     }
 
     /** A guard that keeps every output unchanged. */

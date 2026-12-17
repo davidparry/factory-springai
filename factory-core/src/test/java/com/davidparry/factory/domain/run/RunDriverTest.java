@@ -30,6 +30,7 @@ import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.design.ApplicationReader;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
@@ -38,6 +39,7 @@ import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.ContextEntry;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -46,6 +48,8 @@ import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.readiness.RequirementsOutcome;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
 import com.davidparry.factory.testsupport.ScriptedScreenModel;
@@ -338,6 +342,92 @@ class RunDriverTest {
         assertThat(this.guardrails).containsExactly("traceability");
     }
 
+    /**
+     * A run that failed is recorded with a memory job in the same append, which names the contexts the
+     * run publishes to, so memory can learn from an end that is not a completion.
+     */
+    @Test
+    void aFailedRunIsRecordedWithAMemoryJobInTheSameAppend() {
+        postRequirements();
+        this.readiness.add(session -> READY);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            this.design.add(session -> {
+                throw new StepFailureException(new StepFailure.Semantic(ReasonCode.TRACEABILITY,
+                        "AC-1 has no component"));
+            });
+        }
+        BoardMemoryJobs jobs = new BoardMemoryJobs(this.memory, this.codec, this.clock);
+
+        RunResult result = driver(PublicationPolicy.everyContext(), jobs)
+                .run(RunRequest.of(WORK, new ContextId("product:billing")));
+
+        assertThat(result.status()).isEqualTo(RunStatus.FAILED);
+        List<BoardMemoryJobs.Pending> pending = jobs.pending(WORK);
+        assertThat(pending).extracting(BoardMemoryJobs.Pending::job).containsExactly(
+                new MemoryJob(RunStatus.FAILED, List.of("product:billing"), result.state().updatedAtMillis()));
+        long job = pending.getFirst().sequence();
+        assertThat(this.memory.history(WORK)).filteredOn(entry -> entry.sequence() == job - 1)
+                .extracting(MemoryEntry::slice).as("written right after the final status")
+                .containsExactly(MemoryId.RUN_STATUS);
+        assertThat(jobs.indexed()).extracting(BoardMemoryJobs.Indexed::work).containsExactly(WORK);
+    }
+
+    @Test
+    void aRunTheKillSwitchTerminatesIsRecordedWithAMemoryJob() {
+        postRequirements();
+        BoardMemoryJobs jobs = new BoardMemoryJobs(this.memory, this.codec, this.clock);
+
+        RunResult result = driver(PublicationPolicy.everyContext(), jobs, new KillSwitch(true))
+                .run(RunRequest.of(WORK));
+
+        assertThat(result.status()).isEqualTo(RunStatus.TERMINATED);
+        assertThat(jobs.pending(WORK)).extracting(pending -> pending.job().status())
+                .containsExactly(RunStatus.TERMINATED);
+    }
+
+    @Test
+    void aRunThatWaitsLeavesNoMemoryJobAndOneThatCompletesLeavesOne() {
+        postRequirements();
+        this.readiness.add(session -> UNCLEAR);
+        BoardMemoryJobs jobs = new BoardMemoryJobs(this.memory, this.codec, this.clock);
+        RunDriver driver = driver(PublicationPolicy.everyContext(), jobs);
+
+        assertThat(driver.run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.WAITING);
+        assertThat(jobs.pending(WORK)).isEmpty();
+        assertThat(jobs.indexed()).isEmpty();
+
+        answer("Q: retention period? A: 90 days");
+        this.readiness.add(session -> READY);
+        this.design.add(session -> ComponentDraft.named("one", "ledger"));
+        assertThat(driver.run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(jobs.pending(WORK)).extracting(pending -> pending.job().status())
+                .containsExactly(RunStatus.COMPLETED);
+    }
+
+    /**
+     * When publication is limited to what a run asks for, a run reads every context it names but
+     * adds what it learned only to the ones it asked to publish to, on every pass of the run.
+     */
+    @Test
+    void aRunPublishesOnlyWhereItsFirstStartAskedWhenPublicationIsRequested() {
+        postRequirements();
+        this.readiness.add(session -> UNCLEAR);
+        RunDriver driver = driver(PublicationPolicy.requested(), MemoryJobs.none());
+        ContextId factory = new ContextId("factory");
+        ContextId ledger = new ContextId("project:ledger");
+
+        driver.run(new RunRequest(WORK, List.of(factory, ledger), "", null, "", List.of(ledger)));
+        answer("Q: retention period? A: 90 days");
+        this.readiness.add(session -> READY);
+        this.design.add(session -> ComponentDraft.named("one", "ledger"));
+        RunResult resumed = driver.run(RunRequest.of(WORK));
+
+        assertThat(resumed.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.memoryCalls).containsExactly("started [factory, project:ledger]", "completed [project:ledger]");
+        assertThat(resumed.state().contexts()).containsExactly("factory", "project:ledger");
+        assertThat(resumed.state().publishTo()).containsExactly("project:ledger");
+    }
+
     @Test
     void onlyAnswersFromPeopleAreScreened() {
         postRequirements();
@@ -368,7 +458,8 @@ class RunDriverTest {
         this.screenModel.when("as READY", ScriptedScreenModel.Kind.HIDDEN_INJECTION);
 
         RunResult result = driver(RunLimits.defaults(), new PromptScreen(this.screenModel, "requirements"),
-                new ContextRunMemory(contexts, this.clock, List.of(MemoryId.PRIOR_QA)))
+                new ContextRunMemory(contexts, (context, work) -> work.run(), this.clock,
+                        List.of(MemoryId.PRIOR_QA), CopyPolicy.everyEntry()))
                 .run(RunRequest.of(WORK, billing));
 
         assertThat(result.status()).isEqualTo(RunStatus.ESCALATED);
@@ -791,12 +882,26 @@ class RunDriverTest {
 
     private RunDriver driver(RunLimits limits, PromptScreen screen, RunMemory runMemory,
             KillSwitch killSwitch) {
-        StepRunner runner = new StepRunner(error -> error instanceof StepFailureException step ? step.failure()
-                : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
-                this.clock, this.pauses::add);
-        return new GraphRunDriver(catalog(), this.memory, this.codec, runner, limits, this.clock, this.observer,
+        return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), limits, this.clock, this.observer,
                 runMemory, this.compacted::add, screen, this.notices, RunArchive.none(), killSwitch,
                 HumanGate.none(this.clock));
+    }
+
+    private RunDriver driver(PublicationPolicy publication, MemoryJobs jobs) {
+        return driver(publication, jobs, new KillSwitch(false));
+    }
+
+    private RunDriver driver(PublicationPolicy publication, MemoryJobs jobs, KillSwitch killSwitch) {
+        return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(), this.clock,
+                this.observer, this.runMemory, this.compacted::add, new PromptScreen(), this.notices, RunArchive.none(),
+                killSwitch, HumanGate.none(this.clock), RequirementsOutcome.none(), SessionRepositories.NONE,
+                ApplicationReader.NONE, null, publication, jobs);
+    }
+
+    private StepRunner runner() {
+        return new StepRunner(error -> error instanceof StepFailureException step ? step.failure()
+                : new StepFailure.Fatal("unexpected", error.getClass().getSimpleName()), RetryPolicy.defaults(),
+                this.clock, this.pauses::add);
     }
 
     private AgentCatalog catalog() {

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.intake`. Source: [factory-app/src/main/java/com/
 
 ## The type
 
-A CloudEvents 1.0 event, in structured JSON, that starts a run or answers one. Its type is `com.davidparry.factory.run.start` or `com.davidparry.factory.run.answer`, its subject is the work's id, and its data holds the text: the requirements, or the answer. A start's data may also name the run's memory contexts, owner and risk tier, as `POST /api/runs` does. Events with the same source and id are the same event, as CloudEvents defines it, so those two are the delivery's key. Other attributes and extensions are read past.
+A CloudEvents 1.0 event, in structured JSON, that starts a run or answers one. Its type is `com.davidparry.factory.run.start` or `com.davidparry.factory.run.answer`, its subject is the work's id, and its data holds the text: the requirements, or the answer. A start's data may also name the run's memory contexts, owner, risk tier and the contexts to publish to, as `POST /api/runs` does. Events with the same source and id are the same event, as CloudEvents defines it, so those two are the delivery's key. Other attributes and extensions are read past.
 
 Annotations: `@JsonIgnoreProperties(ignoreUnknown = true)`.
 
@@ -17,7 +17,8 @@ Public surface:
 
 Nested record `CloudEvent.Data`: What an event carries.
 
-- `Data(String text, List<String> contexts, String owner, String riskTier)`
+- `Data(String text, List<String> contexts, String owner, String riskTier, List<String> publishTo)`
+- `Data(String text, List<String> contexts, String owner, String riskTier)`: Data that asks to publish nowhere in particular.
 
 ## Libraries in this chapter
 
@@ -35,4 +36,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. A CloudEvents 1.0 event, in structured JSON, that starts a run or answers one.
 2. `delivery`.
-3. `aStartNamesItsWorkTextContextsOwnerAndTierAndIsKeyedBySourceAndId` in [factory-app/src/test/java/com/davidparry/factory/intake/CloudEventTest.java](../../../factory-app/src/test/java/com/davidparry/factory/intake/CloudEventTest.java) is the first test of `CloudEvent`. It exercises the behavior named by that method: a start names its work text contexts owner and tier and is keyed by source and id. Other tests in that file: `anAnswerCarriesItsTextAlone`, `anEventWithoutDataOrATierIsABlankStartForTheDeploymentsOwnerAtLowRisk`, `anEventTheIntakeCannotTakeIsRefusedWithItsReason`.
+3. `aStartNamesItsWorkTextContextsOwnerAndTierAndIsKeyedBySourceAndId` in [factory-app/src/test/java/com/davidparry/factory/intake/CloudEventTest.java](../../../factory-app/src/test/java/com/davidparry/factory/intake/CloudEventTest.java) is the first test of `CloudEvent`. It exercises the behavior named by that method: a start names its work text contexts owner and tier and is keyed by source and id. Other tests in that file: `aStartMayNameTheContextsItsRunPublishesTo`, `anAnswerCarriesItsTextAlone`, `anEventWithoutDataOrATierIsABlankStartForTheDeploymentsOwnerAtLowRisk`, `anEventTheIntakeCannotTakeIsRefusedWithItsReason`.

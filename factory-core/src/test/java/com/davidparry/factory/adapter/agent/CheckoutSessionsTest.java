@@ -28,7 +28,8 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailureException;
-import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.longterm.GateAdmissionPolicy;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -631,7 +632,7 @@ class CheckoutSessionsTest {
         when(observers.orderedStream()).thenAnswer(invocation -> java.util.stream.Stream.of(observer));
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
         CheckoutSessions sessions = new CheckoutSessions(provider, this.sandbox.toString(), 20, propositions,
-                new AdmissionGates(propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+                new MemoryAdmissionService(propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
                 Clock.systemUTC(), new InMemoryMemoryStore(Clock.systemUTC()), observers, specSessions());
 
         assertThat(sessions.open(board("Use " + URL))).isEmpty();
@@ -654,8 +655,8 @@ class CheckoutSessionsTest {
         Process init = new ProcessBuilder("git", "init").directory(checkout.toFile()).start();
         assertThat(init.waitFor()).isZero();
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
-        SpecMemory recorded = new SpecMemory(propositions, new AdmissionGates(propositions, LongTermSettings.defaults()),
-                new InMemoryContextLocks(), Clock.systemUTC());
+        SpecMemory recorded = new SpecMemory(propositions, new MemoryAdmissionService(propositions,
+                new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()), Clock.systemUTC());
         CheckoutSessions sessions = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
 
         assertThat(sessions.prepare(board("Use " + URL))).isEmpty();
@@ -680,8 +681,8 @@ class CheckoutSessionsTest {
         Process init = new ProcessBuilder("git", "init").directory(checkout.toFile()).start();
         assertThat(init.waitFor()).isZero();
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
-        SpecMemory recorded = new SpecMemory(propositions, new AdmissionGates(propositions, LongTermSettings.defaults()),
-                new InMemoryContextLocks(), Clock.systemUTC());
+        SpecMemory recorded = new SpecMemory(propositions, new MemoryAdmissionService(propositions,
+                new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()), Clock.systemUTC());
         CheckoutSessions sessions = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
 
         assertThat(sessions.prepare(board("Use " + URL))).isEmpty();
@@ -704,8 +705,8 @@ class CheckoutSessionsTest {
         Process init = new ProcessBuilder("git", "init").directory(checkout.toFile()).start();
         assertThat(init.waitFor()).isZero();
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
-        SpecMemory recorded = new SpecMemory(propositions, new AdmissionGates(propositions, LongTermSettings.defaults()),
-                new InMemoryContextLocks(), Clock.systemUTC());
+        SpecMemory recorded = new SpecMemory(propositions, new MemoryAdmissionService(propositions,
+                new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()), Clock.systemUTC());
         CheckoutSessions sessions = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
         sessions.prepare(board("Use " + URL));
         sessions.remember(board("Use " + URL));
@@ -724,7 +725,7 @@ class CheckoutSessionsTest {
         Files.writeString(checkout.resolve("Bill.java"), "public record Bill(String id) {}");
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
         ArchitectureMemory architectures = new ArchitectureMemory(propositions,
-                new AdmissionGates(propositions, LongTermSettings.defaults()), new InMemoryContextLocks(), Clock.systemUTC());
+                new MemoryAdmissionService(propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()), Clock.systemUTC());
         InMemoryMemoryStore directory = new InMemoryMemoryStore(Clock.systemUTC());
         new SessionIndex(directory).bind("CL:01", WORK);
         CheckoutSessions sessions = new CheckoutSessions(List.of(), sandbox.toString(), SpecMemory.none(), directory,
@@ -825,8 +826,8 @@ class CheckoutSessionsTest {
         Files.createDirectories(first);
         assertThat(new ProcessBuilder("git", "init").directory(first.toFile()).start().waitFor()).isZero();
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
-        SpecMemory recorded = new SpecMemory(propositions, new AdmissionGates(propositions, LongTermSettings.defaults()),
-                new InMemoryContextLocks(), Clock.systemUTC());
+        SpecMemory recorded = new SpecMemory(propositions, new MemoryAdmissionService(propositions,
+                new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()), Clock.systemUTC());
         CheckoutSessions sessions = new CheckoutSessions(List.of(gitThatClones()), sandbox.toString(), recorded);
         assertThat(sessions.prepare(board("Use " + URL))).isEmpty();
         Files.writeString(first.resolve("requirements").resolve("requirements.json"),

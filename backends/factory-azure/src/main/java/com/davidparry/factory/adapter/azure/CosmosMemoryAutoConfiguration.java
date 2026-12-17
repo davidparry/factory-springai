@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Bean;
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -21,7 +22,7 @@ import com.davidparry.factory.domain.memory.MemoryStore;
  */
 @AutoConfiguration
 @ConditionalOnBackend(value = "cosmos", component = { BackendComponent.BOARD, BackendComponent.CONTEXT,
-        BackendComponent.LONG_TERM, BackendComponent.LOCKS })
+        BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.EPISODES })
 @EnableConfigurationProperties(CosmosMemoryProperties.class)
 public class CosmosMemoryAutoConfiguration {
 
@@ -52,6 +53,12 @@ public class CosmosMemoryAutoConfiguration {
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "cosmos")
     PropositionRepository cosmosPropositionRepository(CosmosMemoryContainers containers) {
         return new CosmosPropositionRepository(containers);
+    }
+
+    @Bean
+    @ConditionalOnBackend(component = BackendComponent.EPISODES, value = "cosmos")
+    EpisodeRepository cosmosEpisodeRepository(CosmosMemoryContainers containers) {
+        return new CosmosEpisodeRepository(containers);
     }
 
     @Bean(destroyMethod = "close")

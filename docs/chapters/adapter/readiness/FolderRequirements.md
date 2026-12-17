@@ -8,7 +8,7 @@ Writes the accepted requirements into `requirements.json` under `factory.require
 
 Public surface:
 
-- `FolderRequirements(Path directory, String project, AdmissionGates gates, ContextLocks locks, Clock clock)`
+- `FolderRequirements(Path directory, String project, MemoryAdmissionService admissions, Clock clock)`
 - `void accepted(BoardView board, List<ContextId> contexts)`
 - `RequirementsCatalog store(RequirementsCatalog incoming)`: Reads the file, merges `incoming`, and writes the catalog back.
 

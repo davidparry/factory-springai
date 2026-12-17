@@ -18,7 +18,7 @@ class BackendSelectionTest {
         assertThat(selection.choices()).extracting(choice -> choice.component().id() + "=" + choice.backends())
             .containsExactly("board=[memory]", "context=[memory]", "long-term=[memory]", "locks=[memory]", "events=[]",
                     "spend=[memory]", "messages=[local]", "archive=[local]", "secrets=[local]", "screen=[phrases]",
-                    "improvement=[memory]");
+                    "improvement=[memory]", "episodes=[memory]");
         assertThat(selection.choices()).extracting(BackendChoice::source).containsOnly(BackendChoice.DEFAULT);
         assertThat(selection.inUse()).containsExactly("memory", "local", "phrases");
     }
@@ -38,6 +38,17 @@ class BackendSelectionTest {
         assertThat(selection.choice(BackendComponent.LOCKS))
             .isEqualTo(new BackendChoice(BackendComponent.LOCKS, List.of("memory"), "factory.memory.locks.backend"));
         assertThat(selection.choice(BackendComponent.SPEND).backend()).isEqualTo("memory");
+    }
+
+    /** A stack whose memory backend keeps no episodes still starts, with them in this process. */
+    @Test
+    void episodesReadOnlyTheirOwnKey() {
+        assertThat(BackendSelection.from(new MockEnvironment().withProperty("factory.memory.backend", "jdbc"))
+                .choice(BackendComponent.EPISODES)).isEqualTo(new BackendChoice(BackendComponent.EPISODES,
+                        List.of("memory"), BackendChoice.DEFAULT));
+        assertThat(BackendSelection.from(new MockEnvironment().withProperty("factory.memory.episodes.backend", "jdbc"))
+                .choice(BackendComponent.EPISODES)).isEqualTo(new BackendChoice(BackendComponent.EPISODES,
+                        List.of("jdbc"), "factory.memory.episodes.backend"));
     }
 
     @Test

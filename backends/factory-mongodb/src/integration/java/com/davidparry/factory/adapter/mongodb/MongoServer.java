@@ -40,7 +40,7 @@ final class MongoServer {
         for (String name : List.of(MongoMemoryCollections.BOARDS, MongoMemoryCollections.BOARD_ENTRIES,
                 MongoMemoryCollections.CONTEXTS, MongoMemoryCollections.CONTEXT_ENTRIES,
                 MongoMemoryCollections.PROPOSITIONS, MongoMemoryCollections.COUNTERS,
-                MongoMemoryCollections.CONTEXT_LOCKS)) {
+                MongoMemoryCollections.CONTEXT_LOCKS, MongoMemoryCollections.EPISODES)) {
             COLLECTIONS.collection(name).deleteMany(new Document());
         }
     }

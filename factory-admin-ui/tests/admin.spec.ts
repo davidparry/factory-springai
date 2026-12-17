@@ -5,6 +5,8 @@ const remoteNote = "No pull request can be completed on the remote because git p
 
 const memory = {
   tokensSpent: 40,
+  scope: { tenant: "default", factory: "factory", project: "Billing", repository: "https://github.com/acme/billing" },
+  sessionGeneration: 2,
   sessionContexts: ["ctx-billing"],
   board: [
     {
@@ -28,7 +30,7 @@ const memory = {
     {
       id: "ctx-billing",
       entries: [
-        { slice: "readiness", type: "note", payload: "retain invoices", producer: "readiness" },
+        { slice: "readiness", type: "note", payload: "retain invoices", producer: "readiness", origin: "REQ-0#4" },
       ],
     },
   ],
@@ -43,6 +45,7 @@ const memory = {
           text: "retain for 90 days",
           type: "fact",
           level: 1,
+          authority: "human-answer",
           status: "active",
         },
       ],
@@ -152,7 +155,13 @@ test("runs, a stopped pass, and its local improvement are on the page", async ({
     if (path === "/api/admin/contexts/ctx-billing") {
       return {
         status: 200,
-        json: { id: "ctx-billing", entries: memory.contexts[0].entries, longTerm: memory.longTerm, runs: [run] },
+        json: {
+          id: "ctx-billing",
+          version: "c0ffee",
+          entries: memory.contexts[0].entries,
+          longTerm: memory.longTerm,
+          runs: [run],
+        },
       };
     }
     return { status: 404 };
@@ -174,8 +183,13 @@ test("runs, a stopped pass, and its local improvement are on the page", async ({
   await expect(page.getByRole("heading", { name: "billing" })).toBeVisible();
   await expect(page.getByText("retain for 90 days")).toBeVisible();
   await expect(page.getByRole("link", { name: "ctx-billing" }).first()).toBeVisible();
+  await expect(page.getByText("Scope: default / factory / Billing / https://github.com/acme/billing")).toBeVisible();
+  await expect(page.getByText("Session generation: 2")).toBeVisible();
+  await expect(page.locator("pre", { hasText: "retain invoices" })).toContainText("readiness · from REQ-0#4");
   await page.goto("/contexts/ctx-billing");
   await expect(page.getByRole("heading", { name: "ctx-billing" })).toBeVisible();
+  await expect(page.getByText("Version: c0ffee")).toBeVisible();
+  await expect(page.locator("#pp1")).toContainText("retention · fact · human-answer · active");
   await expect(page.locator("#pp1")).toContainText("retain for 90 days");
 });
 
@@ -293,6 +307,8 @@ test("a chapter opens from the book and a missing one is an error", async ({ pag
 test("an empty factory tells you there is nothing stored yet", async ({ page }) => {
   const emptyMemory = {
     tokensSpent: null,
+    scope: { tenant: "default", factory: "factory", project: "Application", repository: null },
+    sessionGeneration: null,
     sessionContexts: [],
     board: [],
     contexts: [],
@@ -328,6 +344,8 @@ test("an empty factory tells you there is nothing stored yet", async ({ page }) 
   await expect(page.getByText("No passes are linked here.")).toBeVisible();
   await expect(page.getByText("No board entries.")).toBeVisible();
   await expect(page.getByText("none yet")).toBeVisible();
+  await expect(page.getByText("Scope: default / factory / Application", { exact: true })).toBeVisible();
+  await expect(page.getByText("Session generation: no projection yet")).toBeVisible();
   await expect(page.getByText("No rule has asked a person about this work.")).toBeVisible();
 });
 

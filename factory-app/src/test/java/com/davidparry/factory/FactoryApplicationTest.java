@@ -164,6 +164,7 @@ class FactoryApplicationTest {
                 .containsEntry("messages", "local")
                 .containsEntry("events", List.of())
                 .containsEntry("screen", "phrases")
-                .containsEntry("improvement", "memory");
+                .containsEntry("improvement", "memory")
+                .containsEntry("episodes", "memory");
     }
 }

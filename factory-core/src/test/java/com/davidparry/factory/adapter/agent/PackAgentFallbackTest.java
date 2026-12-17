@@ -44,7 +44,6 @@ import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
-import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -122,8 +121,7 @@ class PackAgentFallbackTest {
         assertThat(attempt.report().model()).isEqualTo(CODER);
         assertThat(attempt.report().routing()).containsExactly(CLAUDE + ":provider-unavailable", CODER + ":served");
 
-        List<MemoryEntry> history = this.memory.history(this.session.workId());
-        StepAttempt record = this.codec.decode(history.getLast(), StepAttempt.class);
+        StepAttempt record = attemptRecord();
         assertThat(record.model()).isEqualTo(CODER);
         assertThat(record.routing()).containsExactly(CLAUDE + ":provider-unavailable", CODER + ":served");
         assertThat(this.observer.costs()).as("neither model has prices").isEmpty();
@@ -138,9 +136,7 @@ class PackAgentFallbackTest {
                 this.session.withAttempt(attempt));
 
         assertThat(attempt.report().costMicros()).as("1000 x $2 + 500 x $10 per million").isEqualTo(7000);
-        StepAttempt record = this.codec.decode(this.memory.history(this.session.workId()).getLast(),
-                StepAttempt.class);
-        assertThat(record.costUsd()).isEqualTo(0.007);
+        assertThat(attemptRecord().costUsd()).isEqualTo(0.007);
         assertThat(this.observer.costs()).containsExactly(CLAUDE + "/0.007");
     }
 
@@ -476,6 +472,11 @@ class PackAgentFallbackTest {
 
     private static UnauthorizedException unauthorized() {
         return new UnauthorizedException.Builder().headers(Headers.builder().build()).body(BODY).build();
+    }
+
+    private StepAttempt attemptRecord() {
+        return this.codec.decode(this.memory.latest(this.session.workId(), MemoryId.ATTEMPTS).orElseThrow(),
+                StepAttempt.class);
     }
 
     private PackAgent<String, Verdict> agent(ModelRouter router) {

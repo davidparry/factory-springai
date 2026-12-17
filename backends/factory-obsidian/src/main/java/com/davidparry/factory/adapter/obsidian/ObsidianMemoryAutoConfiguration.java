@@ -8,9 +8,9 @@ import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
 
 /**
- * Long-term memory in an Obsidian vault when that part's backend is {@code obsidian}, in the folder
- * {@code factory.obsidian.vault} and {@code factory.obsidian.folder} name. An
- * {@link ObsidianVaultCheck} also reports at startup what the vault holds.
+ * Long-term memory and episodes in an Obsidian vault, each when its backend is {@code obsidian}, in
+ * the folder {@code factory.obsidian.vault} and {@code factory.obsidian.folder} name. With long-term
+ * memory, an {@link ObsidianVaultCheck} also reports at startup what the vault holds.
  */
 @AutoConfiguration
 @ConditionalOnBackend("obsidian")
@@ -27,5 +27,11 @@ public class ObsidianMemoryAutoConfiguration {
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "obsidian")
     ObsidianVaultCheck obsidianVaultCheck(ObsidianPropositionRepository repository) {
         return new ObsidianVaultCheck(repository);
+    }
+
+    @Bean
+    @ConditionalOnBackend(component = BackendComponent.EPISODES, value = "obsidian")
+    ObsidianEpisodeRepository obsidianEpisodeRepository(ObsidianBackendProperties properties) {
+        return new ObsidianEpisodeRepository(properties.notesFolder());
     }
 }

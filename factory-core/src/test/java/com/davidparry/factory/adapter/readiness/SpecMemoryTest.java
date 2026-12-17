@@ -12,7 +12,8 @@ import org.junit.jupiter.api.Test;
 import com.davidparry.factory.adapter.memory.InMemoryContextLocks;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.InMemoryPropositionRepository;
-import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.longterm.GateAdmissionPolicy;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
@@ -34,7 +35,7 @@ class SpecMemoryTest {
     private final InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
 
     private final SpecMemory memory = new SpecMemory(this.propositions,
-            new AdmissionGates(this.propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+            new MemoryAdmissionService(this.propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
             Clock.fixed(Instant.parse("2026-12-07T12:00:00Z"), java.time.ZoneOffset.UTC));
 
     @Test

@@ -8,7 +8,7 @@ Keeps each run's checkpoint on its work's board, in the `MemoryId.CHECKPOINTS` s
 
 Public surface:
 
-- `int MAX_SNAPSHOT_BYTES = 350 * 1024`: The most bytes of JSON one snapshot may take.
+- `int MAX_SNAPSHOT_BYTES = MemoryStore.MAX_PAYLOAD_BYTES`: The most bytes of JSON one snapshot may take.
 - `Producer PRODUCER = Producer.source("checkpoints")`
 - `BoardCheckpointStore(MemoryStore memory)`
 - `void save(RunIdentification runId, ResumeState snapshot)`

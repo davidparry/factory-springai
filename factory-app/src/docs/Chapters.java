@@ -143,7 +143,7 @@ public class Chapters {
                     + " publish_note says why a remote pull request was not opened. branch and diff are the local"
                     + " change, kept even when no pull request was opened. One active proposition per subject is a"
                     + " unique index on proposition. The context locks need no table: they are Postgres advisory"
-                    + " locks. Nothing is deployed, so this script is the whole schema.");
+                    + " locks. Later migrations only add to it.");
 
     /** The most users a training answer names before it counts the rest. */
     private static final int USERS_SHOWN = 8;
@@ -177,6 +177,7 @@ public class Chapters {
             "domain.model", "Domain: models",
             "domain.longterm", "Domain: long-term memory",
             "domain.improvement", "Domain: improvement",
+            "domain.episodic", "Domain: episodes",
             "adapter.agent", "Adapter: agents and Spring AI",
             "adapter.cli", "Adapter: session commands",
             "adapter.graph", "Adapter: Spring AI Agent graphs",

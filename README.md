@@ -34,7 +34,7 @@ This is the path for a person trying a run, the admin pages, and the memory that
 
 One component uses one backend. The combination below keeps the board, contexts, locks, long-term memory and the improvement replay in Postgres, then moves the board, contexts and locks to Redis. Kafka carries the work you send in and the status notices that come back. MongoDB and the Obsidian vault are the other local stores, and each replaces the part you point at it.
 
-Run ids and proposition ids are GUIDs the factory assigns. A work id and a context id stay the strings you send, such as `REQ-1` and `product:billing`, so later messages can name the same work. The Postgres schema in `V1__memory.sql` is the current schema. A volume created by an older build will not migrate; drop it and let Flyway create the tables again, as the reset command below does.
+Run ids and proposition ids are GUIDs the factory assigns. A work id and a context id stay the strings you send, such as `REQ-1` and `product:billing`, so later messages can name the same work. The Postgres schema is `V1__memory.sql` and the migrations after it, which only add to it, so a volume created from the current V1 takes them in place. A volume created from an older V1 will not migrate; drop it and let Flyway create the tables again, as the reset command below does.
 
 The same run, one step at a time:
 
@@ -100,7 +100,7 @@ ops/local/try.sh down -v
 
 ## Modules
 
-The repository is one Maven build. `factory-core` holds the domain, its ports, the in-memory and local adapters, and backend selection; it imports no store, broker or cloud SDK. The domain's seven packages are Spring Modulith application modules, each declaring the modules it may depend on; [docs/domain-modules.md](docs/domain-modules.md) draws them. Each technology's adapters live in their own module under `backends/`. `factory-app` is the Spring Boot application, and it packages core together with the modules you choose.
+The repository is one Maven build. `factory-core` holds the domain, its ports, the in-memory and local adapters, and backend selection; it imports no store, broker or cloud SDK. The domain's nine packages are Spring Modulith application modules, each declaring the modules it may depend on; [docs/domain-modules.md](docs/domain-modules.md) draws them. Each technology's adapters live in their own module under `backends/`. `factory-app` is the Spring Boot application, and it packages core together with the modules you choose.
 
 | Module | Backends it provides |
 | --- | --- |
@@ -112,10 +112,10 @@ The repository is one Maven build. `factory-core` holds the domain, its ports, t
 | `backends/factory-redis` | `redis` (Redis 8 or Valkey 9.2) for every memory part and for spend |
 | `backends/factory-mongodb` | `mongodb` for every memory part |
 | `backends/factory-azure` | `cosmos` (Azure Cosmos DB) for every memory part |
-| `backends/factory-obsidian` | `obsidian` (an Obsidian vault folder of Markdown notes) for long-term memory only |
+| `backends/factory-obsidian` | `obsidian` (an Obsidian vault folder of Markdown notes) for long-term memory and episodes only |
 | `backends/factory-modeljars` | `modeljars` for the input screen, and the `modeljars` model provider, which runs the judge inside the JVM |
 
-The memory parts are the board, contexts, long-term memory and context locks. `factory-test-contracts` holds the contract suites every backend must pass and the architecture rules every module runs. It is a test dependency only. To add a technology, follow [docs/adding-a-backend.md](docs/adding-a-backend.md).
+The memory parts are the board, contexts, long-term memory and context locks. Every module that keeps memory keeps episodes too. `factory-test-contracts` holds the contract suites every backend must pass and the architecture rules every module runs. It is a test dependency only. To add a technology, follow [docs/adding-a-backend.md](docs/adding-a-backend.md).
 
 ## Choosing modules at build time
 
@@ -173,7 +173,7 @@ The screen's model is Qwen3 8B, the judge's model, so its weights download once,
 
 The same screen reads each tool's result before the model does, because what a pack tool, an MCP tool, the session's command line or the catalog tools return can carry text from a repository, a server or the board. A result it refuses as `prompt-injection`, `harmful-request` or `screen-unavailable` is withheld: the model reads why as the tool's result and answers without it, and the refusal counts as `app.ai.guardrail.violation` with that rule, the step, the model, the tool in its `tool` tag and the outcome `refused`. A result that is only off-task reaches the model, because a tool's result is not a requirement. With `modeljars`, every result the screen has not judged before is one more text for the model, at those 11 seconds each.
 
-A reviewer can overrule a refusal. `POST /api/admin/screen-overrides` names the work and the reviewer. The screen then lets through every requirements text and person-written answer on that board which it still refuses, including a phrase on the fixed list and a verdict it had cached, and the run is driven again. An escalation whose reason is `prompt-injection`, `harmful-request`, `out-of-scope` or `screen-unavailable` continues. Any other final status stays as it was recorded. The allowance lives in this process, as the cache of the last 1,024 verdicts does, so a restart screens the text again. An answer kept in a memory context is a different matter. `GET /api/admin/contexts/{id}` returns its entries. `PUT /api/admin/contexts/{id}` replaces those entries and keeps its bindings; an empty list clears the entries and leaves the id. `DELETE /api/admin/contexts/{id}` deletes it, and deleting a context that is not stored does nothing.
+A reviewer can overrule a refusal. `POST /api/admin/screen-overrides` names the work and the reviewer. The screen then lets through every requirements text and person-written answer on that board which it still refuses, including a phrase on the fixed list and a verdict it had cached, and the run is driven again. An escalation whose reason is `prompt-injection`, `harmful-request`, `out-of-scope` or `screen-unavailable` continues. Any other final status stays as it was recorded. The allowance lives in this process, as the cache of the last 1,024 verdicts does, so a restart screens the text again. An answer kept in a memory context is a different matter. `GET /api/admin/contexts/{id}` returns its entries, each with the board entry it came from, and its `version`. `POST /api/admin/contexts/{id}/edits` makes a person's edits against that version, together: `add` an entry, `correct` the entry at a position, which keeps its place and the board entry it came from, or `revoke` it. A version another write has replaced is answered 409 and nothing changes. `PUT /api/admin/contexts/{id}` replaces those entries and keeps its bindings, checked against the `version` the body names, if any; an empty list clears the entries and leaves the id. `DELETE /api/admin/contexts/{id}` deletes it, and deleting a context that is not stored does nothing. Each of these writes holds the context's lock, as a completing run's additions do.
 
 ## Starting a run over HTTP
 
@@ -212,6 +212,14 @@ A readiness verdict reaches the board only through `ReadinessGuard`, which makes
 
 A pack can cap its tools below Spring AI's per-turn caps, which `spring.ai.tools.limits` sets at 5 calls of each tool and 20 in all. `tool-maximums`, in the front matter of the pack's `agent.md`, says how many times each tool may run in one model call, and `tool-minimums` how many times each must run. A call past the maximum does not run the tool. The model reads a `tool-max` error as the tool's result, so it can answer with what it has, and the call counts as `app.ai.guardrail.violation` with the rule `tool-max`, the tool in its `tool` tag and the outcome `refused`. An attempt in which a tool ran fewer times than its minimum fails. The shipped packs set neither.
 
+`required-checks`, in the same front matter, names the checks the agent's output must pass, such as `readiness-guard`. The factory does not start while one of them is bound to nothing: not the binding's guard, nor the pack's tool limits, which bind `tool-contract`, nor its `human` rules, which bind `human-rules`. Each shipped pack with a guard requires that guard. `contract-version`, 1 unless set, numbers what the step promises.
+
+With `factory.memory.v2.profiles.enabled`, every pack is also composed with a profile: the rules in `profiles/factory.yml`, with the overlay `profiles/projects/<project>.yml` of the project `factory.memory.v2.profiles.project` names. A rule is a hard constraint, a required procedure, a default, or a preference. A hard constraint names the checks that enforce it and is never sent to a model, and those checks must be bound like a pack's. The shipped profile holds only hard constraints, so it changes no prompt. The other kinds end the system prompt of each agent they are for, under `## Profile`, and the context budget counts them once, as part of that prompt. An overlay may add rules and replace a default or a preference. It may restate a hard constraint or a required procedure only as strongly, for at least the same agents and checks. A rule that weakens one, a rule written twice in one file, and a rule for an agent no pack defines all stop startup.
+
+With `factory.memory.v2.manifests.enabled`, each agent call's attempt is written with the manifest of the memory it was given, in the `memory-packs` slice and the same write. The manifest names the board entries and facts the call held, each one left out and why, and the SHA-256 digest of that choice, which the attempt record carries. Prompts are the same either way.
+
+A pack's `episodes` and `long-term` blocks may be marked `staged: true`. What a staged block offers reaches only the prompts of the agents `factory.memory.v2.compose.agents` names. For every other agent it is left out before the planner sees it, so the prompt is the one it was, and with manifests on, its manifest names each item as `shadow`. Every shipped pack's `episodes` block is staged, and so is the long-term block of `design.technical`, which looks for the technology choices, interfaces and versions earlier requirements settled. A staged block cannot add the search tool, and a name no pack defines stops startup. `factory.memory.v2.retire.verdicts` stops proposing readiness verdicts as long-term propositions, because each readiness step's episode records its verdict; it needs episodes and jobs, or startup fails. `factory.memory.v2.retire.context-copies` copies an entry that several of a run's contexts hold onto its board once.
+
 A run that starts waiting for answers asks its questions in its status notice. They are the short missing items its readiness verdicts named, never the requirements, the prompt or the model's rationale. An item an earlier round asked is not asked again, whatever its case and spacing. `factory.runs.max-questions`, 5 by default, caps a round, and an item left out at the cap is asked in a later round.
 
 `app.ai.verdict` counts the readiness verdicts that reached the board, by status. `app.ai.clarification.round` counts each time a run starts waiting for answers, and the gauge `app.ai.requirements.pending.evaluation` is how many works wait for answers, across the instances that share a board store. Prometheus alerts on these meters with the rules in `ops/prometheus/rules/guardrails.yml`. [Operating the pass](docs/asdlc-operate.md#alerts-that-start-a-run) says what each alert reads, and how Alertmanager can send the alerts back to the factory as work.
@@ -242,8 +250,10 @@ Each component reads its own key first, then the shared key, then its default.
 | Run archive | `factory.archive.backend`, `factory.cloud` | `local` |
 | Secrets | `factory.secrets.backend`, `factory.cloud` | `local` |
 | Input screen | `factory.screen.backend` | `phrases` |
+| Improvement replay | `factory.improvement.backend` | `memory` |
+| Episodes | `factory.memory.episodes.backend` | `memory` |
 
-For example, `factory.memory.backend: jdbc` moves every memory part to Postgres, and adding `factory.memory.locks.backend: redis` then moves only the locks. The `jdbc` profile sets `factory.memory.backend`. The `redis` profile sets the board, context and locks keys, and the `obsidian` profile the long-term key. The `aws` and `gcp` profiles set `factory.cloud` and their spend backend.
+Episodes read only their own key, so `factory.memory.backend` leaves them in the process, and a profile or stack that moves memory sets their key beside it. For example, `factory.memory.backend: jdbc` moves every memory part to Postgres, and adding `factory.memory.locks.backend: redis` then moves only the locks. The `jdbc` profile sets `factory.memory.backend` and the episodes key. The `redis` profile sets the board, context and locks keys, and the `obsidian` profile the long-term and episodes keys. The `aws` and `gcp` profiles set `factory.cloud` and their spend backend.
 
 `/actuator/info` reports the packaged modules and each component's backend under `factory`.
 
@@ -251,15 +261,15 @@ For example, `factory.memory.backend: jdbc` moves every memory part to Postgres,
 
 The defaults above stay `memory`. Three profiles move memory parts, and they combine:
 
-- `jdbc` moves every memory part to Postgres.
+- `jdbc` moves every memory part and episodes to Postgres.
 - `redis` moves the board, contexts and locks to Redis or Valkey. Long-term memory stays wherever `factory.memory.backend` puts it, so pair `redis` with a database profile such as `jdbc`, or with `obsidian`.
-- `obsidian` moves long-term memory to an Obsidian vault folder. It runs only when chosen; no default selects it.
+- `obsidian` moves long-term memory and episodes to an Obsidian vault folder. It runs only when chosen; no default selects it.
 
 For example, `--spring.profiles.active=local,jdbc,redis` keeps short-term memory in Redis and long-term memory in Postgres, and `local,redis,obsidian` keeps long-term memory in the vault with no database at all. [docs/running-configurations.md](docs/running-configurations.md) runs each combination.
 
 ### Mixing backends
 
-This keeps the board, contexts and long-term memory on MongoDB, the context locks on Redis, and run messages on Kafka. Build with the three modules:
+This keeps the board, contexts, long-term memory and episodes on MongoDB, the context locks on Redis, and run messages on Kafka. Build with the three modules:
 
 ```bash
 mvn package -Dwith-mongodb -Dwith-redis -Dwith-kafka
@@ -273,6 +283,8 @@ factory:
     backend: mongodb
     locks:
       backend: redis
+    episodes:
+      backend: mongodb
   messages:
     backend: kafka
 spring:
@@ -294,7 +306,7 @@ spring:
   "backends": {
     "board": "mongodb", "context": "mongodb", "long-term": "mongodb", "locks": "redis",
     "events": [], "spend": "memory", "messages": "kafka", "archive": "local", "secrets": "local",
-    "screen": "phrases", "improvement": "memory"
+    "screen": "phrases", "improvement": "memory", "episodes": "mongodb"
   }
 }
 ```

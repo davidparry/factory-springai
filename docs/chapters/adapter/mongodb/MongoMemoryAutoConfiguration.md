@@ -14,6 +14,7 @@ Beans:
 - `MemoryStore mongoMemoryStore(MongoMemoryCollections collections, Clock clock)` when `@ConditionalOnBackend(component = BackendComponent.BOARD, value = "mongodb")`
 - `ContextRepository mongoContextRepository(MongoMemoryCollections collections)` when `@ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "mongodb")`
 - `PropositionRepository mongoPropositionRepository(MongoMemoryCollections collections)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "mongodb")`
+- `EpisodeRepository mongoEpisodeRepository(MongoMemoryCollections collections)` when `@ConditionalOnBackend(component = BackendComponent.EPISODES, value = "mongodb")`
 - `LeaseContextLocks mongoContextLocks(MongoMemoryCollections collections, Clock clock, MongoBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.LOCKS, value = "mongodb")`
 
 Registered as an auto-configuration in [META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports](../../../../backends/factory-mongodb/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports).
@@ -35,5 +36,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The MongoDB adapters for each memory part whose backend is `mongodb`, on the database Boot connects to from `spring.mongodb.*`.
-2. `mongoMemoryCollections`, `mongoMemoryStore`, `mongoContextRepository`, `mongoPropositionRepository`, `mongoContextLocks`.
-3. `everyMemoryPartOnMongoGetsItsAdapterAndNoTransactionManager` in [backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoMemoryAutoConfigurationIT.java](../../../../backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoMemoryAutoConfigurationIT.java) is the first test of `MongoMemoryAutoConfiguration`. It exercises the behavior named by that method: every memory part on mongo gets its adapter and no transaction manager. Other tests in that file: `onePartOnMongoLeavesTheOthersToTheirBackends`, `otherBackendsLeaveTheModuleOut`.
+2. `mongoMemoryCollections`, `mongoMemoryStore`, `mongoContextRepository`, `mongoPropositionRepository`, `mongoEpisodeRepository`, `mongoContextLocks`.
+3. `everyMemoryPartOnMongoGetsItsAdapterAndNoTransactionManager` in [backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoMemoryAutoConfigurationIT.java](../../../../backends/factory-mongodb/src/integration/java/com/davidparry/factory/adapter/mongodb/MongoMemoryAutoConfigurationIT.java) is the first test of `MongoMemoryAutoConfiguration`. It exercises the behavior named by that method: every memory part on mongo gets its adapter and no transaction manager. Other tests in that file: `onePartOnMongoLeavesTheOthersToTheirBackends`, `episodesOnMongoAloneGetTheirAdapter`, `otherBackendsLeaveTheModuleOut`.

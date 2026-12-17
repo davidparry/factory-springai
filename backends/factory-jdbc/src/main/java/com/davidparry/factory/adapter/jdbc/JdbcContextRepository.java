@@ -1,5 +1,8 @@
 package com.davidparry.factory.adapter.jdbc;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -15,14 +18,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.davidparry.factory.domain.memory.ContextEntry;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.ContextRepository;
+import com.davidparry.factory.domain.memory.EntryRef;
 import com.davidparry.factory.domain.memory.MemoryContext;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * Postgres contexts: a {@code memory_context} row per context, its entries in
- * {@code context_entry} by position and its bindings in {@code context_binding}. A save replaces
- * the stored entries and bindings with a copy of what was passed, in one transaction;
- * {@link #addEntries} only appends. Nothing is dropped to a window size.
+ * {@code context_entry} by position and its bindings in {@code context_binding}, each with the board
+ * entry it was promoted from in {@code origin_work} and {@code origin_sequence}, null when it has
+ * none. A save replaces the stored entries and bindings with a copy of what was passed, in one
+ * transaction; {@link #addEntries} only appends. Nothing is dropped to a window size.
  * <p>
  * A save does not lock the context's row as {@link #addEntries} does, so two saves of a stored
  * context that overlap are not put in order: one can fail on a position the other wrote.
@@ -123,13 +129,11 @@ public final class JdbcContextRepository implements ContextRepository {
             MemoryContext context = new MemoryContext(id);
             entriesOf(id).forEach(context::add);
             this.jdbc.sql("""
-                    SELECT name, slice, type, payload, producer, added_at_millis FROM context_binding
-                    WHERE context_id = :id
+                    SELECT name, slice, type, payload, producer, added_at_millis, origin_work, origin_sequence
+                    FROM context_binding WHERE context_id = :id
                     """)
                     .param("id", id.value())
-                    .query((rs, row) -> Map.entry(rs.getString("name"),
-                            new ContextEntry(new MemoryId(rs.getString("slice")), rs.getString("type"),
-                                    rs.getString("payload"), rs.getString("producer"), rs.getLong("added_at_millis"))))
+                    .query((rs, row) -> Map.entry(rs.getString("name"), entry(rs)))
                     .list()
                     .forEach(binding -> context.bind(binding.getKey(), binding.getValue()));
             return Optional.of(context);
@@ -154,13 +158,20 @@ public final class JdbcContextRepository implements ContextRepository {
 
     private List<ContextEntry> entriesOf(ContextId id) {
         return this.jdbc.sql("""
-                SELECT slice, type, payload, producer, added_at_millis FROM context_entry
-                WHERE context_id = :id ORDER BY position
+                SELECT slice, type, payload, producer, added_at_millis, origin_work, origin_sequence
+                FROM context_entry WHERE context_id = :id ORDER BY position
                 """)
                 .param("id", id.value())
-                .query((rs, row) -> new ContextEntry(new MemoryId(rs.getString("slice")), rs.getString("type"),
-                        rs.getString("payload"), rs.getString("producer"), rs.getLong("added_at_millis")))
+                .query((rs, row) -> entry(rs))
                 .list();
+    }
+
+    /** A row written before origins were kept has none. */
+    private static ContextEntry entry(ResultSet rs) throws SQLException {
+        String originWork = rs.getString("origin_work");
+        EntryRef origin = originWork == null ? null : new EntryRef(new WorkId(originWork), rs.getLong("origin_sequence"));
+        return new ContextEntry(new MemoryId(rs.getString("slice")), rs.getString("type"), rs.getString("payload"),
+                rs.getString("producer"), rs.getLong("added_at_millis"), origin);
     }
 
     private void persist(MemoryContext context) {
@@ -184,32 +195,35 @@ public final class JdbcContextRepository implements ContextRepository {
 
     private void insertEntry(String table, ContextId id, int position, String name, ContextEntry entry) {
         if ("context_binding".equals(table)) {
-            this.jdbc.sql("""
-                    INSERT INTO context_binding (context_id, name, slice, type, payload, producer, added_at_millis)
-                    VALUES (:id, :name, :slice, :type, :payload, :producer, :at)
-                    """)
+            bind(this.jdbc.sql("""
+                    INSERT INTO context_binding (context_id, name, slice, type, payload, producer, added_at_millis,
+                        origin_work, origin_sequence)
+                    VALUES (:id, :name, :slice, :type, :payload, :producer, :at, :originWork, :originSequence)
+                    """), entry)
                     .param("id", id.value())
                     .param("name", name)
-                    .param("slice", entry.slice().value())
-                    .param("type", entry.type())
-                    .param("payload", entry.payload())
-                    .param("producer", entry.producer())
-                    .param("at", entry.addedAtMillis())
                     .update();
             return;
         }
-        this.jdbc.sql("""
-                INSERT INTO context_entry (context_id, position, slice, type, payload, producer, added_at_millis)
-                VALUES (:id, :position, :slice, :type, :payload, :producer, :at)
-                """)
+        bind(this.jdbc.sql("""
+                INSERT INTO context_entry (context_id, position, slice, type, payload, producer, added_at_millis,
+                    origin_work, origin_sequence)
+                VALUES (:id, :position, :slice, :type, :payload, :producer, :at, :originWork, :originSequence)
+                """), entry)
                 .param("id", id.value())
                 .param("position", position)
-                .param("slice", entry.slice().value())
+                .update();
+    }
+
+    private static JdbcClient.StatementSpec bind(JdbcClient.StatementSpec statement, ContextEntry entry) {
+        EntryRef origin = entry.origin();
+        return statement.param("slice", entry.slice().value())
                 .param("type", entry.type())
                 .param("payload", entry.payload())
                 .param("producer", entry.producer())
                 .param("at", entry.addedAtMillis())
-                .update();
+                .param("originWork", origin == null ? null : origin.work().value(), Types.VARCHAR)
+                .param("originSequence", origin == null ? null : origin.sequence(), Types.BIGINT);
     }
 
     private static IllegalStateException failed(String template, ContextId id, RuntimeException ex) {

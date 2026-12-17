@@ -7,6 +7,12 @@ import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.episodic.Episode;
+import com.davidparry.factory.domain.episodic.EpisodeOutcome;
+import com.davidparry.factory.domain.episodic.EpisodeQuery;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
@@ -16,6 +22,7 @@ import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryContext;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryScope;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -26,12 +33,12 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
- * What every board, context and long-term memory adapter does when its backend cannot be reached:
- * the call fails quickly with an {@link IllegalStateException} that names the work or context and
- * keeps the driver's error as its cause, but never quotes what was being stored. Each backend's test
- * extends this class and supplies its adapters through the three abstract methods, pointed at a port
- * nothing listens on, or a folder nothing can be written to. A backend that serves only some parts
- * returns {@code null} for the others, and their checks are skipped.
+ * What every board, context, long-term memory and episode adapter does when its backend cannot be
+ * reached: the call fails quickly with an {@link IllegalStateException} that names the work, context
+ * or step and keeps the driver's error as its cause, but never quotes what was being stored. Each
+ * backend's test extends this class and supplies its adapters through the four abstract methods,
+ * pointed at a port nothing listens on, or a folder nothing can be written to. A backend that serves
+ * only some parts returns {@code null} for the others, and their checks are skipped.
  */
 public abstract class UnreachableBackendContract {
 
@@ -51,6 +58,9 @@ public abstract class UnreachableBackendContract {
 
     /** Long-term memory on an unreachable backend, or {@code null} if this backend keeps none. */
     protected abstract PropositionRepository unreachablePropositions();
+
+    /** Episodes on an unreachable backend, or {@code null} if this backend keeps none. */
+    protected abstract EpisodeRepository unreachableEpisodes();
 
     @Test
     void theBoardNamesTheWorkButNotThePayload() {
@@ -93,6 +103,18 @@ public abstract class UnreachableBackendContract {
         failsNaming(() -> propositions.query(PropositionQuery.forContext(BILLING), NOW), "'product:billing'");
         failsNaming(() -> propositions.findBySubject(BILLING, "qa:currency"), "'product:billing'");
         failsNaming(() -> propositions.touchAccessed(List.of(id), NOW), "access times");
+    }
+
+    @Test
+    void anEpisodeNamesItsStepButNotItsLesson() {
+        EpisodeRepository episodes = unreachableEpisodes();
+        assumeTrue(episodes != null, "this backend keeps no episodes");
+        MemoryScope scope = new MemoryScope("acme", "factory", "Billing", null);
+        Episode episode = new Episode(scope, AgentId.READINESS, 1, WORK, new StepKey("readiness#1"), 1, 1,
+                EpisodeOutcome.FAILED, "fatal:refused", List.of(2L), SECRET, SECRET, List.of(BILLING), NOW);
+
+        failsNaming(() -> episodes.record(episode), "'readiness#1'");
+        failsNaming(() -> episodes.query(new EpisodeQuery(scope, AgentId.READINESS, 1, 3)), "'readiness'");
     }
 
     private static void failsNaming(ThrowingCallable call, String named) {

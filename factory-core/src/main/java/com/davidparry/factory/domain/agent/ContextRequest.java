@@ -3,63 +3,64 @@ package com.davidparry.factory.domain.agent;
 import java.util.List;
 import java.util.Objects;
 
-import com.davidparry.factory.domain.memory.MemoryRead;
-import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.ContextBudget;
 
 /**
- * Everything the {@link ContextPlanner} needs to build one prompt: the task, the memory reads and
- * the board they draw on, extra candidates, the model's context budget, and what an earlier attempt
- * chose and why it failed.
+ * Everything the {@link ContextPlanner} needs to build one prompt: the task, the memory candidates
+ * the {@link MemoryComposer} gathered, the model's context budget, and what an earlier attempt chose
+ * and why it failed.
  *
- * @param extra candidates from outside the board, such as eager long-term memories
+ * @param candidates the memories competing for room, in the order they were gathered
  * @param boardTools whether the agent can fetch omitted entries with the board tools
  * @param prior the selection an earlier attempt of the same step used, or {@code null}
  * @param priorFingerprint the fingerprint that selection was made for
  * @param retryNote one line on why the previous attempt failed, placed after the task; or {@code null}
+ * @param profileRevision the revision of the agent's profile, or {@code null} when it has no rules
+ * @param sessionGeneration the board sequence of the newest session projection read, 0 when none was
  */
-public record ContextRequest(AgentId agent, String task, List<MemoryRead> reads, MemoryStore memory, WorkId work,
-        ContextBudget budget, List<ContextCandidate> extra, boolean boardTools, ContextSelection prior,
-        String priorFingerprint, String retryNote) {
+public record ContextRequest(AgentId agent, String task, List<ContextCandidate> candidates, ContextBudget budget,
+        boolean boardTools, ContextSelection prior, String priorFingerprint, String retryNote, String profileRevision,
+        long sessionGeneration) {
 
     static final String RETRY_HEADING = "\n\n## Previous attempt\n";
 
     public ContextRequest {
         Objects.requireNonNull(agent, "agent");
         Objects.requireNonNull(task, "task");
-        reads = reads == null ? List.of() : List.copyOf(reads);
-        Objects.requireNonNull(memory, "memory");
-        Objects.requireNonNull(work, "work");
+        candidates = candidates == null ? List.of() : List.copyOf(candidates);
         Objects.requireNonNull(budget, "budget");
-        extra = extra == null ? List.of() : List.copyOf(extra);
         retryNote = retryNote == null || retryNote.isBlank() ? null : retryNote.strip();
+        if (sessionGeneration < 0) {
+            throw new IllegalArgumentException("A session generation is a board sequence, not " + sessionGeneration);
+        }
     }
 
-    /** A request with no extra candidates, no board tools and no earlier attempt. */
-    public static ContextRequest of(AgentId agent, String task, List<MemoryRead> reads, MemoryStore memory,
-            WorkId work, ContextBudget budget) {
-        return new ContextRequest(agent, task, reads, memory, work, budget, List.of(), false, null, null, null);
+    /** A request with no board tools, no earlier attempt, no profile and no projection. */
+    public static ContextRequest of(AgentId agent, String task, List<ContextCandidate> candidates,
+            ContextBudget budget) {
+        return new ContextRequest(agent, task, candidates, budget, false, null, null, null, null, 0);
     }
 
-    public ContextRequest withExtra(List<ContextCandidate> extra) {
-        return new ContextRequest(this.agent, this.task, this.reads, this.memory, this.work, this.budget, extra,
-                this.boardTools, this.prior, this.priorFingerprint, this.retryNote);
+    /** These candidates, read at {@code sessionGeneration} for an agent with profile {@code profileRevision}. */
+    public ContextRequest withMemory(List<ContextCandidate> candidates, String profileRevision,
+            long sessionGeneration) {
+        return new ContextRequest(this.agent, this.task, candidates, this.budget, this.boardTools, this.prior,
+                this.priorFingerprint, this.retryNote, profileRevision, sessionGeneration);
     }
 
     public ContextRequest withBoardTools(boolean boardTools) {
-        return new ContextRequest(this.agent, this.task, this.reads, this.memory, this.work, this.budget, this.extra,
-                boardTools, this.prior, this.priorFingerprint, this.retryNote);
+        return new ContextRequest(this.agent, this.task, this.candidates, this.budget, boardTools, this.prior,
+                this.priorFingerprint, this.retryNote, this.profileRevision, this.sessionGeneration);
     }
 
     public ContextRequest withPrior(ContextSelection prior, String fingerprint) {
-        return new ContextRequest(this.agent, this.task, this.reads, this.memory, this.work, this.budget, this.extra,
-                this.boardTools, prior, fingerprint, this.retryNote);
+        return new ContextRequest(this.agent, this.task, this.candidates, this.budget, this.boardTools, prior,
+                fingerprint, this.retryNote, this.profileRevision, this.sessionGeneration);
     }
 
     public ContextRequest withRetryNote(String note) {
-        return new ContextRequest(this.agent, this.task, this.reads, this.memory, this.work, this.budget, this.extra,
-                this.boardTools, this.prior, this.priorFingerprint, note);
+        return new ContextRequest(this.agent, this.task, this.candidates, this.budget, this.boardTools, this.prior,
+                this.priorFingerprint, note, this.profileRevision, this.sessionGeneration);
     }
 
     /** What closes the prompt: the task, then the retry note if there is one. */

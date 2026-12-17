@@ -49,7 +49,7 @@ public class RunController {
         WorkId work = new WorkId(request.work());
         RiskTier tier = tier(request.riskTier());
         RunResult result = this.intake.accept(new IntakeMessage(work, IntakeMessage.Kind.START, request.text(),
-                request.contexts(), request.owner(), tier, request.application()));
+                request.contexts(), request.owner(), tier, request.application(), request.publishTo()));
         return view(work, result);
     }
 
@@ -85,11 +85,12 @@ public class RunController {
     }
 
     /**
-     * A start. Contexts, the tier and the application locator may be omitted; the owner may come
-     * from the deployment. The locator is a local directory or a public https URL.
+     * A start. Contexts, the tier, the application locator and the contexts to publish to may be
+     * omitted; the owner may come from the deployment. The locator is a local directory or a public
+     * https URL.
      */
     public record StartRequest(String work, String text, List<String> contexts, String owner, String riskTier,
-            String application) {
+            String application, List<String> publishTo) {
     }
 
     /** The answer that resumes a waiting run. */

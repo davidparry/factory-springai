@@ -8,7 +8,6 @@ import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.memory.MemoryCodec;
-import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -16,8 +15,9 @@ import com.davidparry.factory.domain.memory.WorkId;
 
 /**
  * Writes a step's verified output to every slice its spec writes and, during a step, the attempt's
- * success record to the attempts slice, in one append at the head read before the model was
- * called. A board that moved since that read refuses the whole append.
+ * success record to the attempts slice and the manifest of its memory pack to the memory-packs
+ * slice, in one append at the head read before the model was called. A board that moved since that
+ * read refuses the whole append.
  */
 final class BoardWriter {
 
@@ -46,8 +46,8 @@ final class BoardWriter {
         List<NewEntry> entries = new ArrayList<>();
         this.spec.writeMemories().forEach(slice -> entries.add(new NewEntry(slice, type, payload)));
         if (attempt != null) {
-            StepAttempt record = StepAttempt.succeeded(attempt, this.spec.id(), type, payload);
-            entries.add(new NewEntry(MemoryId.ATTEMPTS, this.codec.typeOf(StepAttempt.class), this.codec.encode(record)));
+            entries.addAll(StepAttempt.succeeded(attempt, this.spec.id(), type, payload).entries(this.codec,
+                    attempt.report().pack()));
         }
         this.memory.append(work, head, this.producer, entries);
     }

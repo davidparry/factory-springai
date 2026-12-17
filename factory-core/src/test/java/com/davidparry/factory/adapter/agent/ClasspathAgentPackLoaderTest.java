@@ -20,10 +20,18 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.core.io.support.ResourcePatternResolver;
 
+import com.davidparry.factory.domain.agent.AgentContract;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
+import com.davidparry.factory.domain.agent.CheckId;
+import com.davidparry.factory.domain.agent.CompiledProfile;
+import com.davidparry.factory.domain.agent.EpisodesReference;
 import com.davidparry.factory.domain.agent.LlmOptions;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ProfileCompiler;
+import com.davidparry.factory.domain.agent.ProfileRule;
+import com.davidparry.factory.domain.agent.ProfileSource;
+import com.davidparry.factory.domain.agent.RuleKind;
 import com.davidparry.factory.domain.agent.ToolContract;
 import com.davidparry.factory.domain.agent.ToolId;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
@@ -80,10 +88,12 @@ class ClasspathAgentPackLoaderTest {
         assertThat(catalog.systemPrompt()).contains("architecture overview and the existing design")
                 .contains("one requirement per business behavior")
                 .contains("System-level requirements")
-                .contains("already recorded in the catalog as an ask").contains("Do not record another ask")
+                .contains("already recorded in the spec catalog as an ask").contains("Do not record another ask")
                 .contains("recorded as automatic")
                 .contains("Call list_requirements before anything else")
                 .contains("Do not write a duplicate or a conflict")
+                .contains("a catalog, a list or a record it names is the product's, not the spec catalog")
+                .contains("An overlap never names the request, its ask or one of its behaviors")
                 .contains("Do not call requirement_decide")
                 .contains("Do not write them yourself")
                 .contains("The factory writes your reply under the ask through the same server")
@@ -196,7 +206,7 @@ class ClasspathAgentPackLoaderTest {
                 .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
                         Map.of("topic", "conventions", "min-confidense", 0.5)))
                 .withMessageContaining("[min-confidense] in long-term")
-                .withMessageContaining("topic, types, min-confidence, eager or search-tool");
+                .withMessageContaining("topic, types, min-confidence, eager, search-tool or staged");
         assertThatIllegalStateException()
                 .isThrownBy(() -> ClasspathAgentPackLoader.parseLongTerm(AgentId.READINESS,
                         Map.of("topic", "conventions", "types", List.of("factual"))))
@@ -497,6 +507,100 @@ class ClasspathAgentPackLoaderTest {
     }
 
     @Test
+    void aPackSaysItsContractVersionAndTheChecksItRequiresAndBlankNamesAreDropped() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\ncontract-version: 2\n"
+                + "required-checks: [readiness-guard, \" \"]\n---\n");
+
+        assertThat(loaderOver(this.classpath).load()).singleElement().satisfies(pack -> {
+            assertThat(pack.contract()).isEqualTo(new AgentContract(2, List.of(new CheckId("readiness-guard"))));
+            assertThat(pack.episodes()).as("without an episodes block the agent is shown none").isNull();
+        });
+    }
+
+    @Test
+    void aContractBelowVersionOneOrNamingACheckBadlyIsRefused() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\ncontract-version: 0\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has an invalid contract: A contract version starts at 1, not 0");
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nrequired-checks: [Readiness Guard]\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has an invalid contract: A check id is lowercase words joined by "
+                        + "dashes, such as readiness-guard, not 'Readiness Guard'");
+    }
+
+    @Test
+    void anEpisodesBlockShowsThreeEpisodesUnlessItSetsAnotherLimitOfAtLeastOne() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        for (String block : List.of("episodes:\n", "episodes: {}\n")) {
+            write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\n" + block + "---\n");
+            assertThat(loaderOver(this.classpath).load()).singleElement()
+                    .satisfies(pack -> assertThat(pack.episodes()).isEqualTo(new EpisodesReference(3)));
+        }
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nepisodes:\n  limit: 2\n---\n");
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.episodes()).isEqualTo(new EpisodesReference(2)));
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nepisodes:\n  limit: 0\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has an invalid episodes block: An episodes limit is at least 1, not 0");
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nepisodes:\n  count: 2\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has unknown keys [count] in episodes; use limit or staged");
+    }
+
+    /** A staged block waits for factory.memory.v2.compose.agents to name the agent; a staged search tool would not. */
+    @Test
+    void aStagedBlockIsMarkedSoAndAStagedLongTermBlockAddsNoSearchTool() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nepisodes: { staged: true }\n"
+                + "long-term:\n  topic: \"settled choices\"\n  staged: true\n---\n");
+        assertThat(loaderOver(this.classpath).load()).singleElement().satisfies(pack -> {
+            assertThat(pack.episodes()).isEqualTo(new EpisodesReference(3, true));
+            assertThat(pack.longTerm().staged()).isTrue();
+            assertThat(pack.longTerm().searchTool()).isFalse();
+        });
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nepisodes: { limit: 2, staged: false }\n"
+                + "long-term:\n  topic: \"settled choices\"\n---\n");
+        assertThat(loaderOver(this.classpath).load()).singleElement().satisfies(pack -> {
+            assertThat(pack.episodes()).isEqualTo(new EpisodesReference(2));
+            assertThat(pack.longTerm().staged()).isFalse();
+        });
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\n"
+                + "long-term:\n  topic: \"settled choices\"\n  search-tool: true\n  staged: true\n---\n");
+        assertThatIllegalStateException().isThrownBy(() -> loaderOver(this.classpath).load())
+                .withMessage("Agent pack 'judge' has an invalid long-term block: "
+                        + "A staged long-term block cannot add the search tool");
+    }
+
+    @Test
+    void everyPackIsComposedWithTheProfileWhoseRulesMayNameOnlyAgentsAPackDefines() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\n---\n");
+        CompiledProfile profile = profile(new AgentId("judge"));
+
+        assertThat(loaderOver(this.classpath, profile).load()).singleElement().satisfies(pack -> {
+            assertThat(pack.profile()).isEqualTo(profile);
+            assertThat(pack.composedSystemPrompt()).isEqualTo("You judge.\n\n## Profile\n- Default: Answer in English.");
+        });
+        assertThatIllegalStateException()
+                .isThrownBy(() -> loaderOver(this.classpath, profile(new AgentId("ghost"))).load())
+                .withMessage("The profile is for agents no pack defines: rule 'tone' names agent 'ghost'");
+    }
+
+    private static CompiledProfile profile(AgentId agent) {
+        return new ProfileCompiler().compile(new ProfileSource("profiles/factory.yml",
+                List.of(new ProfileRule("tone", RuleKind.DEFAULT, "Answer in English.", List.of(agent), null))),
+                List.of());
+    }
+
+    @Test
     void aSearchToolTheLongTermBlockAsksForIsListedOnceAndBlankNamesAreDropped() throws IOException {
         write("agents/judge/system.md", "You judge.");
         write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\ntools: [memory, \" \"]\n"
@@ -560,6 +664,11 @@ class ClasspathAgentPackLoaderTest {
     private static ClasspathAgentPackLoader loaderOver(Path root) throws IOException {
         ClassLoader onlyRoot = new URLClassLoader(new URL[] { root.toUri().toURL() }, null);
         return new ClasspathAgentPackLoader(new DefaultResourceLoader(onlyRoot));
+    }
+
+    private static ClasspathAgentPackLoader loaderOver(Path root, CompiledProfile profile) throws IOException {
+        ClassLoader onlyRoot = new URLClassLoader(new URL[] { root.toUri().toURL() }, null);
+        return new ClasspathAgentPackLoader(new DefaultResourceLoader(onlyRoot), profile);
     }
 
     private static ClasspathAgentPackLoader loaderOver(Map<String, Resource[]> patterns) {

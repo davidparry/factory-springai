@@ -304,7 +304,8 @@ enum E2EStack {
      * The backend of each component, as {@code /actuator/info} reports it.
      *
      * @param memory the board's and the contexts' backend
-     * @param longTerm long-term memory's backend, the same as {@code memory} unless a profile moves it
+     * @param longTerm long-term memory's backend, the same as {@code memory} unless a profile moves it;
+     *        each stack's profiles keep episodes there too
      * @param cloud {@code factory.cloud}, which the archive and secrets fall back to
      */
     record Backends(String memory, String longTerm, String locks, List<String> events, String spend,
@@ -323,6 +324,7 @@ enum E2EStack {
             info.put("secrets", this.cloud);
             info.put("screen", "phrases");
             info.put("improvement", E2EStack.current().profiles.contains("jdbc") ? "jdbc" : "memory");
+            info.put("episodes", this.longTerm);
             return info;
         }
 

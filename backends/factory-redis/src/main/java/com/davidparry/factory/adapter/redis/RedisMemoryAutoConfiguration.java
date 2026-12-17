@@ -12,6 +12,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import com.davidparry.factory.adapter.llm.SpendStore;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -48,6 +49,12 @@ public class RedisMemoryAutoConfiguration {
     @ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "redis")
     PropositionRepository redisPropositionRepository(StringRedisTemplate redis, RedisBackendProperties properties) {
         return new RedisPropositionRepository(redis, properties.getKeyPrefix());
+    }
+
+    @Bean
+    @ConditionalOnBackend(component = BackendComponent.EPISODES, value = "redis")
+    EpisodeRepository redisEpisodeRepository(StringRedisTemplate redis, RedisBackendProperties properties) {
+        return new RedisEpisodeRepository(redis, properties.getKeyPrefix());
     }
 
     @Bean(destroyMethod = "close")

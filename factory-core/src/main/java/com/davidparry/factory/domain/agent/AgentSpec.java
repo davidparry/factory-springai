@@ -17,11 +17,15 @@ import com.davidparry.factory.domain.memory.MemoryRead;
  * @param longTerm the long-term memory the agent sees, or {@code null} for none
  * @param llm what the agent asks of its model, over its category's default
  * @param toolContract how many times each tool must run, or none
+ * @param contract the version of the pack's contract and the checks it requires; the defaults for none
+ * @param episodes how many episodes of earlier work the agent sees, or {@code null} for none
+ * @param profile the profile the pack was composed with; empty for none
  */
 public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills,
         List<ToolId> tools, List<MemoryRead> reads, List<MemoryId> writeMemories, Class<I> inputType,
         Class<O> outputType, Function<I, String> userMessage, OutputGuard<O> guard, LongTermReference longTerm,
-        LlmOptions llm, ToolContract toolContract) {
+        LlmOptions llm, ToolContract toolContract, AgentContract contract, EpisodesReference episodes,
+        CompiledProfile profile) {
 
     public AgentSpec {
         Objects.requireNonNull(id, "id");
@@ -31,6 +35,8 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
             throw new IllegalArgumentException("Agent " + id + " needs a system prompt");
         }
         llm = llm == null ? LlmOptions.none() : llm;
+        contract = contract == null ? AgentContract.defaults() : contract;
+        profile = profile == null ? CompiledProfile.empty() : profile;
         skills = skills == null ? List.of() : List.copyOf(skills);
         tools = tools == null ? List.of() : List.copyOf(tools);
         reads = reads == null ? List.of() : List.copyOf(reads);
@@ -62,22 +68,17 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
         }
         return new AgentSpec<>(pack.id(), pack.modelRole(), pack.systemPrompt(), pack.skills(), pack.tools(),
                 pack.reads(), pack.writeMemories(), binding.inputType(), binding.outputType(),
-                binding.userMessage(), binding.guard(), pack.longTerm(), pack.llm(), pack.toolContract());
+                binding.userMessage(), binding.guard(), pack.longTerm(), pack.llm(), pack.toolContract(),
+                pack.contract(), pack.episodes(), pack.profile());
     }
 
     /**
-     * System prompt plus every skill body, in spec order. Skills specialise the prompt; they do not
-     * replace it.
+     * System prompt plus every skill body, in spec order, then the profile's instructions for this
+     * agent. Skills specialise the prompt; they do not replace it. It is the pack's
+     * {@link AgentPack#composedSystemPrompt()}, word for word.
      */
     public String composedSystemPrompt() {
-        if (this.skills.isEmpty()) {
-            return this.systemPrompt;
-        }
-        StringBuilder composed = new StringBuilder(this.systemPrompt);
-        for (Skill skill : this.skills) {
-            composed.append("\n\n## Skill: ").append(skill.title()).append('\n').append(skill.body());
-        }
-        return composed.toString();
+        return SystemPrompts.compose(this.systemPrompt, this.skills, this.profile.instructionsFor(this.id));
     }
 
     public static <I, O> Builder<I, O> of(AgentId id, Class<I> inputType, Class<O> outputType) {
@@ -117,6 +118,10 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
         private LlmOptions llm;
 
         private ToolContract toolContract = ToolContract.none();
+
+        private AgentContract contract;
+
+        private EpisodesReference episodes;
 
         private Builder(AgentId id, Class<I> inputType, Class<O> outputType) {
             this.id = id;
@@ -195,13 +200,23 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
             return this;
         }
 
+        public Builder<I, O> contract(AgentContract contract) {
+            this.contract = contract;
+            return this;
+        }
+
+        public Builder<I, O> episodes(EpisodesReference episodes) {
+            this.episodes = episodes;
+            return this;
+        }
+
         public AgentSpec<I, O> build() {
             List<MemoryRead> reads = this.reads != null ? this.reads
                     : Stream.concat(this.latestReads.stream().map(MemoryRead::latest),
                             this.allReads.stream().map(MemoryRead::all)).toList();
             return new AgentSpec<>(this.id, this.modelRole, this.systemPrompt, this.skills, this.tools, reads,
                     this.writeMemories, this.inputType, this.outputType, this.userMessage, this.guard, this.longTerm,
-                    this.llm, this.toolContract);
+                    this.llm, this.toolContract, this.contract, this.episodes, null);
         }
     }
 }

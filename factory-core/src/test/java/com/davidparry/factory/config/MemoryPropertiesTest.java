@@ -10,6 +10,7 @@ import com.davidparry.factory.domain.memory.CompactSettings;
 import com.davidparry.factory.domain.memory.MemoryId;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
 class MemoryPropertiesTest {
 
@@ -39,12 +40,20 @@ class MemoryPropertiesTest {
     void setKeysAreKept() {
         MemoryProperties set = new MemoryProperties(new MemoryProperties.Context(7),
                 new MemoryProperties.LongTerm(0.4, 0.1, 0.02, 0.9, 0.6, 9, 0.7, 4),
-                new MemoryProperties.Compact(List.of("prior-qa", "decisions"), 3000, 900), null);
+                new MemoryProperties.Compact(List.of("prior-qa"), 3000, 900), null);
 
         assertThat(set.contextWindowSize()).isEqualTo(7);
         assertThat(set.longTermSettings()).isEqualTo(new LongTermSettings(0.4, 0.1, 0.02, 0.9, 0.6, 9, 0.7, 4));
-        assertThat(set.compactSettings())
-                .isEqualTo(new CompactSettings(List.of(MemoryId.PRIOR_QA, MemoryId.DECISIONS), 3000, 900));
+        assertThat(set.compactSettings()).isEqualTo(new CompactSettings(List.of(MemoryId.PRIOR_QA), 3000, 900));
+    }
+
+    @Test
+    void aSliceARunNeedsWholeCannotBeConfiguredForCompaction() {
+        MemoryProperties attempts = new MemoryProperties(null, null,
+                new MemoryProperties.Compact(List.of("prior-qa", "attempts"), null, null), null);
+
+        assertThatIllegalArgumentException().isThrownBy(attempts::compactSettings)
+                .withMessageStartingWith("The attempts slice cannot be compacted");
     }
 
     private static MemoryProperties events(MemoryProperties.Events events) {

@@ -4,6 +4,9 @@ import java.lang.reflect.Proxy;
 import java.util.List;
 import java.util.UUID;
 
+import com.davidparry.factory.domain.episodic.Episode;
+import com.davidparry.factory.domain.episodic.EpisodeQuery;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
@@ -31,6 +34,11 @@ class UnreachableStoresTest extends UnreachableBackendContract {
         return unreachable(PropositionRepository.class);
     }
 
+    @Override
+    protected EpisodeRepository unreachableEpisodes() {
+        return unreachable(EpisodeRepository.class);
+    }
+
     private static <T> T unreachable(Class<T> port) {
         return port.cast(Proxy.newProxyInstance(port.getClassLoader(), new Class<?>[] { port },
                 (proxy, method, args) -> {
@@ -49,6 +57,8 @@ class UnreachableStoresTest extends UnreachableBackendContract {
             case UUID id -> "Proposition " + id;
             case Long id -> "Proposition " + id;
             case List<?> ids -> "The access times of " + ids.size() + " propositions";
+            case Episode episode -> "The episode of step '" + episode.step().value() + "'";
+            case EpisodeQuery query -> "The episodes of agent '" + query.agent().value() + "'";
             case null -> "Memory context '(new)'";
             default -> throw new IllegalArgumentException("No subject for " + first.getClass().getSimpleName());
         };

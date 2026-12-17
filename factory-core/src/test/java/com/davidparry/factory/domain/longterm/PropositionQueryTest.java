@@ -95,7 +95,7 @@ class PropositionQueryTest {
     @Test
     void aSummaryAboveTheTopLevelIsLeftOutAndNarrowingToNoStatusMatchesNothing() {
         Proposition summary = new Proposition(null, BILLING, "summary:semantic", "x", KnowledgeType.SEMANTIC, 0.9, 0.5,
-                0, 2, PropositionStatus.ACTIVE, false, 0, null, "factory:consolidation", NOW, NOW, null);
+                0, 2, PropositionStatus.ACTIVE, false, 0, null, "factory:consolidation", NOW, NOW, null, null, null);
 
         assertThat(PropositionQuery.forContext(BILLING).withLevels(0, 1).matches(summary, NOW)).isFalse();
         assertThatIllegalArgumentException()

@@ -69,9 +69,10 @@ class AgentSpecTest {
     }
 
     @Test
-    void aSpecThatListsNothingHasNoSkillsToolsReadsWritesOrToolContract() {
+    void aSpecThatListsNothingHasNoSkillsToolsReadsWritesToolContractOrProfile() {
         AgentSpec<String, String> spec = new AgentSpec<>(AgentId.READINESS, ModelRole.DECISION, "You are the judge.",
-                null, null, null, null, String.class, String.class, in -> in, OutputGuard.none(), null, null, null);
+                null, null, null, null, String.class, String.class, in -> in, OutputGuard.none(), null, null, null,
+                null, null, null);
 
         assertThat(spec.skills()).isEmpty();
         assertThat(spec.tools()).isEmpty();
@@ -79,6 +80,44 @@ class AgentSpecTest {
         assertThat(spec.writeMemories()).isEmpty();
         assertThat(spec.llm()).isEqualTo(LlmOptions.none());
         assertThat(spec.toolContract()).isEqualTo(ToolContract.none());
+        assertThat(spec.contract()).isEqualTo(AgentContract.defaults());
+        assertThat(spec.episodes()).isNull();
+        assertThat(spec.profile()).isEqualTo(CompiledProfile.empty());
+        assertThat(probe().build().profile()).isEqualTo(CompiledProfile.empty());
+        assertThat(probe().build().contract()).isEqualTo(AgentContract.defaults());
+    }
+
+    /**
+     * {@link AgentSpec#compose} carries the pack's contract, episodes and profile, so the spec's
+     * prompt is the pack's, word for word.
+     */
+    @Test
+    void composeCarriesThePacksContractEpisodesAndProfileSoBothPromptsAreTheSame() {
+        CompiledProfile profile = new CompiledProfile(List.of(
+                new ProfileRule("cite", RuleKind.REQUIRED_PROCEDURE, "Cite every criterion.", null, null)));
+        AgentContract contract = new AgentContract(2, List.of(new CheckId("readiness-guard")));
+        AgentPack pack = new AgentPack(AgentId.READINESS, ModelRole.DECISION, "You are the judge.",
+                List.of(new Skill(new SkillId("tone"), "Tone", "Be brief.")), List.of(), List.of(), List.of(), null,
+                null, null, null, null, contract, new EpisodesReference(2), profile);
+
+        AgentSpec<String, String> spec = AgentSpec.compose(pack,
+                AgentBinding.of(AgentId.READINESS, String.class, String.class, in -> in));
+
+        assertThat(spec.contract()).isEqualTo(contract);
+        assertThat(spec.episodes()).isEqualTo(new EpisodesReference(2));
+        assertThat(spec.profile()).isEqualTo(profile);
+        assertThat(spec.composedSystemPrompt()).isEqualTo(pack.composedSystemPrompt()).isEqualTo(
+                "You are the judge.\n\n## Skill: Tone\nBe brief.\n\n## Profile\n- Required: Cite every criterion.");
+    }
+
+    @Test
+    void theBuilderCarriesTheContractAndEpisodesItIsGiven() {
+        AgentContract contract = new AgentContract(3, null);
+
+        AgentSpec<String, String> spec = probe().contract(contract).episodes(new EpisodesReference(1)).build();
+
+        assertThat(spec.contract()).isEqualTo(contract);
+        assertThat(spec.episodes()).isEqualTo(new EpisodesReference(1));
     }
 
     @Test

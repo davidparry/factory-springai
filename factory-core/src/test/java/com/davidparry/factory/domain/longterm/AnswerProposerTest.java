@@ -35,7 +35,11 @@ class AnswerProposerTest {
         List<Proposition> proposed = new AnswerProposer(LongTermSettings.defaults())
                 .propose(new BoardView(this.memory, this.codec, WORK), new ContextId("product:billing"), Instant.EPOCH);
 
-        assertThat(proposed).extracting(Proposition::text).containsExactly("Q: currency? A: EUR");
+        assertThat(proposed).singleElement().satisfies(answer -> {
+            assertThat(answer.text()).isEqualTo("Q: currency? A: EUR");
+            assertThat(answer.authority()).as("an answer settles its question and is not a policy")
+                    .isEqualTo(Authority.HUMAN_ANSWER);
+        });
     }
 
     private void answer(Producer producer, String text) {

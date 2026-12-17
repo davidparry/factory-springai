@@ -27,6 +27,10 @@ Public surface:
 - `MemoryId PASS_LEASES = new MemoryId("pass-leases")`: Which instance holds a work's turn to run a pass, and until when; the newest entry wins.
 - `MemoryId PENDING_EVALUATION = new MemoryId("pending-evaluation")`: One entry per work whose run waits for answers, on the factory's own pending-evaluation work, hidden when the run moves on.
 - `MemoryId SESSIONS = new MemoryId("sessions")`: One entry per requirements session, on the factory's own sessions work: the work id and the poster's client id when one is bound.
+- `MemoryId SESSION_VIEW = new MemoryId("session-view")`: Each `SessionProjection` of an advisory slice, which prompts read in place of the slice's entries up to the board head it covers; the newest projection of a slice wins.
+- `MemoryId MEMORY_PACKS = new MemoryId("memory-packs")`: What each agent call's memory held, written with the attempt it served rather than by a pack.
+- `MemoryId MEMORY_JOBS = new MemoryId("memory-jobs")`: Memory work a run left to do when it ended, and a marker for each piece that was done.
+- `MemoryId CONTEXT_LINEAGE = new MemoryId("context-lineage")`: Where each entry a memory context copied onto the board came from, written with the copies.
 - `String toString()`
 
 ## Training

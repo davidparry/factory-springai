@@ -61,7 +61,8 @@ import tools.jackson.databind.json.JsonMapper;
  * the task.
  *
  * <p>A message's text is the requirements, or the answers. A data part may name the {@code owner},
- * the {@code riskTier}, the memory {@code contexts} and the {@code application} locator of a start.
+ * the {@code riskTier}, the memory {@code contexts}, the {@code application} locator and the
+ * contexts to {@code publishTo} of a start.
  * A message to work whose run has started answers it, so a new task can carry on with work an
  * earlier task began.
  */
@@ -148,7 +149,7 @@ final class WorkAgent {
         Optional<RunState> state = board.state();
         if (state.isEmpty()) {
             return new IntakeMessage(work, IntakeMessage.Kind.START, text, start.contexts(), start.owner(),
-                    RiskTier.parse(start.riskTier()).orElse(null), start.application());
+                    RiskTier.parse(start.riskTier()).orElse(null), start.application(), start.publishTo());
         }
         boolean answers = state.get().status() == RunStatus.WAITING && openRequest(board).isEmpty();
         return new IntakeMessage(work, IntakeMessage.Kind.ANSWER, answers ? text : "", List.of());
@@ -201,10 +202,12 @@ final class WorkAgent {
         if (tier != null && RiskTier.parse(tier).isEmpty()) {
             throw new IllegalArgumentException("A risk tier is low, medium or high");
         }
-        List<String> contexts = options.get("contexts") instanceof List<?> listed
-                ? listed.stream().map(String::valueOf).toList() : List.of();
-        return new Start(text(parts), contexts, string(options.get("owner")), tier,
-                string(options.get("application")));
+        return new Start(text(parts), names(options.get("contexts")), string(options.get("owner")), tier,
+                string(options.get("application")), names(options.get("publishTo")));
+    }
+
+    private static List<String> names(@Nullable Object value) {
+        return value instanceof List<?> listed ? listed.stream().map(String::valueOf).toList() : List.of();
     }
 
     private static Map<?, ?> options(List<Part<?>> parts) {
@@ -274,15 +277,15 @@ final class WorkAgent {
     }
 
     /**
-     * The first message: the requirements, and the start's owner, tier, contexts and application
-     * locator if it names them.
+     * The first message: the requirements, and the start's owner, tier, contexts, application
+     * locator and contexts to publish to if it names them.
      */
     record Start(String text, List<String> contexts, @Nullable String owner, @Nullable String riskTier,
-            @Nullable String application) {
+            @Nullable String application, List<String> publishTo) {
 
         /** A reply, which carries none of the start's fields. */
         Start(String text, List<String> contexts, @Nullable String owner, @Nullable String riskTier) {
-            this(text, contexts, owner, riskTier, null);
+            this(text, contexts, owner, riskTier, null, List.of());
         }
 
         static final Start REPLY = new Start("", List.of(), null, null);

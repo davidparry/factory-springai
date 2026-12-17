@@ -235,6 +235,22 @@ class AgentWiringTest {
                 .extracting(ResolvedModel::model).containsExactly("qwen3:8b-q4_K_M");
     }
 
+    /** The catalog step's thinking can use up the judge's reply, so it alone gets more of both. */
+    @Test
+    void theCatalogRepliesAtLengthOnTheJudgesModelWithTheRoomTheJudgeHasForItsPrompt() {
+        ResolvedModel judge = this.models.candidates(AgentId.READINESS, ModelRole.DECISION, LlmOptions.none())
+                .getFirst();
+        ResolvedModel catalog = this.models.candidates(AgentId.REQUIREMENTS_CATALOG, ModelRole.DECISION,
+                LlmOptions.none()).getFirst();
+
+        assertThat(catalog.model()).isEqualTo(judge.model());
+        assertThat(judge.maxTokens()).isEqualTo(2048);
+        assertThat(catalog.maxTokens()).isEqualTo(4096);
+        assertThat(catalog.numCtx()).isEqualTo(20480);
+        assertThat(catalog.profile().usable() - catalog.maxTokens()).as("what is left for the catalog's prompt")
+                .isEqualTo(judge.profile().usable() - judge.maxTokens());
+    }
+
     @Test
     void whenPriorAnswersOverflowTheJudgesWindowTheSelectorChoosesOnTheDecisionModel() {
         AgentSession session = new AgentSession(new WorkId("wiring-overflow"));

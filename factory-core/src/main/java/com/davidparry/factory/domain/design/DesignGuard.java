@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
+import com.davidparry.factory.domain.agent.CheckId;
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -25,6 +26,14 @@ import com.davidparry.factory.domain.memory.RequirementIds;
  * checked.
  */
 public final class DesignGuard implements OutputGuard<ComponentDraft> {
+
+    /** The id a pack's {@code required-checks} and a profile's rules name this guard by. */
+    public static final CheckId CHECK = new CheckId("design-guard");
+
+    @Override
+    public Set<CheckId> checks() {
+        return Set.of(CHECK);
+    }
 
     /** Checks the draft alone: its cited ids are not compared with any requirements. */
     @Override

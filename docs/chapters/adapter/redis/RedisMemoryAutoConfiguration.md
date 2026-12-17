@@ -14,6 +14,7 @@ Beans:
 - `MemoryStore redisMemoryStore(StringRedisTemplate redis, RedisBackendProperties properties, Clock clock)` when `@ConditionalOnBackend(component = BackendComponent.BOARD, value = "redis")`
 - `ContextRepository redisContextRepository(StringRedisTemplate redis, RedisBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.CONTEXT, value = "redis")`
 - `PropositionRepository redisPropositionRepository(StringRedisTemplate redis, RedisBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "redis")`
+- `EpisodeRepository redisEpisodeRepository(StringRedisTemplate redis, RedisBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.EPISODES, value = "redis")`
 - `RedisContextLocks redisContextLocks(RedisConnectionFactory connections, RedisBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.LOCKS, value = "redis")`
 - `SpendStore redisSpendStore(StringRedisTemplate redis, RedisBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.SPEND, value = "redis")`
 
@@ -36,5 +37,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The Redis adapters for each part whose backend is `redis`, on the `StringRedisTemplate` and `RedisConnectionFactory` Boot builds from `spring.data.redis.*`.
-2. `redisPersistenceCheck`, `redisMemoryStore`, `redisContextRepository`, `redisPropositionRepository`, `redisContextLocks`, `redisSpendStore`.
+2. `redisPersistenceCheck`, `redisMemoryStore`, `redisContextRepository`, `redisPropositionRepository`, `redisEpisodeRepository`, `redisContextLocks`, `redisSpendStore`.
 3. `everyPartOnRedisGetsItsAdapterUnderTheConfiguredPrefix` in [backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisMemoryAutoConfigurationIT.java](../../../../backends/factory-redis/src/integration/java/com/davidparry/factory/adapter/redis/RedisMemoryAutoConfigurationIT.java) is the first test of `RedisMemoryAutoConfiguration`. It exercises the behavior named by that method: every part on redis gets its adapter under the configured prefix. Other tests in that file: `onePartOnRedisLeavesTheOthersToTheirBackends`, `otherBackendsLeaveTheModuleOut`, `theStartupCheckTellsWhetherRedisKeepsItsData`.

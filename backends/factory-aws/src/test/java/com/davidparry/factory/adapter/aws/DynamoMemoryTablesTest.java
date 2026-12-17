@@ -47,8 +47,9 @@ class DynamoMemoryTablesTest {
 
     @Test
     void everyTableIsNamedFromThePrefix() {
-        assertThat(List.of(this.tables.board(), this.tables.contexts(), this.tables.propositions(), this.tables.locks()))
-                .containsExactly("factory-board", "factory-contexts", "factory-propositions", "factory-context-locks");
+        assertThat(List.of(this.tables.board(), this.tables.contexts(), this.tables.propositions(), this.tables.locks(),
+                this.tables.episodes())).containsExactly("factory-board", "factory-contexts", "factory-propositions",
+                        "factory-context-locks", "factory-episodes");
     }
 
     @Test
@@ -59,7 +60,7 @@ class DynamoMemoryTablesTest {
 
         assertThat(DynamoMemoryTables.ensured(this.dynamo, "factory").board()).isEqualTo("factory-board");
 
-        verify(this.dynamo, times(4)).createTable(any(CreateTableRequest.class));
+        verify(this.dynamo, times(5)).createTable(any(CreateTableRequest.class));
         verify(this.dynamo, never()).updateTimeToLive(anyTimeToLive());
         verify(this.dynamo, never()).close();
     }

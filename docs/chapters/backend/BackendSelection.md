@@ -24,10 +24,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `BackendSelection` responsible for?
 2. Which methods does `BackendSelection` expose?
-3. What does the test `withNothingSetEverythingStaysInThisProcess` cover?
+3. What does the test `episodesReadOnlyTheirOwnKey` cover?
 
 ### Answers
 
 1. The backend each component uses, read from configuration in the order `BackendComponent` describes.
 2. `from`, `choice`, `choices`, `inUse`.
-3. `withNothingSetEverythingStaysInThisProcess` in [factory-core/src/test/java/com/davidparry/factory/backend/BackendSelectionTest.java](../../../factory-core/src/test/java/com/davidparry/factory/backend/BackendSelectionTest.java) is the first test of `BackendSelection`. It exercises the behavior named by that method: with nothing set everything stays in this process. Other tests in that file: `thePartKeyWinsOverTheSharedMemoryKey`, `messagesArchiveAndSecretsFallBackToTheCloud`, `namesAreTrimmedAndLowerCasedAndABlankKeyIsSkipped`, `eventsListEveryPublisherOnce`, `aChoiceMatchesItsBackendAndANegationMatchesTheRest`, `onlyEventsTakeAList`.
+3. `episodesReadOnlyTheirOwnKey` in [factory-core/src/test/java/com/davidparry/factory/backend/BackendSelectionTest.java](../../../factory-core/src/test/java/com/davidparry/factory/backend/BackendSelectionTest.java): A stack whose memory backend keeps no episodes still starts, with them in this process. Other tests in that file: `withNothingSetEverythingStaysInThisProcess`, `thePartKeyWinsOverTheSharedMemoryKey`, `messagesArchiveAndSecretsFallBackToTheCloud`, `namesAreTrimmedAndLowerCasedAndABlankKeyIsSkipped`, `eventsListEveryPublisherOnce`, `aChoiceMatchesItsBackendAndANegationMatchesTheRest`, `onlyEventsTakeAList`.

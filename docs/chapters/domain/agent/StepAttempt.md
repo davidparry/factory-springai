@@ -8,9 +8,10 @@ The durable record of one attempt at a step, kept in the `attempts` slice of the
 
 Public surface:
 
-- `StepAttempt(String step, String agent, int number, Result result, String failureKind, String reason, String detail, long promptTokens, long completionTokens, int modelCalls, int repairs, double costUsd, List<String> selectedIds, Double selectionConfidence, String selectionReason, String fingerprint, String outputType, String output, String model, List<String> routing)`
+- `StepAttempt(String step, String agent, int number, Result result, String failureKind, String reason, String detail, long promptTokens, long completionTokens, int modelCalls, int repairs, double costUsd, List<String> selectedIds, Double selectionConfidence, String selectionReason, String fingerprint, String outputType, String output, String model, List<String> routing, String packDigest, String profileRevision, Long sessionGeneration)`
 - `static StepAttempt succeeded(AttemptContext attempt, AgentId agent, String outputType, String output)`
 - `static StepAttempt failed(AttemptContext attempt, AgentId agent, StepFailure failure)`
+- `List<NewEntry> entries(MemoryCodec codec, MemoryPackManifest pack)`: What records this attempt on the board: this record in the `attempts` slice, then `pack`, the manifest it names, in the `memory-packs` slice when there is one.
 - `boolean succeeded()`
 - `StepFailure failure()`: The failure this attempt recorded, or `null` for a success.
 - `long tokens()`
@@ -31,5 +32,5 @@ Nested enum `StepAttempt.Result`:
 ### Answers
 
 1. The durable record of one attempt at a step, kept in the `attempts` slice of the work's board.
-2. `succeeded`, `failed`, `failure`, `tokens`, `report`, `toString`.
-3. `aSuccessKeepsItsCostItsChoiceAndItsOutputThroughTheBoardCodec` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepAttemptTest.java): A success keeps its `AttemptReport`'s usage, cost and memory choice, and its output, through a round trip in the board codec. Other tests in that file: `aFailureRebuildsItsClassAndItsTextStaysOutOfToString`, `aRecordWrittenBeforeCostsExistedReadsAsCostingNothing`, `anAttemptIsNumberedFromOneAndCarriesWhatItsResultNeeds`, `aRecordWithoutAChoiceOrRoutingHasNoneAndAChoiceWithoutConfidenceIsNotReused`, `aFailedAttemptKeepsTheChoiceItMadeAndNamesItsFailure`.
+2. `succeeded`, `failed`, `entries`, `failure`, `tokens`, `report`, `toString`.
+3. `aSuccessKeepsItsCostItsChoiceAndItsOutputThroughTheBoardCodec` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepAttemptTest.java): A success keeps its `AttemptReport`'s usage, cost and memory choice, and its output, through a round trip in the board codec. Other tests in that file: `aFailureRebuildsItsClassAndItsTextStaysOutOfToString`, `aRecordWrittenBeforeCostsExistedReadsAsCostingNothing`, `anAttemptIsNumberedFromOneAndCarriesWhatItsResultNeeds`, `aRecordWithoutAChoiceOrRoutingHasNoneAndAChoiceWithoutConfidenceIsNotReused`, `anAttemptNamesTheMemoryPackItsLatestCallWasGivenAndCarriesItsManifest`, `aFailedAttemptKeepsTheChoiceItMadeAndNamesItsFailure`.

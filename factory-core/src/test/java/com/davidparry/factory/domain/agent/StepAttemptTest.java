@@ -53,7 +53,8 @@ class StepAttemptTest {
         assertThat(failed.failure()).isEqualTo(new StepFailure.Semantic("output-truncated", "the reply hit max_tokens"));
         assertThat(done.toString()).doesNotContain("secret");
         assertThatThrownBy(() -> new StepAttempt("s", "a", 1, StepAttempt.Result.SUCCEEDED, null, null, null, 0, 0, 0,
-                0, 0.0, null, null, null, null, null, null, null, null)).isInstanceOf(IllegalArgumentException.class);
+                0, 0.0, null, null, null, null, null, null, null, null, null, null, null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
@@ -98,6 +99,42 @@ class StepAttemptTest {
         assertThat(unsure.report().selection()).isNull();
     }
 
+    /**
+     * Either result keeps the digest, profile revision and session generation of its latest call's
+     * memory pack, and its entries carry the pack's manifest after the record, in the memory-packs
+     * slice; a record whose attempt never planned a call has neither.
+     */
+    @Test
+    void anAttemptNamesTheMemoryPackItsLatestCallWasGivenAndCarriesItsManifest() {
+        AttemptContext attempt = AttemptContext.first(new StepKey("readiness#1"));
+        MemoryPackManifest pack = MemoryPackManifest.of(4, 3, "revision", List.of("e2"), List.of(), 500, 20);
+        JsonMemoryCodec codec = JsonFixtures.codec();
+        StepAttempt unplanned = StepAttempt.succeeded(attempt, AgentId.READINESS, "String", "\"READY\"");
+        attempt.report().pack(pack);
+
+        StepAttempt done = StepAttempt.succeeded(attempt, AgentId.READINESS, "String", "\"READY\"");
+        StepAttempt failed = StepAttempt.failed(attempt, AgentId.READINESS,
+                new StepFailure.Semantic("schema-invalid", "no id"));
+
+        for (StepAttempt record : List.of(done, failed)) {
+            assertThat(record.packDigest()).isEqualTo(pack.digest());
+            assertThat(record.profileRevision()).isEqualTo("revision");
+            assertThat(record.sessionGeneration()).isEqualTo(3);
+            assertThat(record.entries(codec, pack)).extracting(entry -> entry.slice())
+                    .containsExactly(MemoryId.ATTEMPTS, MemoryId.MEMORY_PACKS);
+        }
+        assertThat(codec.decode(new MemoryEntry(new WorkId("w"), 2, MemoryId.MEMORY_PACKS,
+                codec.typeOf(MemoryPackManifest.class), done.entries(codec, pack).get(1).payload(),
+                Producer.agent("readiness"), Instant.EPOCH, false), MemoryPackManifest.class)).isEqualTo(pack);
+        assertThat(unplanned.packDigest()).isNull();
+        assertThat(unplanned.profileRevision()).isNull();
+        assertThat(unplanned.sessionGeneration()).isNull();
+        assertThat(StepAttempt.failed(AttemptContext.first(new StepKey("readiness#1")), AgentId.READINESS,
+                new StepFailure.Semantic("schema-invalid", "no id")).packDigest()).isNull();
+        assertThat(unplanned.entries(codec, null)).extracting(entry -> entry.slice())
+                .containsExactly(MemoryId.ATTEMPTS);
+    }
+
     @Test
     void aFailedAttemptKeepsTheChoiceItMadeAndNamesItsFailure() {
         AttemptContext attempt = AttemptContext.first(new StepKey("readiness#1"));
@@ -116,6 +153,6 @@ class StepAttemptTest {
     private static StepAttempt record(int number, StepAttempt.Result result, String failureKind, String reason,
             List<String> selected, Double confidence, String output) {
         return new StepAttempt("readiness#1", "readiness", number, result, failureKind, reason, null, 0, 0, 0, 0, 0.0,
-                selected, confidence, null, null, "String", output, null, null);
+                selected, confidence, null, null, "String", output, null, null, null, null, null);
     }
 }

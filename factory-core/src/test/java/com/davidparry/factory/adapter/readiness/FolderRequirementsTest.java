@@ -14,7 +14,8 @@ import com.davidparry.factory.adapter.memory.InMemoryContextLocks;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.InMemoryPropositionRepository;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
-import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.longterm.GateAdmissionPolicy;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
@@ -46,7 +47,7 @@ class FolderRequirementsTest {
     @Test
     void twoAcceptancesAreOneFileAndOneApplicationMemory() throws Exception {
         FolderRequirements folder = new FolderRequirements(this.directory, "Billing",
-                new AdmissionGates(this.propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+                new MemoryAdmissionService(this.propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
                 Clock.systemUTC());
         folder.accepted(board("billing", "REQ-1: Charge in EUR\nAC-1: the charge is in EUR."), List.of());
         folder.accepted(board("invoices", "REQ-4: Keep invoices\nAC-1: invoices are kept for 90 days."),
@@ -107,7 +108,7 @@ class FolderRequirementsTest {
         Path notDirectory = this.directory.resolve("not-a-directory");
         Files.writeString(notDirectory, "x");
         FolderRequirements blocked = new FolderRequirements(notDirectory, "Billing",
-                new AdmissionGates(this.propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+                new MemoryAdmissionService(this.propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
                 Clock.systemUTC());
 
         assertThatThrownBy(() -> blocked.store(incoming())).isInstanceOf(IllegalStateException.class)
@@ -117,18 +118,18 @@ class FolderRequirementsTest {
     @Test
     void aBlankProjectIsRefused() {
         assertThatThrownBy(() -> new FolderRequirements(this.directory, null,
-                new AdmissionGates(this.propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+                new MemoryAdmissionService(this.propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
                 Clock.systemUTC())).isInstanceOf(IllegalArgumentException.class)
                         .hasMessage("A requirements catalog needs a project");
         assertThatThrownBy(() -> new FolderRequirements(this.directory, "  ",
-                new AdmissionGates(this.propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+                new MemoryAdmissionService(this.propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
                 Clock.systemUTC())).isInstanceOf(IllegalArgumentException.class)
                         .hasMessage("A requirements catalog needs a project");
     }
 
     private FolderRequirements folder() {
         return new FolderRequirements(this.directory, "Billing",
-                new AdmissionGates(this.propositions, LongTermSettings.defaults()), new InMemoryContextLocks(),
+                new MemoryAdmissionService(this.propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
                 Clock.systemUTC());
     }
 

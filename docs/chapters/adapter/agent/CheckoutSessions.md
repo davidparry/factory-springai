@@ -10,7 +10,7 @@ Annotations: `@Component`.
 
 Public surface:
 
-- `CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients, String sandbox, int maxPerFile, PropositionRepository propositions, AdmissionGates gates, ContextLocks locks, Clock clock, MemoryStore directory, ObjectProvider<AgentObserver> observers, SpecSessions spec)`
+- `CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients, String sandbox, int maxPerFile, PropositionRepository propositions, MemoryAdmissionService admissions, Clock clock, MemoryStore directory, ObjectProvider<AgentObserver> observers, SpecSessions spec)`
 - `Optional<String> open(BoardView board)`
 - `Optional<String> prepare(BoardView board)`
 - `Optional<ArchitectureBrief> surveyed(BoardView board)`

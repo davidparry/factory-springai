@@ -38,4 +38,17 @@ class AttemptReportTest {
 
         assertThat(report.tokens()).isEqualTo(1_500);
     }
+
+    @Test
+    void theLatestCallsMemoryPackReplacesTheOneBefore() {
+        AttemptReport report = new AttemptReport();
+        MemoryPackManifest first = MemoryPackManifest.of(1, 0, null, List.of("e1"), List.of(), 100, 10);
+        MemoryPackManifest second = MemoryPackManifest.of(1, 0, null, List.of(), List.of(), 40, 0);
+
+        assertThat(report.pack()).as("no call was planned yet").isNull();
+        report.pack(first);
+        report.pack(second);
+
+        assertThat(report.pack()).isEqualTo(second);
+    }
 }

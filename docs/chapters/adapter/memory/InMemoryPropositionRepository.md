@@ -24,4 +24,4 @@ Public surface:
 
 1. Propositions in this JVM's memory; they do not survive a restart.
 2. `save`, `findById`, `query`, `findBySubject`, `touchAccessed`.
-3. [factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryPropositionRepositoryTest.java](../../../../factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryPropositionRepositoryTest.java) runs the 9 tests of [PropositionRepositoryContract](../../contract/PropositionRepositoryContract.md) against `InMemoryPropositionRepository`.
+3. [factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryPropositionRepositoryTest.java](../../../../factory-test-contracts/src/test/java/com/davidparry/factory/contract/InMemoryPropositionRepositoryTest.java) runs the 11 tests of [PropositionRepositoryContract](../../contract/PropositionRepositoryContract.md) against `InMemoryPropositionRepository`.

@@ -16,14 +16,14 @@ Libraries: `tools.jackson.dataformat:jackson-dataformat-yaml`.
 
 Packages:
 
-- [`com.davidparry.factory.adapter.obsidian`](../adapter/obsidian/ObsidianBackendProperties.md), in Adapter: Obsidian: 7 types
+- [`com.davidparry.factory.adapter.obsidian`](../adapter/obsidian/ObsidianBackendProperties.md), in Adapter: Obsidian: 8 types
 
 Registers:
 
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-obsidian/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [ObsidianModule](../adapter/obsidian/ObsidianModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-obsidian/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [ObsidianMemoryAutoConfiguration](../adapter/obsidian/ObsidianMemoryAutoConfiguration.md), an auto-configuration.
 
-Test sources: 13 files under `src/test/java` and 4 under `src/integration/java`.
+Test sources: 14 files under `src/test/java` and 5 under `src/integration/java`.
 
 ## Training
 

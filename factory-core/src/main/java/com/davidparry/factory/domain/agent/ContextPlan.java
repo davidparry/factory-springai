@@ -7,12 +7,13 @@ import java.util.Objects;
 /**
  * The user message the planner built, and what it kept and left out.
  *
+ * @param memoryBudget the tokens memory could take after the system prompt, the task and the reserve
  * @param fingerprint identifies the candidates and the room they competed for; a retry whose
  *        fingerprint matches may reuse {@code selection} instead of asking the selector again
  * @param selection the selector's accepted choice, or {@code null} when none was used
  */
 public record ContextPlan(String userMessage, List<String> included, List<String> omitted, int memoryTokens,
-        int taskTokens, Outcome outcome, String fingerprint, ContextSelection selection) {
+        int memoryBudget, int taskTokens, Outcome outcome, String fingerprint, ContextSelection selection) {
 
     public ContextPlan {
         Objects.requireNonNull(userMessage, "userMessage");

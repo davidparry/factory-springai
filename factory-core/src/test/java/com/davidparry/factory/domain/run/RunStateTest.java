@@ -1,5 +1,7 @@
 package com.davidparry.factory.domain.run;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +21,16 @@ class RunStateTest {
     @Test
     void noContextsMeansNone() {
         assertThat(state(0, 0, 0, 0).contexts()).isEmpty();
+        assertThat(state(0, 0, 0, 0).publishTo()).isEmpty();
+        assertThat(new RunState(RunStatus.RUNNING, null, null, null, 0, 0, 0, 0, null).publishTo()).isEmpty();
+    }
+
+    @Test
+    void aStateKeepsTheContextsItsRunAskedToPublishTo() {
+        RunState state = new RunState(RunStatus.RUNNING, null, null, List.of("factory"), 0, 0, 0, 0,
+                List.of("project:ledger"));
+
+        assertThat(state.publishTo()).containsExactly("project:ledger");
     }
 
     @Test

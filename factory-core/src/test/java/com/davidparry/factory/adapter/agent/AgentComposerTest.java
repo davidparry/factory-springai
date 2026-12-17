@@ -14,22 +14,36 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.CheckId;
+import com.davidparry.factory.domain.agent.CompiledProfile;
 import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.agent.MemorySelectionRequest;
 import com.davidparry.factory.domain.agent.MemorySelector;
+import com.davidparry.factory.domain.agent.ProfileCompiler;
+import com.davidparry.factory.domain.agent.ProfileRule;
+import com.davidparry.factory.domain.agent.ProfileSource;
+import com.davidparry.factory.domain.agent.RuleKind;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignGuard;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
+import com.davidparry.factory.domain.design.RiskGuard;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanGuard;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TechnicalDesignGuard;
+import com.davidparry.factory.domain.design.TraceabilityGuard;
 import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ArchitectureBriefGuard;
 import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
+import com.davidparry.factory.domain.readiness.CatalogGuard;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
@@ -78,24 +92,67 @@ class AgentComposerTest {
                 .withMessageStartingWith("Agent packs and Java bindings must match.");
     }
 
+    @Test
+    void eachShippedPackRequiresTheCheckOfTheGuardItsBindingCarries() {
+        Map<AgentId, List<CheckId>> required = new HashMap<>();
+        this.packs.load().forEach(pack -> required.put(pack.id(), pack.requiredChecks()));
+
+        assertThat(bindings()).allSatisfy(binding -> assertThat(required.get(binding.id()))
+                .as(binding.id().value()).containsExactlyInAnyOrderElementsOf(binding.guard().checks()));
+        assertThat(required.get(AgentId.READINESS)).containsExactly(ReadinessGuard.CHECK);
+        assertThat(required.get(AgentId.REQUIREMENTS_CATALOG)).containsExactly(CatalogGuard.CHECK);
+        assertThat(required.get(AgentId.MEMORY_SELECTOR)).isEmpty();
+    }
+
+    @Test
+    void aRequiredCheckThatNothingEnforcesStopsCompositionNamingEveryAgentAndCheck() {
+        List<AgentBinding<?, ?>> unguarded = bindings().stream()
+                .map(binding -> binding.id().equals(AgentId.READINESS) || binding.id().equals(AgentId.DESIGN_RISKS)
+                        ? unguarded(binding) : binding)
+                .toList();
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> new AgentComposer(this.packs, this.factory).compose(unguarded))
+                .withMessage("Agent packs require checks that nothing enforces: 'design.risks' requires 'risk-guard'; "
+                        + "'readiness' requires 'readiness-guard'");
+    }
+
+    @Test
+    void aCheckTheProfileRequiresMustBeBoundToo() {
+        CompiledProfile profile = new ProfileCompiler().compile(new ProfileSource("profiles/factory.yml",
+                List.of(new ProfileRule("balanced", RuleKind.REQUIRED_PROCEDURE, "Balance every entry.",
+                        List.of(AgentId.TRACEABILITY), List.of(new CheckId("ledger-balance"))))), List.of());
+        ClasspathAgentPackLoader profiled = new ClasspathAgentPackLoader(new DefaultResourceLoader(), profile);
+
+        assertThatIllegalStateException()
+                .isThrownBy(() -> new AgentComposer(profiled, this.factory).compose(bindings()))
+                .withMessage("Agent packs require checks that nothing enforces: 'traceability' requires 'ledger-balance'");
+    }
+
+    @SuppressWarnings({ "rawtypes", "unchecked" })
+    private static AgentBinding<?, ?> unguarded(AgentBinding binding) {
+        return AgentBinding.of(binding.id(), binding.inputType(), binding.outputType(), binding.userMessage());
+    }
+
     private static List<AgentBinding<?, ?>> bindings() {
+        MemoryCodec codec = JsonFixtures.codec();
         return List.of(
                 AgentBinding.of(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class,
                         RequirementsDocument::text, new ReadinessGuard()),
                 AgentBinding.of(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class,
-                        ArchitectureSurvey::text),
+                        ArchitectureSurvey::text, new ArchitectureBriefGuard()),
                 AgentBinding.of(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class, CatalogDraft.class,
-                        RequirementsDocument::text),
+                        RequirementsDocument::text, new CatalogGuard()),
                 AgentBinding.of(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class,
-                        RequirementsDocument::text),
+                        RequirementsDocument::text, new DesignGuard()),
                 AgentBinding.of(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
-                        RequirementsDocument::text),
+                        RequirementsDocument::text, new RiskGuard(codec)),
                 AgentBinding.of(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class,
-                        RequirementsAndDraft::render),
+                        RequirementsAndDraft::render, new TaskPlanGuard(codec)),
                 AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
-                        RequirementsAndDraft::render),
+                        RequirementsAndDraft::render, new TraceabilityGuard(codec)),
                 AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
-                        RequirementsAndDraft::render, new TechnicalDesignGuard(com.davidparry.factory.testsupport.JsonFixtures.codec())),
+                        RequirementsAndDraft::render, new TechnicalDesignGuard(codec)),
                 AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
                         MemorySelectionRequest::render));
     }

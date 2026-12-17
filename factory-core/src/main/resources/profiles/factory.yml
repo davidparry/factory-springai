@@ -1,0 +1,56 @@
+# The factory's profile: the rules every project's agents keep. A project's overlay in
+# profiles/projects/<project>.yml may add rules and replace a default or a preference, and may
+# restate a rule here only as strongly. A hard constraint is enforced by the checks it names and is
+# never sent to a model, so this file changes no prompt; the factory does not start until each check
+# is bound to its agent.
+rules:
+  - id: ready-cites-criteria
+    kind: hard-constraint
+    text: >-
+      A READY verdict cites an acceptance criterion and names a public https repository, and asks
+      nothing about how to build the request.
+    agents: [readiness]
+    checks: [readiness-guard]
+  - id: catalog-scenarios-are-whole
+    kind: hard-constraint
+    text: >-
+      Every catalog criterion has text and at least one scenario with a given, a when and a then,
+      and restates no requirement the catalog already holds.
+    agents: [requirements.catalog]
+    checks: [catalog-guard]
+  - id: brief-has-a-narrative
+    kind: hard-constraint
+    text: An architecture brief has a narrative.
+    agents: [architecture.survey]
+    checks: [architecture-brief-guard]
+  - id: components-cover-criteria
+    kind: hard-constraint
+    text: >-
+      Every component cites a requirement id, and every acceptance criterion the requirements
+      define is cited by some component.
+    agents: [design.components]
+    checks: [design-guard]
+  - id: risks-name-traceable-ids
+    kind: hard-constraint
+    text: Every risk names a component or a requirement id a later step can trace it to.
+    agents: [design.risks]
+    checks: [risk-guard]
+  - id: tasks-cite-drafted-requirements
+    kind: hard-constraint
+    text: Every task cites a requirement id a component on the newest draft cites.
+    agents: [design.task-plan]
+    checks: [task-plan-guard]
+  - id: report-covers-the-draft
+    kind: hard-constraint
+    text: >-
+      The traceability report covers every requirement id on the newest component draft and names
+      no id the draft lacks.
+    agents: [traceability]
+    checks: [traceability-guard]
+  - id: changes-cite-drafted-requirements
+    kind: hard-constraint
+    text: >-
+      Every change cites a requirement id the newest component draft cites, and no open choice
+      reopens one the survey settled.
+    agents: [design.technical]
+    checks: [technical-design-guard]

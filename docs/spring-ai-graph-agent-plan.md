@@ -27,7 +27,7 @@ The running split is:
 - Orchestration is `GraphAgent`, in `GraphRunDriver`, `GraphImprovementWorkflow`, and `WorkAgent`.
 - The run's specialists are `PackAgent` and `PackAgentFactory`. Those names are the factory's agents. Spring's `ChatClientAgent` is a different type, and the factory renamed its own agent so the two do not share a simple name.
 - Improvement triage, draft, and review are `ChatClientAgent` subagents. They run isolated, read structured output, and use the decision model, or `factory.models.agents.improvement.*` when that override is set. Their calls do not go through the factory run, so they are not recorded on the board and cannot enqueue another pass.
-- Deterministic steps stay Java nodes and hooks: `FactoryRoute`, `ReadinessGuard`, `PromptScreen`, `AdmissionGates`, `CostGuard`, `HumanGate`, `KillSwitch`, and the improvement allowlist.
+- Deterministic steps stay Java nodes and hooks: `FactoryRoute`, `ReadinessGuard`, `PromptScreen`, `MemoryAdmissionService`, `CostGuard`, `HumanGate`, `KillSwitch`, and the improvement allowlist.
 
 `GraphImprovementWorkflow` ends at the first decision. A draft that review or the allowlist rejects is drafted and reviewed once more, by a second pair of nodes. The allowlist is the publisher's constraint. Review cannot widen it.
 

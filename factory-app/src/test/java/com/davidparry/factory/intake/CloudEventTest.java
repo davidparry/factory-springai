@@ -29,6 +29,17 @@ class CloudEventTest {
     }
 
     @Test
+    void aStartMayNameTheContextsItsRunPublishesTo() {
+        CloudEvent.Data data = new CloudEvent.Data("Charge the card.", List.of("factory", "billing"), "Ada Lovelace",
+                "low", List.of("billing"));
+
+        assertThat(event("1.0", "evt-5", "/tickets", CloudEvent.START, "REQ-1", data).delivery().message().publishTo())
+                .containsExactly("billing");
+        assertThat(event("1.0", "evt-6", "/tickets", CloudEvent.START, "REQ-1", DATA).delivery().message().publishTo())
+                .isEmpty();
+    }
+
+    @Test
     void anAnswerCarriesItsTextAlone() {
         Delivery delivery = event("1.0", "evt-2", "/tickets", CloudEvent.ANSWER, "REQ-1", DATA).delivery();
 

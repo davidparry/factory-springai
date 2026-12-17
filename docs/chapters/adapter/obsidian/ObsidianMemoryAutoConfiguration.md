@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.obsidian`. Source: [backends/factory-obs
 
 ## The type
 
-Long-term memory in an Obsidian vault when that part's backend is `obsidian`, in the folder `factory.obsidian.vault` and `factory.obsidian.folder` name. An `ObsidianVaultCheck` also reports at startup what the vault holds.
+Long-term memory and episodes in an Obsidian vault, each when its backend is `obsidian`, in the folder `factory.obsidian.vault` and `factory.obsidian.folder` name. With long-term memory, an `ObsidianVaultCheck` also reports at startup what the vault holds.
 
 Annotations: `@AutoConfiguration`, `@ConditionalOnBackend("obsidian")`, `@EnableConfigurationProperties(ObsidianBackendProperties.class)`.
 
@@ -12,6 +12,7 @@ Beans:
 
 - `ObsidianPropositionRepository obsidianPropositionRepository(ObsidianBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "obsidian")`
 - `ObsidianVaultCheck obsidianVaultCheck(ObsidianPropositionRepository repository)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "obsidian")`
+- `ObsidianEpisodeRepository obsidianEpisodeRepository(ObsidianBackendProperties properties)` when `@ConditionalOnBackend(component = BackendComponent.EPISODES, value = "obsidian")`
 
 Registered as an auto-configuration in [META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports](../../../../backends/factory-obsidian/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports).
 
@@ -30,6 +31,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Long-term memory in an Obsidian vault when that part's backend is `obsidian`, in the folder `factory.obsidian.vault` and `factory.obsidian.folder` name.
-2. `obsidianPropositionRepository`, `obsidianVaultCheck`.
-3. `longTermMemoryOnObsidianIsKeptInTheConfiguredFolderOfTheVault` in [backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianMemoryAutoConfigurationTest.java](../../../../backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianMemoryAutoConfigurationTest.java) is the first test of `ObsidianMemoryAutoConfiguration`. It exercises the behavior named by that method: long term memory on obsidian is kept in the configured folder of the vault. Other tests in that file: `withoutAVaultStartupFailsNamingTheSetting`, `otherBackendsLeaveTheModuleOut`.
+1. Long-term memory and episodes in an Obsidian vault, each when its backend is `obsidian`, in the folder `factory.obsidian.vault` and `factory.obsidian.folder` name.
+2. `obsidianPropositionRepository`, `obsidianVaultCheck`, `obsidianEpisodeRepository`.
+3. `longTermMemoryOnObsidianIsKeptInTheConfiguredFolderOfTheVault` in [backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianMemoryAutoConfigurationTest.java](../../../../backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianMemoryAutoConfigurationTest.java) is the first test of `ObsidianMemoryAutoConfiguration`. It exercises the behavior named by that method: long term memory on obsidian is kept in the configured folder of the vault. Other tests in that file: `episodesOnObsidianAreKeptInTheVaultWithoutLongTermMemory`, `withoutAVaultStartupFailsNamingTheSetting`, `otherBackendsLeaveTheModuleOut`.

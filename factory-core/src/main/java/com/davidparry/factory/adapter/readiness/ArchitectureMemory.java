@@ -6,14 +6,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.longterm.SourceRef;
 import com.davidparry.factory.domain.memory.BoardView;
-import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.readiness.ArchitectureArea;
@@ -35,22 +35,19 @@ public final class ArchitectureMemory {
 
     private final PropositionRepository propositions;
 
-    private final AdmissionGates gates;
-
-    private final ContextLocks locks;
+    private final MemoryAdmissionService admissions;
 
     private final Clock clock;
 
-    public ArchitectureMemory(PropositionRepository propositions, AdmissionGates gates, ContextLocks locks, Clock clock) {
+    public ArchitectureMemory(PropositionRepository propositions, MemoryAdmissionService admissions, Clock clock) {
         this.propositions = propositions;
-        this.gates = gates;
-        this.locks = locks;
+        this.admissions = admissions;
         this.clock = clock;
     }
 
     /** A pass that does not record an architecture. */
     public static ArchitectureMemory none() {
-        return new ArchitectureMemory(null, null, null, null);
+        return new ArchitectureMemory(null, null, null);
     }
 
     /** The active rollup of {@code url}, or empty when none is stored. */
@@ -110,8 +107,9 @@ public final class ArchitectureMemory {
         Instant now = this.clock.instant();
         long sequence = Math.max(1, boardHead(board));
         Proposition proposition = Proposition.stated(RequirementsProposer.APPLICATION, subject, text, KnowledgeType.SEMANTIC,
-                1.0, 1.0, 0, true, new SourceRef(board.work(), sequence), PRODUCER, now);
-        this.locks.withLock(RequirementsProposer.APPLICATION, () -> this.gates.admit(proposition, now));
+                1.0, 1.0, 0, true, new SourceRef(board.work(), sequence), PRODUCER, now)
+                .withAuthority(Authority.AGENT_OBSERVATION);
+        this.admissions.admit(proposition, now);
     }
 
     private Optional<String> activeText(String subject) {

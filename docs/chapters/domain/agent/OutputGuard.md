@@ -13,6 +13,7 @@ Public surface:
 - `O verify(O output)`: Returns the output to keep, corrected where a rule demands, or throws a `StepFailureException` when a rule rejects it.
 - `default O verify(O output, BoardView board)`: The same check as `verify(Object)` by default, with the work's board.
 - `default Checked<O> check(O output, BoardView board)`: What the connector calls: `verify(Object, BoardView)`, and the rules that corrected the output on the way, so they can be counted.
+- `default Set<CheckId> checks()`: The checks this guard enforces, which a pack's `required-checks` and a profile's rules name to bind themselves to it.
 - `static <O> OutputGuard<O> none()`: A guard that keeps every output unchanged.
 
 Nested record `OutputGuard.Checked`: The output a guard kept, and the rules that changed it, in the order they fired.
@@ -34,5 +35,5 @@ Implemented by [ArchitectureBriefGuard](../readiness/ArchitectureBriefGuard.md),
 ### Answers
 
 1. Code-enforced filter after the model returns a typed result.
-2. `verify`, `check`, `none`.
-3. `aGuardThatOnlyVerifiesNamesNoCorrection` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/OutputGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/OutputGuardTest.java) is the first test of `OutputGuard`. It exercises the behavior named by that method: a guard that only verifies names no correction. Other tests in that file: `theNoneGuardKeepsEveryOutput`, `aCheckHoldsAnOutputAndACopyOfItsCorrections`.
+2. `verify`, `check`, `checks`, `none`.
+3. `aGuardThatOnlyVerifiesNamesNoCorrection` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/OutputGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/OutputGuardTest.java) is the first test of `OutputGuard`. It exercises the behavior named by that method: a guard that only verifies names no correction. Other tests in that file: `theNoneGuardKeepsEveryOutputAndEnforcesNoCheck`, `aCheckHoldsAnOutputAndACopyOfItsCorrections`.

@@ -14,3 +14,11 @@ factory:
       # Thinking on, as the golden set ran it. It counts against max-tokens.
       think: true
       max-tokens: 2048
+    agents:
+      # The catalog step writes requirements on the judge, and at 2048 its thinking could use up the
+      # reply before the catalog was written. One call fills at most half the window, so the window
+      # grows by twice what the reply does and the request keeps its room. Ollama reloads the model
+      # when a call asks for another window, a few seconds each time a run moves to or from this step.
+      "[requirements.catalog]":
+        max-tokens: 4096
+        num-ctx: 20480

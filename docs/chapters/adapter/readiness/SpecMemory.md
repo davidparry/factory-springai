@@ -8,7 +8,7 @@ The long-term record of a checkout's spec catalog. The subject is `spec:<reposit
 
 Public surface:
 
-- `SpecMemory(PropositionRepository propositions, AdmissionGates gates, ContextLocks locks, Clock clock)`
+- `SpecMemory(PropositionRepository propositions, MemoryAdmissionService admissions, Clock clock)`
 - `static SpecMemory none()`: A pass that does not record a spec.
 - `Optional<String> drift(String repository, Path catalog)`: The clarification to ask when `catalog` differs from the active record.
 - `void pin(BoardView board, Path checkout, String remote, String repository)`: Records `checkout`'s catalog when the file is there: its content hash, the local branch `factory/<session>`, the next version, and the commit hash.

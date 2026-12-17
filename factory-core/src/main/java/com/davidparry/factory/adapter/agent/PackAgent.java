@@ -20,6 +20,7 @@ import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.adapter.improvement.Replay;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.SessionView;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
@@ -66,8 +67,8 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                 : new BeanOutputConverter<>(spec.outputType());
         ReplyParser<O> parser = new ReplyParser<>(spec, converter, json, runtime.observer());
         this.failover = new ModelFailover<>(spec, candidates,
-                new AgentRequests<>(spec, memory, runtime.longTerm(), parser.converter(), runtime.observer(),
-                        specTools, runtime.screen()),
+                new AgentRequests<>(spec, new SessionView(memory, codec), runtime.composer(), parser.converter(),
+                        runtime.observer(), specTools, runtime.screen()),
                 parser, runtime);
         this.board = new BoardWriter(spec, memory, codec);
     }
@@ -100,7 +101,8 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                 Replay.attempt(attempt.number());
             }
             Replay.pack(this.spec.composedSystemPrompt());
-            ModelFailover.Answer<O> answer = this.failover.answer(this.spec.userMessage().apply(input), session);
+            ModelFailover.Answer<O> answer = this.failover.answer(this.spec.userMessage().apply(input), session,
+                    head);
             verifyMcp(session);
             OutputGuard.Checked<O> checked;
             try {

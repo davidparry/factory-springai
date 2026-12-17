@@ -38,7 +38,7 @@ The application listens on port 8080; `--server.port` moves it. `curl -s localho
 
 ## The configurations at a glance
 
-| Profiles | Board, contexts and locks | Long-term memory | Services |
+| Profiles | Board, contexts and locks | Long-term memory and episodes | Services |
 | --- | --- | --- | --- |
 | `local` | Process memory | Process memory | None |
 | `local,jdbc` | Postgres | Postgres | Postgres |
@@ -67,7 +67,7 @@ java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
 "backends": {
   "board": "memory", "context": "memory", "long-term": "memory", "locks": "memory",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "memory"
+  "screen": "phrases", "improvement": "memory", "episodes": "memory"
 }
 ```
 
@@ -91,7 +91,7 @@ The database, user and password match [application-jdbc.yml](../factory-app/src/
 "backends": {
   "board": "jdbc", "context": "jdbc", "long-term": "jdbc", "locks": "jdbc",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "jdbc"
+  "screen": "phrases", "improvement": "jdbc", "episodes": "jdbc"
 }
 ```
 
@@ -116,7 +116,7 @@ For Valkey, start it in Redis's place as [Redis or Valkey](#redis-or-valkey) sho
 "backends": {
   "board": "redis", "context": "redis", "long-term": "jdbc", "locks": "redis",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "jdbc"
+  "screen": "phrases", "improvement": "jdbc", "episodes": "jdbc"
 }
 ```
 
@@ -140,11 +140,11 @@ At startup the log names the folder the notes go to, for example `Long-term memo
 "backends": {
   "board": "jdbc", "context": "jdbc", "long-term": "obsidian", "locks": "jdbc",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "jdbc"
+  "screen": "phrases", "improvement": "jdbc", "episodes": "obsidian"
 }
 ```
 
-To reset long-term memory, delete the factory's folder inside the vault: `rm -rf ~/factory-vault/factory`. Only that folder belongs to the factory, so never delete a vault that also holds your own notes. Reset Postgres as above.
+Episodes, when they are recorded, are notes in the same folder, one per episode under `_episodes`, in a folder per agent. To reset long-term memory and episodes, delete the factory's folder inside the vault: `rm -rf ~/factory-vault/factory`. Only that folder belongs to the factory, so never delete a vault that also holds your own notes. Reset Postgres as above.
 
 ### `local,redis,obsidian`: short-term memory in Redis or Valkey, long-term memory in the vault
 
@@ -162,7 +162,7 @@ java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
 "backends": {
   "board": "redis", "context": "redis", "long-term": "obsidian", "locks": "redis",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "memory"
+  "screen": "phrases", "improvement": "memory", "episodes": "obsidian"
 }
 ```
 
@@ -188,12 +188,12 @@ They report, in that order:
 "backends": {
   "board": "redis", "context": "redis", "long-term": "memory", "locks": "redis",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "memory"
+  "screen": "phrases", "improvement": "memory", "episodes": "memory"
 }
 "backends": {
   "board": "memory", "context": "memory", "long-term": "obsidian", "locks": "memory",
   "events": [], "spend": "memory", "messages": "local", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "memory"
+  "screen": "phrases", "improvement": "memory", "episodes": "obsidian"
 }
 ```
 
@@ -433,10 +433,10 @@ Start java with both flags, as the commands here do, or add the `ollama-judge` p
 
 **No vault.** Selecting `obsidian` for long-term memory without the `obsidian` profile leaves `factory.obsidian.vault` unset. Startup then fails, and the last cause in the stack trace says `factory.obsidian.vault names no folder; set it to the vault that holds long-term memory, for example with FACTORY_OBSIDIAN_VAULT`. Set it, or add the profile.
 
-**`factory.memory.backend: obsidian`.** The vault keeps only long-term memory, so naming it for every part is refused:
+**`factory.memory.backend: obsidian`.** The vault keeps only long-term memory and episodes, so naming it for every part is refused:
 
 ```text
-factory.memory.backend is 'obsidian' but obsidian provides no board, context or locks; it provides long-term.
+factory.memory.backend is 'obsidian' but obsidian provides no board, context or locks; it provides long-term and episodes.
 ```
 
 Set `factory.memory.long-term.backend: obsidian` instead, which is what the `obsidian` profile does.

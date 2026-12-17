@@ -15,8 +15,10 @@ import org.junit.jupiter.api.Test;
 import com.davidparry.factory.domain.memory.ContextEntry;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.ContextRepository;
+import com.davidparry.factory.domain.memory.EntryRef;
 import com.davidparry.factory.domain.memory.MemoryContext;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -24,7 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * What every {@link ContextRepository} adapter must do: store a created context empty under a fresh
  * id and refuse an id that is taken, give back what was saved but no unsaved edit, add each new entry
- * once and in order without touching the bindings, keep every concurrent addition, and keep a context
+ * once and in order without touching the bindings, keep the board entry each entry came from, keep
+ * every concurrent addition, and keep a context
  * until it is deleted, or until an adapter with a window drops it as the least recently used. Each
  * adapter's test extends this class and supplies an empty repository through {@link #newRepository},
  * and an adapter with a window says how many contexts it holds through {@link #window}.
@@ -141,6 +144,25 @@ public abstract class ContextRepositoryContract {
         assertThat(found.entries()).extracting(ContextEntry::payload)
                 .containsExactly("Q: currency? A: EUR", "Q: scope? A: invoices");
         assertThat(found.get("currency")).isPresent();
+    }
+
+    @Test
+    void anEntryKeepsTheBoardEntryItCameFromAndOneWithoutAnOriginStaysWithout() {
+        ContextEntry promoted = answer("Q: currency? A: EUR").withOrigin(new EntryRef(new WorkId("REQ-1"), 7));
+        ContextEntry written = answer("Q: scope? A: invoices");
+
+        this.repository.addEntries(BILLING, List.of(promoted, written));
+        assertThat(this.repository.findById(BILLING).orElseThrow().entries()).containsExactly(promoted, written);
+
+        MemoryContext context = this.repository.findById(BILLING).orElseThrow();
+        context.bind("currency", promoted);
+        context.bind("scope", written);
+        this.repository.save(context);
+
+        MemoryContext found = this.repository.findById(BILLING).orElseThrow();
+        assertThat(found.entries()).containsExactly(promoted, written);
+        assertThat(found.get("currency")).contains(promoted);
+        assertThat(found.get("scope")).contains(written);
     }
 
     @Test

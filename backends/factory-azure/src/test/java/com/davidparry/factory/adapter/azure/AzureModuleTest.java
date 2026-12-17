@@ -21,7 +21,7 @@ class AzureModuleTest {
     @Test
     void itServesEveryMemoryPartAsCosmosOnly() {
         for (BackendComponent component : Set.of(BackendComponent.BOARD, BackendComponent.CONTEXT,
-                BackendComponent.LONG_TERM, BackendComponent.LOCKS)) {
+                BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.EPISODES)) {
             assertThat(this.modules.backends(component)).as(component.name()).contains("cosmos");
         }
         assertThat(this.modules.backends(BackendComponent.SPEND)).doesNotContain("cosmos");

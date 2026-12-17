@@ -24,10 +24,13 @@ public final class LongTermCandidates {
 
     /** One optional candidate per proposition, so the board's own memory is cut later than these. */
     public static List<ContextCandidate> of(List<Proposition> propositions, TokenEstimator estimator) {
-        return propositions.stream()
-                .map(proposition -> new ContextCandidate(PREFIX + proposition.id(), SECTION, proposition.text(),
-                        ReadPriority.OPTIONAL, 0, estimator.estimate(proposition.text()) + 2))
-                .toList();
+        return propositions.stream().map(proposition -> of(proposition, estimator)).toList();
+    }
+
+    /** The optional candidate for {@code proposition}. */
+    public static ContextCandidate of(Proposition proposition, TokenEstimator estimator) {
+        return new ContextCandidate(PREFIX + proposition.id(), SECTION, proposition.text(), ReadPriority.OPTIONAL, 0,
+                estimator.estimate(proposition.text()) + 2);
     }
 
     /**

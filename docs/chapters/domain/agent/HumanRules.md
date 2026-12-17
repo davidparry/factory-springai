@@ -9,6 +9,7 @@ A pack's `human` block: the rules that ask a person, in the order they are check
 Public surface:
 
 - `HumanRules(List<AskRule> ask, List<String> inboxes, Duration expires, int maxReruns)`
+- `CheckId CHECK = new CheckId("human-rules")`: The check a pack with at least one rule has bound, by the id a rule names it with.
 - `Duration DEFAULT_EXPIRES = Duration.ofHours(72)`
 - `int DEFAULT_MAX_RERUNS = 2`
 - `static HumanRules none()`: No rules: the agent never asks.

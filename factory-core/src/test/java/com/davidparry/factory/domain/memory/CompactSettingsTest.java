@@ -32,16 +32,52 @@ class CompactSettingsTest {
     }
 
     @Test
+    void theDefaultsCompactTheAdvisoryAnswersOnly() {
+        assertThat(CompactSettings.defaults().slices()).containsExactly(MemoryId.PRIOR_QA);
+    }
+
+    @Test
     void theRunsCheckpointsAreNeverCompacted() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new CompactSettings(List.of(MemoryId.PRIOR_QA, MemoryId.CHECKPOINTS), 20, 10))
-                .withMessage("The checkpoints slice cannot be compacted");
+                .withMessage("The checkpoints slice cannot be compacted: it holds execution control, and only"
+                        + " advisory slices can be");
     }
 
     @Test
     void theSessionDirectoryIsNeverCompacted() {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new CompactSettings(List.of(MemoryId.SESSIONS), 20, 10))
-                .withMessage("The sessions slice cannot be compacted");
+                .withMessageStartingWith("The sessions slice cannot be compacted");
+    }
+
+    /** E2: a run resumes and routes from its attempts, so a summary in their place would lose the run. */
+    @Test
+    void theAttemptsARunResumesFromAreNeverCompacted() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(MemoryId.ATTEMPTS), 20, 10))
+                .withMessage("The attempts slice cannot be compacted: it holds execution control, and only"
+                        + " advisory slices can be");
+    }
+
+    @Test
+    void noSliceButAnAdvisoryOneIsCompacted() {
+        for (MemoryId slice : ProtectedSlices.listed()) {
+            if (!ProtectedSlices.projectable(slice)) {
+                assertThatIllegalArgumentException().as(slice.value())
+                        .isThrownBy(() -> new CompactSettings(List.of(slice), 20, 10));
+            }
+        }
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(MemoryId.REQUIREMENTS), 20, 10))
+                .withMessage("The requirements slice cannot be compacted: it holds required task evidence, and"
+                        + " only advisory slices can be");
+    }
+
+    @Test
+    void aSliceNoOneListedIsNotCompacted() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CompactSettings(List.of(new MemoryId("team-notes")), 20, 10))
+                .withMessageContaining("required task evidence");
     }
 }

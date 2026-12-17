@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.mongodb`. Source: [backends/factory-mong
 
 ## The type
 
-The collections the memory adapters share, their indexes, and transactions on them. Board appends and hides and context saves, additions, reads and deletes run in transactions, which need a replica set; proposition and lease writes are single-document writes outside one.
+The collections the memory adapters share, their indexes, and transactions on them. Board appends and hides and context saves, additions, reads and deletes run in transactions, which need a replica set; proposition, episode and lease writes are single-document writes outside one.
 
 Public surface:
 
@@ -28,4 +28,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. The collections the memory adapters share, their indexes, and transactions on them.
 2. `ensure`.
-3. [MongoContextRepository](MongoContextRepository.md), [MongoLeases](MongoLeases.md), [MongoMemoryAutoConfiguration](MongoMemoryAutoConfiguration.md), [MongoMemoryStore](MongoMemoryStore.md) and [MongoPropositionRepository](MongoPropositionRepository.md).
+3. [MongoContextRepository](MongoContextRepository.md), [MongoEpisodeRepository](MongoEpisodeRepository.md), [MongoLeases](MongoLeases.md), [MongoMemoryAutoConfiguration](MongoMemoryAutoConfiguration.md), [MongoMemoryStore](MongoMemoryStore.md) and [MongoPropositionRepository](MongoPropositionRepository.md).

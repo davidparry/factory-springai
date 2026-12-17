@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does. The subject is the work, so a later acceptance of the same work supersedes it. The text is the requirements document the next stage reads.
+A READY verdict's requirements become a pinned SEMANTIC proposition with the authority of an `Authority.ACCEPTED_REQUIREMENT`: they are a fact about the application, and they do not fade the way the verdict's episodic note does. The subject is the work, so a later acceptance of the same work supersedes it. The text is the requirements document the next stage reads.
 
 Public surface:
 
@@ -22,6 +22,6 @@ Public surface:
 
 ### Answers
 
-1. A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does.
+1. A READY verdict's requirements become a pinned SEMANTIC proposition with the authority of an `Authority.ACCEPTED_REQUIREMENT`: they are a fact about the application, and they do not fade the way the verdict's episodic note does.
 2. `propose`, `application`, `work`.
 3. `aReadyVerdictIsAPinnedFact` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/RequirementsProposerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/RequirementsProposerTest.java) is the first test of `RequirementsProposer`. It exercises the behavior named by that method: a ready verdict is a pinned fact. Other tests in that file: `aVerdictNoAgentWroteIsNotStored`, `aBlankProjectIsRefused`.

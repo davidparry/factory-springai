@@ -11,9 +11,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-import com.davidparry.factory.domain.memory.MemoryEntry;
-import com.davidparry.factory.domain.memory.MemoryRead;
-import com.davidparry.factory.domain.memory.ReadOrder;
 import com.davidparry.factory.domain.memory.ReadPriority;
 import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.model.TokenEstimator;
@@ -23,8 +20,8 @@ import com.davidparry.factory.domain.model.TokenEstimator;
  * any note on why the previous attempt failed.
  *
  * <ol>
- * <li>Candidates are the visible, non-blank entries each read draws (the newest for a latest read,
- * all of them for an all read), then any extra candidates such as long-term memories.</li>
+ * <li>Candidates are the memories the {@link MemoryComposer} gathered: the board entries each read
+ * draws, then long-term facts and whatever else its sources offered.</li>
  * <li>Required entries go in first. If they cannot all fit, the step fails: required memory is
  * never cut silently.</li>
  * <li>If every preferred and optional entry also fits, they all go in. Otherwise the previous
@@ -39,9 +36,6 @@ import com.davidparry.factory.domain.model.TokenEstimator;
  * </ol>
  */
 public final class ContextPlanner {
-
-    /** The blank line between two entries. */
-    static final int ENTRY_OVERHEAD = 2;
 
     /** A {@code ## Memory: <slice>} heading. */
     static final int SECTION_OVERHEAD = 8;
@@ -70,8 +64,8 @@ public final class ContextPlanner {
             throw refused("the task input needs about %d tokens but only %d are left after the system prompt and the reserve"
                     .formatted(taskTokens, available + taskTokens));
         }
-        List<ContextCandidate> candidates = gather(request);
-        String fingerprint = fingerprint(candidates);
+        List<ContextCandidate> candidates = request.candidates();
+        String fingerprint = fingerprint(request);
         List<ContextCandidate> required = candidates.stream()
                 .filter(candidate -> candidate.priority() == ReadPriority.REQUIRED)
                 .toList();
@@ -82,7 +76,8 @@ public final class ContextPlanner {
         }
         List<ContextCandidate> eligible = eligible(candidates);
         if (cost(candidates) <= available) {
-            return render(request, candidates, candidates, taskTokens, ContextPlan.Outcome.FIT, fingerprint, null);
+            return render(request, candidates, candidates, available, taskTokens, ContextPlan.Outcome.FIT, fingerprint,
+                    null);
         }
         int room = Math.max(0, available - NOTE_RESERVE - requiredTokens);
         Map<String, ContextCandidate> offered = new LinkedHashMap<>();
@@ -94,7 +89,7 @@ public final class ContextPlanner {
             List<ContextCandidate> kept = new ArrayList<>(required);
             Set<String> ids = Set.copyOf(chosen.get().ids());
             eligible.stream().filter(candidate -> ids.contains(candidate.id())).forEach(kept::add);
-            return render(request, candidates, kept, taskTokens, ContextPlan.Outcome.SELECTED, fingerprint,
+            return render(request, candidates, kept, available, taskTokens, ContextPlan.Outcome.SELECTED, fingerprint,
                     chosen.get());
         }
         List<ContextCandidate> kept = new ArrayList<>(required);
@@ -105,7 +100,8 @@ public final class ContextPlanner {
                 kept = tried;
             }
         }
-        return render(request, candidates, kept, taskTokens, ContextPlan.Outcome.FALLBACK, fingerprint, null);
+        return render(request, candidates, kept, available, taskTokens, ContextPlan.Outcome.FALLBACK, fingerprint,
+                null);
     }
 
     /** Tokens these candidates take in the prompt, headings included. */
@@ -122,40 +118,6 @@ public final class ContextPlanner {
         return Optional.of(request.prior()).filter(selection -> selection.acceptableFor(offered, room));
     }
 
-    /**
-     * An entry that only repeats the task, such as the requirements a step was handed, is left out,
-     * and so is an extra candidate that repeats a board entry.
-     */
-    private List<ContextCandidate> gather(ContextRequest request) {
-        String task = request.task().strip();
-        List<ContextCandidate> candidates = new ArrayList<>();
-        for (MemoryRead read : request.reads()) {
-            List<MemoryEntry> entries = switch (read.mode()) {
-                case LATEST -> request.memory().latest(request.work(), read.slice()).stream().toList();
-                case ALL -> request.memory().visible(request.work(), read.slice());
-            };
-            List<MemoryEntry> drawn = entries.stream()
-                    .filter(entry -> !entry.payload().isBlank() && !entry.payload().strip().equals(task))
-                    .toList();
-            Comparator<MemoryEntry> order = Comparator.comparingLong(MemoryEntry::sequence);
-            for (MemoryEntry entry : drawn.stream()
-                    .sorted(read.order() == ReadOrder.NEWEST_FIRST ? order.reversed() : order)
-                    .toList()) {
-                String text = entry.payload().strip();
-                candidates.add(new ContextCandidate("e" + entry.sequence(), read.slice().value(), text,
-                        read.priority(), entry.sequence(), this.estimator.estimate(text) + ENTRY_OVERHEAD));
-            }
-        }
-        Set<String> shown = candidates.stream().map(ContextCandidate::text).collect(Collectors.toSet());
-        shown.add(task);
-        for (ContextCandidate extra : request.extra()) {
-            if (shown.add(extra.text().strip())) {
-                candidates.add(extra);
-            }
-        }
-        return List.copyOf(candidates);
-    }
-
     /** Preferred before optional; within a tier, the order the candidates were gathered in. */
     private static List<ContextCandidate> eligible(List<ContextCandidate> candidates) {
         List<ContextCandidate> eligible = new ArrayList<>();
@@ -166,8 +128,8 @@ public final class ContextPlanner {
     }
 
     private ContextPlan render(ContextRequest request, List<ContextCandidate> candidates,
-            List<ContextCandidate> kept, int taskTokens, ContextPlan.Outcome outcome, String fingerprint,
-            ContextSelection selection) {
+            List<ContextCandidate> kept, int available, int taskTokens, ContextPlan.Outcome outcome,
+            String fingerprint, ContextSelection selection) {
         Set<String> keptIds = kept.stream().map(ContextCandidate::id).collect(Collectors.toSet());
         Map<String, List<ContextCandidate>> sections = new LinkedHashMap<>();
         for (ContextCandidate candidate : candidates) {
@@ -197,7 +159,7 @@ public final class ContextPlanner {
         return new ContextPlan(message.toString(), kept.stream().map(ContextCandidate::id).toList(),
                 left.stream().map(ContextCandidate::id).toList(), cost(kept)
                         + (left.isEmpty() ? 0 : this.estimator.estimate(omittedNote(left, request.boardTools()))),
-                taskTokens, outcome, fingerprint, selection);
+                available, taskTokens, outcome, fingerprint, selection);
     }
 
     private static String omittedNote(List<ContextCandidate> left, boolean boardTools) {
@@ -212,12 +174,22 @@ public final class ContextPlanner {
                 + (boardTools ? " Fetch a board entry with boardGet, giving the number after the e." : "") + "\n\n";
     }
 
-    /** Names the competition, not the room: a reused selection is checked against the room it gets. */
-    private static String fingerprint(List<ContextCandidate> candidates) {
+    /**
+     * Names the competition, not the room: a reused selection is checked against the room it gets.
+     * The profile and the session generation join it only when there is one, so a request with
+     * neither keeps the fingerprint it always had.
+     */
+    private static String fingerprint(ContextRequest request) {
         StringBuilder key = new StringBuilder();
-        for (ContextCandidate candidate : candidates) {
+        for (ContextCandidate candidate : request.candidates()) {
             key.append('|').append(candidate.id()).append(':').append(candidate.priority()).append(':')
                     .append(candidate.tokens());
+        }
+        if (request.profileRevision() != null) {
+            key.append("|profile:").append(request.profileRevision());
+        }
+        if (request.sessionGeneration() > 0) {
+            key.append("|generation:").append(request.sessionGeneration());
         }
         return TextDigest.sha256(key.toString()).substring(0, 16);
     }

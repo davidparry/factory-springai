@@ -21,7 +21,7 @@ class AwsModuleTest {
     @Test
     void dynamodbServesEveryMemoryPartAndSpend() {
         for (BackendComponent component : Set.of(BackendComponent.BOARD, BackendComponent.CONTEXT,
-                BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.SPEND)) {
+                BackendComponent.LONG_TERM, BackendComponent.LOCKS, BackendComponent.SPEND, BackendComponent.EPISODES)) {
             assertThat(this.modules.backends(component)).as(component.name()).contains("dynamodb");
         }
         assertThat(this.modules.backends(BackendComponent.MESSAGES)).contains("aws").doesNotContain("dynamodb");

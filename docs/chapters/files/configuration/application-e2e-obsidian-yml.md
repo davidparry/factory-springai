@@ -4,7 +4,7 @@ Spring Boot test configuration in `factory-app`. Source: [factory-app/src/integr
 
 ## The file
 
-The obsidian E2E stack, beside the aws, redis and obsidian profiles. Those keep the board, contexts and locks on Redis and long-term memory in the vault, so this selects only what they leave open: board events on Kafka, spend on Redis and run messages on Kafka. The archive and secrets stay on AWS. The test points Redis at its container and the vault at a fresh folder.
+The obsidian E2E stack, beside the aws, redis and obsidian profiles. Those keep the board, contexts and locks on Redis and long-term memory and episodes in the vault, so this selects only what they leave open: board events on Kafka, spend on Redis and run messages on Kafka. The archive and secrets stay on AWS. The test points Redis at its container and the vault at a fresh folder.
 
 Settings:
 

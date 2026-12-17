@@ -58,7 +58,7 @@ public class AdminConfig {
     record InboxType(String type) {
     }
 
-    /** Turns an unknown pass id into a 404. */
+    /** Turns an unknown pass id into a 404, and a context edit made against a replaced version into a 409. */
     @RestControllerAdvice
     static class MissingPass {
 
@@ -66,6 +66,12 @@ public class AdminConfig {
         @ResponseStatus(HttpStatus.NOT_FOUND)
         String missing(AdminController.NotFound missing) {
             return missing.getMessage();
+        }
+
+        @ExceptionHandler(ContextAdminController.Stale.class)
+        @ResponseStatus(HttpStatus.CONFLICT)
+        String stale(ContextAdminController.Stale stale) {
+            return stale.getMessage();
         }
 
         /**

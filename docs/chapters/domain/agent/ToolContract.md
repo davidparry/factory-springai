@@ -9,6 +9,7 @@ How many times each of an agent's tools must actually run before the attempt's r
 Public surface:
 
 - `ToolContract(Map<ToolId, Integer> minimums, Map<ToolId, Integer> maximums)`
+- `CheckId CHECK = new CheckId("tool-contract")`: The check a pack with a contract that is not empty has bound, by the id a rule names it with.
 - `ToolContract(Map<ToolId, Integer> minimums)`: A contract of minimums alone.
 - `static ToolContract none()`
 - `boolean isEmpty()`

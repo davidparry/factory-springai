@@ -21,7 +21,7 @@ import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.ContextPlan;
 import com.davidparry.factory.domain.agent.ContextSelection;
-import com.davidparry.factory.domain.agent.LongTermCandidates;
+import com.davidparry.factory.domain.agent.MemoryPack;
 import com.davidparry.factory.domain.agent.ModelRole;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -89,8 +89,9 @@ final class ModelFailover<O> {
                 budget.usable(), budget.availableForMemory(task) >= 0);
     }
 
-    Answer<O> answer(String taskInput, AgentSession session) {
-        Route route = new Route(session, taskInput);
+    /** The answer to {@code taskInput}, from a call whose memory is read from the board at {@code head}. */
+    Answer<O> answer(String taskInput, AgentSession session, long head) {
+        Route route = new Route(session, taskInput, head);
         for (ModelCandidate candidate : route.order) {
             ResolvedModel model = candidate.model();
             if (model != null) {
@@ -100,9 +101,9 @@ final class ModelFailover<O> {
                     continue;
                 }
             }
-            ContextPlan plan;
+            MemoryPack pack;
             try {
-                plan = route.plan(candidate, taskInput);
+                pack = route.plan(candidate, taskInput);
             }
             catch (StepFailureException refused) {
                 this.runtime.observer().guardrailViolated(this.agent, candidate.modelName(),
@@ -115,11 +116,11 @@ final class ModelFailover<O> {
                 continue;
             }
             if (model != null && this.runtime.router().overBudget(this.agent, model,
-                    (long) candidate.budget().fixed() + plan.estimatedTokens(), model.maxTokens())) {
+                    (long) candidate.budget().fixed() + pack.plan().estimatedTokens(), model.maxTokens())) {
                 route.skipped(candidate, new ModelRouter.Skip(ReasonCode.BUDGET, null));
                 continue;
             }
-            Optional<O> answered = route.call(candidate, plan);
+            Optional<O> answered = route.call(candidate, pack);
             if (answered.isPresent()) {
                 return new Answer<>(answered.get(), candidate.modelName());
             }
@@ -141,6 +142,8 @@ final class ModelFailover<O> {
     private final class Route {
 
         private final AgentSession session;
+
+        private final long head;
 
         private final List<ModelCandidate> order;
 
@@ -174,8 +177,9 @@ final class ModelFailover<O> {
 
         private String priorFingerprint;
 
-        Route(AgentSession session, String taskInput) {
+        Route(AgentSession session, String taskInput, long head) {
             this.session = session;
+            this.head = head;
             this.order = order(taskInput);
             if (session.attempt() != null) {
                 this.prior = session.attempt().priorSelection();
@@ -197,14 +201,14 @@ final class ModelFailover<O> {
         }
 
         /** The next model plans against what the previous one chose, so a retry keeps its context. */
-        ContextPlan plan(ModelCandidate candidate, String taskInput) {
-            ContextPlan plan = ModelFailover.this.requests.plan(candidate, taskInput, this.session, this.prior,
-                    this.priorFingerprint);
-            if (plan.selection() != null) {
-                this.prior = plan.selection();
-                this.priorFingerprint = plan.fingerprint();
+        MemoryPack plan(ModelCandidate candidate, String taskInput) {
+            MemoryPack pack = ModelFailover.this.requests.plan(candidate, taskInput, this.session, this.head,
+                    this.prior, this.priorFingerprint);
+            if (pack.plan().selection() != null) {
+                this.prior = pack.plan().selection();
+                this.priorFingerprint = pack.plan().fingerprint();
             }
-            return plan;
+            return pack;
         }
 
         void skipped(ModelCandidate candidate, ModelRouter.Skip skip) {
@@ -216,7 +220,8 @@ final class ModelFailover<O> {
             routed(candidate, "skipped-" + skip.reason().code());
         }
 
-        Optional<O> call(ModelCandidate candidate, ContextPlan plan) {
+        Optional<O> call(ModelCandidate candidate, MemoryPack pack) {
+            ContextPlan plan = pack.plan();
             Replay.context(candidate.modelName(), plan.included(), plan.omitted());
             AgentRuntime runtime = ModelFailover.this.runtime;
             AgentId agent = ModelFailover.this.agent;
@@ -226,6 +231,7 @@ final class ModelFailover<O> {
                     candidate.budget().fixed() + plan.estimatedTokens(), plan.outcome().code());
             if (attempt != null) {
                 attempt.report().context(plan.selection(), plan.fingerprint());
+                runtime.composer().record(attempt.report(), pack);
             }
             CostGuard costs = model == null ? CostGuard.none() : runtime.router().costGuard(agent, model);
             CallTrace trace = new CallTrace(agent, candidate.modelName(), candidate.estimator(),
@@ -241,7 +247,7 @@ final class ModelFailover<O> {
                     runtime.router().served(model, trace.rateLimit());
                 }
                 answeredBy(candidate);
-                runtime.longTerm().shown(LongTermCandidates.propositionIds(plan.included()));
+                runtime.composer().shown(plan.included());
                 return Optional.of(parsed);
             }
             catch (RuntimeException error) {

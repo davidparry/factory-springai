@@ -8,7 +8,7 @@ The user message the planner built, and what it kept and left out.
 
 Public surface:
 
-- `ContextPlan(String userMessage, List<String> included, List<String> omitted, int memoryTokens, int taskTokens, Outcome outcome, String fingerprint, ContextSelection selection)`
+- `ContextPlan(String userMessage, List<String> included, List<String> omitted, int memoryTokens, int memoryBudget, int taskTokens, Outcome outcome, String fingerprint, ContextSelection selection)`
 - `int estimatedTokens()`
 
 Nested enum `ContextPlan.Outcome`: How the memory was chosen.

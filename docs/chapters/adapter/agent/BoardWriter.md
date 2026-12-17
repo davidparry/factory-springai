@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice, in one append at the head read before the model was called. A board that moved since that read refuses the whole append.
+Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice and the manifest of its memory pack to the memory-packs slice, in one append at the head read before the model was called. A board that moved since that read refuses the whole append.
 
 Package-private and protected members:
 
@@ -14,10 +14,10 @@ Package-private and protected members:
 
 1. What is `BoardWriter` responsible for?
 2. Which package-private or protected methods does `BoardWriter` declare?
-3. What does the test `aSucceededAttemptIsRecordedInTheSameAppendAsTheOutput` cover?
+3. What does the test `aSucceededAttemptIsRecordedWithItsMemoryPackInTheSameAppendAsTheOutput` cover?
 
 ### Answers
 
-1. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice, in one append at the head read before the model was called.
+1. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice and the manifest of its memory pack to the memory-packs slice, in one append at the head read before the model was called.
 2. `write`.
-3. `aSucceededAttemptIsRecordedInTheSameAppendAsTheOutput` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentAttemptTest.java): `BoardWriter` records a succeeded attempt on the attempts slice right after the output, with its step, tokens, model calls and the output's own payload.
+3. `aSucceededAttemptIsRecordedWithItsMemoryPackInTheSameAppendAsTheOutput` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentAttemptTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/PackAgentAttemptTest.java): `BoardWriter` records a succeeded attempt on the attempts slice right after the output, with its step, tokens, model calls and the output's own payload, then the manifest of the memory pack its call was given, whose digest the record keeps.

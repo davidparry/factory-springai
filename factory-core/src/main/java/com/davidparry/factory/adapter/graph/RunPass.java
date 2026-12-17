@@ -84,6 +84,10 @@ final class RunPass {
 
     private final List<ContextId> contexts;
 
+    private final List<ContextId> publishTo;
+
+    private final List<ContextId> targets;
+
     private final long started;
 
     private int stepsRun;
@@ -103,6 +107,9 @@ final class RunPass {
         this.awaitedAnswers = previous.filter(RunState::awaitingAnswers).isPresent();
         this.contexts = previous.map(state -> state.contexts().stream().map(ContextId::new).toList())
                 .orElse(request.contexts());
+        this.publishTo = previous.map(state -> state.publishTo().stream().map(ContextId::new).toList())
+                .orElse(request.publishTo());
+        this.targets = wiring.publication().targets(this.contexts, this.publishTo);
         this.started = previous.map(RunState::startedAtMillis).orElseGet(wiring.clock()::millis);
     }
 
@@ -395,9 +402,12 @@ final class RunPass {
                 : stopped(RunStatus.ESCALATED, escalated.reason(), null));
     }
 
-    /** Adds the run to its memory contexts. The run is recorded completed once the graph ends. */
+    /**
+     * Adds the run to the memory contexts it publishes to. The run is recorded completed once the
+     * graph ends.
+     */
     String complete(String work) {
-        this.wiring.runMemory().completed(this.board, this.contexts);
+        this.wiring.runMemory().completed(this.board, this.targets);
         return work;
     }
 
@@ -422,14 +432,15 @@ final class RunPass {
     }
 
     /**
-     * Records where the pass stopped, archives a completed run, and publishes the status notice, with
-     * the questions of a clarification round this pass started. A request this pass opened is sent to
-     * its inboxes only after the run is recorded waiting at it.
+     * Records where the pass stopped, with the memory job a final status calls for, archives a
+     * completed run, and publishes the status notice, with the questions of a clarification round
+     * this pass started. A request this pass opened is sent to its inboxes only after the run is
+     * recorded waiting at it.
      */
     void finish(HumanGate.Stop stop) {
         RunStatus status = stop.status();
         String reason = stop.reason().isEmpty() ? null : stop.reason();
-        RunState state = record(status, reason, stop.step());
+        RunState state = status.isFinal() ? recordEnd(status, reason, stop.step()) : record(status, reason, stop.step());
         if (status == RunStatus.COMPLETED) {
             this.wiring.archive().store(this.board.work(), this.board.snapshot());
         }
@@ -751,17 +762,30 @@ final class RunPass {
             this.board.appendAtHead(Producer.agent(AgentId.REQUIREMENTS_CATALOG.value()),
                     List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", latest + "\n" + added)));
         }
-        this.wiring.requirements().accepted(this.board.view(), this.contexts);
+        this.wiring.requirements().accepted(this.board.view(), this.targets);
         this.wiring.repositories().remember(this.board.view());
     }
 
     private RunState record(RunStatus status, @Nullable String reason, @Nullable String step) {
-        long now = Math.max(this.started, this.wiring.clock().millis());
-        RunState state = new RunState(status, reason, step, this.contexts.stream().map(ContextId::value).toList(),
-                this.started, now, this.board.tokensSpent(), this.board.stepsStarted());
+        RunState state = state(status, reason, step);
         this.board.record(state);
         this.wiring.observer().runStatusChanged(status);
         return state;
+    }
+
+    /** Records a final status through the wiring's memory jobs, which write the job its end calls for with it. */
+    private RunState recordEnd(RunStatus status, @Nullable String reason, @Nullable String step) {
+        RunState state = state(status, reason, step);
+        this.wiring.jobs().recordEnd(this.board, state, this.targets);
+        this.wiring.observer().runStatusChanged(status);
+        return state;
+    }
+
+    private RunState state(RunStatus status, @Nullable String reason, @Nullable String step) {
+        long now = Math.max(this.started, this.wiring.clock().millis());
+        return new RunState(status, reason, step, this.contexts.stream().map(ContextId::value).toList(), this.started,
+                now, this.board.tokensSpent(), this.board.stepsStarted(),
+                this.publishTo.stream().map(ContextId::value).toList());
     }
 
     /** What a run waiting at a node tells its caller: why it waits, and at which step. */

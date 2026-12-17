@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.jdbc;
 
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,12 +17,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.longterm.SourceRef;
+import com.davidparry.factory.domain.longterm.Validity;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.WorkId;
 
@@ -29,7 +32,8 @@ import com.davidparry.factory.domain.memory.WorkId;
  * Postgres propositions: one {@code proposition} row each, its id a GUID assigned here, and a
  * partial unique index on context and subject that refuses a second active proposition on a
  * subject. A query narrows only the context in SQL; type, status, decay, text hits and order stay
- * in {@link PropositionQuery#select}.
+ * in {@link PropositionQuery#select}. A row written before V2 has no authority and no validity:
+ * it reads back with its producer's authority, holding since it was created.
  */
 public final class JdbcPropositionRepository implements PropositionRepository {
 
@@ -39,13 +43,20 @@ public final class JdbcPropositionRepository implements PropositionRepository {
 
     private final JsonMapper json;
 
-    private final RowMapper<Proposition> row = (rs, i) -> new Proposition(rs.getObject("id", UUID.class),
-            new ContextId(rs.getString("context_id")), rs.getString("subject"), rs.getString("text"),
-            KnowledgeType.valueOf(rs.getString("type")), rs.getDouble("confidence"), rs.getDouble("importance"),
-            rs.getDouble("decay"), rs.getInt("level"), PropositionStatus.valueOf(rs.getString("status")),
-            rs.getBoolean("pinned"), rs.getInt("reinforce_count"), sources(rs.getString("sources")),
-            rs.getString("producer"), rs.getTimestamp("created").toInstant(), rs.getTimestamp("revised").toInstant(),
-            rs.getTimestamp("last_accessed").toInstant());
+    private final RowMapper<Proposition> row = (rs, i) -> {
+        Instant created = rs.getTimestamp("created").toInstant();
+        String authority = rs.getString("authority");
+        Timestamp from = rs.getTimestamp("valid_from");
+        Timestamp to = rs.getTimestamp("valid_to");
+        return new Proposition(rs.getObject("id", UUID.class), new ContextId(rs.getString("context_id")),
+                rs.getString("subject"), rs.getString("text"), KnowledgeType.valueOf(rs.getString("type")),
+                rs.getDouble("confidence"), rs.getDouble("importance"), rs.getDouble("decay"), rs.getInt("level"),
+                PropositionStatus.valueOf(rs.getString("status")), rs.getBoolean("pinned"),
+                rs.getInt("reinforce_count"), sources(rs.getString("sources")), rs.getString("producer"), created,
+                rs.getTimestamp("revised").toInstant(), rs.getTimestamp("last_accessed").toInstant(),
+                authority == null ? null : Authority.valueOf(authority),
+                new Validity(from == null ? created : from.toInstant(), to == null ? null : to.toInstant()));
+    };
 
     public JdbcPropositionRepository(JdbcClient jdbc, TransactionTemplate transactions, JsonMapper json) {
         this.jdbc = Objects.requireNonNull(jdbc, "jdbc");
@@ -138,69 +149,61 @@ public final class JdbcPropositionRepository implements PropositionRepository {
 
     private Proposition insert(Proposition proposition) {
         UUID id = UUID.randomUUID();
-        this.jdbc.sql("""
+        bind(this.jdbc.sql("""
                 INSERT INTO proposition (id, context_id, subject, text, type, confidence, importance, decay, level,
-                status, pinned, reinforce_count, sources, producer, created, revised, last_accessed)
+                status, pinned, reinforce_count, sources, producer, created, revised, last_accessed, authority,
+                valid_from, valid_to)
                 VALUES (:id, :context, :subject, :text, :type, :confidence, :importance, :decay, :level, :status,
-                :pinned, :reinforce, :sources, :producer, :created, :revised, :accessed)
-                """)
-                .param("id", id)
-                .param("context", proposition.context().value())
-                .param("subject", proposition.subject())
-                .param("text", proposition.text())
-                .param("type", proposition.type().name())
-                .param("confidence", proposition.confidence())
-                .param("importance", proposition.importance())
-                .param("decay", proposition.decay())
-                .param("level", proposition.level())
-                .param("status", proposition.status().name())
-                .param("pinned", proposition.pinned())
-                .param("reinforce", proposition.reinforceCount())
-                .param("sources", sourcesJson(proposition.sources()))
-                .param("producer", proposition.producer())
-                .param("created", Timestamp.from(proposition.created()))
-                .param("revised", Timestamp.from(proposition.revised()))
-                .param("accessed", Timestamp.from(proposition.lastAccessed()))
-                .update();
+                :pinned, :reinforce, :sources, :producer, :created, :revised, :accessed, :authority, :validFrom,
+                :validTo)
+                """), id, proposition).update();
         return proposition.withId(id);
     }
 
     private Proposition update(Proposition proposition) {
-        int updated = this.jdbc.sql("""
+        int updated = bind(this.jdbc.sql("""
                 UPDATE proposition SET context_id = :context, subject = :subject, text = :text, type = :type,
                 confidence = :confidence, importance = :importance, decay = :decay, level = :level,
                 status = :status, pinned = :pinned, reinforce_count = :reinforce, sources = :sources,
-                producer = :producer, created = :created, revised = :revised, last_accessed = :accessed
+                producer = :producer, created = :created, revised = :revised, last_accessed = :accessed,
+                authority = :authority, valid_from = :validFrom, valid_to = :validTo
                 WHERE id = :id
-                """)
-                .param("id", proposition.id())
-                .param("context", proposition.context().value())
-                .param("subject", proposition.subject())
-                .param("text", proposition.text())
-                .param("type", proposition.type().name())
-                .param("confidence", proposition.confidence())
-                .param("importance", proposition.importance())
-                .param("decay", proposition.decay())
-                .param("level", proposition.level())
-                .param("status", proposition.status().name())
-                .param("pinned", proposition.pinned())
-                .param("reinforce", proposition.reinforceCount())
-                .param("sources", sourcesJson(proposition.sources()))
-                .param("producer", proposition.producer())
-                .param("created", Timestamp.from(proposition.created()))
-                .param("revised", Timestamp.from(proposition.revised()))
-                .param("accessed", Timestamp.from(proposition.lastAccessed()))
-                .update();
+                """), proposition.id(), proposition).update();
         if (updated == 0) {
             throw new IllegalStateException("Proposition %s is not stored".formatted(proposition.id()));
         }
         return proposition;
     }
 
+    private JdbcClient.StatementSpec bind(JdbcClient.StatementSpec statement, UUID id, Proposition proposition) {
+        Instant to = proposition.validity().to();
+        return statement.param("id", id)
+                .param("context", proposition.context().value())
+                .param("subject", proposition.subject())
+                .param("text", proposition.text())
+                .param("type", proposition.type().name())
+                .param("confidence", proposition.confidence())
+                .param("importance", proposition.importance())
+                .param("decay", proposition.decay())
+                .param("level", proposition.level())
+                .param("status", proposition.status().name())
+                .param("pinned", proposition.pinned())
+                .param("reinforce", proposition.reinforceCount())
+                .param("sources", sourcesJson(proposition.sources()))
+                .param("producer", proposition.producer())
+                .param("created", Timestamp.from(proposition.created()))
+                .param("revised", Timestamp.from(proposition.revised()))
+                .param("accessed", Timestamp.from(proposition.lastAccessed()))
+                .param("authority", proposition.authority().name())
+                .param("validFrom", Timestamp.from(proposition.validity().from()))
+                .param("validTo", to == null ? null : Timestamp.from(to), Types.TIMESTAMP);
+    }
+
+    /** Each source as {@code [work, sequence, originGroup]}; a row written before origin groups has two. */
     private String sourcesJson(List<SourceRef> sources) {
         List<List<Object>> rows = new ArrayList<>();
         for (SourceRef source : sources) {
-            rows.add(List.of(source.work().value(), source.sequence()));
+            rows.add(List.of(source.work().value(), source.sequence(), source.originGroup()));
         }
         return this.json.writeValueAsString(rows);
     }
@@ -209,7 +212,9 @@ public final class JdbcPropositionRepository implements PropositionRepository {
         try {
             List<SourceRef> sources = new ArrayList<>();
             for (JsonNode node : this.json.readTree(text)) {
-                sources.add(new SourceRef(new WorkId(node.get(0).asString()), node.get(1).asLong()));
+                JsonNode group = node.get(2);
+                sources.add(new SourceRef(new WorkId(node.get(0).asString()), node.get(1).asLong(),
+                        group == null ? null : group.asString()));
             }
             return List.copyOf(sources);
         }

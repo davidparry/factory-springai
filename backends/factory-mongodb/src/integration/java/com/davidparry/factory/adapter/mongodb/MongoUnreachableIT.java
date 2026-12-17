@@ -7,6 +7,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.contract.UnreachableBackendContract;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.ContextRepository;
@@ -40,6 +41,11 @@ class MongoUnreachableIT extends UnreachableBackendContract {
     @Override
     protected PropositionRepository unreachablePropositions() {
         return new MongoPropositionRepository(COLLECTIONS);
+    }
+
+    @Override
+    protected EpisodeRepository unreachableEpisodes() {
+        return new MongoEpisodeRepository(COLLECTIONS);
     }
 
     @Test

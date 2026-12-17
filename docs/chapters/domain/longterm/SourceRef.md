@@ -4,20 +4,22 @@ Package `com.davidparry.factory.domain.longterm`. Source: [factory-core/src/main
 
 ## The type
 
-The board entry a proposition was drawn from.
+The board entry a proposition was drawn from, and the origin group it shares with other entries. Entries of one group are not independent evidence of each other, such as two verdicts the same agent gave on the same work. Unless a group is named, each entry is its own, `work#sequence`.
 
 Public surface:
 
+- `SourceRef(WorkId work, long sequence, String originGroup)`
 - `SourceRef(WorkId work, long sequence)`
+- `boolean ownGroup()`: Whether this entry is its own origin group rather than one it was given.
 
 ## Training
 
 1. What is `SourceRef` responsible for?
-2. How is a `SourceRef` constructed?
+2. Which methods does `SourceRef` expose?
 3. Which project types use `SourceRef`?
 
 ### Answers
 
-1. The board entry a proposition was drawn from.
-2. `SourceRef(WorkId work, long sequence)`
-3. [AnswerProposer](AnswerProposer.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md), [Proposition](Proposition.md) and 3 more.
+1. The board entry a proposition was drawn from, and the origin group it shares with other entries.
+2. `ownGroup`.
+3. [AnswerProposer](AnswerProposer.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md), [Proposition](Proposition.md) and 4 more.

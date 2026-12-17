@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.longterm`. Source: [factory-core/src/main
 
 ## The type
 
-An answer a person gave becomes a pinned PROCEDURAL proposition with full confidence: it is how things are done here until someone answers differently. Its subject is the question, so a new answer to the same question supersedes the old one.
+An answer a person gave becomes a pinned PROCEDURAL proposition with full confidence: it is how things are done here until someone answers differently. Its subject is the question, so a new answer to the same question supersedes the old one. Its authority is a `Authority.HUMAN_ANSWER`, which settles the task's question and is not a policy.
 
 Public surface:
 

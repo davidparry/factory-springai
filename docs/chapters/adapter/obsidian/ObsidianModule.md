@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.obsidian`. Source: [backends/factory-obs
 
 ## The type
 
-The obsidian module: long-term memory only, as notes in a vault folder. It brings no Spring Boot auto-configuration of its own technology, so it has nothing for the filter to leave out.
+The obsidian module: long-term memory and episodes only, as notes in a vault folder. It brings no Spring Boot auto-configuration of its own technology, so it has nothing for the filter to leave out.
 
 Public surface:
 
@@ -21,6 +21,6 @@ Registered as a `FactoryModule` service in [META-INF/services/com.davidparry.fac
 
 ### Answers
 
-1. The obsidian module: long-term memory only, as notes in a vault folder.
+1. The obsidian module: long-term memory and episodes only, as notes in a vault folder.
 2. `name`, `backends`.
-3. `theModuleIsFoundOnTheClasspath` in [backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianModuleTest.java](../../../../backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianModuleTest.java) is the first test of `ObsidianModule`. It exercises the behavior named by that method: the module is found on the classpath. Other tests in that file: `itServesLongTermMemoryAndNothingElse`, `itHasNoBootAutoConfigurationToLeaveOut`.
+3. `theModuleIsFoundOnTheClasspath` in [backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianModuleTest.java](../../../../backends/factory-obsidian/src/test/java/com/davidparry/factory/adapter/obsidian/ObsidianModuleTest.java) is the first test of `ObsidianModule`. It exercises the behavior named by that method: the module is found on the classpath. Other tests in that file: `itServesLongTermMemoryAndEpisodesAndNothingElse`, `itHasNoBootAutoConfigurationToLeaveOut`.

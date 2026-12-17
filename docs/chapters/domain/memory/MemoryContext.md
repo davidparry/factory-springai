@@ -19,16 +19,18 @@ Public surface:
 - `Map<String, ContextEntry> bindings()`
 - `MemoryContext copy()`
 - `MemoryContext replaceEntries(List<ContextEntry> entries)`: A copy that keeps this context's bindings and holds `entries` in the order given, and nothing else.
+- `MemoryContext edited(List<ContextEdit> edits, Producer editor, long nowMillis)`: A copy with `edits` made by `editor` at `nowMillis`, keeping the bindings.
+- `String version()`: A digest of the entries in order and of the bindings by name.
 - `String toString()`
 
 ## Training
 
 1. What is `MemoryContext` responsible for?
 2. Which methods does `MemoryContext` expose?
-3. What does the test `aBindingNeedsANameAndBindingItAgainReplacesIt` cover?
+3. What does the test `editsNameTheEntriesAsTheyWereAndAreTheEditorsKeepingTheBindings` cover?
 
 ### Answers
 
 1. Memory that outlives one work's board, after Embabel's `Context`: named bindings plus an ordered list of entries, kept by a `ContextRepository` under a `ContextId`.
-2. `id`, `bind`, `get`, `add`, `last`, `entries`, `bindings`, `copy`, `replaceEntries`, `toString`.
-3. `aBindingNeedsANameAndBindingItAgainReplacesIt` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryContextTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryContextTest.java) is the first test of `MemoryContext`. It exercises the behavior named by that method: a binding needs a name and binding it again replaces it. Other tests in that file: `aSliceWithNoEntriesHasNoLastEntry`, `aContextPrintsItsShapeButNotItsEntries`.
+2. `id`, `bind`, `get`, `add`, `last`, `entries`, `bindings`, `copy`, `replaceEntries`, `edited`, `version`, `toString`.
+3. `editsNameTheEntriesAsTheyWereAndAreTheEditorsKeepingTheBindings` in [factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryContextTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/memory/MemoryContextTest.java): Positions name the entries as they were: a correction keeps its entry's place and origin and is the editor's, a revocation removes its entry, and additions follow the rest. Other tests in that file: `aBindingNeedsANameAndBindingItAgainReplacesIt`, `aSliceWithNoEntriesHasNoLastEntry`, `aContextPrintsItsShapeButNotItsEntries`, `anEditToNoEntryTwoEditsToOneAndAnAdditionItHoldsAreRefused`, `theVersionChangesWithWhatTheContextHolds`, `anEditSaysWhatItChangesWhereAndRefusesWhatItCannotSay`.

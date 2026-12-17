@@ -27,6 +27,17 @@ class LongTermReferenceTest {
 
         assertThat(reference.topic()).isEqualTo("conventions");
         assertThat(reference.types()).containsExactlyInAnyOrder(KnowledgeType.values());
+        assertThat(reference.staged()).isFalse();
+    }
+
+    /** A staged block waits for its agent to be named; a search tool it added would not wait. */
+    @Test
+    void aStagedReferenceAddsNoSearchTool() {
+        assertThat(new LongTermReference("conventions", Set.of(), 0.5, PropositionQuery.Order.IMPORTANCE, 5, false,
+                true).staged()).isTrue();
+        assertThatIllegalArgumentException().isThrownBy(() -> new LongTermReference("conventions", Set.of(), 0.5,
+                PropositionQuery.Order.IMPORTANCE, 5, true, true))
+                .withMessage("A staged long-term block cannot add the search tool");
     }
 
     private static LongTermReference reference(String topic, double minConfidence, int eagerLimit) {

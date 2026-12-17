@@ -34,7 +34,8 @@ import com.davidparry.factory.domain.memory.TextDigest;
  * its only writer, and the factory calls it with what these methods work out: from the catalog as
  * it stands, which file a new ask goes in, what an attempt wrote, and what a person reads before
  * confirming an ask; from a step's reply, each requirement's title, story and criteria, a scenario
- * written over several lines kept as one criterion.
+ * written over several lines kept as one criterion, and criteria that tell one story kept as one
+ * requirement.
  */
 public final class SpecDocument {
 
@@ -283,10 +284,13 @@ public final class SpecDocument {
      * line is part of a criterion: a line opened by when, then, and or but goes on with the scenario
      * above it, so a Given, When, Then written over three lines is one criterion; any other line opens
      * one. List marks and criterion ids in front of a line are dropped, and a Gherkin heading only
-     * closes the scenario above it. A criterion with no text is passed over.
+     * closes the scenario above it. A criterion with no text is passed over. Criteria that tell the
+     * same story, whatever its case, spacing or punctuation, are one requirement under the first one's
+     * story, with the scenarios of each in turn: a behavior and its edge case stay together, and the
+     * spec server would not accept a second requirement with the same title.
      */
     public static List<Drafted> drafted(List<CatalogDraft.Criterion> criteria) {
-        List<Drafted> drafted = new ArrayList<>();
+        Map<String, Drafted> drafted = new LinkedHashMap<>();
         for (CatalogDraft.Criterion criterion : criteria == null ? List.<CatalogDraft.Criterion>of() : criteria) {
             String block = criterion == null || criterion.text() == null ? "" : criterion.text().strip();
             if (block.isEmpty()) {
@@ -294,9 +298,21 @@ public final class SpecDocument {
             }
             String story = storyOf(block);
             List<String> others = lines(block).stream().filter(line -> !line.equals(story)).toList();
-            drafted.add(new Drafted(titleOf(story), story, scenarios(others)));
+            drafted.merge(told(story), new Drafted(titleOf(story), story, scenarios(others)),
+                    (first, next) -> new Drafted(first.title(), first.story(), joined(first.criteria(), next.criteria())));
         }
-        return List.copyOf(drafted);
+        return List.copyOf(drafted.values());
+    }
+
+    /** A story as two criteria compare it: lowercase letters and digits, one space between words. */
+    private static String told(String story) {
+        return story.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+    }
+
+    private static List<String> joined(List<String> first, List<String> next) {
+        List<String> joined = new ArrayList<>(first);
+        joined.addAll(next);
+        return joined;
     }
 
     /** Whether {@code criterion} names a given, a when and a then, as the spec server requires of each. */

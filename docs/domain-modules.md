@@ -2,7 +2,7 @@
 
 # Domain modules
 
-The eight domain packages are Spring Modulith application modules. Each one's package-info names its module with `@ApplicationModule` and lists the modules it may depend on, and DomainModulesTest holds those lists to the compiled classes: no cycle between modules, no dependency a module does not list, and no listed module it does not use. ArchitectureTest makes every domain package declare its module, and keeps code outside the domain to the types each module exposes.
+The nine domain packages are Spring Modulith application modules. Each one's package-info names its module with `@ApplicationModule` and lists the modules it may depend on, and DomainModulesTest holds those lists to the compiled classes: no cycle between modules, no dependency a module does not list, and no listed module it does not use. ArchitectureTest makes every domain package declare its module, and keeps code outside the domain to the types each module exposes.
 
 An arrow points from a module to a module it depends on.
 
@@ -10,6 +10,7 @@ An arrow points from a module to a module it depends on.
 flowchart TD
   agent["agent: Agents"]
   design["design: Design"]
+  episodic["episodic: Episodes"]
   improvement["improvement: Improvement"]
   longterm["longterm: Long-term memory"]
   memory["memory: Board"]
@@ -21,6 +22,10 @@ flowchart TD
   agent --> model
   design --> agent
   design --> memory
+  episodic --> agent
+  episodic --> memory
+  episodic --> model
+  episodic --> run
   improvement --> agent
   improvement --> memory
   improvement --> run
@@ -34,11 +39,12 @@ flowchart TD
   run --> memory
 ```
 
-- **Agents** (`agent`), package [`com.davidparry.factory.domain.agent`](chapters/domain/agent/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/agent/package-info.java). Depends on `longterm`, `memory` and `model`. Used by `design`, `improvement`, `readiness` and `run`.
+- **Agents** (`agent`), package [`com.davidparry.factory.domain.agent`](chapters/domain/agent/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/agent/package-info.java). Depends on `longterm`, `memory` and `model`. Used by `design`, `episodic`, `improvement`, `readiness` and `run`.
 - **Design** (`design`), package [`com.davidparry.factory.domain.design`](chapters/domain/design/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/design/package-info.java). Depends on `agent` and `memory`. No other module uses it.
+- **Episodes** (`episodic`), package [`com.davidparry.factory.domain.episodic`](chapters/domain/episodic/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/episodic/package-info.java). Depends on `agent`, `memory`, `model` and `run`. No other module uses it.
 - **Improvement** (`improvement`), package [`com.davidparry.factory.domain.improvement`](chapters/domain/improvement/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/improvement/package-info.java). Depends on `agent`, `memory` and `run`. No other module uses it.
 - **Long-term memory** (`longterm`), package [`com.davidparry.factory.domain.longterm`](chapters/domain/longterm/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/longterm/package-info.java). Depends on `memory`. Used by `agent`, `readiness` and `run`.
-- **Board** (`memory`), package [`com.davidparry.factory.domain.memory`](chapters/domain/memory/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/memory/package-info.java). Depends on `model`. Used by `agent`, `design`, `improvement`, `longterm`, `readiness` and `run`.
-- **Models** (`model`), package [`com.davidparry.factory.domain.model`](chapters/domain/model/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/model/package-info.java). Depends on no other module. Used by `agent` and `memory`.
+- **Board** (`memory`), package [`com.davidparry.factory.domain.memory`](chapters/domain/memory/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/memory/package-info.java). Depends on `model`. Used by `agent`, `design`, `episodic`, `improvement`, `longterm`, `readiness` and `run`.
+- **Models** (`model`), package [`com.davidparry.factory.domain.model`](chapters/domain/model/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/model/package-info.java). Depends on no other module. Used by `agent`, `episodic` and `memory`.
 - **Readiness** (`readiness`), package [`com.davidparry.factory.domain.readiness`](chapters/domain/readiness/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/readiness/package-info.java). Depends on `agent`, `longterm` and `memory`. No other module uses it.
-- **Runs** (`run`), package [`com.davidparry.factory.domain.run`](chapters/domain/run/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/run/package-info.java). Depends on `agent`, `longterm` and `memory`. Used by `improvement`.
+- **Runs** (`run`), package [`com.davidparry.factory.domain.run`](chapters/domain/run/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/run/package-info.java). Depends on `agent`, `longterm` and `memory`. Used by `episodic` and `improvement`.

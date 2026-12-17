@@ -1,5 +1,8 @@
-# The aws E2E stack, beside the aws profile: every memory part on DynamoDB, so the whole application
-# runs on AWS services. Only the backend choice lives here; endpoints and keys come from Floci.
+# The aws E2E stack, beside the aws profile: every memory part and episodes on DynamoDB, so the whole
+# application runs on AWS services. Only the backend choice lives here; endpoints and keys come from
+# Floci.
 factory:
   memory:
     backend: dynamodb
+    episodes:
+      backend: dynamodb

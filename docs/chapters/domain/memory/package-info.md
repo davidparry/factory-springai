@@ -12,10 +12,13 @@ Types in this package:
 - [BoardView](BoardView.md)
 - [CompactSettings](CompactSettings.md)
 - [Compactor](Compactor.md)
+- [ContextEdit](ContextEdit.md)
 - [ContextEntry](ContextEntry.md)
 - [ContextId](ContextId.md)
+- [ContextLineage](ContextLineage.md)
 - [ContextLocks](ContextLocks.md)
 - [ContextRepository](ContextRepository.md)
+- [EntryRef](EntryRef.md)
 - [MemoryCodec](MemoryCodec.md)
 - [MemoryConflictException](MemoryConflictException.md)
 - [MemoryContext](MemoryContext.md)
@@ -23,13 +26,20 @@ Types in this package:
 - [MemoryId](MemoryId.md)
 - [MemoryListener](MemoryListener.md)
 - [MemoryRead](MemoryRead.md)
+- [MemoryScope](MemoryScope.md)
 - [MemoryStore](MemoryStore.md)
 - [NewEntry](NewEntry.md)
 - [Producer](Producer.md)
+- [ProtectedSlices](ProtectedSlices.md)
+- [Questions](Questions.md)
 - [ReadMode](ReadMode.md)
 - [ReadOrder](ReadOrder.md)
 - [ReadPriority](ReadPriority.md)
 - [RequirementIds](RequirementIds.md)
+- [SessionProjection](SessionProjection.md)
+- [SessionProjector](SessionProjector.md)
+- [SessionReducer](SessionReducer.md)
+- [SessionView](SessionView.md)
 - [TextDigest](TextDigest.md)
 - [WorkId](WorkId.md)
 
@@ -41,4 +51,4 @@ Types in this package:
 ### Answers
 
 1. The board agents share for one piece of work, and the memory contexts that outlive it.
-2. `BoardCompactor`, `BoardView`, `CompactSettings`, `Compactor`, `ContextEntry`, `ContextId`, `ContextLocks`, `ContextRepository`, `MemoryCodec`, `MemoryConflictException`, `MemoryContext`, `MemoryEntry`, `MemoryId`, `MemoryListener`, `MemoryRead`, `MemoryStore`, `NewEntry`, `Producer`, `ReadMode`, `ReadOrder`, `ReadPriority`, `RequirementIds`, `TextDigest`, `WorkId`.
+2. `BoardCompactor`, `BoardView`, `CompactSettings`, `Compactor`, `ContextEdit`, `ContextEntry`, `ContextId`, `ContextLineage`, `ContextLocks`, `ContextRepository`, `EntryRef`, `MemoryCodec`, `MemoryConflictException`, `MemoryContext`, `MemoryEntry`, `MemoryId`, `MemoryListener`, `MemoryRead`, `MemoryScope`, `MemoryStore`, `NewEntry`, `Producer`, `ProtectedSlices`, `Questions`, `ReadMode`, `ReadOrder`, `ReadPriority`, `RequirementIds`, `SessionProjection`, `SessionProjector`, `SessionReducer`, `SessionView`, `TextDigest`, `WorkId`.

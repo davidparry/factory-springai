@@ -34,6 +34,7 @@ class BackendInfoContributorTest {
                         Map.entry("archive", "local"),
                         Map.entry("secrets", "local"),
                         Map.entry("screen", "phrases"),
-                        Map.entry("improvement", "memory")))));
+                        Map.entry("improvement", "memory"),
+                        Map.entry("episodes", "memory")))));
     }
 }

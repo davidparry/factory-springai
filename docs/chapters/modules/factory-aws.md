@@ -18,14 +18,14 @@ Libraries: `software.amazon.awssdk:sqs`, `software.amazon.awssdk:sns`, `software
 
 Packages:
 
-- [`com.davidparry.factory.adapter.aws`](../adapter/aws/AwsAutoConfiguration.md), in Adapter: AWS: 17 types
+- [`com.davidparry.factory.adapter.aws`](../adapter/aws/AwsAutoConfiguration.md), in Adapter: AWS: 18 types
 
 Registers:
 
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-aws/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [AwsModule](../adapter/aws/AwsModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-aws/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [AwsAutoConfiguration](../adapter/aws/AwsAutoConfiguration.md) and [DynamoMemoryAutoConfiguration](../adapter/aws/DynamoMemoryAutoConfiguration.md), each an auto-configuration.
 
-Test sources: 11 files under `src/test/java` and 16 under `src/integration/java`.
+Test sources: 12 files under `src/test/java` and 18 under `src/integration/java`.
 
 ## Training
 

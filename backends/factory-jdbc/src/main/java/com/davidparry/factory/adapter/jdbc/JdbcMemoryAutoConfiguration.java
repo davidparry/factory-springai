@@ -10,6 +10,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextLocks;
@@ -55,5 +56,11 @@ public class JdbcMemoryAutoConfiguration {
     @ConditionalOnBackend(component = BackendComponent.IMPROVEMENT, value = "jdbc")
     ImprovementStore jdbcImprovementStore(JdbcClient jdbc, TransactionTemplate transactions) {
         return new JdbcImprovementStore(jdbc, transactions);
+    }
+
+    @Bean
+    @ConditionalOnBackend(component = BackendComponent.EPISODES, value = "jdbc")
+    EpisodeRepository jdbcEpisodeRepository(JdbcClient jdbc, JsonMapper json) {
+        return new JdbcEpisodeRepository(jdbc, json);
     }
 }

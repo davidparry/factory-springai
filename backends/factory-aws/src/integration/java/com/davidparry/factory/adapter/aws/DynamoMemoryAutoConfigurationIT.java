@@ -15,6 +15,7 @@ import com.davidparry.factory.adapter.llm.SpendStore;
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
 import com.davidparry.factory.config.CloudProperties;
 import com.davidparry.factory.contract.ContractNames;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.ContextRepository;
@@ -45,11 +46,13 @@ class DynamoMemoryAutoConfigurationIT {
     void everyMemoryPartOnDynamodbGetsItsAdapter() {
         String prefix = ContractNames.unique("config");
         this.contexts.withPropertyValues(onFloci("factory.memory.backend=dynamodb",
-                "factory.dynamodb.table-prefix=" + prefix, "factory.dynamodb.lock-lease=10s")).run(context -> {
+                "factory.memory.episodes.backend=dynamodb", "factory.dynamodb.table-prefix=" + prefix,
+                "factory.dynamodb.lock-lease=10s")).run(context -> {
                     assertThat(context.getBean(MemoryStore.class)).isInstanceOf(DynamoMemoryStore.class);
                     assertThat(context.getBean(ContextRepository.class)).isInstanceOf(DynamoContextRepository.class);
                     assertThat(context.getBean(PropositionRepository.class))
                             .isInstanceOf(DynamoPropositionRepository.class);
+                    assertThat(context.getBean(EpisodeRepository.class)).isInstanceOf(DynamoEpisodeRepository.class);
                     assertThat(context.getBean(ContextLocks.class)).isInstanceOf(LeaseContextLocks.class);
                     assertThat(context.getBean(DynamoMemoryProperties.class).getLockLease()).hasSeconds(10);
                     assertThat(context.getBean(DynamoMemoryTables.class).board()).isEqualTo(prefix + "-board");
@@ -70,7 +73,18 @@ class DynamoMemoryAutoConfigurationIT {
                         .hasSingleBean(DynamoMemoryStore.class)
                         .doesNotHaveBean(ContextRepository.class)
                         .doesNotHaveBean(PropositionRepository.class)
-                        .doesNotHaveBean(ContextLocks.class));
+                        .doesNotHaveBean(ContextLocks.class)
+                        .doesNotHaveBean(EpisodeRepository.class));
+    }
+
+    @Test
+    void episodesOnDynamodbAloneCreateTheTablesTheyNeed() {
+        this.contexts.withPropertyValues(onFloci("factory.memory.episodes.backend=dynamodb",
+                "factory.dynamodb.table-prefix=" + ContractNames.unique("config")))
+                .run(context -> assertThat(context)
+                        .hasSingleBean(DynamoEpisodeRepository.class)
+                        .hasSingleBean(DynamoMemoryTables.class)
+                        .doesNotHaveBean(MemoryStore.class));
     }
 
     @Test

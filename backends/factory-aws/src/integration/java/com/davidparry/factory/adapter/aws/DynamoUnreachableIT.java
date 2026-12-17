@@ -5,6 +5,7 @@ import java.time.Clock;
 import org.junit.jupiter.api.AfterAll;
 
 import com.davidparry.factory.contract.UnreachableBackendContract;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -31,5 +32,10 @@ class DynamoUnreachableIT extends UnreachableBackendContract {
     @Override
     protected PropositionRepository unreachablePropositions() {
         return new DynamoPropositionRepository(NOWHERE);
+    }
+
+    @Override
+    protected EpisodeRepository unreachableEpisodes() {
+        return new DynamoEpisodeRepository(NOWHERE);
     }
 }

@@ -59,17 +59,18 @@ class QueueRunIntakeTest {
         this.intake.send(new IntakeMessage(new WorkId("REQ-1"), IntakeMessage.Kind.ANSWER, "EUR.", List.of()));
 
         assertThat(JsonFixtures.MAPPER.readValue(this.bodies.getFirst(), Map.class))
-            .containsOnlyKeys("work", "kind", "text", "contexts", "owner", "riskTier", "application");
+            .containsOnlyKeys("work", "kind", "text", "contexts", "owner", "riskTier", "application", "publishTo");
     }
 
     @Test
-    void aPayloadWithoutOwnerOrTierDecodes() {
+    void aPayloadWithoutOwnerOrTierOrPublicationDecodes() {
         IntakeCodec codec = new IntakeCodec(JsonFixtures.MAPPER);
         IntakeMessage start = new IntakeMessage(new WorkId("REQ-1"), IntakeMessage.Kind.START, "Charge.",
                 List.of("payments"));
         ObjectNode body = (ObjectNode) JsonFixtures.MAPPER.readTree(codec.encode(start));
         body.remove("owner");
         body.remove("riskTier");
+        body.remove("publishTo");
 
         assertThat(codec.decode(JsonFixtures.MAPPER.writeValueAsString(body))).isEqualTo(start);
     }

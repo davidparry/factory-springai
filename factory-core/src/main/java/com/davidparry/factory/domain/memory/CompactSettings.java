@@ -1,16 +1,20 @@
 package com.davidparry.factory.domain.memory;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
+import com.davidparry.factory.domain.memory.ProtectedSlices.Category;
+
 /**
- * When a board slice is compacted: hide oldest visible entries once they exceed {@code afterTokens},
- * keep the newest that still fit in {@code keepTokens}, and append a summary of what was hidden.
+ * Which board slices are compacted and when: once a slice's visible entries exceed
+ * {@code afterTokens}, with {@code keepTokens} bounding what stands in for the entries left out.
  *
  * <p>{@code factory.memory.compact} sets these; what it leaves out comes from {@link #defaults()}.
-     * {@link MemoryId#CHECKPOINTS} is refused: a summary in place of a checkpoint would leave the run
-     * nowhere to resume from. {@link MemoryId#SESSIONS} is refused: a summary in place of the session
-     * directory would drop the ids a client uses to find its conversation.
+ * Only an advisory slice, by {@link ProtectedSlices}, is taken: a summary in place of a run's
+ * attempts or checkpoints would leave it nowhere to resume from, one in place of the session
+ * directory would drop the ids a client finds its conversation by, and one in place of
+ * requirements would cut what a step's answer must rest on.
  *
  * @param slices slices that may be compacted; empty disables compaction
  */
@@ -20,8 +24,11 @@ public record CompactSettings(List<MemoryId> slices, int afterTokens, int keepTo
         slices = slices == null ? List.of() : List.copyOf(slices);
         for (MemoryId slice : slices) {
             Objects.requireNonNull(slice, "slice");
-            if (slice.equals(MemoryId.CHECKPOINTS) || slice.equals(MemoryId.SESSIONS)) {
-                throw new IllegalArgumentException("The " + slice + " slice cannot be compacted");
+            Category category = ProtectedSlices.categoryOf(slice);
+            if (category != Category.ADVISORY) {
+                throw new IllegalArgumentException("The %s slice cannot be compacted: it holds %s, and only advisory"
+                        .formatted(slice, category.name().replace('_', ' ').toLowerCase(Locale.ROOT))
+                        + " slices can be");
             }
         }
         if (afterTokens < 1 || keepTokens < 1 || keepTokens > afterTokens) {
@@ -36,7 +43,7 @@ public record CompactSettings(List<MemoryId> slices, int afterTokens, int keepTo
         return new CompactSettings(List.of(), 1, 1);
     }
 
-    /** Compacts prior-qa once it passes 2000 tokens, keeping the newest entries that fit in 800. */
+    /** Compacts prior-qa once it passes 2000 tokens, with 800 for what stands in for the entries left out. */
     public static CompactSettings defaults() {
         return new CompactSettings(List.of(MemoryId.PRIOR_QA), 2000, 800);
     }

@@ -4,7 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 
+import com.davidparry.factory.domain.agent.CheckId;
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.memory.BoardView;
@@ -31,6 +33,9 @@ import com.davidparry.factory.domain.memory.MemoryId;
  */
 public final class ReadinessGuard implements OutputGuard<ReadinessVerdict> {
 
+    /** The id a pack's {@code required-checks} and a profile's rules name this guard by. */
+    public static final CheckId CHECK = new CheckId("readiness-guard");
+
     private final ProjectCatalog projects;
 
     static final String CITATION_MISSING = "cited acceptance criterion";
@@ -46,6 +51,11 @@ public final class ReadinessGuard implements OutputGuard<ReadinessVerdict> {
     /** {@code projects} are the URLs {@code repositories_for_client} returned for the work's client id. */
     public ReadinessGuard(ProjectCatalog projects) {
         this.projects = Objects.requireNonNull(projects, "projects");
+    }
+
+    @Override
+    public Set<CheckId> checks() {
+        return Set.of(CHECK);
     }
 
     /** The citation rule alone, for a caller without a board. */

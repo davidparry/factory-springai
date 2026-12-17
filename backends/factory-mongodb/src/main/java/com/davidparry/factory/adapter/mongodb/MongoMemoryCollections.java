@@ -26,7 +26,7 @@ import com.mongodb.client.model.Indexes;
 /**
  * The collections the memory adapters share, their indexes, and transactions on them. Board
  * appends and hides and context saves, additions, reads and deletes run in transactions, which
- * need a replica set; proposition and lease writes are single-document writes outside one.
+ * need a replica set; proposition, episode and lease writes are single-document writes outside one.
  */
 public final class MongoMemoryCollections {
 
@@ -43,6 +43,8 @@ public final class MongoMemoryCollections {
     static final String COUNTERS = "counters";
 
     static final String CONTEXT_LOCKS = "context_locks";
+
+    static final String EPISODES = "episodes";
 
     private static final TransactionOptions TRANSACTIONS = TransactionOptions.builder()
             .readConcern(ReadConcern.SNAPSHOT)
@@ -66,7 +68,7 @@ public final class MongoMemoryCollections {
     public void ensure() {
         Set<String> existing = this.database.listCollectionNames().into(new HashSet<>());
         for (String name : Set.of(BOARDS, BOARD_ENTRIES, CONTEXTS, CONTEXT_ENTRIES, PROPOSITIONS, COUNTERS,
-                CONTEXT_LOCKS)) {
+                CONTEXT_LOCKS, EPISODES)) {
             if (!existing.contains(name)) {
                 this.database.createCollection(name);
             }
@@ -79,6 +81,7 @@ public final class MongoMemoryCollections {
                 new IndexOptions().unique(true).partialFilterExpression(Filters.eq("status", "ACTIVE")));
         collection(CONTEXT_LOCKS).createIndex(Indexes.ascending("expiresAt"),
                 new IndexOptions().expireAfter(0L, TimeUnit.SECONDS));
+        collection(EPISODES).createIndex(Indexes.ascending("partition", "recencyKey"));
     }
 
     MongoCollection<Document> collection(String name) {

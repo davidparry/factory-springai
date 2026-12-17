@@ -33,4 +33,16 @@ class RunRequestTest {
         assertThat(request.contexts()).containsExactly(new ContextId("product:billing"));
         assertThat(request.owner()).isEqualTo("Ada Lovelace");
     }
+
+    @Test
+    void aRequestThatNamesNoContextsToPublishToNamesNoneAndOneThatDoesKeepsACopy() {
+        assertThat(RunRequest.of(WORK, new ContextId("product:billing")).publishTo()).isEmpty();
+        assertThat(new RunRequest(WORK, List.of(), "", null, "", null).publishTo()).isEmpty();
+
+        List<ContextId> publishTo = new ArrayList<>(List.of(new ContextId("project:ledger")));
+        RunRequest request = new RunRequest(WORK, List.of(new ContextId("factory")), "", null, "", publishTo);
+        publishTo.clear();
+
+        assertThat(request.publishTo()).containsExactly(new ContextId("project:ledger"));
+    }
 }

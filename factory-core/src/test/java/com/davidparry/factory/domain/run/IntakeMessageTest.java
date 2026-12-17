@@ -28,6 +28,15 @@ class IntakeMessageTest {
         assertThat(message.application()).isEmpty();
         assertThat(new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.", List.of(), null, null,
                 "  /tmp/ledger  ").application()).isEqualTo("/tmp/ledger");
+        assertThat(message.publishTo()).isEmpty();
+    }
+
+    @Test
+    void aStartMayNameTheContextsToPublishTo() {
+        IntakeMessage message = new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.",
+                List.of("factory"), null, null, null, List.of("project:ledger"));
+
+        assertThat(message.publishTo()).containsExactly("project:ledger");
     }
 
     private static IntakeMessage message(String owner) {

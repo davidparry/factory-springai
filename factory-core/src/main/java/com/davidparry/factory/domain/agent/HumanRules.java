@@ -18,6 +18,9 @@ import java.util.Optional;
  */
 public record HumanRules(List<AskRule> ask, List<String> inboxes, Duration expires, int maxReruns) {
 
+    /** The check a pack with at least one rule has bound, by the id a rule names it with. */
+    public static final CheckId CHECK = new CheckId("human-rules");
+
     public static final Duration DEFAULT_EXPIRES = Duration.ofHours(72);
 
     public static final int DEFAULT_MAX_RERUNS = 2;

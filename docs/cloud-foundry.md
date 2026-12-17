@@ -36,7 +36,7 @@ The app is a worker. Work arrives on Kafka, so its one route is internal: `facto
 "backends": {
   "board": "redis", "context": "redis", "long-term": "jdbc", "locks": "redis",
   "events": [], "spend": "redis", "messages": "kafka", "archive": "local", "secrets": "local",
-  "screen": "phrases", "improvement": "jdbc"
+  "screen": "phrases", "improvement": "jdbc", "episodes": "jdbc"
 }
 ```
 

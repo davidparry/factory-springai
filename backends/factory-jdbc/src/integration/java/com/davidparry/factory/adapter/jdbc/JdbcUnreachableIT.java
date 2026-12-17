@@ -16,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.contract.UnreachableBackendContract;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
 import com.davidparry.factory.domain.improvement.Judgment;
 import com.davidparry.factory.domain.improvement.TurnDraft;
@@ -52,6 +53,11 @@ class JdbcUnreachableIT extends UnreachableBackendContract {
     @Override
     protected PropositionRepository unreachablePropositions() {
         return new JdbcPropositionRepository(JDBC, TRANSACTIONS, JsonMapper.builder().build());
+    }
+
+    @Override
+    protected EpisodeRepository unreachableEpisodes() {
+        return new JdbcEpisodeRepository(JDBC, JsonMapper.builder().build());
     }
 
     @Test

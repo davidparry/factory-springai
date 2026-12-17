@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 
+import com.davidparry.factory.domain.agent.CheckId;
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -42,6 +43,9 @@ import com.davidparry.factory.domain.memory.RequirementIds;
  */
 public final class CatalogGuard implements OutputGuard<CatalogDraft> {
 
+    /** The id a pack's {@code required-checks} and a profile's rules name this guard by. */
+    public static final CheckId CHECK = new CheckId("catalog-guard");
+
     private static final int HELD_SHOWN = 10;
 
     private final Function<BoardView, List<SpecDocument.Entry>> existing;
@@ -54,6 +58,11 @@ public final class CatalogGuard implements OutputGuard<CatalogDraft> {
     /** {@code existing} gives the requirements the catalog held when the step began on a board. */
     public CatalogGuard(Function<BoardView, List<SpecDocument.Entry>> existing) {
         this.existing = Objects.requireNonNull(existing, "existing");
+    }
+
+    @Override
+    public Set<CheckId> checks() {
+        return Set.of(CHECK);
     }
 
     /** Checks the draft alone: its ids are not compared with the requirements or the catalog. */

@@ -4,7 +4,7 @@ import java.nio.file.Path;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** {@code factory.obsidian.*}: which vault holds long-term memory, and the folder in it the factory owns. */
+/** {@code factory.obsidian.*}: the vault that holds long-term memory or episodes, and the factory's folder in it. */
 @ConfigurationProperties("factory.obsidian")
 public class ObsidianBackendProperties {
 

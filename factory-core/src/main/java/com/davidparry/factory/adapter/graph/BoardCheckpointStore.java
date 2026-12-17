@@ -26,14 +26,14 @@ import com.davidparry.factory.domain.memory.WorkId;
  * run has, so a run driven again starts from scratch.
  *
  * <p>A snapshot over {@link #MAX_SNAPSHOT_BYTES} is refused, and the refusal names the work and the
- * size, not the snapshot: that is the most every board backend holds in one entry, DynamoDB's 400 KB
- * item less room for the entry's other attributes. A write that finds the board moved is made again
- * at the new head, since a snapshot does not depend on the board's other entries.
+ * size, not the snapshot: that is {@link MemoryStore#MAX_PAYLOAD_BYTES}, the most every board backend
+ * holds in one entry. A write that finds the board moved is made again at the new head, since a
+ * snapshot does not depend on the board's other entries.
  */
 public final class BoardCheckpointStore implements CheckpointStore {
 
     /** The most bytes of JSON one snapshot may take. */
-    public static final int MAX_SNAPSHOT_BYTES = 350 * 1024;
+    public static final int MAX_SNAPSHOT_BYTES = MemoryStore.MAX_PAYLOAD_BYTES;
 
     public static final Producer PRODUCER = Producer.source("checkpoints");
 

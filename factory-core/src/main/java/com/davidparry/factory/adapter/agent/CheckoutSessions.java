@@ -32,10 +32,9 @@ import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
-import com.davidparry.factory.domain.longterm.AdmissionGates;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.BoardView;
-import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
@@ -128,10 +127,10 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     public CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients,
             @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox,
             @Value("${factory.catalog.max-per-file:20}") int maxPerFile, PropositionRepository propositions,
-            AdmissionGates gates, ContextLocks locks, Clock clock, MemoryStore directory,
+            MemoryAdmissionService admissions, Clock clock, MemoryStore directory,
             ObjectProvider<AgentObserver> observers, SpecSessions spec) {
-        this(flatten(clients), sandbox, new SpecMemory(propositions, gates, locks, clock), directory,
-                new ArchitectureMemory(propositions, gates, locks, clock),
+        this(flatten(clients), sandbox, new SpecMemory(propositions, admissions, clock), directory,
+                new ArchitectureMemory(propositions, admissions, clock),
                 AgentObserver.all(observers.orderedStream().toList()), maxPerFile, spec);
     }
 

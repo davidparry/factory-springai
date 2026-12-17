@@ -21,4 +21,4 @@ Public surface:
 
 1. Which entries of a read are kept first when the read does not fit.
 2. `NEWEST_FIRST`, `OLDEST_FIRST`.
-3. [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md), [ContextPlanner](../agent/ContextPlanner.md) and [MemoryRead](MemoryRead.md).
+3. [BoardCandidates](../agent/BoardCandidates.md), [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md) and [MemoryRead](MemoryRead.md).

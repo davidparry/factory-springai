@@ -15,6 +15,9 @@ import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepHistory;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.memory.ContextEntry;
+import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.ContextLineage;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
@@ -67,8 +70,8 @@ public final class RunBoard {
     public String snapshot() {
         StringBuilder body = new StringBuilder();
         for (MemoryId slice : List.of(MemoryId.REQUIREMENTS, MemoryId.PRIOR_QA, MemoryId.DECISIONS,
-                MemoryId.ATTEMPTS, MemoryId.RUN_STATUS, MemoryId.GOVERNANCE, MemoryId.HUMAN_REQUESTS,
-                MemoryId.HUMAN_DECISIONS)) {
+                MemoryId.ATTEMPTS, MemoryId.MEMORY_PACKS, MemoryId.RUN_STATUS, MemoryId.GOVERNANCE,
+                MemoryId.HUMAN_REQUESTS, MemoryId.HUMAN_DECISIONS)) {
             for (var entry : this.memory.visible(this.work, slice)) {
                 body.append(slice.value()).append('\n').append(entry.payload()).append('\n');
             }
@@ -316,6 +319,31 @@ public final class RunBoard {
         appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.RUN_STATUS, state)));
     }
 
+    /**
+     * Records {@code state} and the {@code job} its end calls for in one append, so the run's end is
+     * never on the board without its job.
+     *
+     * @return the job's entry, whose sequence names the job
+     */
+    public MemoryEntry record(RunState state, MemoryJob job) {
+        return appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.RUN_STATUS, state),
+                this.codec.entry(MemoryId.MEMORY_JOBS, Objects.requireNonNull(job, "job")))).getLast();
+    }
+
+    /**
+     * Copies {@code entries} from memory context {@code context} under {@code producer}, followed by
+     * the {@link ContextLineage} that says where each came from, in one append, so no copy is on the
+     * board without its lineage.
+     */
+    public void copyContext(Producer producer, ContextId context, List<ContextEntry> entries) {
+        List<NewEntry> copies = new ArrayList<>();
+        for (ContextEntry entry : entries) {
+            copies.add(new NewEntry(entry.slice(), entry.type(), entry.payload()));
+        }
+        copies.add(this.codec.entry(MemoryId.CONTEXT_LINEAGE, ContextLineage.of(context, entries)));
+        appendAtHead(producer, copies);
+    }
+
     /** The newest governance record, if a start wrote one. */
     public Optional<RunGovernance> governance() {
         String type = this.codec.typeOf(RunGovernance.class);
@@ -382,16 +410,17 @@ public final class RunBoard {
                 "allowance"))));
     }
 
+    /** The failed attempt's record, with the manifest of its latest call's memory when it had one. */
     public void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure) {
         appendAtHead(Producer.agent(agent.value()),
-                List.of(this.codec.entry(MemoryId.ATTEMPTS, StepAttempt.failed(attempt, agent, failure))));
+                StepAttempt.failed(attempt, agent, failure).entries(this.codec, attempt.report().pack()));
     }
 
     /** For agents that do not write their own record; the output lands in the record alone. */
     public void recordSuccess(AttemptContext attempt, AgentId agent, Object output) {
         StepAttempt record = StepAttempt.succeeded(attempt, agent, this.codec.typeOf(output.getClass()),
                 this.codec.encode(output));
-        appendAtHead(Producer.agent(agent.value()), List.of(this.codec.entry(MemoryId.ATTEMPTS, record)));
+        appendAtHead(Producer.agent(agent.value()), record.entries(this.codec, attempt.report().pack()));
     }
 
     /** Appends at whatever the head is now, for writes that do not depend on what the board held. */

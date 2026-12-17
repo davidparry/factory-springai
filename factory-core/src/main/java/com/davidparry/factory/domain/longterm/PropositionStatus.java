@@ -13,5 +13,14 @@ public enum PropositionStatus {
     CONTRADICTED,
 
     /** Its confidence decayed below the sweep's floor. */
-    STALE
+    STALE,
+
+    /**
+     * It disagrees with the active proposition on its subject, which has more authority, so it is
+     * kept beside that one for a person to settle instead of replacing it.
+     */
+    CONTESTED,
+
+    /** Withdrawn: what it was drawn from turned out wrong or was taken back. */
+    REVOKED
 }

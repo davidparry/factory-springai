@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
 import com.davidparry.factory.domain.longterm.Proposer;
@@ -19,7 +20,9 @@ import com.davidparry.factory.domain.memory.Producer;
 /**
  * The work's newest readiness verdict becomes an EPISODIC proposition that fades: it records what
  * was decided, which matters less as the product moves on. Its subject is the work, so a later
- * verdict on the same work supersedes it.
+ * verdict on the same work supersedes it. It is an {@link Authority#AGENT_OBSERVATION}, and every
+ * verdict one agent gives on one work shares an origin group, so judging the same work again is not
+ * independent evidence.
  */
 public final class DecisionProposer implements Proposer {
 
@@ -39,10 +42,12 @@ public final class DecisionProposer implements Proposer {
         }
         MemoryEntry newest = verdicts.getLast();
         ReadinessVerdict verdict = board.decode(newest, ReadinessVerdict.class);
+        SourceRef source = new SourceRef(board.work(), newest.sequence(),
+                newest.producer() + " on " + board.work().value());
         return List.of(Proposition.stated(context, "readiness:" + board.work().value(), describe(board, verdict),
                 KnowledgeType.EPISODIC, Math.clamp(verdict.confidence(), 0.0, 1.0), this.settings.decisionImportance(),
-                this.settings.decisionDecay(), false, new SourceRef(board.work(), newest.sequence()),
-                newest.producer().toString(), now));
+                this.settings.decisionDecay(), false, source, newest.producer().toString(), now)
+                .withAuthority(Authority.AGENT_OBSERVATION));
     }
 
     private static String describe(BoardView board, ReadinessVerdict verdict) {

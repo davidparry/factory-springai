@@ -4,7 +4,7 @@ Spring Boot configuration in `factory-app`. Source: [factory-app/src/main/resour
 
 ## The file
 
-Memory in Postgres: boards, memory contexts and propositions survive a restart. Add it to a cloud profile, for example --spring.profiles.active=local,jdbc. Boot builds the pool, Flyway (db/migration), JdbcClient and transactions from spring.datasource.\* and spring.flyway.\*, and SPRING\_DATASOURCE\_URL, SPRING\_DATASOURCE\_USERNAME and SPRING\_DATASOURCE\_PASSWORD override the values below.
+Memory in Postgres: boards, memory contexts, propositions and episodes survive a restart. Add it to a cloud profile, for example --spring.profiles.active=local,jdbc. Boot builds the pool, Flyway (db/migration), JdbcClient and transactions from spring.datasource.\* and spring.flyway.\*, and SPRING\_DATASOURCE\_URL, SPRING\_DATASOURCE\_USERNAME and SPRING\_DATASOURCE\_PASSWORD override the values below.
 
 Settings:
 
@@ -22,6 +22,6 @@ Settings:
 
 ### Answers
 
-1. Memory in Postgres: boards, memory contexts and propositions survive a restart.
+1. Memory in Postgres: boards, memory contexts, propositions and episodes survive a restart.
 2. `spring.datasource`, `factory.memory`, `factory.improvement`.
 3. [BackendBootIT](../suites/BackendBootIT.md), [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java), [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) and [JdbcProfileIT](../suites/JdbcProfileIT.md) name it.

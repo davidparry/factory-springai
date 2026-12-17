@@ -53,7 +53,8 @@ public interface SessionRepositories extends ProjectCatalog {
      * Writes {@code draft} into each checkout's catalog through its spec server, under the ask
      * {@link #prepare} recorded the person's request as, unless the catalog agent wrote a requirement
      * under that ask itself, and then has the server validate the catalog. Each criterion becomes one
-     * business requirement, accepted {@code automatic} when the server's review passes it. A call the
+     * business requirement, except that criteria telling the same story become one together; each is
+     * accepted {@code automatic} when the server's review passes it. A call the
      * server refuses, or a catalog that does not validate, takes back everything the attempt wrote and
      * fails the attempt. An ask nothing was written under is taken back as well. Returns the asks
      * that hold requirements now, one line per checkout: its repository, then the ask's id.

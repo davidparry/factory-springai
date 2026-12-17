@@ -22,4 +22,4 @@ Public surface:
 
 1. How much a read matters when memory does not all fit the prompt.
 2. `REQUIRED`, `PREFERRED`, `OPTIONAL`.
-3. [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md), [ContextCandidate](../agent/ContextCandidate.md), [ContextPlanner](../agent/ContextPlanner.md), [LongTermCandidates](../agent/LongTermCandidates.md) and [MemoryRead](MemoryRead.md).
+3. [ClasspathAgentPackLoader](../../adapter/agent/ClasspathAgentPackLoader.md), [ContextCandidate](../agent/ContextCandidate.md), [ContextPlanner](../agent/ContextPlanner.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [LongTermCandidates](../agent/LongTermCandidates.md) and [MemoryRead](MemoryRead.md).

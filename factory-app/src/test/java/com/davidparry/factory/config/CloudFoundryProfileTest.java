@@ -262,6 +262,21 @@ class CloudFoundryProfileTest {
                 .isEqualTo("phrases");
     }
 
+    /** The catalog step thinks on the judge, so it gets a longer reply and a window twice as much wider. */
+    @Test
+    void theCatalogStepRepliesAtLengthAsTheOllamaJudgeProfileHasIt() {
+        Map<String, Environment> environments = Map.of("cloudfoundry",
+                environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS)), "ollama-judge",
+                environment(Map.of(), Map.of(), "ollama-judge"));
+
+        environments.forEach((profile, environment) -> {
+            assertThat(environment.getProperty("factory.models.agents.[requirements.catalog].max-tokens",
+                    Integer.class)).as(profile).isEqualTo(4096);
+            assertThat(environment.getProperty("factory.models.agents.[requirements.catalog].num-ctx",
+                    Integer.class)).as(profile).isEqualTo(20480);
+        });
+    }
+
     @Test
     void theCanaryChecksTheModelsEverywhereButOnTheLocalProfile() throws IOException {
         Environment cloud = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));

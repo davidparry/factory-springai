@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.TreeSet;
 
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.CheckId;
 import com.davidparry.factory.domain.agent.OutputGuard;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -20,10 +21,18 @@ import com.davidparry.factory.domain.memory.MemoryCodec;
  */
 public final class TaskPlanGuard implements OutputGuard<TaskPlan> {
 
+    /** The id a pack's {@code required-checks} and a profile's rules name this guard by. */
+    public static final CheckId CHECK = new CheckId("task-plan-guard");
+
     private final MemoryCodec codec;
 
     public TaskPlanGuard(MemoryCodec codec) {
         this.codec = Objects.requireNonNull(codec, "codec");
+    }
+
+    @Override
+    public Set<CheckId> checks() {
+        return Set.of(CHECK);
     }
 
     /** Always fails: the tasks can only be checked against the draft on the board. */

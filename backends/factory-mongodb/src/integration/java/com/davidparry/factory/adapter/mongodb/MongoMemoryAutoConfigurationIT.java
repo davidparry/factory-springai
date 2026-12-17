@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.transaction.TransactionManager;
 
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.ContextRepository;
@@ -39,12 +40,14 @@ class MongoMemoryAutoConfigurationIT {
 
     @Test
     void everyMemoryPartOnMongoGetsItsAdapterAndNoTransactionManager() {
-        this.contexts.withPropertyValues("factory.memory.backend=mongodb", "factory.mongodb.lock-lease=10s")
+        this.contexts.withPropertyValues("factory.memory.backend=mongodb", "factory.memory.episodes.backend=mongodb",
+                "factory.mongodb.lock-lease=10s")
                 .run(context -> {
                     assertThat(context.getBean(MemoryStore.class)).isInstanceOf(MongoMemoryStore.class);
                     assertThat(context.getBean(ContextRepository.class)).isInstanceOf(MongoContextRepository.class);
                     assertThat(context.getBean(PropositionRepository.class))
                             .isInstanceOf(MongoPropositionRepository.class);
+                    assertThat(context.getBean(EpisodeRepository.class)).isInstanceOf(MongoEpisodeRepository.class);
                     assertThat(context.getBean(ContextLocks.class)).isInstanceOf(LeaseContextLocks.class);
                     assertThat(context).doesNotHaveBean(TransactionManager.class);
                     assertThat(context.getBean(MongoBackendProperties.class).getLockLease()).hasSeconds(10);
@@ -63,7 +66,16 @@ class MongoMemoryAutoConfigurationIT {
                 .hasSingleBean(MongoMemoryStore.class)
                 .doesNotHaveBean(ContextRepository.class)
                 .doesNotHaveBean(PropositionRepository.class)
-                .doesNotHaveBean(ContextLocks.class));
+                .doesNotHaveBean(ContextLocks.class)
+                .doesNotHaveBean(EpisodeRepository.class));
+    }
+
+    @Test
+    void episodesOnMongoAloneGetTheirAdapter() {
+        this.contexts.withPropertyValues("factory.memory.episodes.backend=mongodb").run(context -> assertThat(context)
+                .hasSingleBean(MongoEpisodeRepository.class)
+                .doesNotHaveBean(MemoryStore.class)
+                .doesNotHaveBean(PropositionRepository.class));
     }
 
     @Test

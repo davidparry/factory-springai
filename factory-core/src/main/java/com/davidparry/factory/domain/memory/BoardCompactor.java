@@ -14,8 +14,9 @@ import com.davidparry.factory.domain.model.TokenEstimator;
  * <p>A slice is compacted once its visible entries exceed {@code afterTokens}; the newest that fit
  * in {@code keepTokens} stay visible, and the newest always does. The summary names how many
  * entries were hidden and repeats the newest of their payloads that fit in {@code keepTokens}.
- * Slices a run resumes from, such as attempts, must never be listed: nothing refuses them, and the
- * defaults list prior-qa only.
+ * {@link CompactSettings} takes advisory slices only, so slices a run resumes from, such as
+ * attempts, are never hidden. With {@code factory.memory.v2.session-projection.enabled} a
+ * {@link SessionProjector} takes this one's place and hides nothing.
  */
 public final class BoardCompactor implements Compactor {
 

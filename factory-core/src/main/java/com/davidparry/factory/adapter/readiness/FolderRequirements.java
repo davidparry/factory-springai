@@ -12,11 +12,9 @@ import java.util.Objects;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import com.davidparry.factory.domain.longterm.AdmissionGates;
-import com.davidparry.factory.domain.longterm.Proposition;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.ContextId;
-import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.readiness.RequirementsCatalog;
 import com.davidparry.factory.domain.readiness.RequirementsCatalog.Requirement;
 import com.davidparry.factory.domain.readiness.RequirementsOutcome;
@@ -38,20 +36,17 @@ public final class FolderRequirements implements RequirementsOutcome {
 
     private final String project;
 
-    private final AdmissionGates gates;
-
-    private final ContextLocks locks;
+    private final MemoryAdmissionService admissions;
 
     private final Clock clock;
 
-    public FolderRequirements(Path directory, String project, AdmissionGates gates, ContextLocks locks, Clock clock) {
+    public FolderRequirements(Path directory, String project, MemoryAdmissionService admissions, Clock clock) {
         this.file = Objects.requireNonNull(directory, "directory").resolve("requirements.json");
         if (project == null || project.isBlank()) {
             throw new IllegalArgumentException("A requirements catalog needs a project");
         }
         this.project = project.strip();
-        this.gates = Objects.requireNonNull(gates, "gates");
-        this.locks = Objects.requireNonNull(locks, "locks");
+        this.admissions = Objects.requireNonNull(admissions, "admissions");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -63,11 +58,10 @@ public final class FolderRequirements implements RequirementsOutcome {
         }
         RequirementsCatalog merged = store(accepted.catalog());
         Instant now = this.clock.instant();
-        admit(RequirementsProposer.APPLICATION,
-                RequirementsProposer.application(board.work(), merged, accepted.sequence(), now));
+        this.admissions.admit(RequirementsProposer.application(board.work(), merged, accepted.sequence(), now), now);
         for (ContextId context : contexts) {
             if (!RequirementsProposer.APPLICATION.equals(context)) {
-                admit(context, RequirementsProposer.work(board.work(), context, accepted, now));
+                this.admissions.admit(RequirementsProposer.work(board.work(), context, accepted, now), now);
             }
         }
     }
@@ -108,9 +102,5 @@ public final class FolderRequirements implements RequirementsOutcome {
         }
         return new RequirementsCatalog(root.path("project").asString(""), root.path("description").asString(""),
                 requirements);
-    }
-
-    private void admit(ContextId context, Proposition proposition) {
-        this.locks.withLock(context, () -> this.gates.admit(proposition, proposition.created()));
     }
 }

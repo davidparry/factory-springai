@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import io.modelcontextprotocol.client.McpSyncClient;
 import org.junit.jupiter.api.Assumptions;
@@ -33,6 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.agent.SpecJar;
 import com.davidparry.factory.adapter.agent.SpecSessions;
+import com.davidparry.factory.adapter.graph.WorkflowView;
 import com.davidparry.factory.adapter.readiness.SpecCalls;
 import com.davidparry.factory.admin.AdminTokenFilter;
 import com.davidparry.factory.admin.HumanRequestController;
@@ -40,9 +43,26 @@ import com.davidparry.factory.admin.HumanRequestController.RequestView;
 import com.davidparry.factory.admin.SessionController;
 import com.davidparry.factory.admin.SessionController.SessionView;
 import com.davidparry.factory.admin.SessionController.StartRequest;
+import com.davidparry.factory.admin.WorkflowController;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.agent.StepAttempt;
+import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.RiskList;
+import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.readiness.ArchitectureBrief;
+import com.davidparry.factory.domain.readiness.ReadinessStatus;
+import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.readiness.SpecDocument;
+import com.davidparry.factory.domain.run.RecordedAttempt;
+import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.testsupport.LocalOllama;
 
@@ -51,16 +71,21 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * One live requirements pass for {@code CL:chuck-smoke}, which its owner confirms before design. The
- * client prefix checks petstore-factory out under the session folder. The catalog step's
- * requirements go into its spec catalog through the checkout's spec server, accepted by
- * {@code automatic}, and the run waits for a person. Chuck confirms them with his own admin token:
- * the decision names {@code person:chuck}, and the catalog records each business requirement accepted
- * by {@code user} and the ask confirmed and ready. The technical design step then adds requirements
- * to {@code requirements/technical.json}, accepted by {@code automatic}, and writes
- * {@code design/technical-design.md}, and {@code validate_spec} passes on the catalog, asked of a spec
- * server the test starts from the jar the factory carries. It answers up to three clarifications,
- * because a live judge may ask again. It checks shapes and words, not coverage: a behavior of the
+ * One live run of a pet adoption request for {@code CL:petstore-smoke} through every step of the
+ * graph, which its owner confirms before design. The client id's {@code CL} prefix looks up
+ * petstore-factory, the pet store the request is about, and the run checks it out under the session
+ * folder. The architecture survey reads that checkout and the readiness judge calls the request
+ * ready; the test answers up to three clarifications, because a live judge may ask anyway. The
+ * catalog step's requirements go into the checkout's spec catalog through its spec server, accepted
+ * by {@code automatic}, and the run waits for a person. Chuck confirms them with his own admin token:
+ * the decision names {@code person:chuck}, and the catalog records each business requirement
+ * accepted by {@code user} and the ask confirmed and ready. The component draft, the risks, the task
+ * plan and the traceability report follow, each tracing the criteria the draft cites, and the
+ * technical design adds requirements to {@code requirements/technical.json}, accepted by
+ * {@code automatic}, and writes {@code design/technical-design.md}. A technology choice it leaves
+ * open waits for a person, and Chuck approves it unread. The run completes with every step of the
+ * graph done, and {@code validate_spec} passes on the catalog, asked of a spec server the test starts
+ * from the jar the factory carries. It checks shapes and words, not coverage: a behavior of the
  * request that no requirement holds does not fail it. It is skipped when Ollama or the git and
  * client MCP jars are absent, so the stack suite can still run without them. Each run gets an
  * application and a sandbox of its own: the factory remembers the catalog it wrote for
@@ -71,21 +96,29 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @Timeout(value = 20, unit = TimeUnit.MINUTES)
 class ChuckSmokeE2EIT {
 
-    private static final String CLIENT = "CL:chuck-smoke";
+    private static final String CLIENT = "CL:petstore-smoke";
+
+    private static final String PETSTORE = "https://github.com/davidparry/petstore-factory";
 
     private static final String OWNER = "chuck";
 
     private static final String TOKEN = "chuck-smoke-token";
 
-    private static final String REQUIREMENT = "Create a web API that accepts a name, retrieves a random joke from "
-            + "https://api.chucknorris.io/jokes/random, replaces every occurrence of \"Chuck Norris\" in the joke "
-            + "with the provided name regardless of capitalization, and returns the personalized joke as JSON. "
-            + "Validate that the name is not empty and return a clear error message if the input is invalid or the "
-            + "external API request fails.";
+    private static final String REQUIREMENT = "As a customer, I want to adopt a pet that is already in the catalog, so "
+            + "that the store records that adoption.\n\n"
+            + "Given a pet named \"Fido\" is in the catalog, when a customer adopts \"Fido\", then the adoption is "
+            + "accepted.\n"
+            + "Given no pet named \"Fido\" is in the catalog, when a customer adopts \"Fido\", then the adoption is "
+            + "refused.";
 
     private static final String ANSWER = "Yes. This request is for this application. Write its requirements.";
 
     private static final int ROUNDS = 3;
+
+    /** Every step of the graph, in the order a run reaches them. */
+    private static final List<String> STEPS = Stream.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
+            AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
+            AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL).map(AgentId::value).toList();
 
     private static final List<String> ENDED = List.of("completed", "failed", "escalated", "terminated");
 
@@ -98,6 +131,18 @@ class ChuckSmokeE2EIT {
 
     @Autowired
     private HumanRequestController requests;
+
+    @Autowired
+    private WorkflowController workflows;
+
+    @Autowired
+    private SessionRepositories repositories;
+
+    @Autowired
+    private MemoryStore memory;
+
+    @Autowired
+    private MemoryCodec codec;
 
     @Autowired
     private Environment environment;
@@ -124,7 +169,7 @@ class ChuckSmokeE2EIT {
 
     @DynamicPropertySource
     static void checkOutIntoAFreshSandbox(DynamicPropertyRegistry registry) throws Exception {
-        sandbox = Files.createTempDirectory("chuck-smoke");
+        sandbox = Files.createTempDirectory("petstore-smoke");
         Path repo = repo();
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         registry.add("factory.sandbox.root", sandbox::toString);
@@ -138,9 +183,9 @@ class ChuckSmokeE2EIT {
 
     @Test
     @DirtiesContext
-    void aChuckSmokeRequirementIsConfirmedByItsOwnerBeforeItsDesign() throws Exception {
+    void anAdoptionRequestRunsEveryStepAndItsOwnerConfirmsTheCatalogBeforeDesign() throws Exception {
         SessionView session = this.sessions.start(new StartRequest(CLIENT, null, REQUIREMENT, List.of(), OWNER, "low",
-                "https://github.com/davidparry/petstore-factory"));
+                PETSTORE, null));
         String work = session.serverSessionId();
         for (int round = 1; RunState.AWAITING_ANSWERS.equals(session.reason()); round++) {
             assertThat(round).as("the judge still asks after %d answers%n%s", ROUNDS, session.interactions())
@@ -150,6 +195,8 @@ class ChuckSmokeE2EIT {
 
         assertThat(session.clientId()).isEqualTo(CLIENT);
         assertThat(session.owner()).isEqualTo(OWNER);
+        assertThat(this.repositories.projects(board(work).view())).extracting(Found::url)
+                .as("the repositories %s looks up", CLIENT).containsExactly(PETSTORE);
         Path checkout = Path.of(this.sandboxRoot, work, "petstore-factory");
         assertThat(checkout).as("session %s status %s reason %s%n%s", work, session.status(), session.reason(),
                 session.interactions()).isDirectory();
@@ -158,29 +205,39 @@ class ChuckSmokeE2EIT {
         assertThat(catalog).as("status %s reason %s%n%s", session.status(), session.reason(), session.interactions())
                 .isRegularFile();
 
-        assertThat(session.reason()).as("design waits for a person: status %s%n%s", session.status(),
-                session.interactions()).isEqualTo("awaiting-approval");
+        assertThat(session.reason()).as("design waits for a person: status %s, open request %s, failed attempts %s%n%s",
+                session.status(), open(work).map(request -> request.kind() + " on " + request.step() + ": "
+                        + request.reason()).orElse("none"), failures(work), session.interactions())
+                .isEqualTo("awaiting-approval");
         RequestView confirm = open(work).orElseThrow();
         assertThat(confirm.rule()).isEqualTo("confirm");
         JsonNode ask = ask(catalog);
         assertThat(ask.path("decomposition").path("confirmed").asBoolean()).as("no person confirmed it yet").isFalse();
-        assertThat(derived(catalog, ask, false)).as("one business requirement per behavior")
-                .hasSizeGreaterThanOrEqualTo(3)
-                .allSatisfy(requirement -> assertThat(by(requirement)).as("written through the spec server")
+        JsonNode proposals = ask.path("proposals");
+        assertThat(derived(catalog, ask, false)).as("the request's business requirements").isNotEmpty()
+                .allSatisfy(requirement -> assertThat(by(requirement))
+                        .as("written through the spec server, whose review of the ask's proposals found %s", proposals)
                         .isEqualTo("automatic"));
 
         MockMvc admin = MockMvcBuilders.standaloneSetup(this.requests)
                 .addFilters(new AdminTokenFilter(this.environment)).build();
-        admin.perform(post("/api/admin/works/{work}/human-requests/{id}/answer", work, confirm.id())
-                .header("Authorization", "Bearer " + TOKEN).header("Idempotency-Key", "chuck-confirms")
-                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"approve\"}"))
-                .andExpect(status().isAccepted());
+        approve(admin, work, confirm, "chuck-confirms");
         session = settled(work, confirm.id());
+        Optional<RequestView> choice = open(work);
+        if (choice.isPresent()) {
+            assertThat(choice.get()).as("only a choice the technical design left open waits after the confirmation: %s",
+                    choice.get().reason()).extracting(RequestView::kind, RequestView::agent)
+                    .containsExactly("review", AgentId.DESIGN_TECHNICAL.value());
+            approve(admin, work, choice.get(), "chuck-chooses");
+            session = settled(work, choice.get().id());
+        }
 
-        assertThat(session.status()).as("status %s reason %s%n%s", session.status(), session.reason(),
-                session.interactions()).isEqualTo("completed");
+        assertThat(session.status()).as("status %s reason %s, failed attempts %s%n%s", session.status(),
+                session.reason(), failures(work), session.interactions()).isEqualTo("completed");
         assertThat(this.requests.requests(work)).filteredOn(request -> request.id().equals(confirm.id()))
                 .singleElement().extracting(RequestView::decidedBy).isEqualTo("person:" + OWNER);
+        everyStepIsDone(work);
+        everyStepLeftItsOutput(work);
         ask = ask(catalog);
         assertThat(ask.path("decomposition").path("confirmed").asBoolean()).as("the person confirmed it").isTrue();
         assertThat(ask.path("decomposition").path("ready").asBoolean()).as("its proposals are settled").isTrue();
@@ -194,7 +251,8 @@ class ChuckSmokeE2EIT {
             assertThat(lines).contains("given").contains("when").contains("then");
             behavior.append(lines);
         }
-        assertThat(behavior.toString()).contains("name").contains("joke").contains("chuck");
+        assertThat(behavior.toString()).as("both of the request's outcomes").contains("fido").contains("adopt")
+                .contains("accept").contains("refus");
 
         List<JsonNode> technical = derived(catalog, ask, true);
         assertThat(technical).as("the technical design adds requirements to requirements/technical.json").isNotEmpty();
@@ -215,6 +273,76 @@ class ChuckSmokeE2EIT {
             assertThat(SpecCalls.validate(spec, AgentId.DESIGN_TECHNICAL, AgentObserver.none()))
                     .as("validate_spec on the catalog, from a spec server of this test's own").isEmpty();
         }
+    }
+
+    /** The run walked the whole graph: it completed, and every step node holds an attempt that succeeded. */
+    private void everyStepIsDone(String work) {
+        assertThat(WorkflowView.shape().nodes()).filteredOn(node -> "step".equals(node.kind()))
+                .extracting(WorkflowView.Node::id).as("the graph's steps").containsExactlyElementsOf(STEPS);
+        WorkflowView.Workflow workflow = this.workflows.workflow(work);
+        assertThat(workflow.clientId()).isEqualTo(CLIENT);
+        assertThat(workflow.status()).isEqualTo("completed");
+        assertThat(workflow.active()).isEqualTo("complete");
+        assertThat(workflow.nodes()).filteredOn(node -> STEPS.contains(node.id())).hasSameSizeAs(STEPS)
+                .allSatisfy(node -> {
+                    assertThat(node.state()).as("%s after %s", node.id(), node.attempts()).isEqualTo("done");
+                    assertThat(node.attempts()).extracting(WorkflowView.Attempt::result).as(node.id())
+                            .contains(StepAttempt.Result.SUCCEEDED.name());
+                });
+    }
+
+    /**
+     * What each step left on the board: the survey's picture of the checkout, a ready verdict, a
+     * component draft, risks and a task plan, and a traceability report and a technical design that
+     * trace the criteria the draft cites.
+     */
+    private void everyStepLeftItsOutput(String work) {
+        RunBoard board = board(work);
+        assertThat(output(board, AgentId.ARCHITECTURE_SURVEY, ArchitectureBrief.class).narrative())
+                .as("the survey's picture of the checkout").isNotBlank();
+        assertThat(output(board, AgentId.READINESS, ReadinessVerdict.class).status()).isEqualTo(ReadinessStatus.READY);
+        Set<String> cited = output(board, AgentId.DESIGN_COMPONENTS, ComponentDraft.class).components().stream()
+                .flatMap(component -> component.requirementIds().stream()).collect(Collectors.toSet());
+        assertThat(cited).as("the criteria the component draft cites").isNotEmpty();
+        assertThat(output(board, AgentId.DESIGN_RISKS, RiskList.class).risks()).as("the risks").isNotEmpty();
+        assertThat(output(board, AgentId.DESIGN_TASK_PLAN, TaskPlan.class).tasks()).as("the task plan").isNotEmpty()
+                .allSatisfy(task -> assertThat(cited).contains(task.requirementId()));
+        assertThat(output(board, AgentId.TRACEABILITY, TraceabilityReport.class).coveredRequirementIds())
+                .as("the traceability report").hasSameElementsAs(cited);
+        assertThat(output(board, AgentId.DESIGN_TECHNICAL, TechnicalDesign.class).changes())
+                .as("the technical design's changes").isNotEmpty()
+                .allSatisfy(change -> assertThat(cited).contains(change.requirementId()));
+    }
+
+    /** Every attempt of {@code work} that did not succeed: its step, failure kind, reason and detail. */
+    private List<String> failures(String work) {
+        return this.workflows.workflow(work).nodes().stream().flatMap(node -> node.attempts().stream())
+                .filter(attempt -> !attempt.result().equals(StepAttempt.Result.SUCCEEDED.name()))
+                .map(attempt -> attempt.step() + " " + attempt.failureKind() + " " + attempt.reason() + ": "
+                        + attempt.detail())
+                .toList();
+    }
+
+    private RunBoard board(String work) {
+        return new RunBoard(this.memory, this.codec, new WorkId(work));
+    }
+
+    /** The output of the newest attempt at {@code agent} that succeeded. */
+    private static <T> T output(RunBoard board, AgentId agent, Class<T> type) {
+        RecordedAttempt newest = board.attempts().stream()
+                .filter(recorded -> recorded.attempt().agent().equals(agent.value())
+                        && recorded.attempt().result() == StepAttempt.Result.SUCCEEDED)
+                .reduce((older, newer) -> newer)
+                .orElseThrow(() -> new AssertionError(agent.value() + " has no attempt that succeeded"));
+        return board.output(newest, type);
+    }
+
+    /** Chuck approves {@code request} with his own token, which starts the run again. */
+    private static void approve(MockMvc admin, String work, RequestView request, String key) throws Exception {
+        admin.perform(post("/api/admin/works/{work}/human-requests/{id}/answer", work, request.id())
+                .header("Authorization", "Bearer " + TOKEN).header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"approve\"}"))
+                .andExpect(status().isAccepted());
     }
 
     /** The session once its run went on from request {@code answered}: it ended, or it waits on something new. */
@@ -241,7 +369,8 @@ class ChuckSmokeE2EIT {
         List<JsonNode> asks = items(root).stream()
                 .filter(item -> "ask_requirement".equals(item.path("type").asString())).toList();
         assertThat(asks).singleElement().satisfies(ask -> assertThat(ask.path("request").asString())
-                .contains("Chuck Norris").contains("not empty").doesNotContain("source-fingerprint"));
+                .contains("adopt a pet").contains("\"Fido\"").contains("refused")
+                .doesNotContain("source-fingerprint"));
         return asks.getFirst();
     }
 

@@ -14,10 +14,10 @@ Libraries: `org.junit.jupiter:junit-jupiter-api`, `org.assertj:assertj-core`, `o
 
 Packages:
 
-- [`com.davidparry.factory.contract`](../contract/Arrivals.md), in Test contracts: 18 types
+- [`com.davidparry.factory.contract`](../contract/Arrivals.md), in Test contracts: 20 types
 - [`com.davidparry.factory.testsupport`](../testsupport/TestImages.md), in Test support: 2 types
 
-Test sources: 38 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 40 files under `src/test/java` and 0 under `src/integration/java`.
 
 ## Training
 

@@ -12,7 +12,8 @@ Scenarios:
 
 - the next requirement for the same product starts with the answers already given
 - a requirement for another product does not see them
-- a product with many prior answers starts with a compacted board
+- a product with many prior answers keeps every one on the board and the prompt names what it leaves out
+- a newer answer to the same question replaces the older one in the prompt and the board keeps both `@phase2`
 
 ## Training
 
@@ -23,5 +24,5 @@ Scenarios:
 ### Answers
 
 1. A run names the contexts it belongs to, such as its product.
-2. "the next requirement for the same product starts with the answers already given", "a requirement for another product does not see them" and "a product with many prior answers starts with a compacted board".
+2. "the next requirement for the same product starts with the answers already given", "a requirement for another product does not see them", "a product with many prior answers keeps every one on the board and the prompt names what it leaves out" and "a newer answer to the same question replaces the older one in the prompt and the board keeps both".
 3. [WorkflowSteps](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/WorkflowSteps.java) holds its step definitions, and [RunCucumberTest](../../../../factory-app/src/test/java/com/davidparry/factory/cucumber/RunCucumberTest.java) runs it.

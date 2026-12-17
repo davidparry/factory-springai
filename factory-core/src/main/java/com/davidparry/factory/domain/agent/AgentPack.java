@@ -1,8 +1,10 @@
 package com.davidparry.factory.domain.agent;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 import com.davidparry.factory.domain.longterm.LongTermReference;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -24,29 +26,36 @@ import com.davidparry.factory.domain.memory.MemoryRead;
  *        for none
  * @param human the rules that ask a person to review or decide on the agent's step; none when the
  *        pack has no {@code human} block
+ * @param contract the contract version and the checks the pack requires; version 1 requiring none
+ *        when the pack says nothing
+ * @param episodes how many earlier steps like this one the agent may be shown, or {@code null} for none
+ * @param profile the profile the pack is composed with; empty for none
  */
 public record AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
         List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm,
-        ToolContract toolContract, String scope, HumanRules human) {
+        ToolContract toolContract, String scope, HumanRules human, AgentContract contract, EpisodesReference episodes,
+        CompiledProfile profile) {
 
     /** A pack without long-term memory, model settings, a tool contract or a scope. */
     public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
             List<MemoryRead> reads, List<MemoryId> writeMemories) {
-        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, null, null, null, null, null);
+        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, null, null, null, null, null, null, null,
+                null);
     }
 
     /** A pack without a tool contract or a scope. */
     public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
             List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm) {
-        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, null, null, null);
+        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, null, null, null, null,
+                null, null);
     }
 
-    /** A pack without {@code human} rules. */
+    /** A pack without {@code human} rules, a contract, episodes or a profile. */
     public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
             List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm,
             ToolContract toolContract, String scope) {
         this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, toolContract, scope,
-                null);
+                null, null, null, null);
     }
 
     public AgentPack {
@@ -62,6 +71,8 @@ public record AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, Li
         scope = scope == null ? null : scope.strip();
         human = human == null ? HumanRules.none() : human;
         llm = llm == null ? LlmOptions.none() : llm;
+        contract = contract == null ? AgentContract.defaults() : contract;
+        profile = profile == null ? CompiledProfile.empty() : profile;
         skills = skills == null ? List.of() : List.copyOf(skills);
         tools = tools == null ? List.of() : List.copyOf(tools);
         reads = reads == null ? List.of() : List.copyOf(reads);
@@ -75,17 +86,36 @@ public record AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, Li
 
     /**
      * The system prompt, then each skill under its {@code ## Skill: <title>} heading, in pack
-     * order.
+     * order, then the profile's instructions for this agent, when it has any.
      */
     public String composedSystemPrompt() {
-        if (this.skills.isEmpty()) {
-            return this.systemPrompt;
+        return SystemPrompts.compose(this.systemPrompt, this.skills, this.profile.instructionsFor(this.id));
+    }
+
+    /**
+     * The checks that must be bound to the agent before the factory starts: the contract's, then
+     * those the profile's rules for this agent name.
+     */
+    public List<CheckId> requiredChecks() {
+        Set<CheckId> required = new LinkedHashSet<>(this.contract.requiredChecks());
+        required.addAll(this.profile.checksFor(this.id));
+        return List.copyOf(required);
+    }
+
+    /**
+     * The {@link #requiredChecks()} that nothing enforces when the agent's output passes
+     * {@code guard}: neither the guard nor, when the pack has them, its tool contract or its
+     * {@code human} rules.
+     */
+    public List<CheckId> unboundChecks(OutputGuard<?> guard) {
+        Set<CheckId> bound = new HashSet<>(guard.checks());
+        if (!this.toolContract.isEmpty()) {
+            bound.add(ToolContract.CHECK);
         }
-        StringBuilder composed = new StringBuilder(this.systemPrompt);
-        for (Skill skill : this.skills) {
-            composed.append("\n\n## Skill: ").append(skill.title()).append('\n').append(skill.body());
+        if (!this.human.isEmpty()) {
+            bound.add(HumanRules.CHECK);
         }
-        return composed.toString();
+        return requiredChecks().stream().filter(check -> !bound.contains(check)).toList();
     }
 
     private static void requireDistinct(AgentId agentId, String kind, List<?> values) {

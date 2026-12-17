@@ -20,18 +20,19 @@ import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
-import com.davidparry.factory.domain.agent.ContextPlan;
 import com.davidparry.factory.domain.agent.ContextRequest;
 import com.davidparry.factory.domain.agent.ContextSelection;
-import com.davidparry.factory.domain.agent.LongTermCandidates;
-import com.davidparry.factory.domain.longterm.LongTermMemory;
+import com.davidparry.factory.domain.agent.MemoryComposer;
+import com.davidparry.factory.domain.agent.MemoryPack;
+import com.davidparry.factory.domain.agent.MemoryQuery;
 import com.davidparry.factory.domain.memory.MemoryRead;
-import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.SessionView;
 import com.davidparry.factory.domain.run.PromptScreen;
 
 /**
- * Builds one agent's calls: the memory that fits a model's budget, then the request carrying the
- * tool context and the {@link CallTrace}. A typed reply goes through Spring AI's structured output:
+ * Builds one agent's calls: the memory pack the {@link MemoryComposer} fits to a model's budget,
+ * then the request carrying the tool context and the {@link CallTrace}. A typed reply goes through
+ * Spring AI's structured output:
  * the format instructions, or the schema sent to the provider when the model's profile allows it,
  * and the validation advisor, which asks the model to fix an invalid reply up to three times.
  */
@@ -39,9 +40,9 @@ final class AgentRequests<O> {
 
     private final AgentSpec<?, O> spec;
 
-    private final MemoryStore memory;
+    private final SessionView board;
 
-    private final LongTermMemory longTerm;
+    private final MemoryComposer composer;
 
     private final StructuredOutputConverter<O> converter;
 
@@ -52,42 +53,42 @@ final class AgentRequests<O> {
     private final PromptScreen screen;
 
     /** {@code converter} is {@code null} for an agent that answers in text. */
-    AgentRequests(AgentSpec<?, O> spec, MemoryStore memory, LongTermMemory longTerm,
+    AgentRequests(AgentSpec<?, O> spec, SessionView board, MemoryComposer composer,
             StructuredOutputConverter<O> converter, AgentObserver observer) {
-        this(spec, memory, longTerm, converter, observer, SpecTools.NONE, new PromptScreen());
+        this(spec, board, composer, converter, observer, SpecTools.NONE, new PromptScreen());
     }
 
     /**
      * {@code specTools} are the catalog tools of this work's checkouts, for the catalog agent, and
      * {@code screen} reads each of their results before the model does.
      */
-    AgentRequests(AgentSpec<?, O> spec, MemoryStore memory, LongTermMemory longTerm,
+    AgentRequests(AgentSpec<?, O> spec, SessionView board, MemoryComposer composer,
             StructuredOutputConverter<O> converter, AgentObserver observer, SpecTools specTools,
             PromptScreen screen) {
         this.spec = Objects.requireNonNull(spec, "spec");
-        this.memory = Objects.requireNonNull(memory, "memory");
-        this.longTerm = Objects.requireNonNull(longTerm, "longTerm");
+        this.board = Objects.requireNonNull(board, "board");
+        this.composer = Objects.requireNonNull(composer, "composer");
         this.converter = converter;
         this.observer = Objects.requireNonNull(observer, "observer");
         this.specTools = Objects.requireNonNull(specTools, "specTools");
         this.screen = Objects.requireNonNull(screen, "screen");
     }
 
-    /** What fits {@code candidate}'s budget, keeping the {@code prior} selection while its memories are unchanged. */
-    ContextPlan plan(ModelCandidate candidate, String taskInput, AgentSession session, ContextSelection prior,
-            String priorFingerprint) {
-        ContextRequest request = ContextRequest.of(this.spec.id(), taskInput, this.spec.reads(), this.memory,
-                session.workId(), candidate.budget()).withBoardTools(this.spec.tools().contains(BoardTools.ID));
-        if (this.spec.longTerm() != null) {
-            request = request.withExtra(LongTermCandidates.of(
-                    this.longTerm.eager(this.spec.longTerm(), session.contexts()), candidate.estimator()));
-        }
-        request = request.withPrior(prior, priorFingerprint);
+    /**
+     * The memory pack that fits {@code candidate}'s budget for a call reading the board at
+     * {@code head}, keeping the {@code prior} selection while its memories are unchanged.
+     */
+    MemoryPack plan(ModelCandidate candidate, String taskInput, AgentSession session, long head,
+            ContextSelection prior, String priorFingerprint) {
+        ContextRequest frame = ContextRequest.of(this.spec.id(), taskInput, List.of(), candidate.budget())
+                .withBoardTools(this.spec.tools().contains(BoardTools.ID))
+                .withPrior(prior, priorFingerprint);
         AttemptContext attempt = session.attempt();
         if (attempt != null) {
-            request = request.withRetryNote(attempt.retryNote());
+            frame = frame.withRetryNote(attempt.retryNote());
         }
-        return candidate.planner().plan(request);
+        return this.composer.compose(new MemoryQuery(this.spec, taskInput, session.workId(), head,
+                session.contexts(), this.board, candidate.estimator()), frame, candidate.planner());
     }
 
     /** The final reply, and for a typed agent what Spring AI converted it to; no value for a text agent. */

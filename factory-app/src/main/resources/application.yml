@@ -404,11 +404,81 @@ factory:
       similar-question: 0.6
       # Active level-0 propositions of one type that become a level-1 summary.
       consolidate-after: 3
+    # Whose memory this instance keeps. Episodes carry the tenant, the factory and the project,
+    # factory.requirements.project, and no query reads across them.
+    scope:
+      tenant: default
+      factory: factory
+    # Where episodes are kept: memory keeps them in this process, and jdbc, redis, mongodb, dynamodb,
+    # cosmos or obsidian in that store; Flyway creates the jdbc table. Only this key moves them;
+    # factory.memory.backend does not, so the jdbc and obsidian profiles set it too.
+    episodes:
+      backend: memory
     compact:
-      # prior-qa is copied onto every new board; attempts and requirements are left intact.
+      # Only advisory slices, today prior-qa alone, may be listed: one a run resumes from or a step
+      # needs whole, such as attempts, checkpoints or requirements, fails at startup.
       slices: [prior-qa]
       after-tokens: 2000
+      # The compactor keeps this many tokens of the newest entries; a projection's narrative of
+      # replaced answers is held to it.
       keep-tokens: 800
+    v2:
+      session-projection:
+        # Instead of hiding a slice's oldest entries behind a summary, write one projection of it:
+        # the newest answer to each question, the questions still open and the answers replaced.
+        # Nothing is hidden. Off brings the compactor back and prompts read the slice as it is.
+        enabled: false
+      knowledge:
+        # Statements decide each other only under the same fact key, a newer one replaces another
+        # only with at least its authority, a weaker one is kept beside it as contested, and a
+        # repeat from the same origin adds no confidence. Each type's summary becomes a topic view
+        # that names its facts and is written again only when one of them changes. Off keeps the
+        # answer gates and the consolidation summary.
+        enabled: false
+        # The most tokens a topic view may take; facts that do not fit are counted, not listed.
+        topic-view-tokens: 400
+      publication:
+        # A run adds what it learned only to the contexts its start names in publishTo, and to none
+        # when it names none, instead of to every context it reads.
+        enabled: false
+      jobs:
+        # A run's end is recorded with a memory job in the same write, and a worker does the job off
+        # the pass, so memory learns from every end, completed or not, even after a crash.
+        enabled: false
+      profiles:
+        # Composes every agent pack with profiles/factory.yml and, when a project is named, its
+        # overlay in profiles/projects/<project>.yml. A hard constraint changes no prompt: the
+        # factory does not start until the checks it names are bound to its agents. A required
+        # procedure, a default or a preference ends the agent's system prompt.
+        enabled: false
+        project: ""
+      manifests:
+        # Each agent call's attempt is written with the manifest of the memory it was given: the
+        # entries and facts it held, each one left out and why, and a digest of that choice, in
+        # the memory-packs slice. Prompts are the same either way.
+        enabled: false
+      episodes:
+        # Each run's memory job records an episode for every step it ran: its attempts, how it
+        # ended, the board entries that show it and a lesson. It needs jobs, which call it. An
+        # agent whose pack has an episodes block is offered its earlier episodes; every pack marks
+        # that block staged, so only the prompts of agents named under compose.agents hold them.
+        enabled: false
+      compose:
+        # The agents whose prompts hold what a staged pack block offers: their own episodes, and
+        # the facts design.technical's long-term block finds. Every other agent's prompt is as it
+        # was, and with manifests on, its manifest names what was held back as shadow. Name agents
+        # one by one, such as [readiness], to move them over. A name no pack defines stops the
+        # factory.
+        agents: []
+      retire:
+        # Leaves readiness verdicts out of long-term memory, since each readiness step's episode
+        # records its verdict and how the step ended. It needs episodes and jobs, or the factory
+        # does not start. Verdicts already stored stay where they are.
+        verdicts: false
+        # Copies an entry that several of a run's contexts hold once, from the first context that
+        # holds it, instead of once for each. An entry made from the same board entry as one copied
+        # already counts as held, even if it was corrected since. Off copies each context whole.
+        context-copies: false
   a2a:
     # Serves the factory as an A2A agent: JSON-RPC at /a2a, behind factory.runs.token, and the agent
     # card at /.well-known/agent-card.json. Tasks are kept in memory, so each instance has its own.

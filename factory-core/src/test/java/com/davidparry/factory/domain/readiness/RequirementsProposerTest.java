@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.ContextId;
@@ -42,6 +43,7 @@ class RequirementsProposerTest {
                     assertThat(proposition.pinned()).isTrue();
                     assertThat(proposition.decay()).isZero();
                     assertThat(proposition.subject()).isEqualTo("requirements:billing");
+                    assertThat(proposition.authority()).isEqualTo(Authority.ACCEPTED_REQUIREMENT);
                     assertThat(proposition.text()).contains("\"id\": \"REQ-001\"").contains("the charge is in EUR.");
                 });
     }

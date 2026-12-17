@@ -229,6 +229,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **Agent**. Connector for one highly specific task: typed input in, typed output out. Library: none.
 - **AgentBinding**. The Java half of an agent: typed I/O, how to turn input into task text, and the output guard. Library: none.
 - **AgentCatalog**. Looks up a typed agent by id. Library: none.
+- **AgentContract**. What an agent's step promises, from its pack's front matter: the version of its contract, which memory recorded under another version is not reused across, and the checks that must be bound to it before the factory starts. Library: none.
 - **AgentId**. Stable name of one task-specific agent. Library: none.
 - **AgentObserver**. Hears what happens inside agent calls, so metrics and traces stay out of the domain. Library: none.
 - **AgentPack**. Policy loaded from one pack directory under `agents/`: model role, model settings, prompt, skills, tools, memories, scope, and the rules that ask a person. Library: none.
@@ -240,11 +241,20 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AttemptContext**. One attempt at a step, as the agent sees it: its number, why the previous attempt failed, the memory selection it may reuse, and the report it fills in. Library: none.
 - **AttemptListener**. Hears every attempt's end, so failed attempts can be recorded durably and counted. Library: none.
 - **AttemptReport**. What one attempt cost and chose, filled in by the agent while it runs so the attempt record can keep it whether the attempt succeeds or fails. Library: none.
+- **BoardCandidates**. Offers the board entries an agent's reads draw, as a prompt reads the board: the newest visible entry for a latest read, and for an all read every visible entry, or the slice's newest projection and what came after it. Library: none.
+- **CandidateOffer**. What one `CandidateSource` offers a call: its candidates, in the order it ranks them. Library: none.
+- **CandidateSource**. Where a prompt's memory comes from. Library: none.
+- **CandidateTraits**. What the `EligibilityPolicy` knows about a memory before it competes for room in a prompt: whose it is, whether it still holds, what a prompt may use it for, and the contract it was written under. Library: none.
+- **CheckId**. Names a check code enforces on an agent's step, such as `readiness-guard`. Library: none.
+- **CompiledProfile**. The rules a `ProfileCompiler` settled on, strongest kind first and by id within a kind, so the same rules give the same instructions and the same revision wherever they were written. Library: none.
 - **ContextCandidate**. One piece of memory the planner may put in a prompt. Library: none.
 - **ContextPlan**. The user message the planner built, and what it kept and left out. Library: none.
 - **ContextPlanner**. Builds the user message the model sees: memory that fits the budget, then the task input, then any note on why the previous attempt failed. Library: none.
-- **ContextRequest**. Everything the `ContextPlanner` needs to build one prompt: the task, the memory reads and the board they draw on, extra candidates, the model's context budget, and what an earlier attempt chose and why it failed. Library: none.
+- **ContextRequest**. Everything the `ContextPlanner` needs to build one prompt: the task, the memory candidates the `MemoryComposer` gathered, the model's context budget, and what an earlier attempt chose and why it failed. Library: none.
 - **ContextSelection**. The memory a selector chose when eligible memory overflowed the budget. Library: none.
+- **EligibilityPolicy**. The hard rules a memory passes before it competes for room, whatever its rank: it belongs to the work or to a context the work runs in, it still holds, the agent may use it for what it is, and it was written under the agent's contract, or under none. Library: none.
+- **EpisodesReference**. A pack's `episodes` block: the agent may be shown what earlier steps like its own did and how they ended, at most `limit` of them. Library: none.
+- **FactCandidates**. Offers the facts an agent's long-term reference puts in the prompt up front, from each context the work runs in, as optional candidates under the `long-term` heading, staged when the reference is. Library: none.
 - **FailureClassifier**. Turns whatever an attempt threw into a `StepFailure`. Library: none.
 - **HumanOutcome**. What a person decided on a request: let the output stand, run the step again with fresh counts, run it again with their note, or end the run. Library: none.
 - **HumanPage**. What a request shows and accepts: the page, the outcomes it offers, the JSON Schema an answer must match, and the form hints for the page's fields. Library: none.
@@ -252,15 +262,27 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **HumanRules**. A pack's `human` block: the rules that ask a person, in the order they are checked, who hears about a request, how long it stays open, and how often a person may send one step back. Library: none.
 - **LlmOptions**. What an agent pack asks of its model in its `llm` block. Library: none.
 - **LongTermCandidates**. Turns long-term propositions into optional prompt candidates `p<id>` under the `long-term` heading, and candidate ids back into proposition ids. Library: none.
+- **ManifestPolicy**. What an agent call's attempt keeps of the `MemoryPack` the call was given. Library: none.
+- **MemoryComposer**. Builds one call's memory pack. Library: none.
+- **MemoryPack**. The prompt one call is given, and the manifest of how its memory was chosen. Library: none.
+- **MemoryPackManifest**. How one call's memory was chosen: the board head and session generation it was read at, the profile revision it was composed under, what was selected, what was left out and why, the room memory had and took, and a digest of all of it, which the attempt record keeps. Library: none.
+- **MemoryQuery**. What one call asks of the memory sources: the agent's spec, for its reads, long-term reference, episodes, contract and profile; the task; and the board and contexts the call reads. Library: none.
+- **MemoryRollout**. Which agents' prompts hold what their packs' staged blocks offer: the agents named in `factory.memory.v2.compose.agents`. Library: none.
 - **MemorySelectionRequest**. What the memory selector is shown: whose prompt it is choosing for, that agent's task, how many tokens the choice may use, and one line per candidate. Library: none.
 - **MemorySelector**. Chooses which overflowing memory goes into a prompt. Library: none.
 - **ModelRole**. How an agent is allowed to use a model, which decides temperature and which configured model it gets. Library: none.
+- **OfferedCandidate**. A candidate a `CandidateSource` offers, with the traits the `EligibilityPolicy` reads. Library: none.
+- **OmissionReason**. Why a memory a source offered is not in the prompt. Library: none.
 - **OutputCheck**. Whether a step's output, as the JSON stored with its attempt, matches an `output` rule. Library: none.
 - **OutputGuard**. Code-enforced filter after the model returns a typed result. Library: none.
 - **PageValues**. What a request page's placeholders read: `{{work}}`, `{{agent}}`, `{{step}}`, `{{reason}}`, `{{tries}}`, and `{{output}}` or a JSON Pointer into it. Library: none.
+- **ProfileCompiler**. Settles the factory's default rules and the overlays laid on them into one `CompiledProfile`. Library: none.
+- **ProfileRule**. One rule of a profile: what an agent must, should or may do, for every agent or for the ones named. Library: none.
+- **ProfileSource**. The rules one profile file holds, such as the factory defaults or a project's overlay. Library: none.
 - **ReasonCode**. Every fixed code that says why a step failed, a model was passed over, a limit stopped a run or a guardrail, such as the prompt screen, fired. Library: none.
 - **RetryNotes**. The one line a semantic retry adds to the task, so the model knows what to change. Library: none.
 - **RetryPolicy**. How often each class of failure is retried, and what bounds a step overall. Library: none.
+- **RuleKind**. How binding a profile rule is, strongest first. Library: none.
 - **RunBudget**. Tokens one run may spend across all of its steps, and how many it has spent already. Library: none.
 - **Skill**. A titled block of instructions from a pack's `skills/` folder, appended to the agent's system prompt under `## Skill: <title>`. Library: none.
 - **SkillId**. The name of a skill: its file name in the pack's `skills/` folder without `.md`, as the pack lists it under `skills:`. Library: none.
@@ -273,6 +295,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **StepOptions**. What a run adds to one step beyond the retry policy: the step's own try limits, and a person's note for its first attempt after they sent it back. Library: none.
 - **StepOutcome**. How a step ended once its attempts were over: it succeeded, failed, escalated to a person, reached a try limit of its own, or was stopped by a budget or deadline. Library: none.
 - **StepRunner**. Runs one step until it succeeds or its `RetryPolicy` says stop. Library: none.
+- **SystemPrompts**. How a system prompt is put together, the same for a pack and for the spec composed from it. Library: none.
 - **ToolContract**. How many times each of an agent's tools must actually run before the attempt's reply is accepted, and how many times each may run in one model call before the next call of it is refused. Library: none.
 - **ToolId**. Name of a tool an agent is allowed to call. Library: none.
 - **TryLimit**. A step's own try limit, from a pack's `tries` rule: the step pauses for a person on the `tries`-th failure of `kinds` since its last success or decision, and those failures are left out of the global retry settings. Library: none.
@@ -283,7 +306,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.domain.run` in `factory-core`
 
 - **ApplicationLocator**. Where a run's technical design reads the application. Library: none.
+- **BoardMemoryJobs**. Memory jobs kept on the boards: a run's end writes its `MemoryJob` in the same append as the final status, and the job is done later, off the pass, by whoever drains these jobs. Library: none.
 - **ContextRunMemory**. Connects a run to its memory contexts. Library: none.
+- **CopyPolicy**. Which of a context's entries a run copies onto its board at its first start, given the entries of the contexts it reads before that one. Library: none.
 - **HumanDecision**. One entry of the `human-decisions` slice, written as `Producer.human()`: what a person decided on a request, and who it came through. Library: none.
 - **HumanDelivery**. How one notice reached, or failed to reach, one inbox, appended to the link's index work rather than the run's board so a slow send never moves the board under a running pass. Library: none.
 - **HumanDesk**. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request new links. Library: none.
@@ -299,9 +324,13 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **KillSwitch**. Stops passes in this process. Library: none.
 - **LeasedRunDriver**. A `RunDriver` whose passes of one work take turns in `PassLocks`: a pass that starts while another pass of its work runs waits for that one to end, then resumes the run from what the board holds by then, so no step of the run starts twice at once. Library: none.
 - **LinkTarget**. The first entry of a link's index work: which work and request the link answers, and who it was issued to. Library: none.
-- **LongTermRunMemory**. When a run completes, proposes what it learned to each of its contexts, passes the proposals through the `AdmissionGates`, runs the `ConsolidationPass`, then sweeps the contexts: an active, unpinned proposition whose effective confidence fell below the `stale-below` setting is marked STALE. Library: none.
+- **LongTermRunMemory**. When a run completes, proposes what it learned to each of its contexts, admits the proposals through the `MemoryAdmissionService`, runs the `Consolidator`, then sweeps the contexts: an active, unpinned proposition whose effective confidence fell below the `stale-below` setting is marked STALE. Library: none.
+- **MemoryJob**. The memory work a run's end calls for: one entry of the `MemoryId.MEMORY_JOBS` slice, written in the same append as the final `RunState`, so a run whose end is recorded has its job recorded too. Library: none.
+- **MemoryJobDone**. Marks the `MemoryJob` at sequence `job` of the same board as done: one entry of the `MemoryId.MEMORY_JOBS` slice. Library: none.
+- **MemoryJobs**. Records how a run ended together with the memory work the end calls for. Library: none.
 - **PassLocks**. One pass of a work's run at a time, across every instance that shares the board store: a pass that starts while another pass of its work runs waits for that one to end, then runs on what the board holds by then. Library: none.
 - **PromptScreen**. Screens text sent to the factory before any agent reads it. Library: none.
+- **PublicationPolicy**. Which contexts a run adds what it learned to. Library: none.
 - **RecordedAttempt**. A `StepAttempt` with the board entry that holds it. Library: none.
 - **RequestTokens**. Issues the ids and link tokens of a person's requests, and hashes a token the way the board stores it. Library: none.
 - **RiskTier**. How much care a run's work calls for. Library: none.
@@ -311,7 +340,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunGovernance**. Who is accountable for a run, and the `RiskTier` it was started at. Library: none.
 - **RunIntake**. Accepts a start or a clarification answer for a work. Library: none.
 - **RunLimits**. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, and readiness rounds before it escalates. Library: none.
-- **RunMemory**. What a run does with memory that outlives it: draw on it when the run first starts, add to it when the run completes. Library: none.
+- **RunMemory**. What a run does with memory that outlives it: draw on it when the run first starts, add to it when the run completes, and learn from how it ended, whatever the end. Library: none.
 - **RunNotice**. Publishes a run's status when it waits for answers, completes or escalates. Library: none.
 - **RunObserver**. Hears how a run's steps and status move, what its prompt screen decides and when a guardrail stops it, for metrics and traces. Library: none.
 - **RunRequest**. Starts or resumes the run for a work. Library: none.
@@ -378,7 +407,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RequirementsCatalog**. The requirements file the next stage reads. Library: none.
 - **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
 - **RequirementsOutcome**. What happens when a requirements verdict is READY. Library: none.
-- **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
+- **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition with the authority of an `Authority.ACCEPTED_REQUIREMENT`: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
 - **SessionRepositories**. Checks the repositories named on a board out under that work's session folder. Library: none.
 - **SourceFile**. One file that counts toward an area's source fingerprint: its path relative to the checkout, using `/`, the SHA-256 of its bytes, and the public type it declares when one was found in its opening lines. Library: none.
 - **SpecCheckpoint**. The restore point of one checkout's spec catalog: the SHA-256 of `requirements/requirements.json` and the files it includes, and the local branch and commit that hold those bytes. Library: none.
@@ -391,12 +420,15 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **BoardCompactor**. Shrinks a board slice that has grown past a token cap: hides the oldest visible entries, then appends one `SUMMARY_TYPE` entry summarising what was hidden. Library: none.
 - **BoardView**. A read-only, typed view of one work's board for code that decides on what the board holds, such as an output guard or a proposer. Library: none.
-- **CompactSettings**. When a board slice is compacted: hide oldest visible entries once they exceed `afterTokens`, keep the newest that still fit in `keepTokens`, and append a summary of what was hidden. Library: none.
+- **CompactSettings**. Which board slices are compacted and when: once a slice's visible entries exceed `afterTokens`, with `keepTokens` bounding what stands in for the entries left out. Library: none.
 - **Compactor**. Keeps a work's board small enough for the prompts drawn from it. Library: none.
-- **ContextEntry**. One thing a `MemoryContext` holds: a board entry's slice, type and payload, and who first wrote it. Library: none.
+- **ContextEdit**. One change a person makes to a `MemoryContext`, against the `MemoryContext.version()` they read. Library: none.
+- **ContextEntry**. One thing a `MemoryContext` holds: a board entry's slice, type and payload, who first wrote it, and, when it came from a run's board, which entry it was. Library: none.
 - **ContextId**. Names memory that outlives a single work's board, such as everything learned about one product, after Embabel's `ContextId`. Library: none.
+- **ContextLineage**. Where the entries a run copied from one memory context came from: one entry of the `MemoryId.CONTEXT_LINEAGE` slice, appended directly after the copies in the same append. Library: none.
 - **ContextLocks**. One writer at a time per context, across every instance that shares the store. Library: none.
 - **ContextRepository**. Keeps `MemoryContext`s, after Embabel's `ContextRepository`: a run copies a context's entries onto its board when it first starts and adds what it learned when it completes. Library: none.
+- **EntryRef**. One board entry, by its work and sequence: where an entry a memory context holds was first written, so a copy of it on a later board can still be traced to the run that learned it. Library: none.
 - **MemoryCodec**. Turns values into board payloads and back, and names the type each payload is stored under. Library: none.
 - **MemoryConflictException**. The board moved after the caller read it, so the write was refused and nothing was stored. Library: none.
 - **MemoryContext**. Memory that outlives one work's board, after Embabel's `Context`: named bindings plus an ordered list of entries, kept by a `ContextRepository` under a `ContextId`. Library: none.
@@ -404,13 +436,20 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **MemoryId**. Named slice of memory an agent pack may draw from or write to. Library: none.
 - **MemoryListener**. Hears every append and hide the board accepts, and every one it refuses because the board moved, after the store has answered. Library: none.
 - **MemoryRead**. One slice an agent draws into its prompt before the call, how much of it, how much it matters when memory overflows the budget, and which of its entries are kept first. Library: none.
+- **MemoryScope**. Whose memory a record is, derived on the server and never taken from a request: the tenant and the factory from `factory.memory.scope.*`, the project from `factory.requirements.project`, and the repository the run read, when its start named one. Library: none.
 - **MemoryStore**. The board agents share for one piece of work: an append-only log of typed entries per `WorkId`, each in a named slice, that agents and the run read and write. Library: none.
 - **NewEntry**. An entry to append: the slice it belongs to, the type its payload decodes to, and the payload. Library: none.
 - **Producer**. Who put an entry on the board: an agent, a named system source such as the run intake or the board compactor, or a human. Library: none.
+- **ProtectedSlices**. What each board slice holds, which decides whether a prompt may read a projection of it in place of its entries. Library: none.
+- **Questions**. The question in an answer written as `Q: ... A: ...`, and the subject an answer is filed under, so that answers to the same question share it: a session projection shows the newest of them, and long-term memory lets the newest supersede the rest. Library: none.
 - **ReadMode**. How much of a slice an agent draws: only the newest visible entry, or every visible entry, oldest first. Library: none.
 - **ReadOrder**. Which entries of a read are kept first when the read does not fit. Library: none.
 - **ReadPriority**. How much a read matters when memory does not all fit the prompt. Library: none.
 - **RequirementIds**. The requirement ids a requirements text defines: each id that opens a line, after any list marker, and is followed by a colon, a full stop or a bracket, such as `AC-1` in `AC-1: Refunds are audited.` or `REQ-10` in `- REQ-10) Store a card`. Library: none.
+- **SessionProjection**. What a prompt reads of an advisory slice in place of its entries up to `watermark`: the newest answer to each question, each question asked and not answered since, and the entries kept as they are, all named by sequence so the prompt shows their exact text, then a narrative naming the answers a newer one replaced. Library: none.
+- **SessionProjector**. Projects the advisory slices its `CompactSettings` name instead of hiding their entries. Library: none.
+- **SessionReducer**. Reduces an advisory slice to a `SessionProjection` without a model. Library: none.
+- **SessionView**. The board as a prompt reads it. Library: none.
 - **TextDigest**. The SHA-256 of a text or of bytes, in lowercase hex: how the factory keys what it has seen, such as a screened prompt, a request's token, a context entry's content or an intake delivery, without keeping the text itself. Library: none.
 - **WorkId**. Identifies one piece of work whose memories an agent may read and write. Library: none.
 - **package-info**. The board agents share for one piece of work, and the memory contexts that outlive it. Library: Spring Modulith.
@@ -431,20 +470,28 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.domain.longterm` in `factory-core`
 
-- **AdmissionGates**. Decides what becomes of a proposal, after DICE's propose, gate, persist pipeline: it is not stored, it reinforces an active proposition that says the same, or it is stored and supersedes or contradicts the active propositions it replaces. Library: none.
+- **Admission**. What `MemoryAdmissionService.admit` did with a proposal. Library: none.
+- **AdmissionPolicy**. Decides what becomes of a proposal from what its context already holds, without writing anything: the `Decision` lists the propositions to save, in the order they must be saved, and `MemoryAdmissionService` saves them while the context is locked. Library: none.
 - **AnswerProposer**. An answer a person gave becomes a pinned PROCEDURAL proposition with full confidence: it is how things are done here until someone answers differently. Library: none.
+- **Authority**. How much a statement counts when it disagrees with another under the same `FactKey`, weakest first. Library: none.
 - **ConsolidationPass**. After a run's proposals are admitted, joins a context's active level-0 propositions of one type into one level-1 summary once at least `consolidateAfter` of them are active. Library: none.
+- **Consolidator**. Builds a context's higher-level propositions from its level-0 ones, after a run's proposals are admitted and while the context is still locked. Library: none.
+- **FactAdmissionPolicy**. Admission by `FactKey` and `Authority`. Library: none.
+- **FactKey**. What a statement is about: an entity, what is said of it, and the qualifiers that narrow where it applies. Library: none.
+- **GateAdmissionPolicy**. Admission after DICE's propose, gate, persist pipeline: a proposal is not stored, it reinforces an active proposition that says the same, or it is stored and supersedes or contradicts the active propositions it replaces. Library: none.
 - **KnowledgeType**. What kind of knowledge a proposition holds, after DICE's `KnowledgeType`. Library: none.
 - **LongTermMemory**. What agents read from long-term memory: the propositions a reference puts in the prompt up front, and searches within its scope. Library: none.
 - **LongTermReference**. A pack's `long-term` block: which of its run's long-term memory an agent sees, how much of it goes straight into the prompt, and whether the model may search for the rest. Library: none.
 - **LongTermSettings**. How propositions are admitted, weighted, searched, retired and folded together. Library: none.
+- **MemoryAdmissionService**. The one way knowledge is written to long-term memory: each proposal is judged by the `AdmissionPolicy`, and what it decides is saved, while the proposal's context is locked, so no two writers judge a context from the same reading. Library: none.
 - **Proposer**. Reads a completed run's board and proposes what is worth remembering in a context. Library: none.
 - **Proposition**. One piece of long-term knowledge, after DICE's `Proposition`: a statement scoped to a `ContextId`, with how sure we are of it, how much it matters, and how fast it fades. Library: none.
 - **PropositionQuery**. A scoped read of long-term memory, after DICE's `PropositionQuery`. Library: none.
 - **PropositionRepository**. Keeps propositions, after DICE's `PropositionRepository`. Library: none.
 - **PropositionStatus**. Where a proposition stands. Library: none.
-- **Questions**. The question in an answer written as `Q: ... A: ...`, and the subject a person's answer is filed under. Library: none.
-- **SourceRef**. The board entry a proposition was drawn from. Library: none.
+- **SourceRef**. The board entry a proposition was drawn from, and the origin group it shares with other entries. Library: none.
+- **TopicViewBuilder**. After a run's proposals are admitted, gives each type with at least `consolidateAfter` active level-0 propositions one level-1 topic view under `summary:<type>`. Library: none.
+- **Validity**. When a proposition held: from when it was stated until it was superseded, revoked or contradicted. Library: none.
 - **package-info**. Long-term memory: propositions that outlive a run, each scoped to a memory context, after DICE's propose, gate and persist pipeline. Library: Spring Modulith.
 
 ### Domain: improvement
@@ -465,6 +512,19 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **Verdict**. How an agent did against the pack that was in force for the pass. Library: none.
 - **package-info**. A finished pass's replay and the judgment the improvement workflow makes of it. Library: Spring Modulith.
 
+### Domain: episodes
+
+`com.davidparry.factory.domain.episodic` in `factory-core`
+
+- **Episode**. What one step of a finished run did and how it ended, kept so that a later step like it may learn from it. Library: none.
+- **EpisodeCandidates**. Offers an agent whose pack reads episodes what earlier steps like its own did: the episodes the `RepresentativeSelector` picks, up to the pack's limit, from the newest `POOL` of the agent's partition, leaving out the work's own, which its board already holds. Library: none.
+- **EpisodeOutcome**. How a step's episode ended. Library: none.
+- **EpisodeQuery**. Which episodes to read: one partition, the episodes of `agent` under `contractVersion` in `scope`'s tenant, factory and project, whatever repository each run read; at most `limit` of them, newest first. Library: none.
+- **EpisodeRecorder**. Records an `Episode` for each step of a run that ended: its attempts, how it ended, the board entries that show it, and the lesson a person's note or its newest failure suggests. Library: none.
+- **EpisodeRepository**. Where episodes are kept, chosen by `factory.memory.episodes.backend`. Library: none.
+- **RepresentativeSelector**. Picks the episodes a prompt is shown from a partition's newest. Library: none.
+- **package-info**. What each step of a finished run did and how it ended. Library: Spring Modulith.
+
 ### Adapter: agents and Spring AI
 
 `com.davidparry.factory.adapter.agent` in `factory-core`
@@ -472,19 +532,20 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AgentComposer**. Joins each classpath pack to its Java binding and has `PackAgentFactory` build the agent. Library: Spring Framework.
 - **AgentDirectory**. What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt, skills, tools and memory slices, the Java guard that checks its output, the MCP tools `SpecMcpTools` gives it out of the servers this process is connected to, and the session command server, which only the agents without the spec tools are given. Library: Spring Framework, MCP Java SDK.
 - **AgentMemorySelector**. Asks the `memory-selector` agent, on the decision model, which of the entries that overflow another agent's budget go into that agent's prompt. Library: SLF4J.
-- **AgentRequests**. Builds one agent's calls: the memory that fits a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
-- **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, long-term memory, the `router` that orders an agent's models and decides when a call moves to the next one, and the `screen` that reads each tool's result before the model does. Library: none.
+- **AgentRequests**. Builds one agent's calls: the memory pack the `MemoryComposer` fits to a model's budget, then the request carrying the tool context and the `CallTrace`. Library: Spring AI.
+- **AgentRuntime**. What every agent's calls share besides the agent's spec and models: the context settings, the observer that watches each call, the `composer` that builds each call's memory pack, the `router` that orders an agent's models and decides when a call moves to the next one, and the `screen` that reads each tool's result before the model does. Library: none.
 - **ArchitectureTools**. One area of a repository the survey indexed. Library: Spring AI.
 - **AutomaticToolCallback**. A spec tool as an agent is given it. Library: Spring AI, Jackson.
 - **BoardTools**. Read-only board access for an agent whose prompt left an entry out, modelled on Embabel's `BlackboardTools`. Library: Spring AI.
-- **BoardWriter**. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice, in one append at the head read before the model was called. Library: none.
+- **BoardWriter**. Writes a step's verified output to every slice its spec writes and, during a step, the attempt's success record to the attempts slice and the manifest of its memory pack to the memory-packs slice, in one append at the head read before the model was called. Library: none.
 - **CallGuardAdvisor**. Guards every request the model receives, not just the first: it sits inside the tool-call loop and inside schema repairs, so tool results and repair notes that pile up are budgeted too. Library: Spring AI, Spring Framework.
 - **CallTrace**. One attempt's record of its model calls, which also refuses a call over the prompt ceiling, the run's remaining tokens or a dollar limit, and fails a reply that read a cut prompt or did not stop normally. Library: Spring AI.
 - **CanarySettings**. How much `ReadinessCanary` may do and when it looks. Library: none.
 - **CanarySignals**. What `ReadinessCanary` hears from the factory's own agent calls: which models have answered and when the last one did, and which models' guardrail refusals spiked. Library: none.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
 - **CheckoutSessions**. Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. Library: Spring Framework, MCP Java SDK, Spring AI.
-- **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack`. Library: Spring Boot, Spring Framework.
+- **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack` composed with the factory's `CompiledProfile`. Library: Spring Framework, Spring Boot.
+- **ClasspathProfileLoader**. Reads the profile the factory composes its agents with from the classpath, where git publishes it with the code: the factory's defaults in `profiles/factory.yml`, and the overlay of the project the factory serves in `profiles/projects/<project>.yml`. Library: Spring Framework, SnakeYAML.
 - **CompactToolCallback**. The same spec tool with a smaller definition for the model: the spec server's input schemas carry a long description on every property, and together they are most of a small model's context before the requirements are even read. Library: Spring AI, Jackson.
 - **ContextSettings**. The `factory.context` limits: how much room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: none.
 - **CountedToolCallback**. Counts each execution of one pack tool, and refuses a call past the pack's maximum for it. Library: Spring AI.
@@ -659,11 +720,13 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **BoardPassLocks**. Pass locks kept as leases on each work's lease board, in the board store every instance shares, so the instances take turns on a work; threads in one instance first take turns on a local lock, and only the outermost hold takes the lease. Library: SLF4J.
 - **InMemoryContextLocks**. Context locks that hold within this JVM only: threads here take turns on a context, but another instance working on the same store does not wait for them. Library: none.
 - **InMemoryContextRepository**. Contexts in this JVM's memory. Library: none.
+- **InMemoryEpisodeRepository**. Episodes in this JVM's memory, by id; they do not survive a restart. Library: none.
 - **InMemoryMemoryStore**. Boards in this process's memory: the `MemoryStore` when the board's backend is `memory`, the default, so every board is lost when the process stops. Library: none.
 - **InMemoryPropositionRepository**. Propositions in this JVM's memory; they do not survive a restart. Library: none.
 - **JsonMemoryCodec**. Stores records as JSON and strings as they are, so a slice of plain text reads the same in a prompt as in a table browser. Library: Jackson.
 - **LeaseContextLocks**. Context locks kept as leases in a store every instance shares, so the instances take turns on a context; threads in one instance first take turns on a local lock, and only the outermost hold takes the lease. Library: SLF4J.
-- **MemoryDocuments**. Board entries, context entries and propositions as plain field maps, so every document backend stores the same fields under the same names. Library: none.
+- **MemoryDocuments**. Board entries, context entries, propositions and episodes as plain field maps, so every document backend stores the same fields under the same names. Library: none.
+- **MemoryJobWorker**. Does the `MemoryJob`s run ends leave, on one daemon thread, off the passes that left them. Library: SLF4J, Spring Framework.
 - **ObservedMemoryStore**. Wraps a `MemoryStore` and tells listeners about every append and hide it accepts and every one it refuses with a `MemoryConflictException`. Library: SLF4J.
 - **ObservedMemoryStorePostProcessor**. Wraps every `MemoryStore` bean in an `ObservedMemoryStore`, whichever module declared it, so no backend can leave the listeners out. Library: Spring Framework.
 
@@ -710,10 +773,11 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **AwsAutoConfiguration**. SQS and SNS for messages, S3 for the archive and Secrets Manager for secrets when their backend is `aws`, and DynamoDB for spend when its backend is `dynamodb`. Library: Spring Boot, Spring Framework.
 - **AwsEndpoint**. The region, credentials and endpoint one AWS adapter uses. Library: AWS SDK.
-- **AwsModule**. The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as `aws`, and spend and every memory part on DynamoDB as `dynamodb`. Library: none.
+- **AwsModule**. The aws module: messages on SQS and SNS, the archive on S3 and secrets on Secrets Manager as `aws`, and spend, every memory part and episodes on DynamoDB as `dynamodb`. Library: none.
 - **AwsProperties**. `factory.aws`: the region, credentials and endpoint the AWS adapters use. Library: Spring Boot.
 - **AwsSecretReader**. The `SecretReader` on Secrets Manager: reads the string value of the secret with the given name. Library: AWS SDK.
 - **DynamoContextRepository**. DynamoDB contexts: one partition per context, holding a `META` item and the entries and bindings of the context's current generation. Library: SLF4J, AWS SDK.
+- **DynamoEpisodeRepository**. DynamoDB episodes, partitioned by what one query reads. Library: AWS SDK.
 - **DynamoItems**. Memory documents as DynamoDB items and back. Library: AWS SDK.
 - **DynamoLeases**. Lease items in the context locks table, one per held context, for `LeaseContextLocks`. Library: AWS SDK.
 - **DynamoMemoryAutoConfiguration**. The DynamoDB adapters for each memory part whose backend is `dynamodb`, on the endpoint `factory.aws` names. Library: Spring Boot, Spring Framework.
@@ -744,9 +808,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 `com.davidparry.factory.adapter.azure` in `backends/factory-azure`
 
-- **AzureModule**. The azure module: Cosmos DB as `cosmos` for every memory part and context locks. Library: none.
+- **AzureModule**. The azure module: Cosmos DB as `cosmos` for every memory part, episodes and context locks. Library: none.
 - **CosmosAccount**. The Cosmos DB account the memory adapters write to. Library: none.
 - **CosmosContextRepository**. Cosmos DB contexts: one partition per context, holding a `meta` document and the entries and bindings of the context's current generation. Library: SLF4J, Azure Cosmos DB SDK.
+- **CosmosEpisodeRepository**. Cosmos DB episodes, partitioned by what one query reads and named by the episode's id, so recording one again creates nothing. Library: Azure Cosmos DB SDK.
 - **CosmosLeases**. Lease documents in the context locks container, one per held context, for `LeaseContextLocks`. Library: Azure Cosmos DB SDK.
 - **CosmosMemoryAutoConfiguration**. The Cosmos DB adapters for each memory part whose backend is `cosmos`. Library: Spring Boot, Spring Framework.
 - **CosmosMemoryContainers**. The Cosmos DB database and containers the memory adapters share, and the limits their batches keep. Library: Azure Cosmos DB SDK, Jackson 2.
@@ -759,11 +824,12 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.jdbc` in `backends/factory-jdbc`
 
 - **JdbcContextLocks**. Postgres advisory locks, so every instance on the database takes its turn on a context. Library: JDBC, Spring Framework.
-- **JdbcContextRepository**. Postgres contexts: a `memory_context` row per context, its entries in `context_entry` by position and its bindings in `context_binding`. Library: Spring Framework, JDBC.
+- **JdbcContextRepository**. Postgres contexts: a `memory_context` row per context, its entries in `context_entry` by position and its bindings in `context_binding`, each with the board entry it was promoted from in `origin_work` and `origin_sequence`, null when it has none. Library: JDBC, Spring Framework.
+- **JdbcEpisodeRepository**. Postgres episodes: one row each in `episode`, keyed by the episode's id, so recording one again inserts nothing. Library: JDBC, Jackson.
 - **JdbcImprovementStore**. Postgres improvement store: one row per pass, its replay, and its judgments. Library: JDBC, Spring Framework.
 - **JdbcMemoryAutoConfiguration**. The Postgres adapters for each memory part whose backend is `jdbc`, on the `JdbcClient` and `TransactionTemplate` Boot builds from `spring.datasource.*`. Library: Spring Boot, Spring Framework, JDBC, Jackson.
 - **JdbcMemoryStore**. Postgres board: each work's head in a `memory_board` row and its entries in `memory_entry`, keyed by work and sequence. Library: Spring Framework, JDBC.
-- **JdbcModule**. The jdbc module: every memory part, and the improvement replay, on Postgres. Library: none.
+- **JdbcModule**. The jdbc module: every memory part, the improvement replay and episodes, on Postgres. Library: none.
 - **JdbcPropositionRepository**. Postgres propositions: one `proposition` row each, its id a GUID assigned here, and a partial unique index on context and subject that refuses a second active proposition on a subject. Library: JDBC, Spring Framework, Jackson.
 
 ### Adapter: Kafka
@@ -801,23 +867,25 @@ Each line is one type in this repository. **Library** is what that type imports.
 
 - **MongoBackendProperties**. `factory.mongodb.*`: how the factory leases its context locks. Library: Spring Boot.
 - **MongoContextRepository**. MongoDB contexts: a `contexts` document holds each context's bindings and `context_entries` its entries, unique on context and content key. Library: MongoDB Java driver.
+- **MongoEpisodeRepository**. MongoDB episodes, one document each keyed by the episode's id, so recording one again inserts nothing. Library: MongoDB Java driver.
 - **MongoLeases**. Lease documents in `context_locks`, one per held context, for `LeaseContextLocks`. Library: MongoDB Java driver.
 - **MongoMemoryAutoConfiguration**. The MongoDB adapters for each memory part whose backend is `mongodb`, on the database Boot connects to from `spring.mongodb.*`. Library: Spring Boot, Spring Framework, Spring Data MongoDB.
 - **MongoMemoryCollections**. The collections the memory adapters share, their indexes, and transactions on them. Library: MongoDB Java driver, Spring Data MongoDB.
 - **MongoMemoryStore**. MongoDB board: a `boards` document holds each work's head and `board_entries` holds the entries, unique on work and sequence. Library: MongoDB Java driver.
-- **MongoModule**. The mongodb module: every memory part and context locks, through Boot's MongoDB client. Library: none.
+- **MongoModule**. The mongodb module: every memory part, episodes and context locks, through Boot's MongoDB client. Library: none.
 - **MongoPropositionRepository**. MongoDB propositions, keyed by a GUID. Library: MongoDB Java driver.
 
 ### Adapter: Obsidian
 
 `com.davidparry.factory.adapter.obsidian` in `backends/factory-obsidian`
 
-- **ObsidianBackendProperties**. `factory.obsidian.*`: which vault holds long-term memory, and the folder in it the factory owns. Library: Spring Boot.
-- **ObsidianMemoryAutoConfiguration**. Long-term memory in an Obsidian vault when that part's backend is `obsidian`, in the folder `factory.obsidian.vault` and `factory.obsidian.folder` name. Library: Spring Boot, Spring Framework.
-- **ObsidianModule**. The obsidian module: long-term memory only, as notes in a vault folder. Library: none.
+- **ObsidianBackendProperties**. `factory.obsidian.*`: the vault that holds long-term memory or episodes, and the factory's folder in it. Library: Spring Boot.
+- **ObsidianEpisodeRepository**. Episodes as notes in an Obsidian vault, one note per episode, named by its id, in a folder per agent under . Library: SLF4J.
+- **ObsidianMemoryAutoConfiguration**. Long-term memory and episodes in an Obsidian vault, each when its backend is `obsidian`, in the folder `factory.obsidian.vault` and `factory.obsidian.folder` name. Library: Spring Boot, Spring Framework.
+- **ObsidianModule**. The obsidian module: long-term memory and episodes only, as notes in a vault folder. Library: none.
 - **ObsidianNotes**. A proposition as an Obsidian note: YAML properties between two `---` lines, which Obsidian shows as the note's properties, then the statement as the note's body, exactly as it was stated. Library: Jackson.
 - **ObsidianPropositionRepository**. Propositions as notes in an Obsidian vault, one note per proposition in a folder per context. Library: SLF4J, Jackson.
-- **ObsidianVault**. The factory's folder in a vault: a folder of notes per context, and a `.factory` folder, hidden from Obsidian, for the factory's own files: the write lock, the id counter and the last access times. Library: none.
+- **ObsidianVault**. The factory's folder in a vault: a folder of notes per context, an folder with a folder of notes per agent, and a `.factory` folder, hidden from Obsidian, for the factory's own files: the write lock, the id counter and the last access times. Library: none.
 - **ObsidianVaultCheck**. Logs once the application is ready where long-term memory is kept and how many notes and contexts the factory's folder holds, warning about notes skipped as unreadable and about a folder the factory cannot read or write. Library: SLF4J, Spring Boot, Spring Framework.
 
 ### Adapter: Redis
@@ -828,10 +896,11 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RedisContextLocks**. Redis leases, so every instance on the Redis takes its turn on a context. Library: SLF4J, Spring Data Redis, Spring Integration, Spring Framework.
 - **RedisContextRepository**. Redis contexts: each context keeps a marker, a list of its entries, a hash of its bindings and a set of its entries' content keys, all under the context's hash tag. Library: Spring Framework, Spring Data Redis.
 - **RedisDocuments**. Memory documents as the JSON strings the scripts store, and the replies scripts hand back. Library: Jackson.
+- **RedisEpisodeRepository**. Redis episodes. Library: Spring Framework, Spring Data Redis.
 - **RedisKeys**. Redis key names, each starting with the configured prefix. Library: none.
 - **RedisMemoryAutoConfiguration**. The Redis adapters for each part whose backend is `redis`, on the `StringRedisTemplate` and `RedisConnectionFactory` Boot builds from `spring.data.redis.*`. Library: Spring Boot, Spring Framework, Spring Data Redis.
 - **RedisMemoryStore**. Redis board: each work keeps a head, a hash of its entries by sequence and a set of the hidden sequences, all under the work's hash tag. Library: Spring Framework, Spring Data Redis.
-- **RedisModule**. The redis module: every memory part, context locks and token spend, through Boot's Redis client. Library: none.
+- **RedisModule**. The redis module: every memory part, episodes, context locks and token spend, through Boot's Redis client. Library: none.
 - **RedisPersistenceCheck**. Warns once the application is ready if Redis says append-only persistence is off, since memory kept there then survives a restart only as far as Redis's last snapshot, and not at all when snapshots are off too. Library: SLF4J, Spring Boot, Spring Framework, Spring Data Redis.
 - **RedisPropositionRepository**. Redis propositions: each id is a GUID and a shared index maps each id to its context. Library: Spring Framework, Spring Data Redis.
 - **RedisSpendStore**. Token spend in one sorted set per key, scored by the moment in milliseconds. Library: Spring Data Redis.
@@ -855,7 +924,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **BackendNotPackagedFailureAnalyzer**. Prints a `BackendNotPackagedException` as the setting at fault and the fix, not a stack trace. Library: Spring Boot.
 - **BackendSelection**. The backend each component uses, read from configuration in the order `BackendComponent` describes. Library: Spring Boot, Spring Framework.
 - **ConditionalOnBackend**. Builds a bean or reads a configuration only when a component uses one of the named backends. Library: Spring Framework.
-- **CoreModule**. The backends core provides with no module packaged: `memory` for the memory parts and spend, `local` for messages, archive and secrets, no event publisher, `phrases` for a screen that only looks for instruction overrides from its fixed list, and `memory` for the improvement replay. Library: none.
+- **CoreModule**. The backends core provides with no module packaged: `memory` for the memory parts and spend, `local` for messages, archive and secrets, no event publisher, `phrases` for a screen that only looks for instruction overrides from its fixed list, and `memory` for the improvement replay and episodes. Library: none.
 - **FactoryModule**. What one packaged module provides. Library: none.
 - **FactoryModules**. The modules packaged with the application, core first and the rest by name. Library: none.
 - **OnBackendCondition**. Evaluates `ConditionalOnBackend` against the `BackendSelection`. Library: Spring Boot, Spring Framework.
@@ -872,7 +941,9 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CliConfig**. The command tool. Library: Spring Framework.
 - **CloudConfig**. The run's intake, notices, archive and secret source, the `PromptScreen` for text sent to the factory, and the `IntakePump` that turns each intake message into a board write and one pass of the run. Library: Spring Framework, Spring Boot, Jackson.
 - **CloudProperties**. The queue, topic and bucket names the run's messages and archive use on any backend other than `local`: every messages module reads `factory.messages.queue` and `factory.messages.topic`, and `CloudConfig` archives into `factory.archive.bucket`. Library: Spring Boot.
+- **ComposeProperties**. `factory.memory.v2.compose`: the agents whose prompts hold what their packs' staged blocks offer. Library: Spring Boot.
 - **ContextProperties**. `factory.context`: the room every agent budget sets aside besides its prompt and reply, and when an Ollama call that read far fewer prompt tokens than estimated counts as truncated. Library: Spring Boot.
+- **EpisodeConfig**. Episodes: the scope they are kept under, the store `factory.memory.episodes.backend` names, in this process unless it names another, and, with `factory.memory.v2.episodes.enabled`, the recorder that writes one for each step of a run that ended and the candidates that offer them to each agent whose pack has an `episodes` block. Library: Spring Framework, Spring Boot.
 - **GovernanceProperties**. `factory.governance`: the person accountable for this deployment, and whether the `KillSwitch` starts engaged. Library: Spring Boot.
 - **HitlConfig**. A person in the loop: the rules each pack's `human` block holds, the gate a run's driver stops at, the inboxes a request's link is sent to, and the desk a person's answer is recorded at. Library: Spring Framework, Spring Boot.
 - **HitlProperties**. `factory.hitl`: where the page a person answers a request on is hosted, and how each inbox a pack's `human` block names is reached in this environment. Library: Spring Boot.
@@ -881,9 +952,11 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **McpClientConfig**. The factory's MCP meta converter, and the check that it is the only one the client will use. Library: Spring AI, Spring Framework.
 - **McpMetaStartupCheck**. Fails startup when the MCP client is on the classpath and the registered converter is not `FactoryMcpMetaConverter`. Library: Spring AI, Spring Framework.
 - **MemoryConfig**. The memory the domain uses, whichever backend holds each part. Library: Spring Framework, Spring Boot, Jackson.
+- **MemoryPackConfig**. The `MemoryComposer` that builds each agent call's memory pack, what the call's attempt keeps of it, and which agents' prompts hold what their packs' staged blocks offer. Library: Spring Framework, Spring Boot.
 - **MemoryProperties**. `factory.memory`: the memory-context window, the long-term proposition settings, when board slices are compacted, and whether board events carry payloads. Library: Spring Boot.
 - **ModelStartupCheck**. Checks the model settings against the model profiles once the context is up, so a limit no model can honour or a budget nothing could count against fails startup instead of the first request, and a routing setting that would do nothing says so. Library: SLF4J, Spring Framework.
 - **ModelsProperties**. Which model each `ModelRole` category runs on by default, the models it falls back to, the allow-list of models any agent may use, this environment's overrides of single agents and model profiles, token and dollar budgets, routing, and the check of each model's profile against its provider. Library: Spring Boot, Spring Framework.
+- **ProfileConfig**. The profile every agent pack is composed with. Library: Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
 - **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
 - **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, and how long a pass holds its work's turn without renewing it. Library: Spring Boot.
@@ -897,7 +970,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **AdminConfig**. The admin API's token gate. Library: Spring Boot, Spring Framework.
 - **AdminController**. The admin API for the factory: passes, their replay, and the judgments and pull requests that came out of them. Library: Spring Framework, Micrometer.
 - **AdminTokenFilter**. Requires an admin token as a bearer token on `/api/admin`, and names the person it stands for on the request, so a decision or an override records who sent it. Library: Spring Boot, Spring Framework.
-- **ContextAdminController**. Replaces or deletes a memory context. Library: Spring Framework.
+- **ContextAdminController**. Edits, replaces or deletes a memory context under its lock, the one a run takes to add what it learned. Library: Spring Framework.
 - **GovernanceController**. The kill switch for this process. Library: Spring Framework.
 - **HumanRequestController**. The requests a run asked people, for the admin work page: where each stands, its decision, who it came through, and how each notice about it went. Library: Spring Boot, SLF4J, Spring Framework, Jackson.
 - **PrometheusClient**. Reads every series and alert a Prometheus server has stored. Library: JDK HTTP client, Jackson.
@@ -1059,4 +1132,4 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **architecture.survey**. You write the architecture picture of a repository from the index you are given. Model role design. Files: `factory-core/src/main/resources/agents/architecture.survey/agent.md` and `system.md`.
 - **design.technical**. The message gives the requirements and the component draft. Model role design. Files: `factory-core/src/main/resources/agents/design.technical/agent.md` and `system.md`.
 
-Project types cataloged: 597.
+Project types cataloged: 665.

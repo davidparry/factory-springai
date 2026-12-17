@@ -30,10 +30,10 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.ContextPlanner;
+import com.davidparry.factory.domain.agent.MemoryComposer;
 import com.davidparry.factory.domain.agent.MemorySelector;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.ToolId;
-import com.davidparry.factory.domain.longterm.LongTermMemory;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.model.ContextBudget;
@@ -84,9 +84,9 @@ public class PackAgentFactory {
 
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
-            List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
+            List<AgentObserver> observers, MemoryComposer composer, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools) {
-        this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, longTerm, router,
+        this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, composer, router,
                 mcpMeta, mcpTools, SpecTools.NONE, SessionCliTools.none(), new PromptScreen());
     }
 
@@ -94,16 +94,16 @@ public class PackAgentFactory {
     @Autowired
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
-            List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
+            List<AgentObserver> observers, MemoryComposer composer, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, SessionCliTools cli,
             ObjectProvider<PromptScreen> screens) {
-        this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, longTerm, router,
+        this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, composer, router,
                 mcpMeta, mcpTools, specTools, cli, screens.getIfAvailable(PromptScreen::new));
     }
 
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
-            List<AgentObserver> observers, LongTermMemory longTerm, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
+            List<AgentObserver> observers, MemoryComposer composer, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, SessionCliTools cli, PromptScreen screen) {
         this.chatClients = Objects.requireNonNull(chatClients, "chatClients");
         this.providers = Objects.requireNonNull(providers, "providers");
@@ -113,7 +113,7 @@ public class PackAgentFactory {
         this.json = Objects.requireNonNull(json, "json");
         this.estimators = Objects.requireNonNull(estimators, "estimators");
         this.settings = Objects.requireNonNull(settings, "settings");
-        this.runtime = new AgentRuntime(settings, AgentObserver.all(observers), longTerm, router, screen);
+        this.runtime = new AgentRuntime(settings, AgentObserver.all(observers), composer, router, screen);
         this.mcpMeta = Objects.requireNonNull(mcpMeta, "mcpMeta");
         this.mcpTools = mcpTools;
         this.specTools = Objects.requireNonNull(specTools, "specTools");
@@ -161,7 +161,7 @@ public class PackAgentFactory {
      * check can pass it again.
      */
     <I, O> Agent<I, O> canary(AgentSpec<I, O> spec, ResolvedModel model, MemoryStore board, AgentObserver observer) {
-        AgentRuntime runtime = new AgentRuntime(this.settings, observer, this.runtime.longTerm(),
+        AgentRuntime runtime = new AgentRuntime(this.settings, observer, this.runtime.composer(),
                 this.runtime.router().forCanary(), this.runtime.screen());
         CalibratedTokenEstimator estimator = this.estimators.forModel(model);
         List<ToolCallback> tools = packTools(spec, model, estimator, this.toolBinder.bind(spec.tools()), runtime);

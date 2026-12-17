@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import com.davidparry.factory.adapter.llm.SpendStore;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.ContextRepository;
@@ -37,13 +38,14 @@ class RedisMemoryAutoConfigurationIT {
 
     @Test
     void everyPartOnRedisGetsItsAdapterUnderTheConfiguredPrefix() {
-        this.contexts.withPropertyValues("factory.memory.backend=redis", "factory.spend.backend=redis",
-                "factory.redis.key-prefix=configured", "factory.redis.lock-lease=10s")
+        this.contexts.withPropertyValues("factory.memory.backend=redis", "factory.memory.episodes.backend=redis",
+                "factory.spend.backend=redis", "factory.redis.key-prefix=configured", "factory.redis.lock-lease=10s")
                 .run(context -> {
                     assertThat(context.getBean(MemoryStore.class)).isInstanceOf(RedisMemoryStore.class);
                     assertThat(context.getBean(ContextRepository.class)).isInstanceOf(RedisContextRepository.class);
                     assertThat(context.getBean(PropositionRepository.class))
                             .isInstanceOf(RedisPropositionRepository.class);
+                    assertThat(context.getBean(EpisodeRepository.class)).isInstanceOf(RedisEpisodeRepository.class);
                     assertThat(context.getBean(ContextLocks.class)).isInstanceOf(RedisContextLocks.class);
                     assertThat(context.getBean(SpendStore.class)).isInstanceOf(RedisSpendStore.class);
                     assertThat(context).hasSingleBean(RedisPersistenceCheck.class);
@@ -62,6 +64,7 @@ class RedisMemoryAutoConfigurationIT {
                 .doesNotHaveBean(MemoryStore.class)
                 .doesNotHaveBean(ContextRepository.class)
                 .doesNotHaveBean(PropositionRepository.class)
+                .doesNotHaveBean(EpisodeRepository.class)
                 .doesNotHaveBean(SpendStore.class));
     }
 

@@ -8,7 +8,9 @@ Checks the design-risks agent's list: no risk is blank, and none is listed twice
 
 Public surface:
 
+- `CheckId CHECK = new CheckId("risk-guard")`: The id a pack's `required-checks` and a profile's rules name this guard by.
 - `RiskGuard(MemoryCodec codec)`
+- `Set<CheckId> checks()`
 - `RiskList verify(RiskList output)`: Checks the list alone: no risk is compared with the board's ids.
 - `RiskList verify(RiskList output, BoardView board)`: Checks the list, then that each risk names a component or requirement id on `board`.
 
@@ -21,5 +23,5 @@ Public surface:
 ### Answers
 
 1. Checks the design-risks agent's list: no risk is blank, and none is listed twice, whatever its letter case or spacing.
-2. `verify`.
+2. `checks`, `verify`.
 3. `aBlankRiskOrOneListedTwiceIsRefused` in [factory-core/src/test/java/com/davidparry/factory/domain/design/RiskGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/RiskGuardTest.java) is the first test of `RiskGuard`. It exercises the behavior named by that method: a blank risk or one listed twice is refused. Other tests in that file: `everyRiskNamesAComponentOrARequirementTheBoardHolds`, `requirementsAloneAreEnoughToName`, `aBoardWithNoIdLeavesNothingToNameButABlankCitationIsNotOne`.

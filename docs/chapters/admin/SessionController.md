@@ -18,7 +18,7 @@ Public surface:
 
 Nested record `SessionController.StartRequest`: A start.
 
-- `StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner, String riskTier, String application)`
+- `StartRequest(String clientId, String serverSessionId, String text, List<String> contexts, String owner, String riskTier, String application, List<String> publishTo)`
 
 Nested record `SessionController.InteractionRequest`: The posting that continues a session.
 
@@ -46,10 +46,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `SessionController` responsible for?
 2. Which methods does `SessionController` expose?
-3. What does the test `aStartReturnsTheThreadAndEitherIdReadsAndContinuesIt` cover?
+3. What does the test `aStartMayNameTheContextsItsRunPublishesTo` cover?
 
 ### Answers
 
 1. The requirements conversation on this server.
 2. `list`, `session`, `start`, `interact`.
-3. `aStartReturnsTheThreadAndEitherIdReadsAndContinuesIt` in [factory-app/src/test/java/com/davidparry/factory/admin/SessionControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/SessionControllerTest.java) is the first test of `SessionController`. It exercises the behavior named by that method: a start returns the thread and either id reads and continues it. Other tests in that file: `aStartWithNoClientIdIsListedAndReadByItsServerSessionId`, `aStartThatOmitsTheServerSessionIdMintsOne`, `anUnknownIdAndACrossBindingAndABadStartAreRefused`, `aReusedClientIdReturnsEverySessionAndAPostNeedsTheServerSessionId`, `aVerdictWithoutAStatusOrARationaleIsStillAnAgentTurn`, `aRecordedWorkWithNoRunIsListedWithoutAStatus`, `aTokenIsRequiredWhenOneIsSet`.
+3. `aStartMayNameTheContextsItsRunPublishesTo` in [factory-app/src/test/java/com/davidparry/factory/admin/SessionControllerTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/SessionControllerTest.java) is the first test of `SessionController`. It exercises the behavior named by that method: a start may name the contexts its run publishes to. Other tests in that file: `aStartReturnsTheThreadAndEitherIdReadsAndContinuesIt`, `aStartWithNoClientIdIsListedAndReadByItsServerSessionId`, `aStartThatOmitsTheServerSessionIdMintsOne`, `anUnknownIdAndACrossBindingAndABadStartAreRefused`, `aReusedClientIdReturnsEverySessionAndAPostNeedsTheServerSessionId`, `aVerdictWithoutAStatusOrARationaleIsStillAnAgentTurn`, `aRecordedWorkWithNoRunIsListedWithoutAStatus`, `aTokenIsRequiredWhenOneIsSet`.

@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.LongTermSettings;
 import com.davidparry.factory.domain.longterm.SourceRef;
 import com.davidparry.factory.domain.memory.BoardView;
@@ -36,13 +37,18 @@ class DecisionProposerTest {
         assertThat(this.proposer.propose(board(), new ContextId("billing"), Instant.EPOCH)).isEmpty();
     }
 
+    /** Every verdict the judge gives on one work shares one origin group, so a repeat adds no independent evidence. */
     @Test
     void theAgentsNewestVerdictIsProposedPastOneSomeoneElseWrote() {
         long agents = write(Producer.agent("readiness"));
         write(Producer.source("seed"));
 
         assertThat(this.proposer.propose(board(), new ContextId("billing"), Instant.EPOCH)).singleElement()
-                .satisfies(proposition -> assertThat(proposition.sources()).containsExactly(new SourceRef(WORK, agents)));
+                .satisfies(proposition -> {
+                    assertThat(proposition.sources()).containsExactly(
+                            new SourceRef(WORK, agents, "agent:readiness on REQ-9"));
+                    assertThat(proposition.authority()).isEqualTo(Authority.AGENT_OBSERVATION);
+                });
     }
 
     private long write(Producer producer) {

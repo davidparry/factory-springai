@@ -16,12 +16,17 @@ import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.LongTermReference;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.SessionView;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.TestAgents;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class AgentRequestsLedgerTest {
+
+    private static final SessionView BOARD = new SessionView(new InMemoryMemoryStore(Clock.systemUTC()),
+            JsonFixtures.codec());
 
     /**
      * {@link AgentRequests} puts one {@link ToolCallLedger} on both the advisor context and the
@@ -35,8 +40,8 @@ class AgentRequestsLedgerTest {
                 .tools(BoardTools.ID)
                 .userMessage(input -> input)
                 .build();
-        AgentRequests<String> requests = new AgentRequests<>(spec, new InMemoryMemoryStore(Clock.systemUTC()),
-                TestAgents.longTerm(), null, AgentObserver.none());
+        AgentRequests<String> requests = new AgentRequests<>(spec, BOARD,
+                TestAgents.composer(), null, AgentObserver.none());
 
         AgentRequests.PreparedCall prepared = requests.prepare(new AgentSession(new WorkId("work-1")), null);
 
@@ -53,8 +58,8 @@ class AgentRequestsLedgerTest {
                 .systemPrompt("Write the technical design.")
                 .userMessage(input -> input)
                 .build();
-        AgentRequests<String> requests = new AgentRequests<>(spec, new InMemoryMemoryStore(Clock.systemUTC()),
-                TestAgents.longTerm(), null, AgentObserver.none());
+        AgentRequests<String> requests = new AgentRequests<>(spec, BOARD,
+                TestAgents.composer(), null, AgentObserver.none());
 
         AgentRequests.PreparedCall prepared = requests.prepare(new AgentSession(new WorkId("session-a")), null);
 
@@ -83,7 +88,7 @@ class AgentRequestsLedgerTest {
                 .userMessage(input -> input)
                 .longTerm(reference)
                 .build();
-        return new AgentRequests<>(spec, new InMemoryMemoryStore(Clock.systemUTC()), TestAgents.longTerm(), null,
+        return new AgentRequests<>(spec, BOARD, TestAgents.composer(), null,
                 AgentObserver.none());
     }
 }

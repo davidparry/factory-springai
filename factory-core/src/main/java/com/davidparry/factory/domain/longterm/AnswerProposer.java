@@ -8,11 +8,13 @@ import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
+import com.davidparry.factory.domain.memory.Questions;
 
 /**
  * An answer a person gave becomes a pinned PROCEDURAL proposition with full confidence: it is how
  * things are done here until someone answers differently. Its subject is the question, so a new
- * answer to the same question supersedes the old one.
+ * answer to the same question supersedes the old one. Its authority is a
+ * {@link Authority#HUMAN_ANSWER}, which settles the task's question and is not a policy.
  */
 public final class AnswerProposer implements Proposer {
 
@@ -29,7 +31,8 @@ public final class AnswerProposer implements Proposer {
                 .filter(entry -> !entry.payload().isBlank())
                 .map(entry -> Proposition.stated(context, Questions.subjectOf(entry.payload()), entry.payload().strip(),
                         KnowledgeType.PROCEDURAL, 1.0, this.settings.answerImportance(), 0, true,
-                        new SourceRef(board.work(), entry.sequence()), entry.producer().toString(), now))
+                        new SourceRef(board.work(), entry.sequence()), entry.producer().toString(), now)
+                        .withAuthority(Authority.HUMAN_ANSWER))
                 .toList();
     }
 }

@@ -25,7 +25,9 @@ import com.davidparry.factory.domain.readiness.RequirementsOutcome;
 import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
+import com.davidparry.factory.domain.run.MemoryJobs;
 import com.davidparry.factory.domain.run.PromptScreen;
+import com.davidparry.factory.domain.run.PublicationPolicy;
 import com.davidparry.factory.domain.run.RunArchive;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
@@ -124,10 +126,24 @@ public final class GraphRunDriver implements RunDriver {
             PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
             RequirementsOutcome requirements, SessionRepositories repositories, ApplicationReader applications,
             Path sandbox) {
+        this(catalog, memory, codec, runner, limits, clock, observer, runMemory, compactor, screen, notice, archive,
+                killSwitch, gate, requirements, repositories, applications, sandbox, PublicationPolicy.everyContext(),
+                MemoryJobs.none());
+    }
+
+    /**
+     * The same driver, and {@code publication} decides which contexts a run adds what it learned to,
+     * and {@code jobs} records each run's end with the memory job it calls for.
+     */
+    public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
+            PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
+            RequirementsOutcome requirements, SessionRepositories repositories, ApplicationReader applications,
+            Path sandbox, PublicationPolicy publication, MemoryJobs jobs) {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.wiring = new Wiring(catalog, runner, limits, clock, observer, runMemory, compactor, screen, notice,
-                archive, killSwitch, gate, requirements, repositories, applications, sandbox);
+                archive, killSwitch, gate, requirements, repositories, applications, sandbox, publication, jobs);
         this.checkpoints = new BoardCheckpointStore(memory);
     }
 
@@ -216,9 +232,11 @@ public final class GraphRunDriver implements RunDriver {
     record Wiring(AgentCatalog catalog, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer,
             RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive,
             KillSwitch killSwitch, HumanGate gate, RequirementsOutcome requirements, SessionRepositories repositories,
-            ApplicationReader applications, Path sandbox) {
+            ApplicationReader applications, Path sandbox, PublicationPolicy publication, MemoryJobs jobs) {
 
         Wiring {
+            Objects.requireNonNull(publication, "publication");
+            Objects.requireNonNull(jobs, "jobs");
             Objects.requireNonNull(catalog, "catalog");
             Objects.requireNonNull(runner, "runner");
             Objects.requireNonNull(limits, "limits");

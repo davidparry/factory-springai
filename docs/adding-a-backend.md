@@ -22,10 +22,11 @@ A backend implements the port for each component it serves, and the matching con
 | Secrets | `SecretReader` | `SecretReaderContract` |
 | Input screen | `ScreenModel` | none |
 | Improvement replay | `ImprovementStore` | `ImprovementStoreContract` |
+| Episodes | `EpisodeRepository` | `EpisodeRepositoryContract` |
 
-Kafka implements `MessageQueue`, `MessageTopic` and `BoardEventPublisher`. Redis implements `MemoryStore`, `ContextRepository`, `PropositionRepository`, `ContextLocks` and `SpendStore`. MongoDB, DynamoDB and Cosmos DB use `LeaseContextLocks` with their own `Leases` instead of writing a lock.
+Kafka implements `MessageQueue`, `MessageTopic` and `BoardEventPublisher`. Redis implements `MemoryStore`, `ContextRepository`, `PropositionRepository`, `ContextLocks`, `EpisodeRepository` and `SpendStore`. Every memory backend implements `EpisodeRepository`, which no shared key selects: a stack's profile names it in `factory.memory.episodes.backend`, beside the memory it moves. MongoDB, DynamoDB and Cosmos DB use `LeaseContextLocks` with their own `Leases` instead of writing a lock.
 
-A memory backend need not serve every memory part. [`factory-obsidian`](../backends/factory-obsidian) implements only `PropositionRepository`, writing each proposition as a note in an Obsidian vault. Its module serves only long-term memory, so `factory.memory.long-term.backend: obsidian` selects it, and startup refuses `factory.memory.backend: obsidian`, which would leave the board, contexts and locks with nothing to keep them.
+A memory backend need not serve every memory part. [`factory-obsidian`](../backends/factory-obsidian) implements only `PropositionRepository` and `EpisodeRepository`, writing each proposition and each episode as a note in an Obsidian vault. Its module serves only long-term memory and episodes, so `factory.memory.long-term.backend: obsidian` and `factory.memory.episodes.backend: obsidian` select it, and startup refuses `factory.memory.backend: obsidian`, which would leave the board, contexts and locks with nothing to keep them.
 
 ## 2. Create the module
 

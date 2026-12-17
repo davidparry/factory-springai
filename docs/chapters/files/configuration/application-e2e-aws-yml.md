@@ -4,7 +4,7 @@ Spring Boot test configuration in `factory-app`. Source: [factory-app/src/integr
 
 ## The file
 
-The aws E2E stack, beside the aws profile: every memory part on DynamoDB, so the whole application runs on AWS services. Only the backend choice lives here; endpoints and keys come from Floci.
+The aws E2E stack, beside the aws profile: every memory part and episodes on DynamoDB, so the whole application runs on AWS services. Only the backend choice lives here; endpoints and keys come from Floci.
 
 Settings:
 
@@ -19,6 +19,6 @@ Settings:
 
 ### Answers
 
-1. The aws E2E stack, beside the aws profile: every memory part on DynamoDB, so the whole application runs on AWS services.
+1. The aws E2E stack, beside the aws profile: every memory part and episodes on DynamoDB, so the whole application runs on AWS services.
 2. `factory.memory`.
 3. [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

@@ -3,18 +3,21 @@ package com.davidparry.factory.contract;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.davidparry.factory.domain.longterm.Authority;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionQuery;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.longterm.PropositionStatus;
 import com.davidparry.factory.domain.longterm.SourceRef;
+import com.davidparry.factory.domain.longterm.Validity;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.WorkId;
 
@@ -26,8 +29,9 @@ import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
  * and replace it when it is saved again, refuse an id it did not give, hold one active
  * proposition per subject in a context, answer a query from its own context in the query's order,
  * limit and text filter, record an access without revising, and keep the board entries a proposition
- * was drawn from. Each backend's test extends this class and supplies an empty repository through
- * {@link #newRepository}.
+ * was drawn from with their origin groups, its authority and when it held. A contested or revoked
+ * proposition sits beside the active one on its subject. Each backend's test extends this class and
+ * supplies an empty repository through {@link #newRepository}.
  */
 public abstract class PropositionRepositoryContract {
 
@@ -159,6 +163,45 @@ public abstract class PropositionRepositoryContract {
         this.repository.save(saved.withSources(List.of(sources.getLast())));
         assertThat(this.repository.findBySubject(BILLING, "qa:currency")).singleElement()
                 .satisfies(found -> assertThat(found.sources()).containsExactly(sources.getLast()));
+    }
+
+    @Test
+    void aPropositionKeepsItsAuthorityWhenItHeldAndTheOriginGroupOfEachSource() {
+        List<SourceRef> sources = List.of(new SourceRef(new WorkId("REQ-1"), 3),
+                new SourceRef(new WorkId("REQ-2"), 7, "agent:readiness on REQ-2"));
+        Proposition saved = this.repository.save(stated(BILLING, "retention:period", "Records are kept 7 years.", 0.9)
+                .withAuthority(Authority.APPROVED_POLICY).withSources(sources));
+
+        assertThat(this.repository.findById(saved.id())).hasValueSatisfying(stored -> {
+            assertThat(stored.authority()).isEqualTo(Authority.APPROVED_POLICY);
+            assertThat(stored.validity()).isEqualTo(Validity.since(NOW));
+            assertThat(stored.sources()).containsExactlyElementsOf(sources);
+        });
+        Instant retired = NOW.plus(Duration.ofDays(2));
+        this.repository.save(saved.retired(PropositionStatus.SUPERSEDED, retired));
+        assertThat(this.repository.findBySubject(BILLING, "retention:period")).singleElement().satisfies(stored -> {
+            assertThat(stored.status()).isEqualTo(PropositionStatus.SUPERSEDED);
+            assertThat(stored.validity()).isEqualTo(new Validity(NOW, retired));
+            assertThat(stored.authority()).isEqualTo(Authority.APPROVED_POLICY);
+        });
+    }
+
+    @Test
+    void aContestedOrRevokedPropositionSitsBesideTheActiveOneAndAQueryLeavesItOut() {
+        Proposition active = this.repository.save(stated(BILLING, "retention:period", "Records are kept 7 years.", 0.9));
+        Proposition contested = this.repository.save(stated(BILLING, "retention:period", "Records are kept 5 years.", 0.6)
+                .withStatus(PropositionStatus.CONTESTED));
+        this.repository.save(stated(BILLING, "retention:period", "Records are kept forever.", 0.5)
+                .retired(PropositionStatus.REVOKED, NOW.plusSeconds(1)));
+
+        assertThat(this.repository.query(PropositionQuery.forContext(BILLING), NOW)).extracting(Proposition::id)
+                .containsExactly(active.id());
+        assertThat(this.repository.query(PropositionQuery.forContext(BILLING)
+                .withStatuses(EnumSet.of(PropositionStatus.CONTESTED)), NOW)).extracting(Proposition::id)
+                .containsExactly(contested.id());
+        assertThat(this.repository.findBySubject(BILLING, "retention:period")).extracting(Proposition::status)
+                .containsExactlyInAnyOrder(PropositionStatus.ACTIVE, PropositionStatus.CONTESTED,
+                        PropositionStatus.REVOKED);
     }
 
     private static Proposition stated(ContextId context, String subject, String text, double confidence) {

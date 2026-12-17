@@ -40,6 +40,8 @@ Public surface:
 - `long newestSequence(MemoryId slice)`: The sequence of the newest visible entry of the slice, or 0.
 - `Optional<RunState> state()`
 - `void record(RunState state)`
+- `MemoryEntry record(RunState state, MemoryJob job)`: Records `state` and the `job` its end calls for in one append, so the run's end is never on the board without its job.
+- `void copyContext(Producer producer, ContextId context, List<ContextEntry> entries)`: Copies `entries` from memory context `context` under `producer`, followed by the `ContextLineage` that says where each came from, in one append, so no copy is on the board without its lineage.
 - `Optional<RunGovernance> governance()`: The newest governance record, if a start wrote one.
 - `void recordDecision(AgentId agent, Object output)`: A verdict code wrote without running the model, such as a checkout the git server refused.
 - `Optional<ApplicationLocator> application()`: The application locator written at the first start, if the start named one.
@@ -50,7 +52,7 @@ Public surface:
 - `void recordSpecRelease(String release)`: Records the name and version of the spec server that wrote the catalog, unless the newest entry has them.
 - `void record(RunGovernance governance)`: Records who owns the run and the tier it started at.
 - `void record(ScreenAllowance allowance)`: Records that a person overruled the screen on the work.
-- `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`
+- `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`: The failed attempt's record, with the manifest of its latest call's memory when it had one.
 - `void recordSuccess(AttemptContext attempt, AgentId agent, Object output)`: For agents that do not write their own record; the output lands in the record alone.
 - `List<MemoryEntry> appendAtHead(Producer producer, List<NewEntry> entries)`: Appends at whatever the head is now, for writes that do not depend on what the board held.
 
@@ -58,10 +60,10 @@ Public surface:
 
 1. What is `RunBoard` responsible for?
 2. Which methods does `RunBoard` expose?
-3. What does the test `blankRequirementsAreNone` cover?
+3. What does the test `anAttemptsRecordAndItsMemoryPackLandTogether` cover?
 
 ### Answers
 
 1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
-2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLinks`, `nextIssue`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordTechnicalDesign`, `recordAsks`, `recordSpecRelease`, `recordFailure`, `recordSuccess`, `appendAtHead`.
-3. `blankRequirementsAreNone` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java) is the first test of `RunBoard`. It exercises the behavior named by that method: blank requirements are none. Other tests in that file: `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.
+2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLinks`, `nextIssue`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `copyContext`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordTechnicalDesign`, `recordAsks`, `recordSpecRelease`, `recordFailure`, `recordSuccess`, `appendAtHead`.
+3. `anAttemptsRecordAndItsMemoryPackLandTogether` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java): Either record lands in one append with the manifest of the memory pack its latest call was given, and the archived board keeps both. Other tests in that file: `blankRequirementsAreNone`, `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.

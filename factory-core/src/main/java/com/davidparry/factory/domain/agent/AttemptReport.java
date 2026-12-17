@@ -22,6 +22,8 @@ public final class AttemptReport {
 
     private String fingerprint;
 
+    private MemoryPackManifest pack;
+
     private String model;
 
     private List<String> routing = List.of();
@@ -50,6 +52,11 @@ public final class AttemptReport {
     public void context(ContextSelection selection, String fingerprint) {
         this.selection = selection;
         this.fingerprint = fingerprint;
+    }
+
+    /** Records the manifest of the memory pack the attempt's latest call was given. */
+    public void pack(MemoryPackManifest pack) {
+        this.pack = pack;
     }
 
     /**
@@ -100,6 +107,11 @@ public final class AttemptReport {
     /** The fingerprint of the memory this attempt competed for, or {@code null} before planning. */
     public String fingerprint() {
         return this.fingerprint;
+    }
+
+    /** The manifest of the memory pack the latest call was given, or {@code null} before one was. */
+    public MemoryPackManifest pack() {
+        return this.pack;
     }
 
     /** The model whose call ended the attempt, or {@code null} when none did. */

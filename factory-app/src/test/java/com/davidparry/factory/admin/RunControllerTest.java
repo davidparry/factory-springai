@@ -110,6 +110,19 @@ class RunControllerTest {
     }
 
     @Test
+    void aStartMayNameTheContextsItsRunPublishesTo() throws Exception {
+        MockMvc mvc = mvc("");
+
+        mvc.perform(post("/api/runs").contentType(MediaType.APPLICATION_JSON).content("""
+                {"work":"REQ-10","text":"Charge the card.","contexts":["factory","billing"],"publishTo":["billing"],"owner":"Ada Lovelace"}
+                """)).andExpect(status().isOk());
+
+        RunState state = new RunBoard(this.memory, this.codec, new WorkId("REQ-10")).state().orElseThrow();
+        assertThat(state.contexts()).containsExactly("factory", "billing");
+        assertThat(state.publishTo()).containsExactly("billing");
+    }
+
+    @Test
     void aStartWithoutAnOwnerIsRejectedAndWritesNothing() throws Exception {
         MockMvc mvc = mvc("");
 

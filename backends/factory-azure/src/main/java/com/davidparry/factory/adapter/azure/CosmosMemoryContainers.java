@@ -35,6 +35,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * <p>
  * The board container is partitioned by work; the contexts, propositions and context locks
  * containers by context. Every document names its {@code kind}, so one partition holds several.
+ * The episodes container is partitioned by what one query reads, and holds episodes only.
  */
 public final class CosmosMemoryContainers implements AutoCloseable {
 
@@ -77,6 +78,8 @@ public final class CosmosMemoryContainers implements AutoCloseable {
 
     private final CosmosContainer locks;
 
+    private final CosmosContainer episodes;
+
     public CosmosMemoryContainers(CosmosClient client, String database) {
         this.client = Objects.requireNonNull(client, "client");
         if (database == null || !DATABASE.matcher(database).matches()) {
@@ -89,6 +92,7 @@ public final class CosmosMemoryContainers implements AutoCloseable {
         this.contexts = this.database.getContainer("contexts");
         this.propositions = this.database.getContainer("propositions");
         this.locks = this.database.getContainer("context-locks");
+        this.episodes = this.database.getContainer("episodes");
     }
 
     /**
@@ -128,6 +132,7 @@ public final class CosmosMemoryContainers implements AutoCloseable {
         this.database.createContainerIfNotExists(new CosmosContainerProperties(this.propositions.getId(), "/context"));
         this.database.createContainerIfNotExists(
                 new CosmosContainerProperties(this.locks.getId(), "/context").setDefaultTimeToLiveInSeconds(-1));
+        this.database.createContainerIfNotExists(new CosmosContainerProperties(this.episodes.getId(), "/partition"));
     }
 
     @Override
@@ -157,6 +162,10 @@ public final class CosmosMemoryContainers implements AutoCloseable {
 
     CosmosContainer locks() {
         return this.locks;
+    }
+
+    CosmosContainer episodes() {
+        return this.episodes;
     }
 
     /** The document with this id in the partition, and the ETag it was read with; null if there is none. */

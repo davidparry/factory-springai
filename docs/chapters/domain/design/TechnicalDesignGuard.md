@@ -8,7 +8,9 @@ Checks the technical design. It needs a design and at least one requirement, and
 
 Public surface:
 
+- `CheckId CHECK = new CheckId("technical-design-guard")`: The id a pack's `required-checks` and a profile's rules name this guard by.
 - `TechnicalDesignGuard(MemoryCodec codec)`
+- `Set<CheckId> checks()`
 - `TechnicalDesign verify(TechnicalDesign output)`
 - `TechnicalDesign verify(TechnicalDesign output, BoardView board)`: Checks citations against the draft, and open choices against the survey, when the board has them.
 
@@ -21,5 +23,5 @@ Public surface:
 ### Answers
 
 1. Checks the technical design.
-2. `verify`.
+2. `checks`, `verify`.
 3. `aDesignThatCitesTheDraftAndLeavesAnUnsettledChoicePasses` in [factory-core/src/test/java/com/davidparry/factory/domain/design/TechnicalDesignGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/TechnicalDesignGuardTest.java) is the first test of `TechnicalDesignGuard`. It exercises the behavior named by that method: a design that cites the draft and leaves an unsettled choice passes. Other tests in that file: `aCitationOutsideTheDraftFailsTheTry`, `anEmptyChangeListFails`, `aChoiceTheSurveyAlreadySettledIsRefused`, `aBlankRequirementAndAMissingDraftFail`, `aLanguageTheSurveyNamesIsNotLeftOpen`.

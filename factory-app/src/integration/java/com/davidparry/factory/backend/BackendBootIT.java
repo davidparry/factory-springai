@@ -50,23 +50,30 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import com.davidparry.factory.FactoryApplication;
 import com.davidparry.factory.adapter.aws.DynamoContextRepository;
+import com.davidparry.factory.adapter.aws.DynamoEpisodeRepository;
 import com.davidparry.factory.adapter.aws.DynamoPropositionRepository;
 import com.davidparry.factory.adapter.azure.CosmosContextRepository;
+import com.davidparry.factory.adapter.azure.CosmosEpisodeRepository;
 import com.davidparry.factory.adapter.azure.CosmosPropositionRepository;
 import com.davidparry.factory.adapter.jdbc.JdbcContextLocks;
 import com.davidparry.factory.adapter.jdbc.JdbcContextRepository;
+import com.davidparry.factory.adapter.jdbc.JdbcEpisodeRepository;
 import com.davidparry.factory.adapter.jdbc.JdbcPropositionRepository;
 import com.davidparry.factory.adapter.kafka.KafkaMessageQueue;
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
 import com.davidparry.factory.adapter.messages.MessageQueue;
 import com.davidparry.factory.adapter.messages.NoticeCodec;
 import com.davidparry.factory.adapter.mongodb.MongoContextRepository;
+import com.davidparry.factory.adapter.mongodb.MongoEpisodeRepository;
 import com.davidparry.factory.adapter.mongodb.MongoPropositionRepository;
+import com.davidparry.factory.adapter.obsidian.ObsidianEpisodeRepository;
 import com.davidparry.factory.adapter.obsidian.ObsidianPropositionRepository;
 import com.davidparry.factory.adapter.redis.RedisContextLocks;
 import com.davidparry.factory.adapter.redis.RedisContextRepository;
+import com.davidparry.factory.adapter.redis.RedisEpisodeRepository;
 import com.davidparry.factory.adapter.redis.RedisPropositionRepository;
 import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.KnowledgeType;
 import com.davidparry.factory.domain.longterm.Proposition;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
@@ -132,13 +139,14 @@ class BackendBootIT {
     class Jdbc extends OneMemoryBackend {
 
         Jdbc() {
-            super("jdbc", JdbcContextRepository.class, JdbcPropositionRepository.class, JdbcContextLocks.class);
+            super("jdbc", JdbcContextRepository.class, JdbcPropositionRepository.class, JdbcContextLocks.class,
+                    JdbcEpisodeRepository.class);
         }
 
         @DynamicPropertySource
         static void onPostgres(DynamicPropertyRegistry registry) {
             POSTGRES.start();
-            registry.add("factory.memory.backend", () -> "jdbc");
+            onOneBackend(registry, "jdbc");
             onPostgresServer(registry);
         }
     }
@@ -157,6 +165,9 @@ class BackendBootIT {
         @Autowired
         private ContextLocks locks;
 
+        @Autowired
+        private EpisodeRepository episodes;
+
         @DynamicPropertySource
         static void onPostgresAndRedis(DynamicPropertyRegistry registry) {
             BackendBootIT.onPostgresAndRedis(registry);
@@ -168,10 +179,12 @@ class BackendBootIT {
                     .containsEntry("context", "redis")
                     .containsEntry("long-term", "jdbc")
                     .containsEntry("locks", "redis")
-                    .containsEntry("messages", "local");
+                    .containsEntry("messages", "local")
+                    .containsEntry("episodes", "jdbc");
             assertThat(this.contexts).isInstanceOf(RedisContextRepository.class);
             assertThat(this.propositions).isInstanceOf(JdbcPropositionRepository.class);
             assertThat(this.locks).isInstanceOf(RedisContextLocks.class);
+            assertThat(this.episodes).isInstanceOf(JdbcEpisodeRepository.class);
         }
 
         @Test
@@ -202,6 +215,9 @@ class BackendBootIT {
         @Autowired
         private ContextLocks locks;
 
+        @Autowired
+        private EpisodeRepository episodes;
+
         @DynamicPropertySource
         static void onRedisAndAVault(DynamicPropertyRegistry registry) {
             REDIS.start();
@@ -211,15 +227,17 @@ class BackendBootIT {
         }
 
         @Test
-        void longTermMemoryIsInTheVaultAndTheRestOnRedis() {
+        void longTermMemoryAndEpisodesAreInTheVaultAndTheRestOnRedis() {
             assertThat(backends()).containsEntry("board", "redis")
                     .containsEntry("context", "redis")
                     .containsEntry("long-term", "obsidian")
                     .containsEntry("locks", "redis")
-                    .containsEntry("messages", "local");
+                    .containsEntry("messages", "local")
+                    .containsEntry("episodes", "obsidian");
             assertThat(this.contexts).isInstanceOf(RedisContextRepository.class);
             assertThat(this.propositions).isInstanceOf(ObsidianPropositionRepository.class);
             assertThat(this.locks).isInstanceOf(RedisContextLocks.class);
+            assertThat(this.episodes).isInstanceOf(ObsidianEpisodeRepository.class);
         }
 
         @Test
@@ -295,7 +313,8 @@ class BackendBootIT {
                     .containsEntry("long-term", "jdbc")
                     .containsEntry("locks", "redis")
                     .containsEntry("spend", "redis")
-                    .containsEntry("messages", "kafka");
+                    .containsEntry("messages", "kafka")
+                    .containsEntry("episodes", "jdbc");
             assertThat(app.getEnvironment().getProperty("spring.ai.ollama.base-url")).isEqualTo(Unreachable.baseUrl());
         }
 
@@ -363,8 +382,8 @@ class BackendBootIT {
     }
 
     /**
-     * Obsidian keeps only long-term memory, so naming it for every part stops startup before any
-     * bean is built, naming the parts it cannot keep.
+     * Obsidian keeps only long-term memory and episodes, so naming it for every part stops startup
+     * before any bean is built, naming the parts it cannot keep.
      */
     @Nested
     class ObsidianForEveryPart {
@@ -380,7 +399,7 @@ class BackendBootIT {
 
             assertThat(failure).isInstanceOf(BackendNotPackagedException.class)
                     .hasMessageStartingWith("factory.memory.backend is 'obsidian' but obsidian provides no board, "
-                            + "context or locks; it provides long-term.");
+                            + "context or locks; it provides long-term and episodes.");
         }
     }
 
@@ -388,13 +407,14 @@ class BackendBootIT {
     class Redis extends OneMemoryBackend {
 
         Redis() {
-            super("redis", RedisContextRepository.class, RedisPropositionRepository.class, RedisContextLocks.class);
+            super("redis", RedisContextRepository.class, RedisPropositionRepository.class, RedisContextLocks.class,
+                    RedisEpisodeRepository.class);
         }
 
         @DynamicPropertySource
         static void onRedis(DynamicPropertyRegistry registry) {
             REDIS.start();
-            registry.add("factory.memory.backend", () -> "redis");
+            onOneBackend(registry, "redis");
             onRedisServer(registry);
         }
     }
@@ -403,13 +423,14 @@ class BackendBootIT {
     class Mongodb extends OneMemoryBackend {
 
         Mongodb() {
-            super("mongodb", MongoContextRepository.class, MongoPropositionRepository.class, LeaseContextLocks.class);
+            super("mongodb", MongoContextRepository.class, MongoPropositionRepository.class, LeaseContextLocks.class,
+                    MongoEpisodeRepository.class);
         }
 
         @DynamicPropertySource
         static void onMongodb(DynamicPropertyRegistry registry) {
             MONGODB.start();
-            registry.add("factory.memory.backend", () -> "mongodb");
+            onOneBackend(registry, "mongodb");
             onMongodbServer(registry);
         }
     }
@@ -418,13 +439,14 @@ class BackendBootIT {
     class Dynamodb extends OneMemoryBackend {
 
         Dynamodb() {
-            super("dynamodb", DynamoContextRepository.class, DynamoPropositionRepository.class, LeaseContextLocks.class);
+            super("dynamodb", DynamoContextRepository.class, DynamoPropositionRepository.class, LeaseContextLocks.class,
+                    DynamoEpisodeRepository.class);
         }
 
         @DynamicPropertySource
         static void onFloci(DynamicPropertyRegistry registry) {
             AWS.start();
-            registry.add("factory.memory.backend", () -> "dynamodb");
+            onOneBackend(registry, "dynamodb");
             registry.add("factory.aws.endpoint", AWS::getEndpoint);
             registry.add("factory.aws.region", AWS::getRegion);
             registry.add("factory.aws.access-key", AWS::getAccessKey);
@@ -438,14 +460,15 @@ class BackendBootIT {
     class Cosmos extends OneMemoryBackend {
 
         Cosmos() {
-            super("cosmos", CosmosContextRepository.class, CosmosPropositionRepository.class, LeaseContextLocks.class);
+            super("cosmos", CosmosContextRepository.class, CosmosPropositionRepository.class, LeaseContextLocks.class,
+                    CosmosEpisodeRepository.class);
         }
 
         @DynamicPropertySource
         static void onFloci(DynamicPropertyRegistry registry) {
             AZURE.start();
             TrustedCertificates.trust("floci-azure", AZURE.getTlsCertificate());
-            registry.add("factory.memory.backend", () -> "cosmos");
+            onOneBackend(registry, "cosmos");
         }
     }
 
@@ -479,6 +502,7 @@ class BackendBootIT {
             Startables.deepStart(MONGODB, REDIS, KAFKA).join();
             registry.add("factory.memory.backend", () -> "mongodb");
             registry.add("factory.memory.locks.backend", () -> "redis");
+            registry.add("factory.memory.episodes.backend", () -> "mongodb");
             registry.add("factory.messages.backend", () -> "kafka");
             registry.add("factory.messages.queue", () -> QUEUE);
             registry.add("factory.messages.topic", () -> TOPIC);
@@ -494,7 +518,8 @@ class BackendBootIT {
                     .containsEntry("long-term", "mongodb")
                     .containsEntry("locks", "redis")
                     .containsEntry("messages", "kafka")
-                    .containsEntry("spend", "memory");
+                    .containsEntry("spend", "memory")
+                    .containsEntry("episodes", "mongodb");
             assertThat(this.contexts).isInstanceOf(MongoContextRepository.class);
             assertThat(this.locks).isInstanceOf(RedisContextLocks.class);
             assertThat(this.queue).isInstanceOf(KafkaMessageQueue.class);
@@ -586,7 +611,13 @@ class BackendBootIT {
         registry.add("spring.mongodb.uri", () -> MONGODB.getReplicaSetUrl("factory"));
     }
 
-    /** Every memory part on one backend. */
+    /** Every memory part and episodes on {@code backend}, as a stack profile names them. */
+    private static void onOneBackend(DynamicPropertyRegistry registry, String backend) {
+        registry.add("factory.memory.backend", () -> backend);
+        registry.add("factory.memory.episodes.backend", () -> backend);
+    }
+
+    /** Every memory part and episodes on one backend. */
     abstract static class OneMemoryBackend extends Booted {
 
         private final String backend;
@@ -597,6 +628,8 @@ class BackendBootIT {
 
         private final Class<?> lockAdapter;
 
+        private final Class<?> episodeAdapter;
+
         @Autowired
         private ContextRepository contexts;
 
@@ -606,11 +639,16 @@ class BackendBootIT {
         @Autowired
         private ContextLocks locks;
 
-        OneMemoryBackend(String backend, Class<?> contextAdapter, Class<?> propositionAdapter, Class<?> lockAdapter) {
+        @Autowired
+        private EpisodeRepository episodes;
+
+        OneMemoryBackend(String backend, Class<?> contextAdapter, Class<?> propositionAdapter, Class<?> lockAdapter,
+                Class<?> episodeAdapter) {
             this.backend = backend;
             this.contextAdapter = contextAdapter;
             this.propositionAdapter = propositionAdapter;
             this.lockAdapter = lockAdapter;
+            this.episodeAdapter = episodeAdapter;
         }
 
         @Test
@@ -619,10 +657,12 @@ class BackendBootIT {
                     .containsEntry("context", this.backend)
                     .containsEntry("long-term", this.backend)
                     .containsEntry("locks", this.backend)
-                    .containsEntry("messages", "local");
+                    .containsEntry("messages", "local")
+                    .containsEntry("episodes", this.backend);
             assertThat(this.contexts).isInstanceOf(this.contextAdapter);
             assertThat(this.propositions).isInstanceOf(this.propositionAdapter);
             assertThat(this.locks).isInstanceOf(this.lockAdapter);
+            assertThat(this.episodes).isInstanceOf(this.episodeAdapter);
         }
 
         @Test

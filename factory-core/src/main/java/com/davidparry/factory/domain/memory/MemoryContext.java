@@ -2,11 +2,13 @@ package com.davidparry.factory.domain.memory;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
 
 /**
  * Memory that outlives one work's board, after Embabel's {@code Context}: named bindings plus an
@@ -100,9 +102,78 @@ public final class MemoryContext {
         return copy;
     }
 
+    /**
+     * A copy with {@code edits} made by {@code editor} at {@code nowMillis}, keeping the bindings.
+     * Positions name this context's entries. A corrected entry keeps its place and is now the
+     * editor's; additions follow the rest in the order given. An edit to an entry this context does
+     * not hold, two edits to one entry, and an addition it already holds are refused.
+     */
+    public MemoryContext edited(List<ContextEdit> edits, Producer editor, long nowMillis) {
+        String by = Objects.requireNonNull(editor, "editor").toString();
+        Map<Integer, ContextEdit> targeted = new HashMap<>();
+        List<ContextEntry> added = new ArrayList<>();
+        for (ContextEdit edit : edits) {
+            switch (edit) {
+                case ContextEdit.Add add -> added.add(new ContextEntry(add.slice(), add.type(), add.payload(), by,
+                        nowMillis));
+                case ContextEdit.Correct correct -> target(targeted, correct.position(), correct);
+                case ContextEdit.Revoke revoke -> target(targeted, revoke.position(), revoke);
+            }
+        }
+        MemoryContext copy = new MemoryContext(this.id);
+        copy.bindings.putAll(this.bindings);
+        for (int position = 0; position < this.entries.size(); position++) {
+            ContextEntry entry = this.entries.get(position);
+            if (!targeted.containsKey(position)) {
+                copy.entries.add(entry);
+            } else if (targeted.get(position) instanceof ContextEdit.Correct correct) {
+                copy.entries.add(new ContextEntry(entry.slice(), entry.type(), correct.payload(), by, nowMillis,
+                        entry.origin()));
+            }
+        }
+        for (ContextEntry entry : added) {
+            if (!copy.add(entry)) {
+                throw new IllegalArgumentException("Context %s already holds an entry that says that".formatted(this.id));
+            }
+        }
+        return copy;
+    }
+
+    /**
+     * A digest of the entries in order and of the bindings by name. Any write that changes what this
+     * context holds changes it, so an edit made against one version can be refused once another write
+     * has landed.
+     */
+    public String version() {
+        StringBuilder canonical = new StringBuilder(field(Integer.toString(this.entries.size())));
+        this.entries.forEach(entry -> canonical.append(canonical(entry)));
+        new TreeMap<>(this.bindings).forEach((name, entry) -> canonical.append(field(name)).append(canonical(entry)));
+        return TextDigest.sha256(canonical.toString());
+    }
+
     @Override
     public String toString() {
         return "MemoryContext[id=%s, entries=%d, bindings=%s]".formatted(this.id, this.entries.size(),
                 this.bindings.keySet());
+    }
+
+    private void target(Map<Integer, ContextEdit> targeted, int position, ContextEdit edit) {
+        if (position >= this.entries.size()) {
+            throw new IllegalArgumentException("Context %s holds no entry at position %d".formatted(this.id, position));
+        }
+        if (targeted.putIfAbsent(position, edit) != null) {
+            throw new IllegalArgumentException("Two edits name the entry at position %d of context %s"
+                    .formatted(position, this.id));
+        }
+    }
+
+    private static String canonical(ContextEntry entry) {
+        return field(entry.slice().value()) + field(entry.type()) + field(entry.payload()) + field(entry.producer())
+                + field(Long.toString(entry.addedAtMillis()))
+                + field(entry.origin() == null ? "" : entry.origin().toString());
+    }
+
+    private static String field(String value) {
+        return value.length() + ":" + value;
     }
 }

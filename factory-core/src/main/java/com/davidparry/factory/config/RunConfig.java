@@ -5,6 +5,7 @@ import java.time.Clock;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBooleanProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,25 +17,30 @@ import com.davidparry.factory.adapter.graph.WorkflowView;
 import com.davidparry.factory.adapter.llm.ProviderFailureClassifier;
 import com.davidparry.factory.adapter.llm.Providers;
 import com.davidparry.factory.adapter.memory.BoardPassLocks;
+import com.davidparry.factory.adapter.memory.MemoryJobWorker;
 import com.davidparry.factory.domain.agent.AgentCatalog;
-import com.davidparry.factory.domain.longterm.AdmissionGates;
-import com.davidparry.factory.domain.memory.ContextLocks;
+import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.agent.FailureClassifier;
 import com.davidparry.factory.domain.agent.Sleeper;
 import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.memory.Compactor;
+import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.ContextRepository;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.run.BoardMemoryJobs;
 import com.davidparry.factory.domain.run.ContextRunMemory;
+import com.davidparry.factory.domain.run.CopyPolicy;
 import com.davidparry.factory.adapter.readiness.ApplicationSources;
 import com.davidparry.factory.adapter.readiness.FolderRequirements;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.KillSwitch;
 import com.davidparry.factory.domain.run.LeasedRunDriver;
+import com.davidparry.factory.domain.run.MemoryJobs;
 import com.davidparry.factory.domain.run.PassLocks;
 import com.davidparry.factory.domain.run.PromptScreen;
+import com.davidparry.factory.domain.run.PublicationPolicy;
 import com.davidparry.factory.domain.run.RunArchive;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunMemory;
@@ -59,6 +65,17 @@ public class RunConfig {
 
     static final int LONG_TERM_MEMORY = 2;
 
+    static final int EPISODE_MEMORY = 3;
+
+    /** Writes what a run learned only to the contexts its request names; off unless set. */
+    static final String PUBLICATION = "factory.memory.v2.publication.enabled";
+
+    /** Records a memory job with each run's end and does it off the pass; off unless set. */
+    static final String JOBS = "factory.memory.v2.jobs.enabled";
+
+    /** Copies an entry that several of a run's contexts hold onto its board once; off unless set. */
+    static final String RETIRE_CONTEXT_COPIES = "factory.memory.v2.retire.context-copies";
+
     @Bean
     FailureClassifier failureClassifier(Providers providers) {
         return new ProviderFailureClassifier(providers);
@@ -76,13 +93,24 @@ public class RunConfig {
 
     /**
      * Copies each memory context onto a run's board at its first start, and adds the entries of the
-     * {@code factory.runs.promote-slices} slices to every context when the run completes.
+     * {@code factory.runs.promote-slices} slices to every context the run publishes to when it
+     * completes, under that context's lock.
      */
     @Bean
     @Order(CONTEXT_MEMORY)
-    RunMemory contextRunMemory(ContextRepository contexts, Clock clock, RunProperties properties) {
-        return new ContextRunMemory(contexts, clock,
-                properties.toLimits().promoteSlices().stream().map(MemoryId::new).toList());
+    RunMemory contextRunMemory(ContextRepository contexts, ContextLocks locks, Clock clock, RunProperties properties,
+            CopyPolicy copies) {
+        return new ContextRunMemory(contexts, locks, clock,
+                properties.toLimits().promoteSlices().stream().map(MemoryId::new).toList(), copies);
+    }
+
+    /**
+     * What a run copies from its contexts at its first start: each context whole, unless
+     * {@code factory.memory.v2.retire.context-copies} copies an entry several of them hold once.
+     */
+    @Bean
+    CopyPolicy copyPolicy(@Value("${" + RETIRE_CONTEXT_COPIES + ":false}") boolean once) {
+        return once ? CopyPolicy.once() : CopyPolicy.everyEntry();
     }
 
     /** This process's kill switch, engaged at startup when {@code factory.governance.kill-switch} is set. */
@@ -112,13 +140,48 @@ public class RunConfig {
             RunProperties properties, Clock clock, ObjectProvider<RunObserver> observers,
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
             RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements,
-            SessionRepositories repositories, PassLocks passLocks,
+            SessionRepositories repositories, PassLocks passLocks, PublicationPolicy publication, MemoryJobs jobs,
             @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
         return new LeasedRunDriver(new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock,
                 observer, runMemory, compactor, screen, notice, archive, killSwitch, gate, requirements, repositories,
-                ApplicationSources.reader(), Path.of(sandbox)), passLocks);
+                ApplicationSources.reader(), Path.of(sandbox), publication, jobs), passLocks);
+    }
+
+    /**
+     * Where a run adds what it learned: every context it reads, unless
+     * {@code factory.memory.v2.publication.enabled} limits it to the contexts its request names.
+     */
+    @Bean
+    PublicationPolicy publicationPolicy(@Value("${" + PUBLICATION + ":false}") boolean requested) {
+        return requested ? PublicationPolicy.requested() : PublicationPolicy.everyContext();
+    }
+
+    /** A run's end is recorded alone unless {@code factory.memory.v2.jobs.enabled} is set. */
+    @Bean
+    @ConditionalOnBooleanProperty(name = JOBS, havingValue = false, matchIfMissing = true)
+    MemoryJobs noMemoryJobs() {
+        return MemoryJobs.none();
+    }
+
+    /**
+     * With {@code factory.memory.v2.jobs.enabled}, each run's end is recorded with a memory job, and
+     * the run's {@link RunMemory} learns from the end through it.
+     */
+    @Bean
+    @ConditionalOnBooleanProperty(JOBS)
+    BoardMemoryJobs boardMemoryJobs(MemoryStore memory, MemoryCodec codec, Clock clock) {
+        return new BoardMemoryJobs(memory, codec, clock);
+    }
+
+    /** Does the memory jobs, off the passes, in the same order of {@link RunMemory} beans a run uses. */
+    @Bean
+    @ConditionalOnBooleanProperty(JOBS)
+    MemoryJobWorker memoryJobWorker(BoardMemoryJobs jobs, ObjectProvider<RunMemory> memories, PassLocks passLocks,
+            MemoryStore memory, MemoryCodec codec) {
+        return new MemoryJobWorker(jobs, RunMemory.all(memories.orderedStream().toList()), passLocks, memory, codec,
+                true);
     }
 
     /** The same graph, read-only, so the admin API can show where a run is without driving it. */
@@ -129,10 +192,10 @@ public class RunConfig {
 
     /** The requirements file and the long-term record of every accepted requirement. */
     @Bean
-    FolderRequirements requirements(AdmissionGates gates, ContextLocks locks, Clock clock,
+    FolderRequirements requirements(MemoryAdmissionService admissions, Clock clock,
             @Value("${factory.requirements.directory:target/requirements}") String directory,
             @Value("${factory.requirements.project:Application}") String project) {
-        return new FolderRequirements(Path.of(directory), project, gates, locks, clock);
+        return new FolderRequirements(Path.of(directory), project, admissions, clock);
     }
 
     /** A reviewer's allowance of texts the screen refused, then one more pass of the run. */

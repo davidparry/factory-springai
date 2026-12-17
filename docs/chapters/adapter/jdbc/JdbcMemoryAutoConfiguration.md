@@ -15,6 +15,7 @@ Beans:
 - `PropositionRepository jdbcPropositionRepository(JdbcClient jdbc, TransactionTemplate transactions, JsonMapper json)` when `@ConditionalOnBackend(component = BackendComponent.LONG_TERM, value = "jdbc")`
 - `ContextLocks jdbcContextLocks(JdbcClient jdbc, TransactionTemplate transactions)` when `@ConditionalOnBackend(component = BackendComponent.LOCKS, value = "jdbc")`
 - `ImprovementStore jdbcImprovementStore(JdbcClient jdbc, TransactionTemplate transactions)` when `@ConditionalOnBackend(component = BackendComponent.IMPROVEMENT, value = "jdbc")`
+- `EpisodeRepository jdbcEpisodeRepository(JdbcClient jdbc, JsonMapper json)` when `@ConditionalOnBackend(component = BackendComponent.EPISODES, value = "jdbc")`
 
 Registered as an auto-configuration in [META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports](../../../../backends/factory-jdbc/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports).
 
@@ -36,5 +37,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The Postgres adapters for each memory part whose backend is `jdbc`, on the `JdbcClient` and `TransactionTemplate` Boot builds from `spring.datasource.*`.
-2. `jdbcMemoryStore`, `jdbcContextRepository`, `jdbcPropositionRepository`, `jdbcContextLocks`, `jdbcImprovementStore`.
+2. `jdbcMemoryStore`, `jdbcContextRepository`, `jdbcPropositionRepository`, `jdbcContextLocks`, `jdbcImprovementStore`, `jdbcEpisodeRepository`.
 3. [META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports](../../../../backends/factory-jdbc/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) in `backends/factory-jdbc` names it, so Spring Boot loads it as an auto-configuration.

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.longterm`. Source: [factory-core/src/main
 
 ## The type
 
-After a run's proposals are admitted, joins a context's active level-0 propositions of one type into one level-1 summary once at least `consolidateAfter` of them are active. The summary supersedes that type's previous one, and the propositions it joins stay active. Deterministic: the texts are joined, never rewritten by a model.
+After a run's proposals are admitted, joins a context's active level-0 propositions of one type into one level-1 summary once at least `consolidateAfter` of them are active. The summary supersedes that type's previous one on every pass, and the propositions it joins stay active. Deterministic: the texts are joined, never rewritten by a model. `TopicViewBuilder` takes its place when `factory.memory.v2.knowledge.enabled` is set.
 
 Public surface:
 

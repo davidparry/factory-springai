@@ -13,6 +13,7 @@ import org.springframework.context.annotation.Configuration;
 
 import com.davidparry.factory.adapter.memory.LeaseContextLocks;
 import com.davidparry.factory.contract.ContractNames;
+import com.davidparry.factory.domain.episodic.EpisodeRepository;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextLocks;
 import com.davidparry.factory.domain.memory.ContextRepository;
@@ -39,13 +40,14 @@ class CosmosMemoryAutoConfigurationIT {
     void everyMemoryPartOnCosmosGetsItsAdapter() {
         String database = ContractNames.unique("config");
         this.contexts.withBean(CosmosAccount.class, FlociAzure::account)
-                .withPropertyValues("factory.memory.backend=cosmos", "factory.cosmos.database=" + database,
-                        "factory.cosmos.lock-lease=10s")
+                .withPropertyValues("factory.memory.backend=cosmos", "factory.memory.episodes.backend=cosmos",
+                        "factory.cosmos.database=" + database, "factory.cosmos.lock-lease=10s")
                 .run(context -> {
                     assertThat(context.getBean(MemoryStore.class)).isInstanceOf(CosmosMemoryStore.class);
                     assertThat(context.getBean(ContextRepository.class)).isInstanceOf(CosmosContextRepository.class);
                     assertThat(context.getBean(PropositionRepository.class))
                             .isInstanceOf(CosmosPropositionRepository.class);
+                    assertThat(context.getBean(EpisodeRepository.class)).isInstanceOf(CosmosEpisodeRepository.class);
                     assertThat(context.getBean(ContextLocks.class)).isInstanceOf(LeaseContextLocks.class);
                     assertThat(context.getBean(CosmosMemoryProperties.class).getLockLease()).hasSeconds(10);
                     assertThat(context.getBean(CosmosMemoryContainers.class).name()).isEqualTo(database);
@@ -67,7 +69,18 @@ class CosmosMemoryAutoConfigurationIT {
                         .hasSingleBean(CosmosMemoryStore.class)
                         .doesNotHaveBean(ContextRepository.class)
                         .doesNotHaveBean(PropositionRepository.class)
-                        .doesNotHaveBean(ContextLocks.class));
+                        .doesNotHaveBean(ContextLocks.class)
+                        .doesNotHaveBean(EpisodeRepository.class));
+    }
+
+    @Test
+    void episodesOnCosmosAloneGetTheirAdapter() {
+        this.contexts.withBean(CosmosAccount.class, FlociAzure::account)
+                .withPropertyValues("factory.memory.episodes.backend=cosmos",
+                        "factory.cosmos.database=" + ContractNames.unique("config"))
+                .run(context -> assertThat(context)
+                        .hasSingleBean(CosmosEpisodeRepository.class)
+                        .doesNotHaveBean(MemoryStore.class));
     }
 
     @Test

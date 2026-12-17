@@ -6,11 +6,11 @@ import java.util.List;
  * A part of the factory whose backend is chosen in configuration, such as the board, long-term
  * memory, run messages or the prompt screen. Each reads its settings in order and takes the first
  * one set: a memory part reads its own key, then {@code factory.memory.backend}; messages, archive
- * and secrets read their own key, then {@code factory.cloud}; spend, events and the screen read
- * only their own. With nothing set, memory parts and spend stay in this process ({@code memory}),
- * messages, archive and secrets stay local ({@code local}) and the screen looks only for phrases
- * ({@code phrases}). Events are the one list: every backend in it publishes, and it is empty by
- * default.
+ * and secrets read their own key, then {@code factory.cloud}; spend, events, the screen, the
+ * improvement replay and episodes read only their own. With nothing set, memory parts, spend, the
+ * improvement replay and episodes stay in this process ({@code memory}), messages, archive and
+ * secrets stay local ({@code local}) and the screen looks only for phrases ({@code phrases}). Events
+ * are the one list: every backend in it publishes, and it is empty by default.
  */
 public enum BackendComponent {
 
@@ -48,7 +48,15 @@ public enum BackendComponent {
      * The replay of finished passes: {@code ImprovementStore}. {@code memory} keeps it in this
      * process; {@code jdbc} keeps it in Postgres.
      */
-    IMPROVEMENT("improvement", "memory", "factory.improvement.backend");
+    IMPROVEMENT("improvement", "memory", "factory.improvement.backend"),
+
+    /**
+     * What each step of a finished run did and how it ended: {@code EpisodeRepository}. Every memory
+     * backend keeps them, but this part reads only its own key, not {@code factory.memory.backend}, so
+     * a stack that names no store for them keeps them in this process, and each profile that moves
+     * memory sets this key beside it.
+     */
+    EPISODES("episodes", "memory", "factory.memory.episodes.backend");
 
     private final String id;
 

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.mongodb`. Source: [backends/factory-mong
 
 ## The type
 
-The mongodb module: every memory part and context locks, through Boot's MongoDB client.
+The mongodb module: every memory part, episodes and context locks, through Boot's MongoDB client.
 
 Public surface:
 
@@ -22,6 +22,6 @@ Registered as a `FactoryModule` service in [META-INF/services/com.davidparry.fac
 
 ### Answers
 
-1. The mongodb module: every memory part and context locks, through Boot's MongoDB client.
+1. The mongodb module: every memory part, episodes and context locks, through Boot's MongoDB client.
 2. `name`, `backends`, `autoConfigurations`.
 3. `theModuleIsFoundOnTheClasspath` in [backends/factory-mongodb/src/test/java/com/davidparry/factory/adapter/mongodb/MongoModuleTest.java](../../../../backends/factory-mongodb/src/test/java/com/davidparry/factory/adapter/mongodb/MongoModuleTest.java) is the first test of `MongoModule`. It exercises the behavior named by that method: the module is found on the classpath. Other tests in that file: `itServesEveryMemoryPartOnly`, `bootsMongoClientAndSpringDataAreLeftOutUntilAComponentUsesMongo`.

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -39,8 +40,10 @@ import com.davidparry.factory.domain.memory.MemoryContext;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryScope;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.ApplicationLocator;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunState;
 
@@ -72,8 +75,11 @@ public class AdminController {
 
     private final LocalChanges local;
 
+    private final MemoryScope scope;
+
     public AdminController(ImprovementStore store, Environment environment, MeterRegistry meters, MemoryStore boards,
-            ContextRepository contexts, PropositionRepository propositions, MemoryCodec codec, LocalChanges local) {
+            ContextRepository contexts, PropositionRepository propositions, MemoryCodec codec, LocalChanges local,
+            MemoryScope scope) {
         this.store = store;
         this.environment = environment;
         this.meters = meters;
@@ -82,6 +88,7 @@ public class AdminController {
         this.propositions = propositions;
         this.codec = codec;
         this.local = local;
+        this.scope = scope;
     }
 
     /** Backends, pass counts and the {@code app.ai} meters this process is publishing. */
@@ -179,7 +186,10 @@ public class AdminController {
         return new WorkView(work, areas, runs);
     }
 
-    /** One context, its long-term propositions, and the passes whose session includes it. */
+    /**
+     * One context, the version a typed edit names, its long-term propositions, and the passes whose
+     * session includes it.
+     */
     @GetMapping("/contexts/{id}")
     public ContextView context(@PathVariable String id) {
         ContextId contextId = new ContextId(id);
@@ -192,7 +202,7 @@ public class AdminController {
         if (stored.isEmpty() && runs.isEmpty() && levels.isEmpty()) {
             throw new NotFound("No context " + id);
         }
-        return new ContextView(id, entries, levels, runs);
+        return new ContextView(id, stored.map(MemoryContext::version).orElse(null), entries, levels, runs);
     }
 
     private RunSummary summary(PassView pass) {
@@ -256,13 +266,18 @@ public class AdminController {
     }
 
     /**
-     * The tokens the session has spent across its calls, read from the newest run status, and the
-     * board, contexts and long-term propositions that session is tied to. The board leaves out the run
-     * engine's checkpoints.
+     * The tokens the session has spent across its calls, read from the newest run status, whose memory
+     * it is, the newest session projection, and the board, contexts and long-term propositions that
+     * session is tied to. The board leaves out the run engine's checkpoints.
      */
     private MemoryAreas memory(WorkId work) {
         List<MemoryEntry> history = this.boards.history(work);
-        Optional<RunState> state = new RunBoard(this.boards, this.codec, work).state();
+        RunBoard run = new RunBoard(this.boards, this.codec, work);
+        Optional<RunState> state = run.state();
+        MemoryScope memoryScope = this.scope.withRepository(run.application()
+                .filter(locator -> !locator.restricted()).map(ApplicationLocator::value).orElse(null));
+        Long sessionGeneration = history.stream().filter(entry -> entry.slice().equals(MemoryId.SESSION_VIEW))
+                .map(MemoryEntry::sequence).reduce((older, newer) -> newer).orElse(null);
         Long tokensSpent = state.map(RunState::tokensSpent).orElse(null);
         List<String> sessionContexts = new ArrayList<>(state.map(RunState::contexts).orElse(List.of()));
         for (MemoryEntry entry : history) {
@@ -295,16 +310,20 @@ public class AdminController {
         }
         List<LevelView> levels = byLevel.entrySet().stream()
                 .map(level -> new LevelView(level.getKey(), level.getValue())).toList();
-        return new MemoryAreas(tokensSpent, sessionContexts, board, areas, levels);
+        return new MemoryAreas(tokensSpent, new ScopeView(memoryScope.tenant(), memoryScope.factory(),
+                memoryScope.project(), memoryScope.repository()), sessionGeneration, sessionContexts, board, areas,
+                levels);
     }
 
     private static ContextEntryView contextEntry(ContextEntry entry) {
-        return new ContextEntryView(entry.slice().value(), entry.type(), entry.payload(), entry.producer());
+        return new ContextEntryView(entry.slice().value(), entry.type(), entry.payload(), entry.producer(),
+                entry.origin() == null ? null : entry.origin().toString());
     }
 
     private static PropositionView propositionView(Proposition proposition) {
         return new PropositionView(proposition.id(), proposition.context().value(), proposition.subject(),
                 proposition.text(), proposition.type().name().toLowerCase(), proposition.level(),
+                proposition.authority().name().toLowerCase(Locale.ROOT).replace('_', '-'),
                 proposition.status().name().toLowerCase());
     }
 
@@ -316,11 +335,18 @@ public class AdminController {
     }
 
     /**
-     * The session token total and the three memory areas for one work: the board, the contexts that
-     * outlive it, and the long-term propositions grouped by level.
+     * The session token total, whose memory it is, and the three memory areas for one work: the board,
+     * the contexts that outlive it, and the long-term propositions grouped by level.
+     *
+     * @param sessionGeneration the board sequence of the newest session projection, the one an agent
+     *        reads, or null when the board holds none
      */
-    public record MemoryAreas(Long tokensSpent, List<String> sessionContexts, List<BoardEntryView> board,
-            List<ContextArea> contexts, List<LevelView> longTerm) {
+    public record MemoryAreas(Long tokensSpent, ScopeView scope, Long sessionGeneration, List<String> sessionContexts,
+            List<BoardEntryView> board, List<ContextArea> contexts, List<LevelView> longTerm) {
+    }
+
+    /** Whose memory a run's episodes are: the repository is null when its start named none it may read. */
+    public record ScopeView(String tenant, String factory, String project, String repository) {
     }
 
     /** One board entry, hidden ones included. */
@@ -332,17 +358,17 @@ public class AdminController {
     public record ContextArea(String id, List<ContextEntryView> entries) {
     }
 
-    /** One entry copied between a context and a board. */
-    public record ContextEntryView(String slice, String type, String payload, String producer) {
+    /** One entry copied between a context and a board, with the board entry it came from as {@code work#sequence}. */
+    public record ContextEntryView(String slice, String type, String payload, String producer, String origin) {
     }
 
     /** Long-term propositions of one level. Level 0 is drawn from the board; higher levels abstract it. */
     public record LevelView(int level, List<PropositionView> propositions) {
     }
 
-    /** One long-term proposition. */
+    /** One long-term proposition, with the authority it counts with against a disagreeing one. */
     public record PropositionView(UUID id, String context, String subject, String text, String type, int level,
-            String status) {
+            String authority, String status) {
     }
 
     public record TurnView(long sequence, String kind, String agent, Integer attempt, String parentAgent, String model,
@@ -374,8 +400,13 @@ public class AdminController {
     public record WorkView(String work, MemoryAreas memory, List<RunLink> runs) {
     }
 
-    /** A context, the long-term propositions drawn for it, and the passes whose session includes it. */
-    public record ContextView(String id, List<ContextEntryView> entries, List<LevelView> longTerm, List<RunLink> runs) {
+    /**
+     * A context, the long-term propositions drawn for it, and the passes whose session includes it.
+     *
+     * @param version what a typed edit names, or null when the context is not stored
+     */
+    public record ContextView(String id, String version, List<ContextEntryView> entries, List<LevelView> longTerm,
+            List<RunLink> runs) {
     }
 
     /** A pass id, the work it belongs to, and where that pass stopped. */

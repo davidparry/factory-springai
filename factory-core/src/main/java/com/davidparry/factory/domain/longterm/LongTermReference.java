@@ -13,9 +13,12 @@ import com.davidparry.factory.domain.memory.ContextId;
  * @param topic what the memory is for; it heads search results
  * @param eagerLimit propositions put in the prompt up front; 0 for none
  * @param searchTool whether the agent gets the {@code memorySearch} tool
+ * @param staged whether only the prompts of agents named in {@code factory.memory.v2.compose.agents}
+ *        hold its facts; every other agent's manifest names them as shadow. A staged block adds no
+ *        search tool, which would reach the agent before its facts do.
  */
 public record LongTermReference(String topic, Set<KnowledgeType> types, double minConfidence,
-        PropositionQuery.Order eagerOrder, int eagerLimit, boolean searchTool) {
+        PropositionQuery.Order eagerOrder, int eagerLimit, boolean searchTool, boolean staged) {
 
     public LongTermReference {
         if (topic == null || topic.isBlank()) {
@@ -31,6 +34,15 @@ public record LongTermReference(String topic, Set<KnowledgeType> types, double m
         if (eagerLimit < 0) {
             throw new IllegalArgumentException("An eager limit cannot be negative");
         }
+        if (staged && searchTool) {
+            throw new IllegalArgumentException("A staged long-term block cannot add the search tool");
+        }
+    }
+
+    /** A block every agent's prompt reads as soon as its pack declares it. */
+    public LongTermReference(String topic, Set<KnowledgeType> types, double minConfidence,
+            PropositionQuery.Order eagerOrder, int eagerLimit, boolean searchTool) {
+        this(topic, types, minConfidence, eagerOrder, eagerLimit, searchTool, false);
     }
 
     /** Everything this reference may ever see in the context; searches only narrow it. */

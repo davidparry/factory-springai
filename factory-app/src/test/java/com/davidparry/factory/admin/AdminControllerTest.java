@@ -34,13 +34,17 @@ import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.ContextEntry;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.ContextRepository;
+import com.davidparry.factory.domain.memory.EntryRef;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryContext;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryScope;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.ApplicationLocator;
+import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 
@@ -203,8 +207,59 @@ class AdminControllerTest {
 
         assertThat(used.get("runs").get(0).get("id").asString()).isEqualTo(pass.toString());
         assertThat(used.get("entries")).isEmpty();
+        assertThat(used.get("version").isNull()).as("a context that is not stored has no version").isTrue();
         assertThat(kept.get("runs")).isEmpty();
         assertThat(kept.get("longTerm").get(0).get("level").asInt()).isEqualTo(0);
+    }
+
+    /**
+     * A run's memory names whose it is, with the repository only when the run may read it, and the
+     * newest session projection; a context shows its version and where each entry came from, and a
+     * statement the authority it counts with.
+     */
+    @Test
+    void theViewsShowScopeAuthorityStatusGenerationVersionAndOrigin() throws Exception {
+        WorkId work = new WorkId("billing");
+        WorkId restricted = new WorkId("private");
+        this.store.open(work, Instant.parse("2026-11-23T12:00:00Z"));
+        this.store.open(restricted, Instant.parse("2026-11-23T12:01:00Z"));
+        new RunBoard(this.boards, this.codec, work).record(ApplicationLocator.parse("https://github.com/acme/billing"));
+        new RunBoard(this.boards, this.codec, restricted).record(ApplicationLocator.parse("git@github.com:acme/private"));
+        this.boards.append(work, this.boards.head(work), Producer.source("session-projector"),
+                List.of(new NewEntry(MemoryId.SESSION_VIEW, "SessionView", "{}")));
+        this.boards.append(work, this.boards.head(work), Producer.source("session-projector"),
+                List.of(new NewEntry(MemoryId.SESSION_VIEW, "SessionView", "{}")));
+        this.boards.append(work, this.boards.head(work), Producer.source("coordinator"), List.of(this.codec.entry(
+                MemoryId.RUN_STATUS, new RunState(RunStatus.RUNNING, null, null, List.of("product:billing"), 1, 2, 7,
+                        1))));
+        MemoryContext context = this.contexts.createWithId(new ContextId("product:billing"));
+        context.add(new ContextEntry(MemoryId.PRIOR_QA, "String", "Q: currency? A: EUR", "human:human", 1,
+                new EntryRef(new WorkId("REQ-0"), 4)));
+        context.add(new ContextEntry(MemoryId.PRIOR_QA, "String", "Q: scope? A: invoices", "human:human", 2));
+        MemoryContext stored = this.contexts.save(context);
+        this.propositions.save(Proposition.stated(new ContextId("product:billing"), "currency", "Invoices are in EUR",
+                KnowledgeType.SEMANTIC, 0.9, 0.5, 0, false, null, "human:human", Instant.parse("2026-11-23T12:00:00Z")));
+        MockMvc mvc = mvc(this.store, "", new SimpleMeterRegistry());
+
+        JsonNode runs = body(mvc.perform(get("/api/admin/runs")).andExpect(status().isOk()));
+        JsonNode contextView = body(mvc.perform(get("/api/admin/contexts/product:billing")).andExpect(status().isOk()));
+
+        JsonNode memory = runs.get(0).get("memory");
+        assertThat(memory.get("scope").get("tenant").asString()).isEqualTo("acme");
+        assertThat(memory.get("scope").get("factory").asString()).isEqualTo("factory");
+        assertThat(memory.get("scope").get("project").asString()).isEqualTo("Billing");
+        assertThat(memory.get("scope").get("repository").asString()).isEqualTo("https://github.com/acme/billing");
+        assertThat(memory.get("sessionGeneration").asLong()).as("the newest projection's sequence").isEqualTo(3);
+        assertThat(runs.get(1).get("memory").get("scope").get("repository").isNull())
+                .as("a repository the run may not read is not named").isTrue();
+        assertThat(runs.get(1).get("memory").get("sessionGeneration").isNull()).isTrue();
+        assertThat(memory.get("longTerm").get(0).get("propositions").get(0).get("authority").asString())
+                .isEqualTo("human-answer");
+        assertThat(memory.get("longTerm").get(0).get("propositions").get(0).get("status").asString())
+                .isEqualTo("active");
+        assertThat(contextView.get("version").asString()).isEqualTo(stored.version());
+        assertThat(contextView.get("entries")).extracting(node -> node.get("origin").isNull() ? null
+                : node.get("origin").asString()).containsExactly("REQ-0#4", null);
     }
 
     @Test
@@ -243,7 +298,8 @@ class AdminControllerTest {
             environment.setProperty("factory.admin.token", token);
         }
         return MockMvcBuilders.standaloneSetup(new AdminController(store, environment, meters, this.boards,
-                this.contexts, this.propositions, this.codec, preview()))
+                this.contexts, this.propositions, this.codec, preview(), new MemoryScope("acme", "factory", "Billing",
+                        null)))
                 .setControllerAdvice(new AdminConfig.MissingPass())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JsonMapper.builder().build()))
                 .addFilters(new AdminTokenFilter(environment))

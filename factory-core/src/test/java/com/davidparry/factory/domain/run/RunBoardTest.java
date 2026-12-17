@@ -11,6 +11,7 @@ import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.MemoryPackManifest;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
@@ -82,6 +83,30 @@ class RunBoardTest {
         decide("request-2", READINESS, "reject", RunBoard.COORDINATOR);
 
         assertThat(this.board.decisionNotes()).containsExactly("note on request-1");
+    }
+
+    /**
+     * Either record lands in one append with the manifest of the memory pack its latest call was
+     * given, and the archived board keeps both.
+     */
+    @Test
+    void anAttemptsRecordAndItsMemoryPackLandTogether() {
+        MemoryPackManifest pack = MemoryPackManifest.of(2, 0, null, List.of("e1"), List.of(), 100, 10);
+        AttemptContext failed = AttemptContext.first(DESIGN);
+        failed.report().pack(pack);
+        AttemptContext succeeded = AttemptContext.first(READINESS);
+        succeeded.report().pack(pack);
+
+        this.board.recordFailure(failed, AgentId.DESIGN_COMPONENTS,
+                new StepFailure.Fatal("step-deadline", "the deadline passed"));
+        this.board.recordSuccess(succeeded, AgentId.READINESS, "READY");
+
+        assertThat(this.memory.history(WORK)).extracting(MemoryEntry::slice).containsExactly(MemoryId.ATTEMPTS,
+                MemoryId.MEMORY_PACKS, MemoryId.ATTEMPTS, MemoryId.MEMORY_PACKS);
+        assertThat(this.board.attempts()).extracting(recorded -> recorded.attempt().packDigest())
+                .containsExactly(pack.digest(), pack.digest());
+        assertThat(this.codec.decode(this.memory.history(WORK).get(3), MemoryPackManifest.class)).isEqualTo(pack);
+        assertThat(this.board.snapshot()).contains("memory-packs\n" + this.memory.history(WORK).get(3).payload());
     }
 
     @Test

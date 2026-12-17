@@ -16,14 +16,14 @@ Libraries: `org.springframework.boot:spring-boot-data-redis`, `org.springframewo
 
 Packages:
 
-- [`com.davidparry.factory.adapter.redis`](../adapter/redis/RedisBackendProperties.md), in Adapter: Redis: 11 types
+- [`com.davidparry.factory.adapter.redis`](../adapter/redis/RedisBackendProperties.md), in Adapter: Redis: 12 types
 
 Registers:
 
 - [`META-INF/services/com.davidparry.factory.backend.FactoryModule`](../../../backends/factory-redis/src/main/resources/META-INF/services/com.davidparry.factory.backend.FactoryModule): [RedisModule](../adapter/redis/RedisModule.md), a `FactoryModule` service.
 - [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../../../backends/factory-redis/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports): [RedisMemoryAutoConfiguration](../adapter/redis/RedisMemoryAutoConfiguration.md), an auto-configuration.
 
-Test sources: 8 files under `src/test/java` and 9 under `src/integration/java`.
+Test sources: 8 files under `src/test/java` and 11 under `src/integration/java`.
 
 ## Training
 

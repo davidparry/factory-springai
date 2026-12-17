@@ -29,4 +29,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Memory documents as the JSON strings the scripts store, and the replies scripts hand back.
 2. `write`, `read`, `number`, `texts`.
-3. [RedisContextRepository](RedisContextRepository.md), [RedisMemoryStore](RedisMemoryStore.md) and [RedisPropositionRepository](RedisPropositionRepository.md).
+3. [RedisContextRepository](RedisContextRepository.md), [RedisEpisodeRepository](RedisEpisodeRepository.md), [RedisMemoryStore](RedisMemoryStore.md) and [RedisPropositionRepository](RedisPropositionRepository.md).

@@ -193,8 +193,20 @@ export const fields = {
     chapter: "domain/memory/MemoryContext",
   },
   longTerm: {
-    text: "Long-term propositions for the session's contexts. Level 0 is drawn straight from the board. A higher level is an abstraction of the statements below it.",
+    text: "Long-term propositions for the session's contexts. Level 0 is drawn straight from the board. A higher level is an abstraction of the statements below it. Each shows its type, the authority it counts with against a statement that disagrees, and its status.",
     chapter: "domain/longterm/Proposition",
+  },
+  memoryScope: {
+    text: "Whose memory this run's episodes are: the tenant and factory this instance is set up for, the requirements' project, and the repository the run read when its start named one it may read.",
+    chapter: "domain/memory/MemoryScope",
+  },
+  sessionGeneration: {
+    text: "The board sequence of the newest session projection, which is what each agent reads of the advisory slices. There is none until a projection is written.",
+    chapter: "domain/memory/SessionView",
+  },
+  contextVersion: {
+    text: "A digest of what the context holds. A typed edit names the version it was made against and is refused once another write has changed the context.",
+    chapter: "domain/memory/MemoryContext",
   },
   humanRequests: {
     text: "Every time a rule in an agent's pack stopped this work for a person, oldest first. The question is shown here, and the answer is recorded on the same decision the request page writes.",

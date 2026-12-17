@@ -19,7 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JdbcModuleTest {
 
     @Test
-    void jdbcServesMemoryPartsAndTheImprovementReplay() {
+    void jdbcServesMemoryPartsTheImprovementReplayAndEpisodes() {
         JdbcModule module = new JdbcModule();
 
         assertThat(module.name()).isEqualTo("jdbc");
@@ -28,6 +28,7 @@ class JdbcModuleTest {
         assertThat(module.backends(BackendComponent.LONG_TERM)).containsExactly("jdbc");
         assertThat(module.backends(BackendComponent.LOCKS)).containsExactly("jdbc");
         assertThat(module.backends(BackendComponent.IMPROVEMENT)).containsExactly("jdbc");
+        assertThat(module.backends(BackendComponent.EPISODES)).containsExactly("jdbc");
         assertThat(module.backends(BackendComponent.SECRETS)).isEmpty();
         assertThat(module.autoConfigurations()).anyMatch(name -> name.contains("flyway"));
     }
@@ -44,5 +45,6 @@ class JdbcModuleTest {
         assertThat(configuration.jdbcPropositionRepository(jdbc, transactions, JsonMapper.builder().build())).isNotNull();
         assertThat(configuration.jdbcContextLocks(jdbc, transactions)).isNotNull();
         assertThat(configuration.jdbcImprovementStore(jdbc, transactions)).isNotNull();
+        assertThat(configuration.jdbcEpisodeRepository(jdbc, JsonMapper.builder().build())).isNotNull();
     }
 }
