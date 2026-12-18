@@ -277,6 +277,21 @@ class CloudFoundryProfileTest {
         });
     }
 
+    /** The test setup step calls the spec server's tools on the judge, so it gets the catalog's window. */
+    @Test
+    void theTestSetupStepGetsTheCatalogsWindowAsTheOllamaJudgeProfileHasIt() {
+        Map<String, Environment> environments = Map.of("cloudfoundry",
+                environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS)), "ollama-judge",
+                environment(Map.of(), Map.of(), "ollama-judge"));
+
+        environments.forEach((profile, environment) -> {
+            assertThat(environment.getProperty("factory.models.agents.[tests.setup].num-ctx", Integer.class))
+                    .as(profile).isEqualTo(20480);
+            assertThat(environment.getProperty("factory.models.agents.[tests.setup].max-tokens")).as(profile)
+                    .isNull();
+        });
+    }
+
     @Test
     void theCanaryChecksTheModelsEverywhereButOnTheLocalProfile() throws IOException {
         Environment cloud = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));
@@ -345,6 +360,18 @@ class CloudFoundryProfileTest {
         assertThat(Files.readString(Path.of("..", "ops", "local", "run.sh"))).doesNotContain("SPEC_MCP");
         assertThat(cloudFoundryFile("manifest.yml")).doesNotContain("SPEC_MCP")
                 .contains("memory_calculator: { headroom: 20 }");
+    }
+
+    /** The buildpack ships a JRE with no build tool, so there a person confirms the tests the unit step wrote. */
+    @Test
+    void cloudFoundryRunsNoTestsAndAnyOtherProfileRunsThemForFourMinutes() throws IOException {
+        TestRunProperties cloud = Binder.get(environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS)))
+                .bind("factory.tests.run", TestRunProperties.class).get();
+        TestRunProperties local = Binder.get(environment(Map.of("VCAP_SERVICES", laptopBindings()), Map.of(), "local"))
+                .bind("factory.tests.run", TestRunProperties.class).get();
+
+        assertThat(cloud).isEqualTo(new TestRunProperties(false, Duration.ofMinutes(4)));
+        assertThat(local).isEqualTo(new TestRunProperties(true, Duration.ofMinutes(4)));
     }
 
     @Test

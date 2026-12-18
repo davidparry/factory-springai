@@ -39,6 +39,8 @@ public final class ProtectedSlices {
             Map.entry(MemoryId.TECHNICAL_DESIGN, Category.REQUIRED_TASK_EVIDENCE),
             Map.entry(MemoryId.ASKS, Category.REQUIRED_TASK_EVIDENCE),
             Map.entry(MemoryId.SPEC_RELEASE, Category.REQUIRED_TASK_EVIDENCE),
+            Map.entry(MemoryId.PROJECT, Category.REQUIRED_TASK_EVIDENCE),
+            Map.entry(MemoryId.TEST_RUNS, Category.REQUIRED_TASK_EVIDENCE),
             Map.entry(MemoryId.APPLICATION, Category.REQUIRED_TASK_EVIDENCE),
             Map.entry(MemoryId.PRIOR_QA, Category.ADVISORY));
 

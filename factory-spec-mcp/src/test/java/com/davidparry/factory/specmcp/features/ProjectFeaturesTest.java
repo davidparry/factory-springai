@@ -86,6 +86,23 @@ class ProjectFeaturesTest {
     }
 
     @Test
+    void thePathsListUnparsedAndTheStepsOfOneFileReadAsCucumberRunsThem() throws IOException {
+        write("features/pay.feature", PAY);
+        write("features/bad.feature", "not a feature\n");
+        Files.write(write("features/broken.feature", ""), new byte[] { (byte) 0xC3, (byte) 0x28 });
+        assertThat(this.features.paths()).containsExactly("features/bad.feature", "features/broken.feature",
+                "features/pay.feature");
+        assertThat(this.features.pickleSteps("features/pay.feature"))
+            .containsExactly(new Gherkin.PickleStep("By card", "a cart"));
+        assertThatThrownBy(() -> this.features.pickleSteps("features/bad.feature")).isInstanceOf(SpecException.class)
+            .hasMessageStartingWith("features/bad.feature: not valid Gherkin - ");
+        assertThatThrownBy(() -> this.features.pickleSteps("features/broken.feature"))
+            .hasMessage("features/broken.feature: not readable - stream did not contain valid UTF-8");
+        assertThatThrownBy(() -> this.features.pickleSteps("features/gone.feature"))
+            .hasMessage("features/gone.feature: no such feature file. Call feature list to see valid paths.");
+    }
+
+    @Test
     void aTagCountsWhenTheParserFindsItOrForValidationAnywhereInTheText() throws IOException {
         write("features/pay.feature", PAY);
         write("features/bad.feature", "@REQ-002\nnot a feature\n");

@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 18. Project types: 687. Agent packs: 12. Project files, suites and build tools: 88.
+Modules: 18. Project types: 748. Agent packs: 16. Project files, suites and build tools: 90.
 
 ## Modules
 
@@ -200,6 +200,28 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [TraceabilityReport](domain/design/TraceabilityReport.md)
 - [package-info](domain/design/package-info.md)
 
+## Domain: testing
+
+`com.davidparry.factory.domain.testing` in `factory-core`
+
+- [ArchitectureReview](domain/testing/ArchitectureReview.md)
+- [ArchitectureReviewGuard](domain/testing/ArchitectureReviewGuard.md)
+- [ProjectFacts](domain/testing/ProjectFacts.md)
+- [ProjectSessions](domain/testing/ProjectSessions.md)
+- [RedCheck](domain/testing/RedCheck.md)
+- [RedTests](domain/testing/RedTests.md)
+- [RedTestsGuard](domain/testing/RedTestsGuard.md)
+- [ReviewBrief](domain/testing/ReviewBrief.md)
+- [ScenarioDraft](domain/testing/ScenarioDraft.md)
+- [ScenarioGuard](domain/testing/ScenarioGuard.md)
+- [SpecRequirement](domain/testing/SpecRequirement.md)
+- [TestRun](domain/testing/TestRun.md)
+- [TestSetupGuard](domain/testing/TestSetupGuard.md)
+- [TestSetupPlan](domain/testing/TestSetupPlan.md)
+- [TestTargets](domain/testing/TestTargets.md)
+- [TestingBrief](domain/testing/TestingBrief.md)
+- [package-info](domain/testing/package-info.md)
+
 ## Domain: readiness
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
@@ -362,6 +384,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [CanarySettings](adapter/agent/CanarySettings.md)
 - [CanarySignals](adapter/agent/CanarySignals.md)
 - [CappedToolCallback](adapter/agent/CappedToolCallback.md)
+- [CheckoutJournal](adapter/agent/CheckoutJournal.md)
 - [CheckoutSessions](adapter/agent/CheckoutSessions.md)
 - [ClasspathAgentPackLoader](adapter/agent/ClasspathAgentPackLoader.md)
 - [ClasspathProfileLoader](adapter/agent/ClasspathProfileLoader.md)
@@ -426,6 +449,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunPass](adapter/graph/RunPass.md)
 - [RunStop](adapter/graph/RunStop.md)
 - [ScreenHook](adapter/graph/ScreenHook.md)
+- [TestingSteps](adapter/graph/TestingSteps.md)
 - [WorkflowView](adapter/graph/WorkflowView.md)
 
 ## Adapter: accepted requirements
@@ -440,6 +464,8 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [FolderRequirements](adapter/readiness/FolderRequirements.md)
 - [GitCalls](adapter/readiness/GitCalls.md)
 - [McpCalls](adapter/readiness/McpCalls.md)
+- [ProjectCalls](adapter/readiness/ProjectCalls.md)
+- [ProjectMemory](adapter/readiness/ProjectMemory.md)
 - [SpecCalls](adapter/readiness/SpecCalls.md)
 - [SpecMemory](adapter/readiness/SpecMemory.md)
 
@@ -781,6 +807,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RunProperties](config/RunProperties.md)
 - [SpecConfig](config/SpecConfig.md)
 - [SpecProperties](config/SpecProperties.md)
+- [TestRunProperties](config/TestRunProperties.md)
 
 ## Admin
 
@@ -865,6 +892,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [CatalogFiles](specmcp/catalog/CatalogFiles.md)
 - [Decomposition](specmcp/catalog/Decomposition.md)
 - [JsonText](specmcp/catalog/JsonText.md)
+- [ProjectFiles](specmcp/catalog/ProjectFiles.md)
 - [ProjectPaths](specmcp/catalog/ProjectPaths.md)
 - [Proposal](specmcp/catalog/Proposal.md)
 - [Question](specmcp/catalog/Question.md)
@@ -874,6 +902,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [SpecException](specmcp/catalog/SpecException.md)
 - [SpecFile](specmcp/catalog/SpecFile.md)
 - [SpecJson](specmcp/catalog/SpecJson.md)
+- [TddLog](specmcp/catalog/TddLog.md)
 - [TddPhase](specmcp/catalog/TddPhase.md)
 - [Wire](specmcp/catalog/Wire.md)
 - [Words](specmcp/catalog/Words.md)
@@ -893,10 +922,55 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.specmcp.features` in `factory-spec-mcp`
 
 - [FeatureDoc](specmcp/features/FeatureDoc.md)
+- [FeatureEdit](specmcp/features/FeatureEdit.md)
 - [FeatureSummary](specmcp/features/FeatureSummary.md)
 - [Gherkin](specmcp/features/Gherkin.md)
 - [ProjectFeatures](specmcp/features/ProjectFeatures.md)
 - [ScenarioDoc](specmcp/features/ScenarioDoc.md)
+
+## The spec MCP server: project facts and test setup
+
+`com.davidparry.factory.specmcp.project` in `factory-spec-mcp`
+
+- [Architecture](specmcp/project/Architecture.md)
+- [Declared](specmcp/project/Declared.md)
+- [Dependency](specmcp/project/Dependency.md)
+- [GradleBuild](specmcp/project/GradleBuild.md)
+- [GradleEdit](specmcp/project/GradleEdit.md)
+- [Inspection](specmcp/project/Inspection.md)
+- [JavaOutline](specmcp/project/JavaOutline.md)
+- [Lines](specmcp/project/Lines.md)
+- [Lists](specmcp/project/Lists.md)
+- [Manifests](specmcp/project/Manifests.md)
+- [MavenEdit](specmcp/project/MavenEdit.md)
+- [MavenPom](specmcp/project/MavenPom.md)
+- [MemberStubs](specmcp/project/MemberStubs.md)
+- [ProjectInspector](specmcp/project/ProjectInspector.md)
+- [ProjectTree](specmcp/project/ProjectTree.md)
+- [Recipe](specmcp/project/Recipe.md)
+- [Resources](specmcp/project/Resources.md)
+- [RunSettings](specmcp/project/RunSettings.md)
+- [Signatures](specmcp/project/Signatures.md)
+- [SourceOutline](specmcp/project/SourceOutline.md)
+- [SourceReader](specmcp/project/SourceReader.md)
+- [SourceScan](specmcp/project/SourceScan.md)
+- [StepMatcher](specmcp/project/StepMatcher.md)
+- [Stubs](specmcp/project/Stubs.md)
+- [TestSetup](specmcp/project/TestSetup.md)
+- [TestSources](specmcp/project/TestSources.md)
+- [ToolPath](specmcp/project/ToolPath.md)
+- [Unit](specmcp/project/Unit.md)
+- [Xml](specmcp/project/Xml.md)
+- [XmlOutline](specmcp/project/XmlOutline.md)
+
+## The spec MCP server: test runs
+
+`com.davidparry.factory.specmcp.project.runner` in `factory-spec-mcp`
+
+- [Output](specmcp/project/runner/Output.md)
+- [Processes](specmcp/project/runner/Processes.md)
+- [Reports](specmcp/project/runner/Reports.md)
+- [TestRunner](specmcp/project/runner/TestRunner.md)
 
 ## The spec MCP server: tools
 
@@ -905,6 +979,8 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [Arguments](specmcp/tools/Arguments.md)
 - [AskEdit](specmcp/tools/AskEdit.md)
 - [CatalogEdit](specmcp/tools/CatalogEdit.md)
+- [ProjectReads](specmcp/tools/ProjectReads.md)
+- [ProjectWrites](specmcp/tools/ProjectWrites.md)
 - [Replies](specmcp/tools/Replies.md)
 - [SpecReads](specmcp/tools/SpecReads.md)
 - [SpecTools](specmcp/tools/SpecTools.md)
@@ -970,6 +1046,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 Prompt text owned by this repository.
 
+- [architecture.review](agents/architecture.review.md)
 - [architecture.survey](agents/architecture.survey.md)
 - [design-components](agents/design-components.md)
 - [design.risks](agents/design.risks.md)
@@ -981,6 +1058,9 @@ Prompt text owned by this repository.
 - [memory-selector](agents/memory-selector.md)
 - [readiness](agents/readiness.md)
 - [requirements.catalog](agents/requirements.catalog.md)
+- [tests.scenarios](agents/tests.scenarios.md)
+- [tests.setup](agents/tests.setup.md)
+- [tests.unit](agents/tests.unit.md)
 - [traceability](agents/traceability.md)
 
 ## Configuration files
@@ -1033,6 +1113,7 @@ The Cucumber features: the factory's behavior as Given, When and Then, run again
 - [readiness.feature](files/features/readiness-feature.md)
 - [retries.feature](files/features/retries-feature.md)
 - [skeleton.feature](files/features/skeleton-feature.md)
+- [test-branch.feature](files/features/test-branch-feature.md)
 
 ## Test suites
 
@@ -1057,6 +1138,7 @@ The E2E and live suites: the application against real backends, real models and 
 - [RoutingScenarioOllamaIT](files/suites/RoutingScenarioOllamaIT.md)
 - [ScreenModelJarsIT](files/suites/ScreenModelJarsIT.md)
 - [SpecCallsIT](files/suites/SpecCallsIT.md)
+- [TestChainIT](files/suites/TestChainIT.md)
 - [TokenizerModelJarsIT](files/suites/TokenizerModelJarsIT.md)
 
 ## Cloud Foundry

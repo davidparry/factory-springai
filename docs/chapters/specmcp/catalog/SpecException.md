@@ -20,4 +20,4 @@ Public surface:
 
 1. A refusal or a failure, worded for whoever called the tool: what is wrong and which tool or edit fixes it.
 2. `factory-spec-mcp/src/main/java/com/davidparry/factory/specmcp/catalog/SpecException.java`.
-3. [Acceptance](Acceptance.md), [Arguments](../tools/Arguments.md), [AskEdit](../tools/AskEdit.md), [CatalogFiles](CatalogFiles.md), [Gherkin](../features/Gherkin.md), [ProjectFeatures](../features/ProjectFeatures.md), [SpecJson](SpecJson.md), [SpecReads](../tools/SpecReads.md) and 3 more.
+3. [Acceptance](Acceptance.md), [Arguments](../tools/Arguments.md), [AskEdit](../tools/AskEdit.md), [CatalogFiles](CatalogFiles.md), [FeatureEdit](../features/FeatureEdit.md), [Gherkin](../features/Gherkin.md), [Inspection](../project/Inspection.md), [MemberStubs](../project/MemberStubs.md) and 16 more.

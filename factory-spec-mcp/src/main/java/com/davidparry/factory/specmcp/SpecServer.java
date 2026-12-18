@@ -3,6 +3,7 @@ package com.davidparry.factory.specmcp;
 import java.nio.file.Path;
 import java.util.ResourceBundle;
 
+import com.davidparry.factory.specmcp.project.RunSettings;
 import com.davidparry.factory.specmcp.tools.SpecTools;
 
 import io.modelcontextprotocol.server.McpServer;
@@ -23,18 +24,24 @@ public final class SpecServer {
     static final String INSTRUCTIONS = "Reads and writes the requirements catalog of one project: "
             + "requirements/requirements.json and the spec files it includes. Every change goes through these tools, "
             + "never a hand edit of the files. Call validate_spec after each change, and refine_requirement then "
-            + "requirement_reword until a requirement has no findings.";
+            + "requirement_reword until a requirement has no findings. project_inspect reports how the project "
+            + "builds and which test frameworks it runs.";
 
     private SpecServer() {
     }
 
-    /** Serve the spec tools of {@code root}, a real path, over {@code transport}. */
+    /** Serve the spec tools of {@code root}, a real path, over {@code transport}, with test runs off. */
     public static McpSyncServer start(Path root, McpServerTransportProvider transport) {
+        return start(root, transport, RunSettings.OFF);
+    }
+
+    /** Serve the spec tools of {@code root}, a real path, over {@code transport}, running tests as {@code settings} allow. */
+    public static McpSyncServer start(Path root, McpServerTransportProvider transport, RunSettings settings) {
         return McpServer.sync(transport)
             .serverInfo(NAME, version())
             .instructions(INSTRUCTIONS)
             .capabilities(ServerCapabilities.builder().tools(false).build())
-            .tools(new SpecTools(root).specifications())
+            .tools(new SpecTools(root, settings).specifications())
             .build();
     }
 

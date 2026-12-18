@@ -179,10 +179,19 @@ The release line for Spring Boot 4.1. Only its annotations jar, `spring-modulith
 - **ModelJarException**. What ModelJars throws. ModelJarsSupport reads it as a missing model, as weights that could not be downloaded or verified, or as a model this JVM cannot run. Called by ModelJarsSupport, ModelJarsLimitsSource.
 - **ModelsSpringAiChatModel, TextGenerationModel, ChatTemplate, SamplingOptions**. The Integrallis engine, which runs a GGUF model on the CPU through the JDK's Vector API and serves it as a Spring AI ChatModel, with its chat template and sampler. The JVM needs `--add-modules=jdk.incubator.vector` and `--enable-native-access=ALL-UNNAMED`. Called by ModelJarsChatModel, ModelJarsCatalog, ChatTemplates.
 
+### Cucumber, from cucumber-bom 8.0.4
+
+factory-spec-mcp carries two of Cucumber's own libraries, so it reads a checkout's features and step definitions as Cucumber JVM would.
+
+- **GherkinParser and the Cucumber messages**. Parse a feature file into its scenarios, steps and tags, for `feature_list`, `feature_read` and the scenarios the test branch writes. Called by Gherkin.
+- **ExpressionFactory, Expression and ParameterTypeRegistry**. Read each step definition in a unit's tests as a Cucumber expression or a regular expression, custom parameter types first, and match the scenarios' steps against them for `step_definitions_find`. Called by StepMatcher.
+
 ### JDK
 
 - **java.net.http**. GcpHttp's HttpClient carries every GCP REST call, so PubSubMessageQueue, PubSubMessageTopic, GcsObjectStore, and GcpSecretReader import no Google REST client. ProviderFailureClassifier reads its HttpTimeoutException as a timeout.
 - **java.sql**. The JDBC adapters, through Spring's JdbcClient.
+- **javax.xml.parsers and org.w3c.dom**. factory-spec-mcp reads a Maven POM, and the JUnit XML reports a test run leaves, with the JDK's DOM parser, which refuses a DTD and expands no entity, so a file from the client's repository cannot reach outside it. Called by Xml, MavenPom, Reports.
+- **ProcessBuilder and ProcessHandle**. factory-spec-mcp starts a unit's tests without a shell, at the unit's build root, with only the environment its run settings pass, and at the timeout stops the build with every process it started. Called by Processes, TestRunner.
 - **java.nio.file and FileChannel**. The Obsidian vault. ObsidianVault writes each note to a temporary file and moves it into place in one step, so Obsidian and the factory never read half a note. It holds a FileChannel lock on `.factory/lock` while it writes, so processes on one host take turns.
 
 ### Flyway and PostgreSQL
@@ -339,7 +348,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunDriver**. Drives one pass of a work's run and returns where it stopped. Library: none.
 - **RunGovernance**. Who is accountable for a run, and the `RiskTier` it was started at. Library: none.
 - **RunIntake**. Accepts a start or a clarification answer for a work. Library: none.
-- **RunLimits**. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, and readiness rounds before it escalates. Library: none.
+- **RunLimits**. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, readiness rounds before it escalates, and architecture review rounds before a person decides. Library: none.
 - **RunMemory**. What a run does with memory that outlives it: draw on it when the run first starts, add to it when the run completes, and learn from how it ended, whatever the end. Library: none.
 - **RunNotice**. Publishes a run's status when it waits for answers, completes or escalates. Library: none.
 - **RunObserver**. Hears how a run's steps and status move, what its prompt screen decides and when a guardrail stops it, for metrics and traces. Library: none.
@@ -380,6 +389,28 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **TraceabilityGuard**. Checks the traceability agent's report against the board: it must cover every requirement id on the newest component draft and name no id that draft lacks, and every task in the newest task plan must cite an id on the draft. Library: none.
 - **TraceabilityReport**. Structured output of the traceability agent: the requirement ids the draft covers. Library: none.
 - **package-info**. The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan and the traceability report, with the `RequirementsAndDraft` that shows the task-plan and traceability agents the draft their answers are checked against. Library: Spring Modulith.
+
+### Domain: testing
+
+`com.davidparry.factory.domain.testing` in `factory-core`
+
+- **ArchitectureReview**. Structured output of the `architecture.review` agent: whether the scenarios, the unit tests, the stubs and the methods the testing steps wrote carry the requirements and the design into the code as it is laid out, and for a verdict of `revise` the findings that say what is wrong and the change that fixes it. Library: Jackson.
+- **ArchitectureReviewGuard**. Checks the architecture review. Library: none.
+- **ProjectFacts**. How each checkout the run opened builds and tests, as the spec server's `project_inspect` read it: its fingerprint, and each buildable unit with its ecosystem, build, code, test frameworks, layout, gaps and the recipes that close them. Library: none.
+- **ProjectSessions**. The run's checkouts as the testing steps work in them, each through its own spec server. Library: none.
+- **RedCheck**. Whether the run of the tests the unit step wrote is RED for the right reason, from that run, the baseline before it and the tests the step declared. Library: none.
+- **RedTests**. Structured output of the `tests.unit` agent: the test sources to write, each naming the requirements its tests cover, the production stubs the tests call, each a new type whose every member throws `UnsupportedOperationException("not implemented: ...")`, and the methods the tests call on types that exist, each added so it throws the same way. Library: Jackson.
+- **RedTestsGuard**. Checks the unit step's tests and stubs before anything is written. Library: none.
+- **ReviewBrief**. What the architecture review is shown: the requirements, after the survey's picture of the repository, the requirements this run wrote with their acceptance criteria, the technical design, the newest project facts, the scenarios, the unit step's tests, stubs and methods, the conventions and the outline of the code they touch as the spec server read it, and the factory's notes. Library: none.
+- **ScenarioDraft**. Structured output of the `tests.scenarios` agent: the feature files to write, each in a unit's features directory, and in each the scenarios that cover the acceptance criteria of the requirements this run wrote. Library: none.
+- **ScenarioGuard**. Checks the scenario draft. Library: none.
+- **SpecRequirement**. A requirement this run wrote into a checkout's spec catalog, under the ask the catalog step recorded or as one of the technical design's: the checkout, its id, its title and its acceptance criteria in order. Library: none.
+- **TestRun**. One run of a unit's tests, as the spec server's `run_tests` reported it: why the factory ran it, how it ended, whether the build compiled, the counts, each test's outcome, and for a run that broke or was stopped the end of its output. Library: none.
+- **TestSetupGuard**. Checks the setup plan against the newest project facts: every choice names a testable unit and a recipe `project_inspect` offered it, chosen once; a glue package is a Java package under the unit's base package; and every testable unit with a gap gets a recipe. Library: none.
+- **TestSetupPlan**. Structured output of the `tests.setup` agent: for each unit with a gap, the recipe that closes it, as `project_inspect` offered, with the options the recipe takes. Library: none.
+- **TestTargets**. How the testing guards find a unit the factory tests and the requirements its checkout covers. Library: none.
+- **TestingBrief**. What the testing agents are shown: the requirements, the requirements this run wrote with their acceptance criteria, the technical design, the newest project facts, for the unit step the scenarios already written, and the factory's notes, such as the steps that still lack a definition or why the last attempt was not RED. Library: none.
+- **package-info**. The testing steps after the technical design: their structured outputs, the guards that check them, and the facts and runs they are judged by. Library: Spring Modulith.
 
 ### Domain: readiness
 
@@ -543,6 +574,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CanarySettings**. How much `ReadinessCanary` may do and when it looks. Library: none.
 - **CanarySignals**. What `ReadinessCanary` hears from the factory's own agent calls: which models have answered and when the last one did, and which models' guardrail refusals spiked. Library: none.
 - **CappedToolCallback**. Cuts a tool's result to the budget's tool-result cap before the model sees it, so one large result cannot push the rest of the conversation out of the window. Library: Spring AI.
+- **CheckoutJournal**. What one testing step's writes in one checkout replaced, so the step can be taken back. Library: Jackson.
 - **CheckoutSessions**. Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server. Library: Spring Framework, MCP Java SDK, Spring AI.
 - **ClasspathAgentPackLoader**. Loads every agent pack on the classpath, each `agents/<pack>/agent.md` with its sibling `system.md` and the `skills/*.md` files it lists, as an `AgentPack` composed with the factory's `CompiledProfile`. Library: Spring Framework, Spring Boot.
 - **ClasspathProfileLoader**. Reads the profile the factory composes its agents with from the classpath, where git publishes it with the code: the factory's defaults in `profiles/factory.yml`, and the overlay of the project the factory serves in `profiles/projects/<project>.yml`. Library: Spring Framework, SnakeYAML.
@@ -607,6 +639,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunPass**. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped. Library: none.
 - **RunStop**. Ends a pass on the graph in a final status. Library: none.
 - **ScreenHook**. Screens the requirements, every answer a person gave, every decision note and every application survey the technical step recorded when a pass starts, after the run is recorded running. Library: Spring AI Agent.
+- **TestingSteps**. An attempt at one of the testing steps after the technical design. Library: none.
 - **WorkflowView**. A run's workflow as a graph someone can look at: the nodes `FactoryRoute` routes between, the node the run is on, the state of every other node, and the attempts each step recorded. Library: none.
 
 ### Adapter: accepted requirements
@@ -621,6 +654,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **FolderRequirements**. Writes the accepted requirements into `requirements.json` under `factory.requirements.directory`, `target/requirements` by default, and into long-term memory. Library: Jackson.
 - **GitCalls**. Calls `clone_repository` on the local git MCP server, through `McpCalls`. Library: MCP Java SDK.
 - **McpCalls**. The calls the factory makes on its local MCP servers itself, outside a model's tool loop: the clone in `GitCalls` and the project lookup in `ClientCalls`. Library: MCP Java SDK.
+- **ProjectCalls**. The calls the factory makes on a checkout's spec server for the testing steps, through `McpCalls` as `SpecCalls` makes its own: it inspects how the project builds and tests, applies a setup recipe to a unit, creates a feature file and adds a scenario to it, writes a test source and a stub, adds stub methods to a type that exists, lists the steps no step definition matches, outlines a unit's code for the review, and runs a unit's tests. Library: MCP Java SDK, Jackson.
+- **ProjectMemory**. The long-term record of how a repository builds and tests: one pinned semantic proposition per repository on the application context, with the subject `toolchain:<url>`, holding the facts the spec server's `project_inspect` read and the fingerprint of the build files they were read from. Library: none.
 - **SpecCalls**. The calls the factory makes on a checkout's spec server itself, through `McpCalls`: it records the person's request as an ask, puts a new file in the catalog, writes each requirement of a step's reply under the ask, takes an attempt's writes back and sets aside the proposals they leave pending, validates the catalog, and records a person's confirmation. Library: MCP Java SDK, Jackson.
 - **SpecMemory**. The long-term record of a checkout's spec catalog. Library: none.
 
@@ -959,9 +994,10 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ProfileConfig**. The profile every agent pack is composed with. Library: Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
 - **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
-- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, and how long a pass holds its work's turn without renewing it. Library: Spring Boot.
+- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, how many architecture review rounds it gets, and how long a pass holds its work's turn without renewing it. Library: Spring Boot.
 - **SpecConfig**. The spec server. Library: Spring Boot, Spring Framework.
 - **SpecProperties**. `factory.spec`: the factory-spec-mcp jar each checkout's spec server runs, the one bundled in the application unless `jar` names another, and how long a server may go without a call before it is closed, ten minutes unless `idle` names a positive duration. Library: Spring Boot.
+- **TestRunProperties**. `factory.tests.run`: whether each checkout's spec server may run its tests on this host, on unless `enabled` is false, and how long one run may take, four minutes unless `timeout` names a positive duration. Library: Spring Boot.
 
 ### Admin
 
@@ -1046,6 +1082,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **CatalogFiles**. The requirements catalog of one project on disk: `requirements/requirements.json` and every file it includes, read fresh on each call so the spec someone just saved is the spec that is read. Library: none.
 - **Decomposition**. Where an ask's decomposition stands: whose acceptance counts, whether the split of the request is finished, whether the user confirmed it covers the request, the fingerprint of the request it was made from, and the readiness recomputed from the ask's children on every write. Library: none.
 - **JsonText**. JSON in the layout every catalog file and tool reply has always had: two spaces a level, one member or element a line, `"key": value`, `[]` and `{}` for empty containers, and only a quote, a backslash and control characters escaped. Library: none.
+- **ProjectFiles**. Any file of one project a tool reads or writes: a catalog file, a build file, a test source, the phase log. Library: none.
 - **ProjectPaths**. Paths a caller names, held inside the project root. Library: none.
 - **Proposal**. One requirement proposed for an ask, accepted or not. Library: none.
 - **Question**. A clarification an ask's decomposition could not settle on its own. Library: none.
@@ -1055,7 +1092,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **SpecException**. A refusal or a failure, worded for whoever called the tool: what is wrong and which tool or edit fixes it. Library: none.
 - **SpecFile**. One spec document of a catalog and where it lives, relative to the directory of the root document: `requirements.json` for the root, `payments.json` for a file beside it. Library: none.
 - **SpecJson**. A spec document read from and written to JSON. Library: Jackson.
-- **TddPhase**. The test-driven phase the spec tool's test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds. Library: Jackson.
+- **TddLog**. The test-driven phase log in `.spec/state.json`, read for `get_tdd_state` and appended to by `run_tests`, in the format the spec tool writes: sessions by id, the current session named, and per session its entries, each the time of one run, the phase it left and its counts. Library: Jackson.
+- **TddPhase**. The test-driven phase the test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds. Library: Jackson.
 - **Wire**. An enum whose constants a spec file holds as their names in lower case. Library: none.
 - **Words**. Text read the way the catalog's rules have always read it: whitespace is Unicode's White_Space set, so a no-break space separates words and is trimmed, and a length is a count of UTF-8 bytes. Library: none.
 
@@ -1074,10 +1112,55 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.specmcp.features` in `factory-spec-mcp`
 
 - **FeatureDoc**. One feature file in full, as `feature_read` reports it: its tags with `@`, the comment lines above the feature keyword, the narrative under it one line per entry, its scenarios, and the comment block that closes the file. Library: none.
+- **FeatureEdit**. Feature files written by the tools rather than by hand: a new file holding only its feature line, and scenarios added, changed and removed one at a time, each tagged with the requirement it covers. Library: Cucumber.
 - **FeatureSummary**. One feature file as a listing shows it: where it is, its name, and how many scenarios it holds. Library: none.
 - **Gherkin**. Feature-file text as a `FeatureDoc`, through Cucumber's own parser. Library: Cucumber.
 - **ProjectFeatures**. The project's feature files: every `*.feature` under the root, outside build output, dependencies, version control and hidden directories. Library: none.
 - **ScenarioDoc**. One scenario: its name, its tags with `@`, and its steps as written, keyword first. Library: none.
+
+### The spec MCP server: project facts and test setup
+
+`com.davidparry.factory.specmcp.project` in `factory-spec-mcp`
+
+- **Architecture**. How code is organized in each language and test framework, read from `project/architecture.json`: per language the conventions for where a type, a function or a method belongs, and the patterns whose first group names a declaration in a language the server has no scanner for; per framework, keyed by its id in `project/signatures.json`, the conventions for its layers and its tests. Library: none.
+- **Declared**. What a unit's build files declare: its dependencies, the modules it lists, the text build evidence is searched in, the files that were read, which make up the project's fingerprint, whether the unit only aggregates others and holds no code of its own, and the build properties a language version may be in. Library: none.
+- **Dependency**. One dependency a unit declares: its coordinate (`group:artifact` on the JVM, the package name elsewhere), its scope or configuration, its version when the declaration gives one, and what manages it otherwise. Library: none.
+- **GradleBuild**. A Gradle build read as text, since evaluating a script would mean running the build: the dependencies a script declares in string, map and version-catalog notation, and the projects its settings include. Library: none.
+- **GradleEdit**. Dependencies, platforms and the JUnit Platform added to a Gradle build script by inserting text, in the script's own DSL: a dependency goes in as the last line of the top-level `dependencies` block, which is created when the script has none, and the test task is told to use the JUnit Platform unless the script already says so. Library: none.
+- **Inspection**. What `project_inspect` found at a root: the units, whether the root is a git checkout and on which branch, and a fingerprint of every build file read, which changes whenever a build file does. Library: none.
+- **JavaOutline**. The declarations of one Java source, read without compiling it: its package and imports, and for each top-level type its declaration, enum constants, fields, constructors and method signatures and the types nested in it, each member with the line it starts on. Library: none.
+- **Lines**. Where each line of a text starts, so an offset is turned into a line number and a line number into its text. Library: none.
+- **Lists**. A list or map the data definitions left out read as empty, so no caller checks for null. Library: none.
+- **Manifests**. What a unit declares, read the way its ecosystem's manifest format says: a POM, a Gradle build, a `package.json`, or files matched by name whose patterns each name one dependency. Library: Jackson.
+- **MavenEdit**. Dependencies and BOM imports added to a `pom.xml` by inserting text: each new entry goes in as the last child of its container, the container is created when the POM has none, and indentation and line endings follow the file. Library: none.
+- **MavenPom**. One `pom.xml`: its parent, properties, dependencies, managed dependencies and modules. Library: none.
+- **MemberStubs**. Methods added to a production type that exists already, for tests written before the code: in a class or a record each throws `UnsupportedOperationException`, as a stub's members do, and in an interface each is a default method that throws, or a static one. Library: none.
+- **ProjectInspector**. Reads a project through the `Signatures` alone, starting nothing: which directories are units of which build system, what each declares, which test frameworks it has and whether the build runs them, and whether this host could run its tests. Library: none.
+- **ProjectTree**. The files of one project as the inspector reads them: directories to a fixed depth, the files in one directory, a file's text, and the source files under a directory. Library: none.
+- **Recipe**. One way to add a test framework to a unit, read from `project/recipes/<id>/recipe.json`: the BOMs it imports, the dependencies it adds, the build tasks it switches on, and the files it writes from the templates under `project/templates`. Library: none.
+- **Resources**. The data definitions and templates the server was built with, read off its classpath. Library: Jackson.
+- **RunSettings**. Whether this server may run a project's tests, how long one run may take, and the environment a run gets. Library: none.
+- **Signatures**. What tells one build system and its test frameworks apart, read from `project/signatures.json`: per ecosystem the marker files, the wrapper and tool, what the tool needs on the host, where the language version is written, the layout, each framework with its evidence, the test command and its reports, and the setup recipes it offers. Library: none.
+- **SourceOutline**. What `source_outline` reports for one unit: the conventions for its languages and for the frameworks found in it, then an outline of each source file under its production and test roots. Library: none.
+- **SourceReader**. What `source_read` gives: lines of one file of a unit, a file under its production, test or test-resource roots or its features directory, or its build file. Library: none.
+- **SourceScan**. One pass over a unit's sources, each file read once: the languages they are written in, the types and packages they declare, the first source each searched-for text appears in, and the first value each capture pattern finds. Library: none.
+- **StepMatcher**. Which steps of a unit's feature files no step definition matches, judged the way Cucumber JVM judges them: each annotated step definition in the unit's test sources is a Cucumber expression or a regular expression, and a custom `@ParameterType` is registered before any expression is read. Library: Cucumber.
+- **Stubs**. New production types the tests are written against before the code exists: a Java class whose every constructor and method throws `UnsupportedOperationException`, or an interface. Library: none.
+- **TestSetup**. A `Recipe` applied to one unit: the BOM imports and test dependencies its build lacks go into the build file, the test task is switched to the JUnit Platform where the recipe asks, and the files the recipe writes are rendered from their templates. Library: none.
+- **TestSources**. Test sources and feature files written for one unit, and only there: a source under one of the unit's test roots with an extension its build compiles, or a feature file under its test resources or its features directory. Library: none.
+- **ToolPath**. Where a command a build needs is installed: on the `PATH` a run gets, or in the `bin` of the JDK its `JAVA_HOME` names. Library: none.
+- **Unit**. One buildable unit of a project, a Maven module or a Gradle project for instance, as the inspector found it: where it is and how it builds, its code, which test frameworks it has and whether each is wired into the build, where its tests and features go, what is missing for tests to run, and the recipes that would close each gap. Library: none.
+- **Xml**. XML a project holds, such as a POM or a JUnit report, read without a DTD or an external entity, so a file from the client's repository cannot reach outside it. Library: none.
+- **XmlOutline**. Where each element of a well-formed XML text starts and ends, so an edit can insert into the text and leave every other character, comments and formatting included, as it was. Library: none.
+
+### The spec MCP server: test runs
+
+`com.davidparry.factory.specmcp.project.runner` in `factory-spec-mcp`
+
+- **Output**. A run's output, read on a thread of its own as it is written so the child never blocks on a full pipe: the last `LIMIT` characters, kept for a run that broke, and whether a line said the build did not compile. Library: none.
+- **Processes**. How a test run's process is started. Library: none.
+- **Reports**. The JUnit XML reports one run wrote: how many tests ran, failed, errored and were skipped, each test's outcome with the first line of its failure and, when that failure wraps another, the first line of the exception it started from, the first `OUTCOMES` of them with those that did not pass ahead of those that did, and the first `DETAILS` failures as the phase log keeps them. Library: none.
+- **TestRunner**. One unit's tests, run on this host with the command its ecosystem's definition gives and nothing a caller wrote: started without a shell at the unit's build root, with only the environment the run settings pass, stopped with every process it started when it passes the timeout, its JUnit XML reports read for the counts and each test's outcome, and the outcome appended to the phase log. Library: none.
 
 ### The spec MCP server: tools
 
@@ -1086,6 +1169,8 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **Arguments**. The arguments of one tool call. Library: none.
 - **AskEdit**. One ask being worked on inside a `CatalogEdit`: a working copy of the ask, the file its children land in, and the moves on its proposals that touch the derived requirements as well. Library: none.
 - **CatalogEdit**. One mutation's view of the catalog. Library: none.
+- **ProjectReads**. The tools that read the project rather than its catalog: the root, the test-driven phase, what the build and its test frameworks are, which steps lack a definition, how a unit's code is organized, and the lines of one of its files. Library: none.
+- **ProjectWrites**. The tools that change the project rather than its catalog: a recipe's test setup in a unit's build, the feature files and their scenarios, test sources, production stubs, stub methods on an existing type, and the test run. Library: none.
 - **Replies**. Tool replies: a report as indented JSON, or a refusal as plain text marked as an error. Library: MCP Java SDK.
 - **SpecReads**. The tools that only read: the requirement list, one requirement with its locations and workflow hint, the feature files, catalog validation, and the wording review. Library: none.
 - **SpecTools**. The spec tools of one project root, as MCP tool specifications. Library: SLF4J, MCP Java SDK, Jackson.
@@ -1131,5 +1216,9 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **requirements.catalog**. You write the spec catalog for a story that is already READY. Model role decision. Files: `factory-core/src/main/resources/agents/requirements.catalog/agent.md` and `system.md`.
 - **architecture.survey**. You write the architecture picture of a repository from the index you are given. Model role design. Files: `factory-core/src/main/resources/agents/architecture.survey/agent.md` and `system.md`.
 - **design.technical**. The message gives the requirements and the component draft. Model role design. Files: `factory-core/src/main/resources/agents/design.technical/agent.md` and `system.md`.
+- **tests.scenarios**. The message gives the requirements, the requirements this run wrote with their numbered acceptance criteria, the technical design, and the project facts. Model role design. Files: `factory-core/src/main/resources/agents/tests.scenarios/agent.md` and `system.md`.
+- **tests.setup**. The message gives the requirements, the requirements this run wrote, the technical design, and the project facts: each checkout's units, how each one builds, the test frameworks it declares and whether its build runs them, where its sources and features go, its gaps, and the recipes that close them. Model role decision. Files: `factory-core/src/main/resources/agents/tests.setup/agent.md` and `system.md`.
+- **tests.unit**. The message gives the requirements, the requirements this run wrote with their acceptance criteria, the technical design, the project facts, and the Cucumber scenarios already written for those requirements. Model role design. Files: `factory-core/src/main/resources/agents/tests.unit/agent.md` and `system.md`.
+- **architecture.review**. The message gives the requirements, after the survey's picture of the repository, the requirements this run wrote with their acceptance criteria, the technical design, the project facts, the Cucumber scenarios, and the unit tests, stubs and methods written for them, with the conventions and outline of the code they touch. Model role design. Files: `factory-core/src/main/resources/agents/architecture.review/agent.md` and `system.md`.
 
-Project types cataloged: 665.
+Project types cataloged: 726.

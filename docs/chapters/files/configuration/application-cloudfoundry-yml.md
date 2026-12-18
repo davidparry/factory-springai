@@ -25,9 +25,10 @@ Settings:
 - `factory.messages`
 - `factory.models`: bound to [ModelsProperties](../../config/ModelsProperties.md).
 - `factory.models.decision`: The judge stays on the factory-ollama binding, as the ollama-judge profile has it, until the in-JVM judge's speed and memory are weighed against an instance's.
-- `factory.models.agents`: The catalog step's longer reply and wider window, as the ollama-judge profile has them.
+- `factory.models.agents`: The catalog step's longer reply and wider window, and the test setup step's wider window, as the ollama-judge profile has them.
 - `factory.screen`: The screen looks only for phrases: its model runs in the module the deploy builds leave out. Bound to [ModelJarsScreenProperties](../../adapter/modeljars/ModelJarsScreenProperties.md).
 - `factory.hitl`: The manifest sets the page's public route; on the laptop it is compose.yaml's nginx. Bound to [HitlProperties](../../config/HitlProperties.md).
+- `factory.tests`: The buildpack ships a JRE, with no compiler or build tool, so no spec server runs a test here: the unit step's run is unverified, and a person confirms the tests.
 - `management`
 - `management.endpoint`
 - `logging`
@@ -42,5 +43,5 @@ Settings:
 ### Answers
 
 1. The app on Cloud Foundry, on GCP, Azure, AWS, or the laptop.
-2. `server.port`, `spring.datasource`, `spring.data`, `spring.ssl`, `spring.kafka`, `spring.ai`, `spring.lifecycle`, `factory.admin`, `factory.spend`, `factory.messages`, `factory.models`, `factory.screen`, `factory.hitl`, `management.endpoint`, `logging.structured`.
+2. `server.port`, `spring.datasource`, `spring.data`, `spring.ssl`, `spring.kafka`, `spring.ai`, `spring.lifecycle`, `factory.admin`, `factory.spend`, `factory.messages`, `factory.models`, `factory.screen`, `factory.hitl`, `factory.tests`, `management.endpoint`, `logging.structured`.
 3. [BackendBootIT](../suites/BackendBootIT.md), [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java) and [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

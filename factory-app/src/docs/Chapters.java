@@ -160,7 +160,8 @@ public class Chapters {
     private static final Set<String> STEP_ANNOTATIONS = Set.of("Given", "When", "Then", "And", "But");
 
     /** Imports that are not a library a chapter explains. */
-    private static final List<String> NOT_LIBRARIES = List.of("java.", "javax.", "org.jspecify.", PROJECT + ".");
+    private static final List<String> NOT_LIBRARIES = List.of("java.", "javax.", "org.w3c.dom.", "org.xml.sax.",
+            "org.jspecify.", PROJECT + ".");
 
     /** Section title of each package, in reading order. A package missing here fails the build. */
     private static final Map<String, String> TITLES = new LinkedHashMap<>();
@@ -172,6 +173,7 @@ public class Chapters {
             "domain.agent", "Domain: agents",
             "domain.run", "Domain: runs",
             "domain.design", "Domain: design",
+            "domain.testing", "Domain: testing",
             "domain.readiness", "Domain: readiness",
             "domain.memory", "Domain: board",
             "domain.model", "Domain: models",
@@ -212,6 +214,8 @@ public class Chapters {
             "specmcp.catalog", "The spec MCP server: catalog files",
             "specmcp.rules", "The spec MCP server: validation and review",
             "specmcp.features", "The spec MCP server: feature files",
+            "specmcp.project", "The spec MCP server: project facts and test setup",
+            "specmcp.project.runner", "The spec MCP server: test runs",
             "specmcp.tools", "The spec MCP server: tools",
             "intake", "The intake endpoints",
             "observability", "Observability",
@@ -590,6 +594,12 @@ public class Chapters {
                     "Cucumber's own parser for feature files and the messages it reads them into. factory-spec-mcp's"
                             + " feature_list and feature_read read a checkout's features with it, as Cucumber would.",
                     "io.cucumber.gherkin.", "io.cucumber.messages."),
+            library("Cucumber Expressions", "Cucumber",
+                    "Cucumber's step expressions, such as {string} and {int}, which a step definition may write"
+                            + " instead of a regular expression. factory-spec-mcp's step_definitions_find reads each"
+                            + " step definition in a unit's tests with them, custom parameter types first, and names"
+                            + " the scenario steps none of them matches, as Cucumber JVM would when the tests run.",
+                    "io.cucumber.cucumberexpressions."),
             library("Spring AI `ChatClientBuilderConfigurer`", "Spring AI",
                     "Applies the context's ChatClientCustomizer beans to a ChatClient.Builder. GuardedChatClientFactory"
                             + " runs it on the builder it makes for each model.",

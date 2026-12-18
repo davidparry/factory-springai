@@ -33,7 +33,7 @@ The running split is:
 
 ## The run graph
 
-The run is one board-routed sequence. `FactoryRoute.STEPS` is `architecture.survey`, `readiness`, `requirements.catalog`, `design.components`, `design.risks`, `design.task-plan`, `traceability` and `design.technical`, and `complete` is a control node after them. The survey reads the repository and records a hashed picture before readiness refines the requirements. Clarification is a wait for a `prior-qa` entry newer than the verdict (`await-answers`). It is not a pack. A checkout refused at the survey or the catalog step is recorded as the next readiness round's verdict, so the run waits there too. `design.components` starts only after a person approves the catalog pack's `confirm` request, which `RunPass` checks before that node. A person's request waits at `await-person`. `escalate` is a terminal side node, and `rounds-exhausted` ends the run unless the readiness pack asks a person. The `clarification` agent id is reserved and unused. [The factory graph and its checks](factory-graph.md) draws every node, check and gate of a pass.
+The run is one board-routed sequence. `FactoryRoute.STEPS` is `architecture.survey`, `readiness`, `requirements.catalog`, `design.components`, `design.risks`, `design.task-plan`, `traceability`, `design.technical`, `tests.setup`, `tests.scenarios`, `tests.unit` and `architecture.review`, and `complete` is a control node after them. A run whose project facts name no unit to test goes from `tests.setup` straight to `complete`. A review that asks for changes sends the run back to `tests.scenarios` or `tests.unit` for another round, up to `max-review-rounds`, and a person decides a last round's review that still asks for changes. The survey reads the repository and records a hashed picture before readiness refines the requirements. Clarification is a wait for a `prior-qa` entry newer than the verdict (`await-answers`). It is not a pack. A checkout refused at the survey or the catalog step is recorded as the next readiness round's verdict, so the run waits there too. `design.components` starts only after a person approves the catalog pack's `confirm` request, which `RunPass` checks before that node. A person's request waits at `await-person`. `escalate` is a terminal side node, and `rounds-exhausted` ends the run unless the readiness pack asks a person. The `clarification` agent id is reserved and unused. [The factory graph and its checks](factory-graph.md) draws every node, check and gate of a pass.
 
 `FactoryGraph` gives the start, every step, `rounds-exhausted` and each wait a conditional edge to every node, so a pass resumed after any node goes where the board says. Each wait, `await-answers` and `await-person`, is an `AgentNodes.interrupt` node entered from the node that prepares it over an edge with no condition, so a run resumed at the preparing node's checkpoint goes into the wait, where `resumeResult` hands it the reply the board holds. The walker tries a node's edges in order and re-runs predicates. The first predicate calls `RunPass.reroute()`, which caches the route from the board: the stop `HumanGate.hold` finds, or else `FactoryRoute.next`. Later predicates test that cache. That cache write is the one effect an edge predicate is allowed to have. Further predicates stay free of writes, tool calls, and authorization changes. Leave the single board read on the first edge: reading the board again on every predicate, or moving the read into a write somewhere else, changes the resume behavior the walker depends on.
 
@@ -57,7 +57,15 @@ flowchart TD
     risks --> taskPlan[design.task-plan]
     taskPlan --> traceability
     traceability --> technical[design.technical]
-    technical --> completeNode[complete]
+    technical --> testsSetup[tests.setup]
+    testsSetup -->|no unit to test| completeNode[complete]
+    testsSetup -->|a unit to test| testsScenarios[tests.scenarios]
+    testsScenarios --> testsUnit[tests.unit]
+    testsUnit --> review[architecture.review]
+    review -->|approved| completeNode
+    review -->|a scenario finding| testsScenarios
+    review -->|code findings| testsUnit
+    review -->|rounds spent| roundsExhausted
     components -->|"a person's request"| awaitPerson[await-person]
     awaitPerson -->|decided| components
     awaitPerson -->|"rejected or expired"| escalate

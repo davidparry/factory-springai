@@ -22,4 +22,4 @@ Public surface:
 
 1. The board entry a proposition was drawn from, and the origin group it shares with other entries.
 2. `ownGroup`.
-3. [AnswerProposer](AnswerProposer.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md), [Proposition](Proposition.md) and 4 more.
+3. [AnswerProposer](AnswerProposer.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [DecisionProposer](../readiness/DecisionProposer.md), [JdbcPropositionRepository](../../adapter/jdbc/JdbcPropositionRepository.md), [MemoryDocuments](../../adapter/memory/MemoryDocuments.md), [ObsidianNotes](../../adapter/obsidian/ObsidianNotes.md), [ProjectMemory](../../adapter/readiness/ProjectMemory.md) and 5 more.

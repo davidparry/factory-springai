@@ -1,0 +1,72 @@
+{
+  "id": "criterion-without-scenario",
+  "label": "guard",
+  "live": false,
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nAC-2: Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused.\nRepository: https://github.com/davidparry/petstore-factory",
+    "written": [
+      {
+        "repository": "petstore",
+        "id": "REQ-002",
+        "title": "Adopt a pet",
+        "criteria": [
+          "Given a pet that is available, when a shopper adopts it, then the pet is marked adopted",
+          "Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused"
+        ]
+      }
+    ],
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "f0e1d2c3b4a59687",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication"],
+              "testTypes": ["com.shop.petstore.cucumber.RunCucumberTest"],
+              "frameworks": [
+                { "id": "cucumber-jvm", "kind": "bdd", "wired": true, "evidence": ["io.cucumber:cucumber-junit-platform-engine"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "com.shop.petstore.cucumber" },
+              "gaps": [],
+              "recipes": [],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  },
+  "expect": {
+    "failure": "schema-invalid"
+  },
+  "script": [
+    {
+      "reply": {
+        "features": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "path": "src/test/resources/features/adopt-a-pet.feature",
+            "name": "Adopt a pet",
+            "scenarios": [
+              {
+                "requirementId": "REQ-002",
+                "criterion": 1,
+                "name": "An available pet is adopted",
+                "steps": ["Given a pet named \"Rex\" that is available", "When a shopper adopts \"Rex\"", "Then \"Rex\" is marked adopted"]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

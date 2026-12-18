@@ -10,6 +10,8 @@ import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.ServerParameters;
 import io.modelcontextprotocol.spec.McpSchema.Implementation;
 
+import com.davidparry.factory.adapter.agent.StdioSpecClient.Runs;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -25,24 +27,49 @@ class StdioSpecClientTest {
 
     @Test
     void theServerIsTheJarOnThisJvmsJavaWithASmallHeapRootedAtTheCheckout() {
-        ServerParameters parameters = new StdioSpecClient(() -> JAR).parameters(this.checkout);
+        ServerParameters parameters = new StdioSpecClient(() -> JAR, Runs.OFF).parameters(this.checkout);
 
         assertThat(parameters.getCommand())
                 .isEqualTo(Path.of(System.getProperty("java.home"), "bin", "java").toString());
         assertThat(parameters.getArgs()).containsExactly("-Xmx64m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1",
                 "-jar", JAR);
         assertThat(parameters.getEnv()).containsEntry("SPEC_MCP_ROOT",
-                this.checkout.toAbsolutePath().normalize().toString());
+                this.checkout.toAbsolutePath().normalize().toString())
+                .containsEntry("SPEC_MCP_RUN_ENABLED", "false").containsEntry("SPEC_MCP_RUN_TIMEOUT", "240");
+    }
+
+    @Test
+    void theServerIsToldWhetherItMayRunTestsAndForHowLong() {
+        ServerParameters parameters = new StdioSpecClient(() -> JAR, new Runs(true, Duration.ofMinutes(5)))
+                .parameters(this.checkout);
+
+        assertThat(parameters.getEnv()).containsEntry("SPEC_MCP_RUN_ENABLED", "true")
+                .containsEntry("SPEC_MCP_RUN_TIMEOUT", "300");
+    }
+
+    @Test
+    void aCallMayTakeTwoMinutesOrARunAndHalfAMinuteMoreWhenRunsAreOn() {
+        assertThat(new Runs(true, Duration.ofMinutes(4)).call()).isEqualTo(Duration.ofSeconds(270));
+        assertThat(new Runs(true, Duration.ofSeconds(30)).call()).isEqualTo(Duration.ofSeconds(120));
+        assertThat(new Runs(false, Duration.ofMinutes(10)).call()).isEqualTo(Duration.ofSeconds(120));
+    }
+
+    @Test
+    void aRunLimitThatIsNotPositiveIsFourMinutes() {
+        assertThat(new Runs(true, null).timeout()).isEqualTo(Duration.ofMinutes(4));
+        assertThat(new Runs(true, Duration.ZERO).timeout()).isEqualTo(Duration.ofMinutes(4));
+        assertThat(Runs.OFF).isEqualTo(new Runs(false, Duration.ofMinutes(4)));
     }
 
     @Test
     void openingGivesTheStartedClient() {
         McpSyncClient started = mock(McpSyncClient.class);
-        StdioSpecClient client = new StdioSpecClient("java", () -> JAR, Duration.ofSeconds(2), (parameters, timeout) -> {
-            assertThat(timeout).isEqualTo(Duration.ofSeconds(2));
-            assertThat(parameters.getCommand()).isEqualTo("java");
-            return started;
-        });
+        StdioSpecClient client = new StdioSpecClient("java", () -> JAR, Duration.ofSeconds(2), Runs.OFF,
+                (parameters, timeout) -> {
+                    assertThat(timeout).isEqualTo(Duration.ofSeconds(2));
+                    assertThat(parameters.getCommand()).isEqualTo("java");
+                    return started;
+                });
 
         assertThat(client.open(this.checkout)).isSameAs(started);
         verify(started).initialize();
@@ -60,7 +87,7 @@ class StdioSpecClientTest {
     void aFailedHandshakeNamesTheJarAndTheCheckout() {
         McpSyncClient failed = mock(McpSyncClient.class);
         when(failed.initialize()).thenThrow(new IllegalStateException("down"));
-        StdioSpecClient client = new StdioSpecClient("java", () -> JAR, Duration.ofSeconds(2),
+        StdioSpecClient client = new StdioSpecClient("java", () -> JAR, Duration.ofSeconds(2), Runs.OFF,
                 (parameters, timeout) -> failed);
 
         assertThatThrownBy(() -> client.open(this.checkout)).isInstanceOf(IllegalArgumentException.class)

@@ -1,9 +1,15 @@
 package com.davidparry.factory.bench;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -12,9 +18,12 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
 import com.davidparry.factory.adapter.improvement.Replay;
 import com.davidparry.factory.domain.agent.AgentCatalog;
@@ -44,6 +53,12 @@ import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.run.RunBoard;
+import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.SpecRequirement;
+import com.davidparry.factory.domain.testing.TestRun;
 
 /**
  * Runs a workflow agent's case through the agent catalog as a step of a run would: the board,
@@ -55,7 +70,11 @@ public final class CatalogRunner {
     /** The types a case can seed the board with, by the codec's names. */
     static final Map<String, Class<?>> SEED_TYPES = Map.of("String", String.class, "ReadinessVerdict",
             ReadinessVerdict.class, "ComponentDraft", ComponentDraft.class, "TaskPlan", TaskPlan.class, "RiskList",
-            RiskList.class, "TraceabilityReport", TraceabilityReport.class);
+            RiskList.class, "TraceabilityReport", TraceabilityReport.class, "TestRun", TestRun.class, "ScenarioDraft",
+            ScenarioDraft.class, "RedTests", RedTests.class);
+
+    /** The ask a seeded catalog derives the requirements this run wrote from. */
+    static final String ASK = "REQ-000";
 
     private static final Pattern CRITERION = Pattern.compile("(?m)^AC-\\d+:.*(?:\\n(?!AC-\\d+:)(?!\\s*$).+)*");
 
@@ -75,10 +94,16 @@ public final class CatalogRunner {
 
     private final SyntheticMcpServer mcp;
 
+    private final Path sandbox;
+
     private final AtomicInteger runs = new AtomicInteger();
 
+    /**
+     * @param sandbox the folder the factory's checkouts are in, one folder per work id, where a
+     *        case's catalog is written
+     */
     public CatalogRunner(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, PropositionRepository propositions,
-            ImprovementStore store, Clock clock, JsonMapper json, SyntheticMcpServer mcp) {
+            ImprovementStore store, Clock clock, JsonMapper json, SyntheticMcpServer mcp, Path sandbox) {
         this.catalog = Objects.requireNonNull(catalog, "catalog");
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
@@ -87,6 +112,7 @@ public final class CatalogRunner {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.json = Objects.requireNonNull(json, "json");
         this.mcp = Objects.requireNonNull(mcp, "mcp");
+        this.sandbox = Objects.requireNonNull(sandbox, "sandbox");
     }
 
     /** Runs {@code run} once on a work id and a context no other run shares. */
@@ -117,6 +143,7 @@ public final class CatalogRunner {
         }
         finally {
             Replay.close();
+            remove(this.sandbox.resolve(work.value()));
         }
         List<ReplayTurn> turns = pass == null ? List.of() : this.store.turns(pass);
         if (pass != null) {
@@ -146,6 +173,13 @@ public final class CatalogRunner {
                 attempt(work, AgentId.DESIGN_COMPONENTS,
                         this.json.treeToValue(run.input().at(seed.draft()), ComponentDraft.class));
             }
+            if (seed.facts() != null) {
+                append(work, RunBoard.COORDINATOR, this.codec.entry(MemoryId.PROJECT,
+                        this.json.treeToValue(run.input().at(seed.facts()), ProjectFacts.class)));
+            }
+            if (seed.written() != null) {
+                catalogs(work, List.of(this.json.treeToValue(run.input().at(seed.written()), SpecRequirement[].class)));
+            }
         }
         for (AgentCase.BoardSeed board : run.board()) {
             Class<?> type = SEED_TYPES.get(board.type() == null ? "String" : board.type());
@@ -162,6 +196,54 @@ public final class CatalogRunner {
             this.propositions.save(Proposition.stated(context, fact.subject(), fact.text(), fact.type(),
                     fact.confidence(), fact.importance(), 0.0, fact.pinned(), null, "agent-bench",
                     this.clock.instant()));
+        }
+    }
+
+    /**
+     * Leaves each repository's checkout with the catalog the catalog step would have: one ask, and
+     * under it the requirements this run wrote, with the asks line on the board that names it.
+     */
+    private void catalogs(WorkId work, List<SpecRequirement> written) {
+        Map<String, List<SpecRequirement>> repositories = new LinkedHashMap<>();
+        written.forEach(requirement -> repositories.computeIfAbsent(requirement.repository(), name -> new ArrayList<>())
+                .add(requirement));
+        List<String> asks = new ArrayList<>();
+        repositories.forEach((repository, requirements) -> {
+            ObjectNode document = this.json.createObjectNode().put("project", repository);
+            ArrayNode entries = document.putArray("requirements");
+            ArrayNode derived = entries.addObject().put("id", ASK).put("type", "ask_requirement")
+                    .put("request", "Seeded by the agent bench.").putArray("derived");
+            for (SpecRequirement requirement : requirements) {
+                derived.add(requirement.id());
+                ArrayNode criteria = entries.addObject().put("id", requirement.id()).put("title", requirement.title())
+                        .putArray("acceptanceCriteria");
+                requirement.criteria().forEach(criteria::add);
+            }
+            Path catalog = this.sandbox.resolve(work.value()).resolve(repository).resolve("requirements")
+                    .resolve("requirements.json");
+            try {
+                Files.createDirectories(catalog.getParent());
+                Files.writeString(catalog, this.json.writeValueAsString(document));
+            }
+            catch (IOException ex) {
+                throw new UncheckedIOException(ex);
+            }
+            asks.add(repository + " " + ASK);
+        });
+        append(work, RunBoard.COORDINATOR, new NewEntry(MemoryId.ASKS, "String", String.join("\n", asks)));
+    }
+
+    private static void remove(Path folder) {
+        if (!Files.exists(folder)) {
+            return;
+        }
+        try (Stream<Path> files = Files.walk(folder)) {
+            for (Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+                Files.delete(file);
+            }
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException(ex);
         }
     }
 

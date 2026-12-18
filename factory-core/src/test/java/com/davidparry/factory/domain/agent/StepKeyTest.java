@@ -22,4 +22,15 @@ class StepKeyTest {
         assertThatIllegalArgumentException().isThrownBy(() -> StepKey.of(AgentId.READINESS, 0))
                 .withMessageContaining("Rounds start at 1");
     }
+
+    @Test
+    void aKeyTellsTheRoundItNamesAndOneWhenItNamesNone() {
+        assertThat(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 2).round()).isEqualTo(2);
+        assertThat(new StepKey("tests.unit#12").round()).isEqualTo(12);
+        assertThat(new StepKey("step-a").round()).isEqualTo(1);
+        assertThat(new StepKey("tests.unit#").round()).isEqualTo(1);
+        assertThat(new StepKey("tests.unit#0").round()).isEqualTo(1);
+        assertThat(new StepKey("tests.unit#1x").round()).isEqualTo(1);
+        assertThat(new StepKey("tests.unit#" + "9".repeat(10)).round()).as("past an int").isEqualTo(1);
+    }
 }

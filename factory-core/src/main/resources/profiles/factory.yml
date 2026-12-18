@@ -54,3 +54,32 @@ rules:
       reopens one the survey settled.
     agents: [design.technical]
     checks: [technical-design-guard]
+  - id: setup-closes-every-gap
+    kind: hard-constraint
+    text: >-
+      Every choice applies a recipe the project facts offered to a unit the factory tests, and every
+      such unit with a gap gets one.
+    agents: [tests.setup]
+    checks: [test-setup-guard]
+  - id: scenarios-cover-criteria
+    kind: hard-constraint
+    text: >-
+      Every scenario sits in a unit's features directory, has a given, a when and a then, and cites a
+      criterion of a requirement this run wrote, and every such criterion has a scenario.
+    agents: [tests.scenarios]
+    checks: [scenario-guard]
+  - id: unit-tests-cover-requirements
+    kind: hard-constraint
+    text: >-
+      Every test file sits under a unit's test sources, every stub is a new type, and every
+      requirement this run wrote has a unit test tagged with its id.
+    agents: [tests.unit]
+    checks: [red-tests-guard]
+  - id: review-points-at-this-run
+    kind: hard-constraint
+    text: >-
+      A review that asks for changes names a finding, and every finding points at a scenario, a stub,
+      a method or a test this run wrote, cites a requirement this run wrote, and names as its home
+      only a production type the unit has.
+    agents: [architecture.review]
+    checks: [architecture-review-guard]

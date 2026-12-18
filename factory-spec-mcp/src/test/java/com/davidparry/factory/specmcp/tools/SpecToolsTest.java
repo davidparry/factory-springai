@@ -35,12 +35,16 @@ class SpecToolsTest {
     }
 
     @Test
-    void theToolsAreServedInTheRecordedOrderWithIncludeAddLast() {
+    void theCatalogToolsKeepTheRecordedOrderAndTheProjectToolsFollow() {
         assertThat(SpecTools.definitions()).extracting(Tool::name).containsExactly("list_requirements", "get_requirement",
                 "feature_list", "feature_read", "validate_spec", "refine_requirement", "requirement_create",
                 "requirement_reword", "requirement_update", "requirement_delete", "requirement_decide",
-                "requirement_mark_implemented", "include_add");
-        assertThat(this.project.tools.specifications()).hasSize(13);
+                "requirement_mark_implemented", "include_add", "project_root", "get_tdd_state", "project_inspect",
+                "step_definitions_find", "test_setup_apply", "feature_create", "scenario_add", "scenario_update",
+                "scenario_delete", "test_source_write", "stub_write", "run_tests", "source_outline", "source_read",
+                "stub_methods_add");
+        assertThat(this.project.tools.specifications()).hasSize(28);
+        assertThat(new SpecTools(this.project.root).specifications()).hasSize(28);
     }
 
     @Test

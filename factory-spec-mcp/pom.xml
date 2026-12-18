@@ -43,6 +43,11 @@
             <groupId>io.cucumber</groupId>
             <artifactId>gherkin</artifactId>
         </dependency>
+        <!-- step_definitions_find matches each step the way Cucumber JVM itself does. -->
+        <dependency>
+            <groupId>io.cucumber</groupId>
+            <artifactId>cucumber-expressions</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-simple</artifactId>
@@ -81,12 +86,16 @@
 
     <build>
         <resources>
-            <!-- The server reports the release it was built from. -->
+            <!--
+                The server reports the release it was built from, and the setup recipes take the Cucumber and
+                JUnit versions this build pins, so a project the factory sets up tests on what the factory does.
+            -->
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
                 <includes>
                     <include>factory-spec-mcp.properties</include>
+                    <include>project/recipes/*/recipe.json</include>
                 </includes>
             </resource>
             <resource>
@@ -94,6 +103,7 @@
                 <filtering>false</filtering>
                 <excludes>
                     <exclude>factory-spec-mcp.properties</exclude>
+                    <exclude>project/recipes/*/recipe.json</exclude>
                 </excludes>
             </resource>
         </resources>

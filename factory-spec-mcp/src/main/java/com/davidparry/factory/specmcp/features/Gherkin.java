@@ -25,15 +25,24 @@ public final class Gherkin {
 
     /** {@code content} parsed; a refusal names the file {@code path}. */
     public static FeatureDoc parse(String path, String content) {
+        return doc(path, content, feature(path, content));
+    }
+
+    /** The feature {@code content} declares, with the line everything in it starts on; a refusal names the file {@code path}. */
+    static Feature feature(String path, String content) {
         List<Envelope> envelopes = GherkinParser.builder().includeSource(false).includePickles(false).build()
             .parse(path, content.getBytes(StandardCharsets.UTF_8)).toList();
         envelopes.stream().flatMap(envelope -> envelope.getParseError().stream()).map(ParseError::getMessage).findFirst()
             .ifPresent(error -> {
                 throw invalid(path, error);
             });
-        Feature feature = envelopes.stream().flatMap(envelope -> envelope.getGherkinDocument().stream())
+        return envelopes.stream().flatMap(envelope -> envelope.getGherkinDocument().stream())
             .flatMap(document -> document.getFeature().stream()).findFirst()
             .orElseThrow(() -> invalid(path, "the file has no Feature"));
+    }
+
+    /** {@code feature}, parsed from {@code content}, as the file {@code path}. */
+    static FeatureDoc doc(String path, String content, Feature feature) {
         List<ScenarioDoc> scenarios = feature.getChildren().stream()
             .flatMap(child -> child.getScenario().stream())
             .map(scenario -> new ScenarioDoc(scenario.getName(), tags(scenario.getTags()),
@@ -44,6 +53,23 @@ public final class Gherkin {
         return new FeatureDoc(path, feature.getName(), tags(feature.getTags()),
                 leadingComments(lines, feature.getLocation().getLine()), description(feature.getDescription()),
                 scenarios, trailingComments(lines));
+    }
+
+    /** One step of a scenario as Cucumber runs it: an outline's rows expanded, the background's steps included. */
+    public record PickleStep(String scenario, String text) {
+    }
+
+    /** Every step Cucumber would run for {@code content}, scenario by scenario; a refusal names the file {@code path}. */
+    public static List<PickleStep> pickleSteps(String path, String content) {
+        List<Envelope> envelopes = GherkinParser.builder().includeSource(false).includeGherkinDocument(false)
+            .includePickles(true).build().parse(path, content.getBytes(StandardCharsets.UTF_8)).toList();
+        envelopes.stream().flatMap(envelope -> envelope.getParseError().stream()).map(ParseError::getMessage).findFirst()
+            .ifPresent(error -> {
+                throw invalid(path, error);
+            });
+        return envelopes.stream().flatMap(envelope -> envelope.getPickle().stream())
+            .flatMap(pickle -> pickle.getSteps().stream().map(step -> new PickleStep(pickle.getName(), step.getText())))
+            .toList();
     }
 
     private static SpecException invalid(String path, String error) {

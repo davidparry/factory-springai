@@ -12,14 +12,15 @@ import com.davidparry.factory.adapter.agent.SpecSessions;
  * jar {@code factory.spec.jar} names, the one bundled in the application by default, when a step first
  * asks for its tools. A server that goes {@code factory.spec.idle} without a call is closed and started
  * again on the next one, and every server is closed with the application. A checkout whose server does
- * not start blocks the catalog step, the first step that writes requirements, with the reason.
+ * not start blocks the catalog step, the first step that writes requirements, with the reason. Each
+ * server runs its checkout's tests for the testing steps as {@code factory.tests.run} allows.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties(SpecProperties.class)
+@EnableConfigurationProperties({ SpecProperties.class, TestRunProperties.class })
 public class SpecConfig {
 
     @Bean(destroyMethod = "close")
-    SpecSessions specSessions(SpecProperties properties) {
-        return SpecSessions.start(new SpecJar(properties.jar()), properties.idle());
+    SpecSessions specSessions(SpecProperties properties, TestRunProperties runs) {
+        return SpecSessions.start(new SpecJar(properties.jar()), properties.idle(), runs.runs());
     }
 }

@@ -17,8 +17,9 @@ import com.davidparry.factory.domain.readiness.ReadinessStatus;
  * that run it, the share of each label's cases a live model must pass, and the variants made from
  * its cases. It is bound with {@link YamlBinding}, so a misspelt key fails the load.
  *
- * @param seed where a case's input holds the requirements and the component draft the board starts
- *        with, and the verdict put there before them; {@code null} seeds nothing
+ * @param seed where a case's input holds the requirements, the component draft and the project facts
+ *        the board starts with, the verdict put there before them, and the requirements the checkout's
+ *        catalog holds; {@code null} seeds nothing
  * @param cases the case files, each named once; the registry matches them with the folder
  * @param targets targets beyond the skills, tools, adversarial and MCP targets the pack implies
  * @param runsOn the suites that run the agent; every suite when left out, and offline always
@@ -66,9 +67,10 @@ public record BenchManifest(String agent, Seed seed, List<String> cases, List<St
     /**
      * Where the board's seed comes from: the JSON pointers into a case's input that hold the
      * requirements text and the component draft, and the status of the verdict that cites the
-     * requirements' acceptance criteria.
+     * requirements' acceptance criteria; for a testing agent, the project facts the board holds and
+     * the requirements this run wrote, which the checkout's catalog holds under one ask.
      */
-    public record Seed(String requirements, ReadinessStatus verdict, String draft) {
+    public record Seed(String requirements, ReadinessStatus verdict, String draft, String facts, String written) {
     }
 
     /**

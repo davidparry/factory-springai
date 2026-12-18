@@ -9,7 +9,8 @@ The spec MCP server: the `SpecTools` of one project root behind an MCP transport
 Public surface:
 
 - `String NAME = "factory-spec-mcp"`: The name the server gives in its handshake.
-- `static McpSyncServer start(Path root, McpServerTransportProvider transport)`: Serve the spec tools of `root`, a real path, over `transport`.
+- `static McpSyncServer start(Path root, McpServerTransportProvider transport)`: Serve the spec tools of `root`, a real path, over `transport`, with test runs off.
+- `static McpSyncServer start(Path root, McpServerTransportProvider transport, RunSettings settings)`: Serve the spec tools of `root`, a real path, over `transport`, running tests as `settings` allow.
 - `static String version()`: The version this server was built as.
 
 ## Libraries in this chapter

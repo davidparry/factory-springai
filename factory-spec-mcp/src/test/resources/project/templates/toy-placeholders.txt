@@ -1,0 +1,6 @@
+testRoot={testRoot}
+testResources={testResources}
+gluePackage={gluePackage}
+gluePath={gluePath}
+featuresPackage={featuresPackage}
+featuresPath={featuresPath}

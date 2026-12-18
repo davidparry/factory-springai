@@ -10,6 +10,7 @@ Public surface:
 
 - `StepKey(String value)`
 - `static StepKey of(AgentId agent, int round)`
+- `int round()`: The round the key names, such as 2 for `readiness#2`; 1 for a key that names none.
 - `String toString()`
 
 ## Training
@@ -21,5 +22,5 @@ Public surface:
 ### Answers
 
 1. Names one step of a run, such as `readiness#2` for the second readiness round.
-2. `of`, `toString`.
-3. `aKeyIsTrimmedNeverBlankAndAtMost120Characters` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepKeyTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepKeyTest.java) is the first test of `StepKey`. It exercises the behavior named by that method: a key is trimmed never blank and at most 120 characters. Other tests in that file: `roundsStartAtOne`.
+2. `of`, `round`, `toString`.
+3. `aKeyIsTrimmedNeverBlankAndAtMost120Characters` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/StepKeyTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/StepKeyTest.java) is the first test of `StepKey`. It exercises the behavior named by that method: a key is trimmed never blank and at most 120 characters. Other tests in that file: `roundsStartAtOne`, `aKeyTellsTheRoundItNamesAndOneWhenItNamesNone`.

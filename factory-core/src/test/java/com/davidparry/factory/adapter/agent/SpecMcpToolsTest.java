@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.agent;
 
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -36,14 +37,63 @@ class SpecMcpToolsTest {
     }
 
     @Test
-    void nothingThatRunsOrGeneratesCodeIsGivenToAnyAgent() {
-        for (String tool : List.of("run_tests", "command_run", "get_tdd_state", "start_refactor", "project_root",
-                "project_inspect", "feature_create", "scenario_add", "scenario_update", "scenario_delete",
-                "step_definitions_find", "step_definition_create", "unit_test_create", "git_diff")) {
-            assertThat(SpecMcpTools.attach(AgentId.REQUIREMENTS_CATALOG, tool)).as(tool).isFalse();
-            assertThat(SpecMcpTools.attach(AgentId.DESIGN_COMPONENTS, tool)).as(tool).isFalse();
+    void nothingThatWritesTestsOrRunsOrGeneratesCodeIsGivenToAnyAgent() {
+        for (String tool : List.of("run_tests", "command_run", "start_refactor", "test_setup_apply", "feature_create",
+                "scenario_add", "scenario_update", "scenario_delete", "test_source_write", "stub_write",
+                "stub_methods_add", "step_definition_create", "unit_test_create", "git_diff")) {
+            for (AgentId agent : List.of(AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.TESTS_SETUP,
+                    AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW)) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
+            }
             assertThat(SpecMcpTools.spec(tool)).as(tool + " is not a spec tool").isFalse();
         }
+    }
+
+    @Test
+    void theTestingAgentsAndTheReviewReadTheRequirementsAndTheProjectAndWriteNeither() {
+        for (AgentId agent : List.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
+                AgentId.ARCHITECTURE_REVIEW)) {
+            for (String tool : SpecMcpTools.SPEC_READS) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets " + tool).isTrue();
+            }
+            for (String tool : SpecMcpTools.PROJECT_READS) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets " + tool).isTrue();
+            }
+            for (String tool : SpecMcpTools.SPEC_WRITES) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
+            }
+            assertThat(SpecMcpTools.attach(agent, SpecMcpTools.COMMAND)).as(agent + " runs no command").isFalse();
+        }
+        assertThat(SpecMcpTools.SPEC_WRITES).contains("requirement_mark_implemented");
+    }
+
+    @Test
+    void onlyTheTestingAgentsReadTheProject() {
+        for (String tool : SpecMcpTools.PROJECT_READS) {
+            for (AgentId agent : List.of(AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_TECHNICAL, AgentId.READINESS,
+                    AgentId.ARCHITECTURE_SURVEY)) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
+            }
+            assertThat(SpecMcpTools.spec(tool)).as(tool + " comes from a checkout's spec server").isTrue();
+        }
+        assertThat(SpecMcpTools.PROJECT_READS).containsExactlyInAnyOrder("project_root", "project_inspect",
+                "step_definitions_find", "get_tdd_state");
+        assertThat(SpecMcpTools.SPEC).containsExactlyInAnyOrderElementsOf(
+                Stream.concat(SpecMcpTools.SPEC_READS.stream(), SpecMcpTools.SPEC_WRITES.stream()).toList());
+    }
+
+    @Test
+    void onlyTheUnitStepAndTheReviewReadTheSourceCode() {
+        for (String tool : SpecMcpTools.SOURCE_READS) {
+            assertThat(SpecMcpTools.attach(AgentId.TESTS_UNIT, tool)).as("tests.unit gets " + tool).isTrue();
+            assertThat(SpecMcpTools.attach(AgentId.ARCHITECTURE_REVIEW, tool)).as("the review gets " + tool).isTrue();
+            for (AgentId agent : List.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.REQUIREMENTS_CATALOG,
+                    AgentId.DESIGN_TECHNICAL, AgentId.READINESS, AgentId.ARCHITECTURE_SURVEY)) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
+            }
+            assertThat(SpecMcpTools.spec(tool)).as(tool + " comes from a checkout's spec server").isTrue();
+        }
+        assertThat(SpecMcpTools.SOURCE_READS).containsExactlyInAnyOrder("source_outline", "source_read");
     }
 
     @Test

@@ -1,8 +1,9 @@
 /**
  * Cloud-neutral core: workflow rules, verdict post-checks, task-specific agents, the shared board,
  * long-term memory, model limits and the ports the adapters implement. Its types live in the
- * sub-packages {@code agent}, {@code run}, {@code design}, {@code readiness}, {@code memory},
- * {@code model}, {@code longterm} and {@code improvement}; this package holds none of its own.
+ * sub-packages {@code agent}, {@code run}, {@code design}, {@code testing}, {@code readiness},
+ * {@code memory}, {@code episodic}, {@code model}, {@code longterm} and {@code improvement}; this
+ * package holds none of its own.
  *
  * <p>Nothing here may depend on a cloud, database or broker SDK, on Spring Boot or Spring AI, or on
  * an adapter or the configuration. Packs on disk are policy; {@code Agent} is the connector

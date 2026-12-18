@@ -39,6 +39,17 @@ final class Arguments {
         return list(name).stream().map(String.class::cast).toList();
     }
 
+    /** The texts {@code name} holds, or null when it is not given. */
+    List<String> optionalTexts(String name) {
+        return this.values.get(name) == null ? null : texts(name);
+    }
+
+    /** The object {@code name} holds as arguments of its own, with nothing given when it is not given. */
+    @SuppressWarnings("unchecked")
+    Arguments object(String name) {
+        return new Arguments((Map<String, Object>) this.values.get(name));
+    }
+
     /** The numbers {@code name} holds, empty when it is not given. */
     List<Long> numbers(String name) {
         return list(name).stream().map(value -> ((Number) value).longValue()).toList();
@@ -60,6 +71,12 @@ final class Arguments {
             throw new SpecException("missing field `" + name + "`");
         }
         return ((Number) value).longValue();
+    }
+
+    /** The number {@code name} holds, or null when it is not given. */
+    Long optionalNumber(String name) {
+        Object value = this.values.get(name);
+        return value == null ? null : ((Number) value).longValue();
     }
 
     /** Whether {@code name} holds true. */

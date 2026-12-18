@@ -8,6 +8,7 @@ One pass of a run on the graph, shared by the graph's hooks, interceptors and no
 
 Package-private and protected members:
 
+- `Set<ReasonCode> SCREENED`: The screen's refusals that fail a step and escalate the run; a narrative is not a requirement, so not out-of-scope.
 - `GraphRunDriver.Wiring wiring()`
 - `RunBoard board()`
 - `void recordGovernance(RunRequest request)`: At the first start, writes who owns the run and its risk tier, when the request names either.
@@ -26,7 +27,7 @@ Package-private and protected members:
 - `Optional<HumanReply> reply(String node)`: What a person did about the wait the run's checkpoint is at, read from the board: at `ask-answers`, an answer newer than the newest verdict; at `ask-person`, a decision on the newest request, or that request's expiry.
 - `String roundsExhausted(String work)`: Readiness ran out of clarification rounds: its pack's `failed` rule asks a person, whom the run then waits for, or the run escalates.
 - `String escalate(String work)`: Ends the run escalated for the route's reason, or at the stop a person's request ended it with.
-- `String complete(String work)`: Adds the run to the memory contexts it publishes to.
+- `String complete(String work)`: Drops the journals the testing steps kept, since nothing sends them back now, and adds the run to the memory contexts it publishes to.
 - `boolean holding()`: Whether the pass keeps a wait, so the step it just left asked a person rather than succeeding.
 - `HumanGate.Stop held()`
 - `void finish(HumanGate.Stop stop)`: Records where the pass stopped, with the memory job a final status calls for, archives a completed run, and publishes the status notice, with the questions of a clarification round this pass started.
@@ -43,4 +44,4 @@ Package-private and protected members:
 
 1. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped.
 2. `wiring`, `board`, `recordGovernance`, `recordApplication`, `started`, `screen`, `route`, `reroute`, `limitReached`, `routedStep`, `step`, `askAnswers`, `waitingForAnswers`, `askPerson`, `waitingForPerson`, `reply`, `roundsExhausted`, `escalate`, `complete`, `holding`, `held`, `finish`, `result`, `stopped`.
-3. [FactoryGraph](FactoryGraph.md), [GraphRunDriver](GraphRunDriver.md), [PassInterceptors](PassInterceptors.md), [RunLifecycleHook](RunLifecycleHook.md) and [ScreenHook](ScreenHook.md).
+3. [FactoryGraph](FactoryGraph.md), [GraphRunDriver](GraphRunDriver.md), [PassInterceptors](PassInterceptors.md), [RunLifecycleHook](RunLifecycleHook.md), [ScreenHook](ScreenHook.md) and [TestingSteps](TestingSteps.md).

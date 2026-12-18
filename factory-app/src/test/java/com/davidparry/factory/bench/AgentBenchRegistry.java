@@ -451,6 +451,14 @@ public final class AgentBenchRegistry {
                     problem(at, "has no component draft at " + seed.draft() + ", where " + MANIFEST
                             + " seeds it from");
                 }
+                if (seed.facts() != null && !found.input().at(seed.facts()).isObject()) {
+                    problem(at, "has no project facts at " + seed.facts() + ", where " + MANIFEST + " seeds them from");
+                }
+                JsonNode written = seed.written() == null ? null : found.input().at(seed.written());
+                if (written != null && (!written.isArray() || written.isEmpty())) {
+                    problem(at, "has no requirements this run wrote at " + seed.written() + ", where " + MANIFEST
+                            + " seeds the checkout's catalog from");
+                }
             }
 
             private void script(String at, AgentCase found) {

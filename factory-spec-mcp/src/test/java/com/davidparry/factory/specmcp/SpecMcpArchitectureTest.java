@@ -22,9 +22,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * The server is built in layers, each using only those below it: the catalog's model and files, the rules
- * that judge requirements, the feature files read beside them, the tools that put them together, and the
- * server on top. The rules never touch the disk, only the catalog writes to it, and nothing prints to
- * standard output, which carries the protocol.
+ * that judge requirements, the feature files read beside them, the project's build and tests, the tools
+ * that put them together, and the server on top. The rules never touch the disk, only the catalog writes
+ * to it, only the test runner starts a process, and nothing prints to standard output, which carries the
+ * protocol.
  */
 @AnalyzeClasses(packages = "com.davidparry.factory.specmcp", importOptions = ImportOption.DoNotIncludeTests.class)
 class SpecMcpArchitectureTest {
@@ -36,14 +37,26 @@ class SpecMcpArchitectureTest {
     static final ArchRule eachLayerUsesOnlyThoseBelowIt = layeredArchitecture().consideringOnlyDependenciesInLayers()
         .layer("Server").definedBy("com.davidparry.factory.specmcp")
         .layer("Tools").definedBy("com.davidparry.factory.specmcp.tools..")
+        .layer("Project").definedBy("com.davidparry.factory.specmcp.project..")
         .layer("Features").definedBy("com.davidparry.factory.specmcp.features..")
         .layer("Rules").definedBy("com.davidparry.factory.specmcp.rules..")
         .layer("Catalog").definedBy("com.davidparry.factory.specmcp.catalog..")
         .whereLayer("Server").mayNotBeAccessedByAnyLayer()
         .whereLayer("Tools").mayOnlyBeAccessedByLayers("Server")
-        .whereLayer("Features").mayOnlyBeAccessedByLayers("Tools")
+        .whereLayer("Project").mayOnlyBeAccessedByLayers("Server", "Tools")
+        .whereLayer("Features").mayOnlyBeAccessedByLayers("Tools", "Project")
         .whereLayer("Rules").mayOnlyBeAccessedByLayers("Features", "Tools")
         .because("a layer that reached up would tie the catalog's format or the rules to the protocol on top");
+
+    @ArchTest
+    static final ArchRule onlyTheRunnerStartsProcesses = noClasses()
+        .that().resideOutsideOfPackage("com.davidparry.factory.specmcp.project.runner..")
+        .should().dependOnClassesThat().areAssignableTo(ProcessBuilder.class)
+        .orShould().callMethodWhere(DescribedPredicate.describe("Runtime.exec",
+                (JavaMethodCall call) -> call.getTargetOwner().isEquivalentTo(Runtime.class)
+                        && "exec".equals(call.getName())))
+        .because("run_tests starts the one process this server starts, from the signatures' command, with a cleared "
+                + "environment and a timeout");
 
     @ArchTest
     static final ArchRule theRulesNeverTouchTheDisk = noClasses()
@@ -77,5 +90,8 @@ class SpecMcpArchitectureTest {
             .anySatisfy(detail -> assertThat(detail).contains(Files.class.getName() + ".writeString("));
         assertThat(nothingPrintsToStandardOutput.evaluate(fixture).getFailureReport().getDetails())
             .anySatisfy(detail -> assertThat(detail).contains(System.class.getName() + ".out"));
+        assertThat(onlyTheRunnerStartsProcesses.evaluate(fixture).getFailureReport().getDetails())
+            .anySatisfy(detail -> assertThat(detail).contains(ProcessBuilder.class.getName()))
+            .anySatisfy(detail -> assertThat(detail).contains(Runtime.class.getName() + ".exec("));
     }
 }

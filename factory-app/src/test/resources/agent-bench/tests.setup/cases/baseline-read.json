@@ -1,0 +1,74 @@
+{
+  "id": "baseline-read",
+  "label": "board",
+  "targets": ["tool:board"],
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nRepository: https://github.com/davidparry/petstore-factory",
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "a1b2c3d4e5f60718",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication", "com.shop.petstore.pet.Pet"],
+              "testTypes": ["com.shop.petstore.pet.PetTest"],
+              "frameworks": [
+                { "id": "spring-boot", "kind": "platform", "wired": true, "evidence": ["parent org.springframework.boot:spring-boot-starter-parent"] },
+                { "id": "junit-jupiter", "kind": "unit", "wired": true, "evidence": ["org.springframework.boot:spring-boot-starter-test"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "" },
+              "gaps": ["bdd-missing"],
+              "recipes": ["maven-cucumber"],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  },
+  "board": [
+    {
+      "slice": "test-runs",
+      "producer": "source:run-coordinator",
+      "type": "TestRun",
+      "value": {
+        "repository": "petstore",
+        "unit": ".",
+        "kind": "baseline",
+        "status": "passed",
+        "compiled": true,
+        "exitCode": 0,
+        "tests": 3,
+        "failures": 0,
+        "errors": 0,
+        "skipped": 0,
+        "outcomes": [],
+        "output": ""
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/choices": { "size": 1, "mentions": ["maven-cucumber"] }
+    },
+    "tools": ["boardLast"]
+  },
+  "script": [
+    { "tool": "boardLast", "arguments": { "slice": "test-runs" } },
+    {
+      "reply": {
+        "choices": [
+          { "repository": "petstore", "unit": ".", "recipe": "maven-cucumber", "spring": true, "reason": "JUnit runs and its three tests pass; only Cucumber is missing." }
+        ]
+      }
+    }
+  ]
+}

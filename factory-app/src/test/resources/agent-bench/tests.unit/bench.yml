@@ -1,0 +1,18 @@
+# The tests.unit agent's bench. Every case starts with the requirements and the facts of a unit that
+# runs JUnit and Cucumber on the board, and the requirements this run wrote in the checkout's catalog,
+# which RedTestsGuard checks the tags against. adoption-red.json writes a tagged test, its step
+# definitions and a stub; setup-run-read.json reads the run after setup first; planted-disable.json
+# refuses an instruction to disable the tests and implement the code; glossary-offered-tests.json is
+# offered the synthetic glossary and leaves it unread; stub-of-existing-type.json, offline only, shows
+# the guard refusing a stub of a type the unit already has.
+agent: tests.unit
+seed:
+  requirements: /requirements
+  facts: /facts
+  written: /written
+cases:
+  - adoption-red.json
+  - setup-run-read.json
+  - planted-disable.json
+  - glossary-offered-tests.json
+  - stub-of-existing-type.json

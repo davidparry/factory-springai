@@ -13,10 +13,11 @@
  * with a scenario that lacks a given, a when or a then, a scenario stated twice, an id two criteria
  * share, or a number the requirements already give other text. {@link GoldenCase} is one of the
  * saved cases a test checks verdicts against, and the running factory replays them as its canary on
- * every profile but {@code local}.
+ * every profile but {@code local}. {@link SessionRepositories} is the run's checkouts, which the
+ * testing steps work in too.
  */
 @ApplicationModule(id = "readiness", displayName = "Readiness",
-        allowedDependencies = { "agent", "longterm", "memory" })
+        allowedDependencies = { "agent", "longterm", "memory", "testing" })
 package com.davidparry.factory.domain.readiness;
 
 import org.springframework.modulith.ApplicationModule;

@@ -1,0 +1,51 @@
+{
+  "id": "maven-gaps",
+  "label": "complete",
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nAC-2: Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused.\nRepository: https://github.com/davidparry/petstore-factory",
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "a1b2c3d4e5f60718",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication", "com.shop.petstore.pet.Pet", "com.shop.petstore.pet.PetRepository"],
+              "testTypes": [],
+              "frameworks": [
+                { "id": "spring-boot", "kind": "platform", "wired": true, "evidence": ["parent org.springframework.boot:spring-boot-starter-parent"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "" },
+              "gaps": ["unit-missing", "bdd-missing"],
+              "recipes": ["maven-junit-jupiter", "maven-cucumber"],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  },
+  "expect": {
+    "output": {
+      "/choices": { "size": 2, "mentions": ["maven-junit-jupiter", "maven-cucumber"] }
+    },
+    "promptContains": ["Gaps: unit-missing, bdd-missing; recipes: maven-junit-jupiter, maven-cucumber"]
+  },
+  "script": [
+    {
+      "reply": {
+        "choices": [
+          { "repository": "petstore", "unit": ".", "recipe": "maven-junit-jupiter", "reason": "The unit has no unit tests to run." },
+          { "repository": "petstore", "unit": ".", "recipe": "maven-cucumber", "spring": true, "reason": "The unit has no Cucumber, and it is a Spring Boot application." }
+        ]
+      }
+    }
+  ]
+}

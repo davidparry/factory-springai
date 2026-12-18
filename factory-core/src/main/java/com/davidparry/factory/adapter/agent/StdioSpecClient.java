@@ -21,11 +21,24 @@ import com.davidparry.factory.adapter.cli.StdioCliClient;
  * heap and a quick compiler, which a catalog needs and which leave the factory's own memory alone. The
  * process is not shared with another checkout, the way the session command server is not shared with
  * another session.
+ *
+ * <p>{@code SPEC_MCP_RUN_ENABLED} and {@code SPEC_MCP_RUN_TIMEOUT} tell the server whether it may run
+ * the checkout's tests and for how long, as {@link Runs} says. The server starts a build with the
+ * command its build definition gives, and only the variables a build tool needs to find itself, a JDK
+ * and their caches, such as {@code PATH}, {@code HOME}, {@code JAVA_HOME} and the Maven and Gradle
+ * homes, so none of the factory's secrets reaches a build the client's repository controls. A call on
+ * the server may take two minutes, or as long as a run and half a minute more when runs are on.
  */
 public final class StdioSpecClient {
 
     /** The server JVM's options. */
     static final List<String> OPTIONS = List.of("-Xmx64m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1");
+
+    /** How long a call on the server may take when it runs no test. */
+    static final Duration CALL = Duration.ofSeconds(120);
+
+    /** How much longer than a test run a call on the server may take, for the reports and the reply. */
+    static final Duration MARGIN = Duration.ofSeconds(30);
 
     private final String java;
 
@@ -33,16 +46,19 @@ public final class StdioSpecClient {
 
     private final Duration timeout;
 
+    private final Runs runs;
+
     private final Transports transports;
 
-    public StdioSpecClient(Supplier<String> jar) {
-        this(java(), jar, Duration.ofSeconds(120), StdioCliClient::connect);
+    public StdioSpecClient(Supplier<String> jar, Runs runs) {
+        this(java(), jar, runs.call(), runs, StdioCliClient::connect);
     }
 
-    StdioSpecClient(String java, Supplier<String> jar, Duration timeout, Transports transports) {
+    StdioSpecClient(String java, Supplier<String> jar, Duration timeout, Runs runs, Transports transports) {
         this.java = java;
         this.jar = jar;
         this.timeout = timeout;
+        this.runs = runs;
         this.transports = transports;
     }
 
@@ -79,7 +95,33 @@ public final class StdioSpecClient {
         args.add("-jar");
         args.add(this.jar.get());
         return ServerParameters.builder(this.java).args(args)
-                .addEnvVar("SPEC_MCP_ROOT", directory.toAbsolutePath().normalize().toString()).build();
+                .addEnvVar("SPEC_MCP_ROOT", directory.toAbsolutePath().normalize().toString())
+                .addEnvVar("SPEC_MCP_RUN_ENABLED", String.valueOf(this.runs.enabled()))
+                .addEnvVar("SPEC_MCP_RUN_TIMEOUT", String.valueOf(this.runs.timeout().toSeconds()))
+                .build();
+    }
+
+    /**
+     * Whether a spec server may run its checkout's tests on this host, and how long one run may take
+     * before it is stopped with every process it started: four minutes unless {@code timeout} names a
+     * positive duration.
+     */
+    public record Runs(boolean enabled, Duration timeout) {
+
+        static final Duration TIMEOUT = Duration.ofMinutes(4);
+
+        /** No test runs. */
+        public static final Runs OFF = new Runs(false, TIMEOUT);
+
+        public Runs {
+            timeout = timeout == null || !timeout.isPositive() ? TIMEOUT : timeout;
+        }
+
+        /** How long a call on the server may take: {@link #CALL}, or a run and {@link #MARGIN} when that is longer. */
+        Duration call() {
+            Duration run = this.timeout.plus(MARGIN);
+            return this.enabled && run.compareTo(CALL) > 0 ? run : CALL;
+        }
     }
 
     /** Opens the stdio client. A test supplies one that does not start a process. */

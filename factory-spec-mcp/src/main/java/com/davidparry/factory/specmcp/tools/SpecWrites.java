@@ -546,9 +546,9 @@ final class SpecWrites {
     // ---------------------------------------------------------------- requirement_mark_implemented
 
     /**
-     * Mark a requirement implemented, which only a GREEN test run allows. This server runs no tests, so the
-     * phase is the one the spec tool's own runs left recorded, and with no record it is START and the call
-     * is refused. An actionable requirement needs a scenario tagged with its id and names that feature file
+     * Mark a requirement implemented, which only a GREEN test run allows. The phase is the one the newest
+     * recorded run left, by {@code run_tests} or by the spec tool's own runs, and with no record it is START
+     * and the call is refused. An actionable requirement needs a scenario tagged with its id and names that feature file
      * from then on; an ask needs to be ready, with every requirement it derives implemented already.
      */
     Map<String, Object> markImplemented(Arguments arguments) {

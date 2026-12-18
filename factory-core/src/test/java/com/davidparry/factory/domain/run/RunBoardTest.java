@@ -11,7 +11,9 @@ import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.AttemptReport;
 import com.davidparry.factory.domain.agent.MemoryPackManifest;
+import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
@@ -26,6 +28,7 @@ import com.davidparry.factory.testsupport.JsonFixtures;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 class RunBoardTest {
 
@@ -41,6 +44,21 @@ class RunBoardTest {
     private final JsonMemoryCodec codec = JsonFixtures.codec();
 
     private final RunBoard board = new RunBoard(this.memory, this.codec, WORK);
+
+    @Test
+    void projectFactsAndTestRunsAreRecordedOnTheirOwnSlices() {
+        this.board.recordProject("facts read at f1");
+        this.board.recordTestRun("baseline: passed");
+        this.board.recordTestRun("red: failed");
+
+        assertThat(this.board.written(MemoryId.PROJECT)).singleElement()
+            .satisfies(entry -> assertThat(entry.payload()).isEqualTo("facts read at f1"))
+            .satisfies(entry -> assertThat(entry.producer()).isEqualTo(RunBoard.COORDINATOR));
+        assertThat(this.board.written(MemoryId.TEST_RUNS)).extracting(MemoryEntry::payload)
+            .containsExactly("baseline: passed", "red: failed");
+        assertThatThrownBy(() -> this.board.recordProject(null)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> this.board.recordTestRun(null)).isInstanceOf(NullPointerException.class);
+    }
 
     @Test
     void blankRequirementsAreNone() {
@@ -127,6 +145,64 @@ class RunBoardTest {
         this.board.record(new RunGovernance("Grace Hopper", RiskTier.HIGH));
 
         assertThat(this.board.governance()).contains(new RunGovernance("Grace Hopper", RiskTier.HIGH));
+    }
+
+    /**
+     * The factory's replacement stands for the attempt: it is the step's success, the agent's own
+     * record is hidden, the attempt's tokens count once, and the memory pack stays the one the
+     * agent's record landed with.
+     */
+    @Test
+    void aReplacedSuccessStandsForTheAttemptAndCountsItsTokensOnce() {
+        StepKey unit = StepKey.of(AgentId.TESTS_UNIT, 1);
+        AttemptContext attempt = AttemptContext.first(unit);
+        attempt.report().usage(100, 20, 1, 0, 0);
+        attempt.report().pack(MemoryPackManifest.of(2, 0, null, List.of("e1"), List.of(), 100, 10));
+        this.board.recordSuccess(attempt, AgentId.TESTS_UNIT, "written");
+
+        this.board.replaceSuccess(attempt, AgentId.TESTS_UNIT, "written and red");
+
+        assertThat(this.board.attempts()).singleElement()
+                .satisfies(recorded -> assertThat(this.board.output(recorded, String.class)).isEqualTo("written and red"));
+        assertThat(this.board.succeeded(unit)).map(recorded -> this.board.output(recorded, String.class))
+                .contains("written and red");
+        assertThat(this.board.tokensSpent()).isEqualTo(120);
+        assertThat(this.board.written(MemoryId.MEMORY_PACKS)).hasSize(1);
+    }
+
+    @Test
+    void aReplacementWithoutTheAgentsRecordIsTheAttemptsFirstAndLandsWithItsPack() {
+        AttemptContext attempt = AttemptContext.first(StepKey.of(AgentId.TESTS_UNIT, 1));
+        attempt.report().pack(MemoryPackManifest.of(2, 0, null, List.of("e1"), List.of(), 100, 10));
+
+        this.board.replaceSuccess(attempt, AgentId.TESTS_UNIT, "red");
+
+        assertThat(this.board.attempts()).singleElement()
+                .satisfies(recorded -> assertThat(this.board.output(recorded, String.class)).isEqualTo("red"));
+        assertThat(this.board.written(MemoryId.MEMORY_PACKS)).hasSize(1);
+    }
+
+    @Test
+    void aTakenBackSuccessLeavesTheRecordsOfEveryOtherAttempt() {
+        StepKey setup = StepKey.of(AgentId.TESTS_SETUP, 1);
+        StepKey scenarios = StepKey.of(AgentId.TESTS_SCENARIOS, 1);
+        this.board.recordFailure(AttemptContext.first(setup), AgentId.TESTS_SETUP,
+                new StepFailure.Semantic(ReasonCode.SETUP_INCOMPLETE, "shop . still has unit-missing"));
+        AttemptContext second = new AttemptContext(setup, 2, null, null, null, new AttemptReport());
+        this.board.recordSuccess(second, AgentId.TESTS_SETUP, "applied");
+        this.board.recordSuccess(new AttemptContext(setup, 3, null, null, null, new AttemptReport()),
+                AgentId.TESTS_SETUP, "applied again");
+        this.board.recordSuccess(AttemptContext.first(scenarios), AgentId.TESTS_SCENARIOS, "written");
+
+        this.board.takeBackSuccess(second);
+        this.board.takeBackSuccess(second);
+
+        assertThat(this.board.succeeded(setup)).map(recorded -> this.board.output(recorded, String.class))
+                .contains("applied again");
+        assertThat(this.board.attempts()).extracting(recorded -> recorded.attempt().step(),
+                recorded -> recorded.attempt().number(), recorded -> recorded.attempt().succeeded())
+                .containsExactly(tuple(setup.value(), 1, false), tuple(setup.value(), 3, true),
+                        tuple(scenarios.value(), 1, true));
     }
 
     @Test

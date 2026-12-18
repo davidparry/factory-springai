@@ -501,5 +501,612 @@
       ],
       "type": "object"
     }
+  },
+  {
+    "name": "project_root",
+    "description": "Report the project root this server reads and writes. Every path another tool takes or returns is relative to it.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  {
+    "name": "get_tdd_state",
+    "description": "Report the Red/Green/Refactor phase the test runs left in .spec/state.json: the phase, the newest run's counts, the latest entries, and the next step.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  {
+    "name": "project_inspect",
+    "description": "Inspect the project at the root without running anything. For each buildable unit (a Maven module, a Gradle project, a package): its build file and the directory its build runs in, its languages and language version, base package, entry points and types; every unit-test, Cucumber and platform framework found, whether the build runs it, and the evidence for both; where its tests, test resources, feature files and step definitions go; its gaps (unit-missing, unit-not-wired, bdd-missing, bdd-not-wired) with the recipes that close them; and whether this host can run its tests. The fingerprint changes whenever a build file does.",
+    "inputSchema": {
+      "properties": {},
+      "type": "object"
+    }
+  },
+  {
+    "name": "step_definitions_find",
+    "description": "Match every step of a unit's feature files against its Cucumber JVM step definitions the way Cucumber does, and list the steps no definition matches, with any step definition or parameter type that could not be read.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "features": {
+          "default": [],
+          "description": "Feature file paths relative to the project root to check; default: every feature file of the unit.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The unit id project_inspect reports; default: the one Cucumber JVM unit at the root."
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "test_setup_apply",
+    "description": "Apply a setup recipe project_inspect offers to one unit: add the BOM imports and test dependencies its build lacks to the build file, switch a Gradle test task to the JUnit Platform where the recipe asks, and write the recipe's files, such as a Cucumber runner class and junit-platform.properties, where they are missing. An entry the build already declares and a file already there are kept, and a properties file gains only the keys it lacks, so applying a recipe a second time changes nothing. The reply lists what was added, changed and kept.",
+    "inputSchema": {
+      "$defs": {
+        "SetupOptions": {
+          "properties": {
+            "glue": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The package the step definitions go in; default: the unit's base package with .cucumber appended"
+            },
+            "spring": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Run the scenarios in the Spring test context; default: whether the unit uses Spring Boot"
+            }
+          },
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "options": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SetupOptions"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The options the recipe takes; default: the defaults of each"
+        },
+        "recipe": {
+          "description": "A recipe the unit offers, e.g. maven-cucumber",
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit id project_inspect reports",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "recipe"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "feature_create",
+    "description": "Create an empty feature file with a Feature line. The path is relative to the project root, ends in .feature, stays out of hidden directories and build output, and must not exist yet. Add scenarios with scenario_add.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "name": {
+          "description": "The feature's name, on one line",
+          "type": "string"
+        },
+        "path": {
+          "description": "The feature file path relative to the project root, e.g. src/test/resources/features/cart.feature",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "scenario_add",
+    "description": "Add a scenario to a feature file, tagged with the requirement id it covers, its steps given as full Gherkin lines such as \"Given an empty cart\". It goes after the last scenario, indented like the others, and the file is written only when it still parses.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "feature": {
+          "description": "The feature file path relative to the project root",
+          "type": "string"
+        },
+        "name": {
+          "description": "The scenario's name, on one line and unique in the file",
+          "type": "string"
+        },
+        "req": {
+          "description": "The requirement id the scenario covers, e.g. REQ-001",
+          "type": "string"
+        },
+        "steps": {
+          "description": "The steps, each one Gherkin line starting with Given, When, Then, And or But",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "feature",
+        "req",
+        "name",
+        "steps"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "scenario_update",
+    "description": "Change a scenario in a feature file: tag it with another requirement id, replace its steps, or both. Its other tags, the Examples of an outline and the rest of the file stay as written, and the file is written only when it still parses.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "feature": {
+          "description": "The feature file path relative to the project root",
+          "type": "string"
+        },
+        "name": {
+          "description": "The scenario's name",
+          "type": "string"
+        },
+        "req": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The requirement id to tag it with instead"
+        },
+        "steps": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The steps to replace its steps with, each one Gherkin line"
+        }
+      },
+      "required": [
+        "feature",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "scenario_delete",
+    "description": "Delete a scenario, with its tags, from a feature file. A requirement whose only scenario it was has none afterward; validate_spec reports it.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "feature": {
+          "description": "The feature file path relative to the project root",
+          "type": "string"
+        },
+        "name": {
+          "description": "The scenario's name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "feature",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "test_source_write",
+    "description": "Write a test source or a feature file for one unit: a source under one of its test roots with an extension its build compiles, or a feature file under its test resources or features directory, at most 128 KiB. An existing file is replaced only with replace=true. Build files, production code and the spec catalog are out of reach.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "content": {
+          "description": "The whole file",
+          "type": "string"
+        },
+        "path": {
+          "description": "The file path relative to the project root, e.g. src/test/java/com/shop/CartTest.java",
+          "type": "string"
+        },
+        "replace": {
+          "default": false,
+          "description": "Write over the file when it exists",
+          "type": "boolean"
+        },
+        "unit": {
+          "description": "The unit id project_inspect reports",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "path",
+        "content"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "stub_write",
+    "description": "Write a new production type for the tests to compile against before the code exists: a Java class whose every constructor and method throws UnsupportedOperationException(\"not implemented: ...\"), or an interface. Every name and type is checked against Java's grammar first, and a type that already exists is refused.",
+    "inputSchema": {
+      "$defs": {
+        "StubConstructor": {
+          "properties": {
+            "parameters": {
+              "default": [],
+              "description": "Its parameters, in order",
+              "items": {
+                "$ref": "#/$defs/StubParameter"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "StubMethod": {
+          "properties": {
+            "name": {
+              "description": "The method's name",
+              "type": "string"
+            },
+            "parameters": {
+              "default": [],
+              "description": "Its parameters, in order",
+              "items": {
+                "$ref": "#/$defs/StubParameter"
+              },
+              "type": "array"
+            },
+            "returns": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The return type as written in Java, e.g. List<Item>; default: void"
+            },
+            "static": {
+              "default": false,
+              "description": "Whether the method is static",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "StubParameter": {
+          "properties": {
+            "name": {
+              "description": "The parameter's name",
+              "type": "string"
+            },
+            "type": {
+              "description": "The parameter's type as written in Java, e.g. Map<String, Integer>",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "constructors": {
+          "default": [],
+          "description": "The class's constructors; an interface has none",
+          "items": {
+            "$ref": "#/$defs/StubConstructor"
+          },
+          "type": "array"
+        },
+        "imports": {
+          "default": [],
+          "description": "Qualified names to import, e.g. java.util.List",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "class",
+                "interface"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "class or interface; default: class"
+        },
+        "methods": {
+          "default": [],
+          "description": "The methods",
+          "items": {
+            "$ref": "#/$defs/StubMethod"
+          },
+          "type": "array"
+        },
+        "type": {
+          "description": "The fully qualified name of the new type, e.g. com.shop.cart.PriceCalculator",
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit id project_inspect reports",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "type"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "run_tests",
+    "description": "Run one unit's tests on this host with the command its build definition gives, the wrapper first and the build tool otherwise, at the unit's build root, with a cleared environment and a time limit; read its JUnit XML reports; and append the phase the run leaves to .spec/state.json. The reply gives the status (passed, failed, broken, no-tests or timeout), the counts, each test's outcome, those that did not pass first, with the exception type and message of a failure and the exception it started from when it wraps one, and, for a broken or stopped run, the end of its output. Where runs are off or the build tool is missing, nothing runs and the status is unavailable, so a person runs the tests and confirms.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "unit": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The unit id project_inspect reports; default: the one unit at the root the factory tests."
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "source_outline",
+    "description": "Outline how one unit's code is organized, without running anything: the conventions for its languages and for the frameworks found in it, then each source file under its production and test roots with the declarations it holds and the line each starts on. A Java file gives, for each top-level type, its declaration (annotations, modifiers, kind, type parameters and supertypes), its enum constants, fields, constructors and method signatures, and the types nested in it by name; a file in another language gives the lines its declaration patterns match. Name packages or types to outline only the files that hold them. The reply stops at a size limit and says how many matching files it left out.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "packages": {
+          "default": [],
+          "description": "Packages to outline, each with its subpackages, e.g. com.shop.cart, or directories relative to the project root for a language without packages; default: every file",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "types": {
+          "default": [],
+          "description": "Types whose files to outline, by qualified or simple name, e.g. com.shop.cart.Cart; default: every file",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "unit": {
+          "description": "The unit id project_inspect reports",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "source_read",
+    "description": "Read lines of one file of a unit: a file under its production, test or test-resource roots or its features directory, or its build file. A hidden path such as .git or .spec, and any other path, is refused. One call gives at most 400 lines and about 32 KiB, a longer line cut at that limit; the reply gives the range read and the file's line count, so the next call can read on.",
+    "inputSchema": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "from": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The first line to read, counting from 1; default: 1"
+        },
+        "path": {
+          "description": "The file path relative to the project root, e.g. src/main/java/com/shop/cart/Cart.java",
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The last line to read; default: 399 lines after from"
+        },
+        "unit": {
+          "description": "The unit id project_inspect reports",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "stub_methods_add",
+    "description": "Add methods to a production type that exists, for the tests to compile against before the code is written: in a top-level class or record each method is public and throws UnsupportedOperationException(\"not implemented: ...\"), and in an interface each is a default method that throws, or a static one. Each import the file lacks is added after its own. Every name and type is checked against Java's grammar first, and an enum, an annotation type, a nested or missing type, a source whose end cannot be found, and a method with the name and parameter types of one the type declares already, a record's accessors included, are refused.",
+    "inputSchema": {
+      "$defs": {
+        "StubMethod": {
+          "properties": {
+            "name": {
+              "description": "The method's name",
+              "type": "string"
+            },
+            "parameters": {
+              "default": [],
+              "description": "Its parameters, in order",
+              "items": {
+                "$ref": "#/$defs/StubParameter"
+              },
+              "type": "array"
+            },
+            "returns": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "The return type as written in Java, e.g. List<Item>; default: void"
+            },
+            "static": {
+              "default": false,
+              "description": "Whether the method is static",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        },
+        "StubParameter": {
+          "properties": {
+            "name": {
+              "description": "The parameter's name",
+              "type": "string"
+            },
+            "type": {
+              "description": "The parameter's type as written in Java, e.g. Map<String, Integer>",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name"
+          ],
+          "type": "object"
+        }
+      },
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "properties": {
+        "imports": {
+          "default": [],
+          "description": "Qualified names to import, e.g. java.util.List",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "methods": {
+          "description": "The methods to add, at least one",
+          "items": {
+            "$ref": "#/$defs/StubMethod"
+          },
+          "type": "array"
+        },
+        "type": {
+          "description": "The fully qualified name of the type that exists, e.g. com.shop.cart.Cart",
+          "type": "string"
+        },
+        "unit": {
+          "description": "The unit id project_inspect reports",
+          "type": "string"
+        }
+      },
+      "required": [
+        "unit",
+        "type",
+        "methods"
+      ],
+      "type": "object"
+    }
   }
 ]

@@ -1,0 +1,16 @@
+{
+  "id": "gradle-junit-jupiter",
+  "ecosystem": "gradle",
+  "summary": "JUnit Jupiter for unit tests: org.junit.jupiter:junit-jupiter on testImplementation and the platform launcher on testRuntimeOnly, versioned by the org.junit:junit-bom platform unless Spring Boot already manages it, and useJUnitPlatform() on the test task.",
+  "closes": ["unit-missing", "unit-not-wired"],
+  "options": [],
+  "imports": [
+    { "coordinate": "org.junit:junit-bom", "version": "@junit-jupiter.version@", "unless": "spring-boot-managed" }
+  ],
+  "dependencies": [
+    { "coordinate": "org.junit.jupiter:junit-jupiter", "configuration": "testImplementation" },
+    { "coordinate": "org.junit.platform:junit-platform-launcher", "configuration": "testRuntimeOnly" }
+  ],
+  "tasks": ["junit-platform"],
+  "files": []
+}

@@ -63,4 +63,26 @@ class GherkinTest {
             .isInstanceOf(SpecException.class)
             .hasMessage("empty.feature: not valid Gherkin - the file has no Feature");
     }
+
+    @Test
+    void theStepsCucumberRunsIncludeTheBackgroundAndEveryOutlineRow() {
+        assertThat(Gherkin.pickleSteps("cart.feature", """
+                Feature: Cart
+                  Background:
+                    Given a cart
+                  Scenario Outline: Pay by <method>
+                    When I pay by <method>
+                    Examples:
+                      | method  |
+                      | card    |
+                      | voucher |
+                """)).containsExactly(new Gherkin.PickleStep("Pay by card", "a cart"),
+                        new Gherkin.PickleStep("Pay by card", "I pay by card"),
+                        new Gherkin.PickleStep("Pay by voucher", "a cart"),
+                        new Gherkin.PickleStep("Pay by voucher", "I pay by voucher"));
+        assertThat(Gherkin.pickleSteps("empty.feature", "Feature: Empty\n")).isEmpty();
+        assertThatThrownBy(() -> Gherkin.pickleSteps("bad.feature", "not a feature\n"))
+            .isInstanceOf(SpecException.class)
+            .hasMessageStartingWith("bad.feature: not valid Gherkin - ");
+    }
 }

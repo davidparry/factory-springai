@@ -72,7 +72,7 @@ class WorkflowControllerTest {
         assertThat(session.get("active").asString()).isEqualTo("architecture.survey");
         assertThat(session.get("activeState").asString()).isEqualTo("active");
         assertThat(session.get("done").asInt()).isZero();
-        assertThat(session.get("steps").asInt()).isEqualTo(8);
+        assertThat(session.get("steps").asInt()).isEqualTo(12);
     }
 
     @Test

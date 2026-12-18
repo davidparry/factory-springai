@@ -22,7 +22,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.Sleeper;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
 import com.davidparry.factory.testsupport.MutableClock;
-import com.davidparry.factory.testsupport.NoCheckout;
+import com.davidparry.factory.testsupport.ScriptedCheckout;
 import com.davidparry.factory.testsupport.ScriptedModels;
 import com.davidparry.factory.testsupport.ScriptedScreenModel;
 
@@ -32,7 +32,8 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
  * the scenarios that spend them. The fixture packs' human rules stay off until a scenario turns
  * them on, and send their links to a memory inbox. The intake's endpoints are on behind a run token,
  * for a deployment Grace Hopper owns. Session projection, fact-keyed knowledge and memory-pack
- * manifests are on, so every scenario runs the memory those flags select.
+ * manifests are on, so every scenario runs the memory those flags select. No repository is checked
+ * out; a scenario that goes through the test branch scripts the checkout's facts and test runs.
  */
 @CucumberContextConfiguration
 @SpringBootTest(classes = FactoryApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -47,7 +48,7 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
 @Import({ ScriptedModels.class, CucumberSpringConfiguration.NoBackoff.class,
         CucumberSpringConfiguration.FreshRouting.class, CucumberSpringConfiguration.UnlistedTools.class,
         CucumberSpringConfiguration.CappedTools.class, CucumberSpringConfiguration.ScriptedScreen.class,
-        FixtureHumanRules.Beans.class, NoCheckout.class })
+        FixtureHumanRules.Beans.class, ScriptedCheckout.Beans.class })
 public class CucumberSpringConfiguration {
 
     /**

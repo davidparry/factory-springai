@@ -165,7 +165,8 @@ class GraphRunDriverTest {
         RunResult completed = graph().run(RunRequest.of(WORK));
 
         assertThat(completed.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(completed.stepsRun()).as("the second round and the six steps after it").isEqualTo(7);
+        assertThat(completed.stepsRun()).as("the second round, the six steps after it and the test setup, which "
+                + "finds no checkout").isEqualTo(8);
         assertThat(this.checkpoints.getLatestSnapshot(RUN)).isNull();
         assertThat(this.memory.visible(WORK, MemoryId.CHECKPOINTS)).isEmpty();
     }
@@ -204,7 +205,7 @@ class GraphRunDriverTest {
         RunResult resumed = graph().run(RunRequest.of(WORK));
 
         assertThat(resumed.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(resumed.stepsRun()).isEqualTo(5);
+        assertThat(resumed.stepsRun()).as("the five design steps and the test setup").isEqualTo(6);
         assertThat(this.calls).containsEntry(AgentId.READINESS, 1).containsEntry(AgentId.DESIGN_COMPONENTS, 2);
     }
 

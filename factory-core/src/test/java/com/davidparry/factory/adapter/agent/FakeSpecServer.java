@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 import io.modelcontextprotocol.client.McpSyncClient;
@@ -34,21 +35,56 @@ import static org.mockito.Mockito.when;
  * Given, When and Then is refused; deleting a derived requirement leaves its proposal pending and
  * the ask not ready; setting a proposal aside restores it; only {@code by: user} confirms an ask.
  * Validation finds the issues {@link #invalid} names.
+ *
+ * <p>Its project tools answer as the server's do over the checkout's files: the inspection, the step
+ * matching, the test run and the outline answer with what {@link #inspection}, {@link #steps},
+ * {@link #run} and {@link #outline} set; {@code maven-cucumber} adds to {@code pom.xml}, writes a
+ * runner and adds a key to {@code junit-platform.properties}, {@code maven-junit-jupiter} changes
+ * nothing, and any other recipe is refused; a feature file, a test source and a stub are written
+ * only where no file is, a scenario only into a feature file that is there, and stub methods only
+ * into a type's file that is there.
  */
 final class FakeSpecServer {
 
-    /** What the server offers: its requirement and spec tools, the factory's include, and tools no agent gets. */
+    /** What the server offers: its requirement, spec and project tools, the factory's own, and tools no agent gets. */
     static final String[] TOOLS = { "list_requirements", "get_requirement", "requirement_ask", "requirement_create",
             "requirement_delete", "requirement_decide", "validate_spec", "refine_requirement", "include_add",
-            "run_tests", "command_run" };
+            "project_inspect", "step_definitions_find", "test_setup_apply", "feature_create", "scenario_add",
+            "test_source_write", "stub_write", "run_tests", "source_outline", "source_read", "stub_methods_add",
+            "command_run" };
+
+    /** The project tools, which answer over the checkout's files rather than its catalog. */
+    private static final Set<String> PROJECT = Set.of("project_inspect", "step_definitions_find", "test_setup_apply",
+            "feature_create", "scenario_add", "test_source_write", "stub_write", "stub_methods_add", "run_tests",
+            "source_outline");
+
+    /** A Maven checkout with one unit at its root that runs JUnit and lacks Cucumber. */
+    static final String INSPECTION = """
+            {"root":"/work","fingerprint":"f1","git":{},"units":[{"id":".","ecosystem":"maven",
+            "languages":["java"],"build":{"file":"pom.xml","root":".","launcher":"./mvnw","runnable":true,
+            "missing":[]},"basePackage":"com.shop","types":{"production":["com.shop.Cart"],"tests":[]},
+            "frameworks":{"unit":[{"id":"junit-jupiter","wired":true,"evidence":["spring-boot-starter-test"]}],
+            "bdd":[],"platform":[]},"layout":{"production":["src/main/java"],"tests":["src/test/java"],
+            "testResources":["src/test/resources"],"features":"src/test/resources/features","glue":""},
+            "gaps":["bdd-missing"],"recipes":["maven-cucumber"],"testable":true}]}""";
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private static final String ROOT = "requirements.json";
 
+    private final Path checkout;
+
     private final Path folder;
 
     private final McpSyncClient client;
+
+    private String inspection = INSPECTION;
+
+    private String steps = "{\"missing\":[],\"unreadable\":[]}";
+
+    private String run = "{\"status\":\"passed\",\"compiled\":true,\"exitCode\":0,\"tests\":1,\"outcomes\":[]}";
+
+    private String outline = "{\"unit\":\".\",\"conventions\":{},\"files\":[],\"omitted\":0}";
 
     private final List<String> calls = new ArrayList<>();
 
@@ -59,6 +95,7 @@ final class FakeSpecServer {
     private List<String> issues = List.of();
 
     FakeSpecServer(Path checkout) {
+        this.checkout = checkout;
         this.folder = checkout.resolve("requirements");
         this.client = SpecSessionsTest.server(TOOLS);
         when(this.client.callTool(any(CallToolRequest.class))).thenAnswer(call -> answer(call.getArgument(0)));
@@ -87,6 +124,26 @@ final class FakeSpecServer {
         this.refusals.remove(tool);
     }
 
+    /** {@code project_inspect} answers with {@code reply} from now on. */
+    void inspection(String reply) {
+        this.inspection = reply;
+    }
+
+    /** {@code step_definitions_find} answers with {@code reply} from now on. */
+    void steps(String reply) {
+        this.steps = reply;
+    }
+
+    /** {@code run_tests} answers with {@code reply} from now on. */
+    void run(String reply) {
+        this.run = reply;
+    }
+
+    /** {@code source_outline} answers with {@code reply} from now on. */
+    void outline(String reply) {
+        this.outline = reply;
+    }
+
     /** Calls {@code tool} as an agent's own tool call does, and answers with the server's reply. */
     String call(String tool, Map<String, Object> arguments) {
         CallToolResult result = this.client.callTool(new CallToolRequest(tool, arguments));
@@ -99,6 +156,14 @@ final class FakeSpecServer {
         String refusal = this.refusals.get(request.name());
         if (refusal != null) {
             return result(refusal, true);
+        }
+        if (PROJECT.contains(request.name())) {
+            try {
+                return result(project(request.name(), arguments), false);
+            }
+            catch (IllegalArgumentException refused) {
+                return result(refused.getMessage(), true);
+            }
         }
         Map<String, ObjectNode> files = read();
         ObjectNode reply = JSON.createObjectNode();
@@ -115,6 +180,120 @@ final class FakeSpecServer {
         }
         write(files);
         return result(reply.toString(), false);
+    }
+
+    /** The reply of a project tool, which writes the checkout's files; a refusal is an {@link IllegalArgumentException}. */
+    private String project(String tool, Map<String, Object> arguments) {
+        ObjectNode reply = JSON.createObjectNode();
+        switch (tool) {
+            case "project_inspect" -> {
+                return this.inspection;
+            }
+            case "step_definitions_find" -> {
+                return this.steps;
+            }
+            case "run_tests" -> {
+                return this.run;
+            }
+            case "source_outline" -> {
+                return this.outline;
+            }
+            case "test_setup_apply" -> setup(arguments.get("recipe").toString(), reply);
+            case "feature_create" -> {
+                String path = arguments.get("path").toString();
+                create(path, "Feature: " + arguments.get("name") + "\n");
+                reply.put("path", path);
+            }
+            case "scenario_add" -> {
+                Path feature = this.checkout.resolve(arguments.get("feature").toString());
+                if (!Files.isRegularFile(feature)) {
+                    throw new IllegalArgumentException("Feature file " + arguments.get("feature") + " does not exist.");
+                }
+                StringBuilder scenario = new StringBuilder("\n  @" + arguments.get("req") + "\n  Scenario: "
+                        + arguments.get("name") + "\n");
+                ((List<?>) arguments.get("steps")).forEach(step -> scenario.append("    ").append(step).append('\n'));
+                append(feature, scenario.toString());
+                reply.put("scenario", arguments.get("name").toString());
+            }
+            case "test_source_write" -> {
+                String path = arguments.get("path").toString();
+                create(path, arguments.get("content").toString());
+                reply.put("path", path).put("replaced", false);
+            }
+            case "stub_methods_add" -> members(arguments, reply);
+            default -> {
+                String type = arguments.get("type").toString();
+                String path = "src/main/java/" + type.replace('.', '/') + ".java";
+                create(path, "public class " + type.substring(type.lastIndexOf('.') + 1) + " {\n}\n");
+                reply.put("path", path);
+            }
+        }
+        return reply.toString();
+    }
+
+    private void setup(String recipe, ObjectNode reply) {
+        ArrayNode added = reply.putArray("added");
+        ArrayNode changed = reply.putArray("changed");
+        if ("maven-junit-jupiter".equals(recipe)) {
+            return;
+        }
+        if (!"maven-cucumber".equals(recipe)) {
+            throw new IllegalArgumentException("No recipe '" + recipe + "' for unit .: its maven build takes "
+                    + "[maven-junit-jupiter, maven-cucumber].");
+        }
+        append(this.checkout.resolve("pom.xml"), "<!-- cucumber-java -->\n");
+        String runner = "src/test/java/com/shop/cucumber/RunCucumberTest.java";
+        create(runner, "class RunCucumberTest {\n}\n");
+        String properties = "src/test/resources/junit-platform.properties";
+        append(this.checkout.resolve(properties), "cucumber.glue=com.shop.cucumber\n");
+        added.add("io.cucumber:cucumber-java (test)");
+        changed.add("pom.xml").add(runner).add(properties);
+    }
+
+    /** Adds each method named to the type's file before its last brace, throwing; a type with no file is refused. */
+    @SuppressWarnings("unchecked")
+    private void members(Map<String, Object> arguments, ObjectNode reply) {
+        String type = arguments.get("type").toString();
+        String path = "src/main/java/" + type.replace('.', '/') + ".java";
+        Path file = this.checkout.resolve(path);
+        if (!Files.isRegularFile(file)) {
+            throw new IllegalArgumentException(path + ": no top-level type " + type + " is declared there.");
+        }
+        String simple = type.substring(type.lastIndexOf('.') + 1);
+        StringBuilder methods = new StringBuilder();
+        ArrayNode added = reply.put("path", path).putArray("added");
+        for (Map<String, Object> method : (List<Map<String, Object>>) arguments.get("methods")) {
+            methods.append("\n    public ").append(method.get("returns")).append(' ').append(method.get("name"))
+                    .append("() {\n        throw new UnsupportedOperationException(\"not implemented: ").append(simple)
+                    .append('.').append(method.get("name")).append("\");\n    }\n");
+            added.add(method.get("name") + "()");
+        }
+        try {
+            String text = Files.readString(file);
+            int close = text.lastIndexOf('}');
+            Files.writeString(file, text.substring(0, close) + methods + text.substring(close));
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
+    }
+
+    private void create(String path, String content) {
+        Path file = this.checkout.resolve(path);
+        if (Files.exists(file)) {
+            throw new IllegalArgumentException(path + " exists already.");
+        }
+        append(file, content);
+    }
+
+    private static void append(Path file, String content) {
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, (Files.exists(file) ? Files.readString(file) : "") + content);
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException(ex);
+        }
     }
 
     /** Puts the file {@code path} names, relative to the checkout, in the root's catalog, written empty. */

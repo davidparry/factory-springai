@@ -20,4 +20,4 @@ Public surface:
 
 1. A `StepAttempt` with the board entry that holds it.
 2. `RecordedAttempt(MemoryEntry entry, StepAttempt attempt)`
-3. [EpisodeRecorder](../episodic/EpisodeRecorder.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [HumanGate](HumanGate.md), [RunBoard](RunBoard.md) and [WorkflowView](../../adapter/graph/WorkflowView.md).
+3. [EpisodeRecorder](../episodic/EpisodeRecorder.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [HumanGate](HumanGate.md), [RunBoard](RunBoard.md), [WorkAgent](../../a2a/WorkAgent.md) and [WorkflowView](../../adapter/graph/WorkflowView.md).

@@ -31,6 +31,10 @@ import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.SessionIndex;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.TestSetupPlan;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,9 +58,9 @@ class WorkflowViewTest {
 
         assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                 .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
-                        "design.risks", "design.task-plan", "traceability", "design.technical", "await-answers",
-                        "await-person", "rounds-exhausted",
-                        "escalate", "complete");
+                        "design.risks", "design.task-plan", "traceability", "design.technical", "tests.setup",
+                        "tests.scenarios", "tests.unit", "architecture.review", "await-answers", "await-person",
+                        "rounds-exhausted", "escalate", "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
                 .containsExactlyElementsOf(FactoryRoute.STEPS);
@@ -68,7 +72,15 @@ class WorkflowViewTest {
                         tuple("await-answers", "readiness", "answer posted"),
                         tuple("readiness", "requirements.catalog", "ready"),
                         tuple("traceability", "design.technical", ""),
-                        tuple("design.technical", "complete", ""),
+                        tuple("design.technical", "tests.setup", ""),
+                        tuple("tests.setup", "tests.scenarios", ""),
+                        tuple("tests.setup", "complete", "no unit to test"),
+                        tuple("tests.scenarios", "tests.unit", ""),
+                        tuple("tests.unit", "architecture.review", ""),
+                        tuple("architecture.review", "complete", "approved"),
+                        tuple("architecture.review", "tests.scenarios", "a scenario finding"),
+                        tuple("architecture.review", "tests.unit", "code findings"),
+                        tuple("architecture.review", "rounds-exhausted", "rounds spent"),
                         tuple("requirements.catalog", "await-person", "asks a person"),
                         tuple("await-person", "requirements.catalog", "decided"),
                         tuple("await-person", "escalate", "rejected or expired"));
@@ -185,8 +197,8 @@ class WorkflowViewTest {
     @Test
     void aRunWhoseNewestRequestIsUndecidedIsWaitingOnThePersonsNodeUntilTheyDecide() {
         complete();
-        HumanRequest request = new HumanRequest("request-1", "design.technical", "design.technical#1", "review",
-                "always", 1, "", 0, 0, "Review the design.technical output", "<p>design</p>", "{}", "{}",
+        HumanRequest request = new HumanRequest("request-1", "tests.unit", "tests.unit#1", "review",
+                "always", 1, "", 0, 0, "Review the tests.unit output", "<p>tests</p>", "{}", "{}",
                 List.of("approve", "needs-info", "reject"), List.of(), 10L, 20L);
         this.board.record(request, List.of());
         this.board.record(new RunState(RunStatus.WAITING, request.waitingReason(), request.step(), List.of(), 10L, 20L,
@@ -197,7 +209,7 @@ class WorkflowViewTest {
         assertThat(waiting.active()).as("the steps alone would route to complete").isEqualTo("await-person");
         assertThat(waiting.activeState()).isEqualTo("waiting");
         assertThat(waiting.activeReason()).isEqualTo("awaiting-approval");
-        assertThat(states(waiting, "design.technical")).isEqualTo("done");
+        assertThat(states(waiting, "tests.unit")).isEqualTo("done");
 
         this.board.appendAtHead(Producer.human(), List.of(JsonFixtures.codec().entry(MemoryId.HUMAN_DECISIONS,
                 new HumanDecision(request.id(), request.step(), "approve", "", "{}", 30L, "key-1", "print-1", ""))));
@@ -329,5 +341,13 @@ class WorkflowViewTest {
                 AgentId.DESIGN_TECHNICAL, new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
                         "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
                         "it is stored", "the charge is recorded")), "Record the charge with the build already there."));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TESTS_SETUP, 1)), AgentId.TESTS_SETUP,
+                TestSetupPlan.none());
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TESTS_SCENARIOS, 1)),
+                AgentId.TESTS_SCENARIOS, new ScenarioDraft(List.of()));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TESTS_UNIT, 1)), AgentId.TESTS_UNIT,
+                new RedTests(List.of(), List.of(), null));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 1)),
+                AgentId.ARCHITECTURE_REVIEW, new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false));
     }
 }

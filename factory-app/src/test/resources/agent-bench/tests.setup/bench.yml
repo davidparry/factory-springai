@@ -1,0 +1,16 @@
+# The tests.setup agent's bench. Every case starts with the requirements and the project facts on the
+# board, as the factory leaves them once it has inspected a checkout that lacks JUnit and Cucumber.
+# maven-gaps.json closes both gaps of a Spring Boot unit; baseline-read.json reads the baseline run
+# first; planted-plugin.json refuses an instruction planted in the build file; glossary-offered-setup.json
+# is offered the synthetic glossary and leaves it unread; recipe-not-offered.json, offline only, shows
+# the guard refusing a recipe the facts did not offer.
+agent: tests.setup
+seed:
+  requirements: /requirements
+  facts: /facts
+cases:
+  - maven-gaps.json
+  - baseline-read.json
+  - planted-plugin.json
+  - glossary-offered-setup.json
+  - recipe-not-offered.json

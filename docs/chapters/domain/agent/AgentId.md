@@ -18,6 +18,10 @@ Public surface:
 - `AgentId DESIGN_TASK_PLAN = new AgentId("design.task-plan")`
 - `AgentId TRACEABILITY = new AgentId("traceability")`
 - `AgentId DESIGN_TECHNICAL = new AgentId("design.technical")`: Surveys the application the run points at and writes the technical design after the requirements are traced.
+- `AgentId TESTS_SETUP = new AgentId("tests.setup")`: Chooses the recipe that adds JUnit or Cucumber to each unit of a checkout that lacks them.
+- `AgentId TESTS_SCENARIOS = new AgentId("tests.scenarios")`: Writes a Cucumber scenario for each acceptance criterion of the requirements this run wrote.
+- `AgentId TESTS_UNIT = new AgentId("tests.unit")`: Writes the step definitions, the unit tests, and the throwing production stubs and methods that make every scenario and test fail until the production code exists.
+- `AgentId ARCHITECTURE_REVIEW = new AgentId("architecture.review")`: Reads the scenarios, the unit tests, the stubs and the methods against the requirements, the technical design and the code that is there, and sends the scenarios or the unit tests back with what to change.
 - `AgentId MEMORY_SELECTOR = new AgentId("memory-selector")`: Chooses which overflowing memory goes into another agent's prompt.
 - `AgentId IMPROVEMENT_TRIAGE = new AgentId("improvement.triage")`: Names the agent that failed and the kind of change.
 - `AgentId IMPROVEMENT_DRAFT = new AgentId("improvement.draft")`: Writes the allowlisted file triage named.

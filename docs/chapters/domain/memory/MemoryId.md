@@ -16,6 +16,8 @@ Public surface:
 - `MemoryId TECHNICAL_DESIGN = new MemoryId("technical-design")`: The technical design narrative, so a later read can fetch it.
 - `MemoryId ASKS = new MemoryId("asks")`: The asks the catalog step recorded in the spec catalogs, one line per checkout, its repository then the ask's id, so the confirmation before design finds them after a restart.
 - `MemoryId SPEC_RELEASE = new MemoryId("spec-release")`: The name and version of the spec server that wrote the catalog, so the run names the code that judged it.
+- `MemoryId PROJECT = new MemoryId("project")`: How each checkout builds and tests, as the spec server's `project_inspect` read it: its units, their frameworks and their gaps.
+- `MemoryId TEST_RUNS = new MemoryId("test-runs")`: Each test run the factory started in a checkout: the baseline before setup, the build after it, and the run that has to be RED.
 - `MemoryId APPLICATION = new MemoryId("application")`: The application locator, written once at the first start.
 - `MemoryId ATTEMPTS = new MemoryId("attempts")`: One entry per attempt at a step, written by the runtime rather than by a pack.
 - `MemoryId RUN_STATUS = new MemoryId("run-status")`: The run's status; the newest entry wins.

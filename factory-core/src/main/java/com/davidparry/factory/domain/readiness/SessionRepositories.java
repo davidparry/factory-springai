@@ -4,14 +4,16 @@ import java.util.List;
 import java.util.Optional;
 
 import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.testing.ProjectSessions;
 
 /**
  * Checks the repositories named on a board out under that work's session folder. {@link #open}
  * does that before the architecture survey. {@link #prepare} does it again before the catalog
  * agent, and also refuses when the spec file no longer matches the recorded one. Empty when there
- * is nothing to check out or every checkout succeeded. A value is the clarification to ask.
+ * is nothing to check out or every checkout succeeded. A value is the clarification to ask. The
+ * testing steps work in the same checkouts, through {@link ProjectSessions}.
  */
-public interface SessionRepositories extends ProjectCatalog {
+public interface SessionRepositories extends ProjectCatalog, ProjectSessions {
 
     Optional<String> prepare(BoardView board);
 

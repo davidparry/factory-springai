@@ -1,8 +1,12 @@
 package com.davidparry.factory.adapter.agent;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.converter.BeanOutputConverter;
 
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -33,6 +37,35 @@ class OutputValidatorTest {
     @Test
     void aMissingFieldIsNamedFromTheSchema() {
         assertThat(this.validator.problems("{\"status\":\"READY\"}")).contains(" is missing confidence");
+    }
+
+    @Test
+    void theUnitStepMayLeaveOutItsRunAndTheMethodsItAddsToTypesThatExist() {
+        String schema = new BeanOutputConverter<>(RedTests.class).getJsonSchema();
+        OutputValidator unit = new OutputValidator(JsonFixtures.MAPPER, schema);
+
+        assertThat(JsonFixtures.MAPPER.readTree(schema).path("required").toString()).isEqualTo("[\"files\",\"stubs\"]");
+        assertThat(unit.problems("{\"files\":[],\"stubs\":[]}")).isEmpty();
+        assertThat(unit.problems("{\"files\":[],\"stubs\":[],\"members\":[{\"repository\":\"\",\"unit\":\".\","
+                + "\"type\":\"com.shop.Cart\",\"imports\":[],\"methods\":[{\"name\":\"count\",\"returns\":\"int\","
+                + "\"parameters\":[],\"isStatic\":false}]}]}")).isEmpty();
+    }
+
+    @Test
+    void theReviewMayLeaveOutWhetherItIsFinalAndAFindingItsHome() {
+        BeanOutputConverter<ArchitectureReview> converter = new BeanOutputConverter<>(ArchitectureReview.class);
+        String schema = converter.getJsonSchema();
+        OutputValidator review = new OutputValidator(JsonFixtures.MAPPER, schema);
+        String finding = "{\"target\":\"stub\",\"ref\":\"com.shop.Checkout\",\"requirementId\":\"REQ-1\","
+                + "\"kind\":\"wrong-place\",\"problem\":\"p\",\"change\":\"c\"}";
+
+        assertThat(JsonFixtures.MAPPER.readTree(schema).path("required").toString())
+            .isEqualTo("[\"findings\",\"verdict\"]");
+        assertThat(review.problems("{\"verdict\":\"revise\",\"findings\":[" + finding + "]}")).isEmpty();
+        assertThat(converter.convert("{\"verdict\":\"revise\",\"findings\":[" + finding + "]}"))
+            .isEqualTo(new ArchitectureReview("revise", List.of(new ArchitectureReview.Finding("stub", "com.shop.Checkout",
+                    "REQ-1", "wrong-place", "p", "c", "")), false));
+        assertThat(converter.convert("{\"verdict\":\"approved\",\"findings\":[],\"final\":true}").last()).isTrue();
     }
 
     @Test

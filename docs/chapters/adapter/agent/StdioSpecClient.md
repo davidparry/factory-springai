@@ -8,8 +8,13 @@ Starts one spec server for one checkout: the factory-spec-mcp jar, on the java o
 
 Public surface:
 
-- `StdioSpecClient(Supplier<String> jar)`
+- `StdioSpecClient(Supplier<String> jar, Runs runs)`
 - `McpSyncClient open(Path directory)`: The client of the server rooted at the checkout at `directory`, once it has started.
+
+Nested record `StdioSpecClient.Runs`: Whether a spec server may run its checkout's tests on this host, and how long one run may take before it is stopped with every process it started: four minutes unless `timeout` names a positive duration.
+
+- `Runs(boolean enabled, Duration timeout)`
+- `Runs OFF = new Runs(false, TIMEOUT)`: No test runs.
 
 ## Libraries in this chapter
 
@@ -29,4 +34,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Starts one spec server for one checkout: the factory-spec-mcp jar, on the java of the JVM the factory runs on, with `SPEC_MCP_ROOT` at that checkout, so the server reads and writes the requirements of that project, in every requirements file it holds and the files they include.
 2. `open`.
-3. `theServerIsTheJarOnThisJvmsJavaWithASmallHeapRootedAtTheCheckout` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/StdioSpecClientTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/StdioSpecClientTest.java) is the first test of `StdioSpecClient`. It exercises the behavior named by that method: the server is the jar on this jvms java with a small heap rooted at the checkout. Other tests in that file: `openingGivesTheStartedClient`, `theToolsAreEveryOneTheServerOffers`, `aFailedHandshakeNamesTheJarAndTheCheckout`, `theReleaseIsTheNameAndVersionTheServerGaveInItsHandshake`.
+3. `theServerIsTheJarOnThisJvmsJavaWithASmallHeapRootedAtTheCheckout` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/StdioSpecClientTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/StdioSpecClientTest.java) is the first test of `StdioSpecClient`. It exercises the behavior named by that method: the server is the jar on this jvms java with a small heap rooted at the checkout. Other tests in that file: `theServerIsToldWhetherItMayRunTestsAndForHowLong`, `aCallMayTakeTwoMinutesOrARunAndHalfAMinuteMoreWhenRunsAreOn`, `aRunLimitThatIsNotPositiveIsFourMinutes`, `openingGivesTheStartedClient`, `theToolsAreEveryOneTheServerOffers`, `aFailedHandshakeNamesTheJarAndTheCheckout`, `theReleaseIsTheNameAndVersionTheServerGaveInItsHandshake`.

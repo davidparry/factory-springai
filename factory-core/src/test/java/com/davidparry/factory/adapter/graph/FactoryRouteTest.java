@@ -28,9 +28,18 @@ import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.run.HumanDecision;
+import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.SessionIndex;
 import com.davidparry.factory.domain.run.RunLimits;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ReviewBrief;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.TestSetupPlan;
+import com.davidparry.factory.domain.testing.TestingBrief;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,8 +50,36 @@ class FactoryRouteTest {
 
     private static final ProjectCatalog NO_PROJECTS = board -> List.of();
 
+    private static final TechnicalDesign DESIGN = new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
+            "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
+            "it is stored", "the charge is recorded")), "Record the charge with the build already there.");
+
+    private static final ScenarioDraft DRAFT = draft("A charge is recorded");
+
+    private static final ScenarioDraft REWRITTEN = draft("An accepted charge is recorded");
+
+    private static final RedTests TESTS = new RedTests(List.of(), List.of(new RedTests.Stub("shop", ".",
+            "com.shop.Charger", "class", List.of(), List.of(), List.of())), null);
+
+    private static final RedTests MOVED = new RedTests(List.of(), List.of(), List.of(new RedTests.Members("shop", ".",
+            "com.shop.Ledger", List.of(), List.of(new RedTests.Method("record", "void", List.of(), false)))), null);
+
+    private static final ArchitectureReview.Finding CODE = new ArchitectureReview.Finding("stub", "com.shop.Charger",
+            "REQ-1", "belongs-on-existing-type", "The ledger records charges.", "Add record to the ledger.",
+            "com.shop.Ledger");
+
+    private static final ArchitectureReview.Finding SCENARIO = new ArchitectureReview.Finding("scenario",
+            "src/test/resources/features/charge.feature#A charge is recorded", "REQ-1", "misstated-rule",
+            "The requirement records only accepted charges.", "Say the charge is accepted first.", "");
+
     private final RunBoard board = new RunBoard(new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
             new WorkId("REQ-7"));
+
+    private static ScenarioDraft draft(String name) {
+        return new ScenarioDraft(List.of(new ScenarioDraft.Feature("shop", ".",
+                "src/test/resources/features/charge.feature", "Charge", List.of(new ScenarioDraft.Scenario("REQ-1", 1,
+                        name, List.of("Given a charge", "When it is accepted", "Then it is stored"))))));
+    }
 
     @Test
     void withoutRequirementsTheRunEscalates() {
@@ -181,10 +218,117 @@ class FactoryRouteTest {
                 .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TECHNICAL, 1), AgentId.DESIGN_TECHNICAL,
                         drafted, RequirementsAndDraft.class, TechnicalDesign.class).route());
 
-        recorded(AgentId.DESIGN_TECHNICAL, new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
-                "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",
-                "it is stored", "the charge is recorded")), "Record the charge with the build already there."));
+        recorded(AgentId.DESIGN_TECHNICAL, DESIGN);
+        assertThat(next()).as("the test setup follows the technical design, shown only the requirements")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TESTS_SETUP, 1), AgentId.TESTS_SETUP,
+                        new TestingBrief(STORY, List.of(), null, ProjectFacts.none(), null, List.of()),
+                        TestingBrief.class, TestSetupPlan.class).route());
+
+        recorded(AgentId.TESTS_SETUP, TestSetupPlan.none());
+        assertThat(next()).as("with no unit the factory tests, the run is done after the setup")
+                .isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+    }
+
+    @Test
+    void aTestableUnitRunsTheScenariosThenTheFailingUnitTestsShownTheScenariosThenTheReview() {
+        designedAndSetUp();
+
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TESTS_SCENARIOS, 1),
+                AgentId.TESTS_SCENARIOS, brief(new ScenarioDraft(List.of())), TestingBrief.class, ScenarioDraft.class)
+                .route());
+
+        recorded(AgentId.TESTS_SCENARIOS, DRAFT);
+        assertThat(next()).as("the unit tests are shown the scenarios they tie to")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TESTS_UNIT, 1), AgentId.TESTS_UNIT, brief(DRAFT),
+                        TestingBrief.class, RedTests.class).route());
+
+        recorded(AgentId.TESTS_UNIT, TESTS);
+        assertThat(next()).as("the review is shown the round's scenarios and tests")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 1),
+                        AgentId.ARCHITECTURE_REVIEW, review(DRAFT, TESTS), ReviewBrief.class, ArchitectureReview.class)
+                        .route());
+
+        recorded(AgentId.ARCHITECTURE_REVIEW, new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false));
         assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+    }
+
+    @Test
+    void codeFindingsSendTheUnitTestsBackOnTheSameDraftAndTheReviewFollows() {
+        testedOnce();
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 1, revise(CODE));
+
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TESTS_UNIT, 2), AgentId.TESTS_UNIT,
+                brief(DRAFT), TestingBrief.class, RedTests.class).route());
+
+        recordedOn(AgentId.TESTS_UNIT, 2, MOVED);
+        assertThat(next()).as("the review reads the round's own tests")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 2),
+                        AgentId.ARCHITECTURE_REVIEW, review(DRAFT, MOVED), ReviewBrief.class, ArchitectureReview.class)
+                        .route());
+    }
+
+    @Test
+    void aScenarioFindingSendsTheScenariosBackAndTheUnitTestsAfterThem() {
+        testedOnce();
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 1, revise(CODE, SCENARIO));
+
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TESTS_SCENARIOS, 2),
+                AgentId.TESTS_SCENARIOS, brief(new ScenarioDraft(List.of())), TestingBrief.class, ScenarioDraft.class)
+                .route());
+
+        recordedOn(AgentId.TESTS_SCENARIOS, 2, REWRITTEN);
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TESTS_UNIT, 2), AgentId.TESTS_UNIT,
+                brief(REWRITTEN), TestingBrief.class, RedTests.class).route());
+
+        recordedOn(AgentId.TESTS_UNIT, 2, MOVED);
+        assertThat(next().step()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 2),
+                AgentId.ARCHITECTURE_REVIEW, review(REWRITTEN, MOVED), ReviewBrief.class, ArchitectureReview.class));
+    }
+
+    @Test
+    void aRoundTheReviewDidNotSendToTheScenariosReadsTheNewestDraftBeforeIt() {
+        RunLimits three = new RunLimits(20, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 3);
+        testedOnce();
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 1, revise(SCENARIO));
+        recordedOn(AgentId.TESTS_SCENARIOS, 2, REWRITTEN);
+        recordedOn(AgentId.TESTS_UNIT, 2, MOVED);
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 2, revise(CODE));
+
+        assertThat(FactoryRoute.next(this.board, three, NO_PROJECTS)).isEqualTo(new FactoryRoute.Step<>(
+                StepKey.of(AgentId.TESTS_UNIT, 3), AgentId.TESTS_UNIT, brief(REWRITTEN), TestingBrief.class,
+                RedTests.class).route());
+    }
+
+    @Test
+    void theLastRoundsReviewCompletesTheRunOnlyOnceAPersonApprovesIt() {
+        testedOnce();
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 1, revise(CODE));
+        recordedOn(AgentId.TESTS_UNIT, 2, MOVED);
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 2, revise(CODE).marked(true));
+        long reviewed = this.board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 2)).orElseThrow().entry()
+                .sequence();
+        FactoryRoute.Route spent = FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, FactoryRoute.REVIEW_ROUNDS);
+
+        assertThat(next()).as("no person was asked").isEqualTo(spent);
+        asked("request-other", 1);
+        decided("request-other", "approve");
+        assertThat(next()).as("a person approved some other attempt").isEqualTo(spent);
+        asked("request-rejected", reviewed);
+        decided("request-rejected", "reject");
+        assertThat(next()).isEqualTo(spent);
+        asked("request-approved", reviewed);
+        assertThat(next()).as("the newest request is not decided yet").isEqualTo(spent);
+        decided("request-approved", "approve");
+        assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+    }
+
+    @Test
+    void aReviewOnTheLastRoundTheLimitsNowSetHasSpentTheRoundsThoughItWasNotMarkedFinal() {
+        testedOnce();
+        recordedOn(AgentId.ARCHITECTURE_REVIEW, 1, revise(CODE));
+
+        assertThat(FactoryRoute.next(this.board, new RunLimits(20, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 1),
+                NO_PROJECTS)).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, "review-rounds"));
     }
 
     @Test
@@ -255,6 +399,58 @@ class FactoryRouteTest {
     }
 
     private void recorded(AgentId agent, Object output) {
-        this.board.recordSuccess(AttemptContext.first(StepKey.of(agent, 1)), agent, output);
+        recordedOn(agent, 1, output);
+    }
+
+    private void recordedOn(AgentId agent, int round, Object output) {
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(agent, round)), agent, output);
+    }
+
+    /** A ready run through the design and the setup, whose facts name a unit the factory tests. */
+    private void designedAndSetUp() {
+        post(STORY);
+        judged(1, ReadinessStatus.READY);
+        recorded(AgentId.REQUIREMENTS_CATALOG, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
+        recorded(AgentId.DESIGN_COMPONENTS, ComponentDraft.named("one", "Billing"));
+        recorded(AgentId.DESIGN_RISKS, new RiskList(List.of("scope")));
+        recorded(AgentId.DESIGN_TASK_PLAN, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill"))));
+        recorded(AgentId.TRACEABILITY, new TraceabilityReport(List.of("AC-1")));
+        recorded(AgentId.DESIGN_TECHNICAL, DESIGN);
+        recorded(AgentId.TESTS_SETUP, TestSetupPlan.none());
+        this.board.recordProject(new ProjectFacts(List.of(new ProjectFacts.Checkout("shop", "", "f1",
+                List.of(new ProjectFacts.Unit(".", "maven", List.of("java"), null, "com.shop", null, null, null, null,
+                        null, null, true)), ""))));
+    }
+
+    /** The same run with round 1's scenarios and unit tests written. */
+    private void testedOnce() {
+        designedAndSetUp();
+        recorded(AgentId.TESTS_SCENARIOS, DRAFT);
+        recorded(AgentId.TESTS_UNIT, TESTS);
+    }
+
+    private void asked(String request, long attempt) {
+        this.board.record(new HumanRequest(request, "architecture.review", "architecture.review#2", "review", "output",
+                1, "", 0, attempt, "Review the architecture.review output", "<p>review</p>", "{}", "{}",
+                List.of("approve", "needs-info", "reject"), List.of(), 10L, 20L), List.of());
+    }
+
+    private void decided(String request, String outcome) {
+        this.board.appendAtHead(Producer.human(), List.of(JsonFixtures.codec().entry(MemoryId.HUMAN_DECISIONS,
+                new HumanDecision(request, "architecture.review#2", outcome, "", "{}", 15L, request, "", ""))));
+    }
+
+    private static ArchitectureReview revise(ArchitectureReview.Finding... findings) {
+        return new ArchitectureReview(ArchitectureReview.REVISE, List.of(findings), false);
+    }
+
+    /** The brief a testing step gets from the route, which leaves what the checkouts hold to the step. */
+    private static TestingBrief brief(ScenarioDraft scenarios) {
+        return new TestingBrief(STORY, List.of(), DESIGN, ProjectFacts.none(), scenarios, List.of());
+    }
+
+    /** The review's brief from the route, which leaves the facts, the outline and the notes to the step. */
+    private static ReviewBrief review(ScenarioDraft scenarios, RedTests tests) {
+        return new ReviewBrief(STORY, List.of(), DESIGN, ProjectFacts.none(), scenarios, tests, "", List.of());
     }
 }

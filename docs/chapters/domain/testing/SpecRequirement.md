@@ -1,0 +1,23 @@
+# SpecRequirement
+
+Package `com.davidparry.factory.domain.testing`. Source: [factory-core/src/main/java/com/davidparry/factory/domain/testing/SpecRequirement.java](../../../../factory-core/src/main/java/com/davidparry/factory/domain/testing/SpecRequirement.java).
+
+## The type
+
+A requirement this run wrote into a checkout's spec catalog, under the ask the catalog step recorded or as one of the technical design's: the checkout, its id, its title and its acceptance criteria in order. The scenarios cover each criterion, and the unit tests each requirement.
+
+Public surface:
+
+- `SpecRequirement(String repository, String id, String title, List<String> criteria)`
+
+## Training
+
+1. What is `SpecRequirement` responsible for?
+2. How is a `SpecRequirement` constructed?
+3. Which project types use `SpecRequirement`?
+
+### Answers
+
+1. A requirement this run wrote into a checkout's spec catalog, under the ask the catalog step recorded or as one of the technical design's: the checkout, its id, its title and its acceptance criteria in order.
+2. `SpecRequirement(String repository, String id, String title, List<String> criteria)`
+3. [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [ProjectSessions](ProjectSessions.md), [RedTestsGuard](RedTestsGuard.md), [ReviewBrief](ReviewBrief.md), [ScenarioGuard](ScenarioGuard.md), [TestTargets](TestTargets.md), [TestingBrief](TestingBrief.md) and 1 more.

@@ -4,7 +4,7 @@ Package `com.davidparry.factory.specmcp.catalog`. Source: [factory-spec-mcp/src/
 
 ## The type
 
-The test-driven phase the spec tool's test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds. The current session is the one the state file names, else the one the memory file beside it names. A project without the file, or with nothing logged for its current session, is at START. This server runs no tests and records no phase of its own.
+The test-driven phase the test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds. The current session is the one the state file names, else the one the memory file beside it names. A project without the file, or with nothing logged for its current session, is at START. The spec tool's runs and this server's `run_tests` both write the log, in the same format.
 
 Public surface:
 
@@ -25,6 +25,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. The test-driven phase the spec tool's test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds.
+1. The test-driven phase the test runs left recorded for a project in `.spec/state.json`: the phase of the newest entry in the current session's log, or in the single log a file from before sessions holds.
 2. `of`.
 3. `aProjectNoTestRunWasRecordedForIsAtStart` in [factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/catalog/TddPhaseTest.java](../../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/catalog/TddPhaseTest.java) is the first test of `TddPhase`. It exercises the behavior named by that method: a project no test run was recorded for is at start. Other tests in that file: `theNewestEntryOfTheCurrentSessionGivesThePhase`, `theMemoryFileNamesTheSessionWhenTheStateFileDoesNot`, `aFileFromBeforeSessionsKeepsASingleLog`, `aSessionWithNothingLoggedOrNoPhaseNamedIsAtStart`, `aStateOrMemoryFileThatIsNotJsonIsRefused`, `aStateFileThatCannotBeReadIsRefusedWithWhy`.

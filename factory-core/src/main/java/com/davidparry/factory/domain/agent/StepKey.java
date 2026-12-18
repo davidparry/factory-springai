@@ -1,10 +1,15 @@
 package com.davidparry.factory.domain.agent;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 /**
  * Names one step of a run, such as {@code readiness#2} for the second readiness round. Attempts are
  * counted per key, and a resumed run skips every key that already succeeded.
  */
 public record StepKey(String value) {
+
+    private static final Pattern ROUND = Pattern.compile(".*#(\\d{1,9})");
 
     public StepKey {
         if (value == null || value.isBlank()) {
@@ -21,6 +26,12 @@ public record StepKey(String value) {
             throw new IllegalArgumentException("Rounds start at 1, not " + round);
         }
         return new StepKey(agent.value() + "#" + round);
+    }
+
+    /** The round the key names, such as 2 for {@code readiness#2}; 1 for a key that names none. */
+    public int round() {
+        Matcher named = ROUND.matcher(this.value);
+        return named.matches() ? Math.max(1, Integer.parseInt(named.group(1))) : 1;
     }
 
     @Override

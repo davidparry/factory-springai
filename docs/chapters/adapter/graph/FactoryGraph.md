@@ -4,7 +4,7 @@ Package `com.davidparry.factory.adapter.graph`. Source: [factory-core/src/main/j
 
 ## The type
 
-The graph a run's pass walks. It has a step node for each agent, from `architecture.survey` to `design.technical`, and nodes that wait for answers, wait for a person, handle readiness running out of clarification rounds, escalate, and complete the run. The start, each step node, `rounds-exhausted` and each wait have an edge to every one of those nodes, and `FactoryRoute`, after the `HumanGate`, picks the one the board calls for, so a pass resumed after any node goes where the board says. The first edge out of a node reads the board, and the others test that route.
+The graph a run's pass walks. It has a step node for each agent, from `architecture.survey` to `architecture.review`, and nodes that wait for answers, wait for a person, handle a run running out of clarification or review rounds, escalate, and complete the run. The start, each step node, `rounds-exhausted` and each wait have an edge to every one of those nodes, and `FactoryRoute`, after the `HumanGate`, picks the one the board calls for, so a pass resumed after any node goes where the board says. The first edge out of a node reads the board, and the others test that route.
 
 Package-private and protected members:
 

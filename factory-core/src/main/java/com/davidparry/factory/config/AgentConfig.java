@@ -39,6 +39,17 @@ import com.davidparry.factory.domain.readiness.CatalogGuard;
 import com.davidparry.factory.domain.readiness.ReadinessGuard;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
+import com.davidparry.factory.domain.readiness.SessionRepositories;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.ArchitectureReviewGuard;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.RedTestsGuard;
+import com.davidparry.factory.domain.testing.ReviewBrief;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.ScenarioGuard;
+import com.davidparry.factory.domain.testing.TestSetupGuard;
+import com.davidparry.factory.domain.testing.TestSetupPlan;
+import com.davidparry.factory.domain.testing.TestingBrief;
 
 /**
  * The Java side of each agent: its binding of typed input and output and any output guard, the
@@ -95,6 +106,30 @@ public class AgentConfig {
     AgentBinding<RequirementsAndDraft, TechnicalDesign> designTechnicalBinding(MemoryCodec codec) {
         return AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
                 RequirementsAndDraft::render, new TechnicalDesignGuard(codec));
+    }
+
+    @Bean
+    AgentBinding<TestingBrief, TestSetupPlan> testsSetupBinding() {
+        return AgentBinding.of(AgentId.TESTS_SETUP, TestingBrief.class, TestSetupPlan.class, TestingBrief::render,
+                new TestSetupGuard());
+    }
+
+    @Bean
+    AgentBinding<TestingBrief, ScenarioDraft> testsScenariosBinding(SessionRepositories repositories) {
+        return AgentBinding.of(AgentId.TESTS_SCENARIOS, TestingBrief.class, ScenarioDraft.class, TestingBrief::render,
+                new ScenarioGuard(repositories::written));
+    }
+
+    @Bean
+    AgentBinding<TestingBrief, RedTests> testsUnitBinding(SessionRepositories repositories) {
+        return AgentBinding.of(AgentId.TESTS_UNIT, TestingBrief.class, RedTests.class, TestingBrief::render,
+                new RedTestsGuard(repositories::written));
+    }
+
+    @Bean
+    AgentBinding<ReviewBrief, ArchitectureReview> architectureReviewBinding(SessionRepositories repositories) {
+        return AgentBinding.of(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class, ArchitectureReview.class,
+                ReviewBrief::render, new ArchitectureReviewGuard(repositories));
     }
 
     @Bean

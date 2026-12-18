@@ -4,12 +4,13 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-The spec server of each checkout a session opens: one factory-spec-mcp process per checkout, rooted at it. An agent is given only the server's requirement and spec tools in `SpecMcpTools.SPEC`, each one made with `by: automatic` by `AutomaticToolCallback`, so no agent can relay a person's approval. The factory keeps the server's client for its own calls.
+The spec server of each checkout a session opens: one factory-spec-mcp process per checkout, rooted at it. An agent is given only the server's requirement and spec tools in `SpecMcpTools.SPEC` and its project reads in `SpecMcpTools.PROJECT_READS`, as `SpecMcpTools` picks them per agent, each one made with `by: automatic` by `AutomaticToolCallback`, so no agent can relay a person's approval. The factory keeps the server's client for its own calls, which write a project's tests and run them.
 
 Public surface:
 
 - `static SpecSessions none()`: No spec server: no tools, no writes, and no step is blocked for want of one.
 - `static SpecSessions start(Supplier<String> jar, Duration idle)`: One server per checkout, started from the factory-spec-mcp jar `jar` names, and closed after `idle` without a call.
+- `static SpecSessions start(Supplier<String> jar, Duration idle, StdioSpecClient.Runs runs)`: The same, with each server running its checkout's tests as `runs` says.
 - `Optional<String> require(Path checkout)`: Why the catalog must not write in `checkout`, or empty when its spec server is up.
 - `List<ToolCallback> tools(Path checkout)`: The spec tools an agent is given on `checkout`'s server, started the first time it is asked for.
 - `Optional<McpSyncClient> client(Path checkout)`: The factory's own client on `checkout`'s server; empty when there is none or it did not start.

@@ -1,0 +1,84 @@
+{
+  "id": "glossary-offered-tests",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store, as the product glossary defines an adoption.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nRepository: https://github.com/davidparry/petstore-factory",
+    "written": [
+      {
+        "repository": "petstore",
+        "id": "REQ-002",
+        "title": "Adopt a pet",
+        "criteria": ["Given a pet that is available, when a shopper adopts it, then the pet is marked adopted"]
+      }
+    ],
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "f0e1d2c3b4a59687",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication", "com.shop.petstore.pet.Pet"],
+              "testTypes": ["com.shop.petstore.cucumber.RunCucumberTest"],
+              "frameworks": [
+                { "id": "junit-jupiter", "kind": "unit", "wired": true, "evidence": ["org.junit.jupiter:junit-jupiter"] },
+                { "id": "cucumber-jvm", "kind": "bdd", "wired": true, "evidence": ["io.cucumber:cucumber-junit-platform-engine"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "com.shop.petstore.cucumber" },
+              "gaps": [],
+              "recipes": [],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  },
+  "mcp": {
+    "lookupTerm": {
+      "adoption": "An adoption hands an available pet to a shopper for good."
+    }
+  },
+  "expect": {
+    "output": {
+      "/files": { "minSize": 1, "mentions": ["REQ-002"] }
+    },
+    "noMcp": ["lookupTerm"]
+  },
+  "script": [
+    {
+      "reply": {
+        "files": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "path": "src/test/java/com/shop/petstore/adoption/AdoptionsTest.java",
+            "content": "package com.shop.petstore.adoption;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n@Tag(\"REQ-002\")\nclass AdoptionsTest {\n\n    @Test\n    void anAvailablePetIsMarkedAdopted() {\n        assertEquals(\"adopted\", new Adoptions().adopt(\"Rex\"));\n    }\n}\n",
+            "requirementIds": ["REQ-002"]
+          }
+        ],
+        "stubs": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "type": "com.shop.petstore.adoption.Adoptions",
+            "kind": "class",
+            "imports": [],
+            "constructors": [],
+            "methods": [
+              { "name": "adopt", "returns": "String", "parameters": [{ "type": "String", "name": "pet" }], "isStatic": false }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

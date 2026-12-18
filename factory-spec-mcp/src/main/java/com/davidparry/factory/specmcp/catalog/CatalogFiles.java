@@ -1,15 +1,12 @@
 package com.davidparry.factory.specmcp.catalog;
 
 import java.io.IOException;
-import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The requirements catalog of one project on disk: {@code requirements/requirements.json} and every file it
@@ -22,8 +19,6 @@ public final class CatalogFiles {
     public static final String SPEC_DIR = "requirements";
 
     private static final String PREFIX = SPEC_DIR + "/";
-
-    private static final AtomicLong WRITES = new AtomicLong();
 
     private final Path root;
 
@@ -87,35 +82,6 @@ public final class CatalogFiles {
 
     /** Write {@code content} to {@code path}, relative to the project root, whole or not at all. */
     public void write(String path, String content) {
-        Path target = ProjectPaths.confine(this.root, path)
-            .orElseThrow(() -> new SpecException(path + ": resolves outside the project root."));
-        try {
-            Files.createDirectories(target.getParent());
-        }
-        catch (IOException ex) {
-            throw failed(path, "directory not creatable", ex);
-        }
-        Path scratch = target.resolveSibling(
-                "." + target.getFileName() + "." + ProcessHandle.current().pid() + "." + WRITES.getAndIncrement()
-                        + ".writing");
-        try {
-            Files.writeString(scratch, content);
-        }
-        catch (IOException ex) {
-            throw failed(path, "not writable", ex);
-        }
-        try {
-            Files.move(scratch, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        }
-        catch (IOException ex) {
-            scratch.toFile().delete();
-            throw failed(path, "not replaceable", ex);
-        }
-    }
-
-    private static SpecException failed(String path, String doing, IOException ex) {
-        String reason = ProjectPaths.reason(ex);
-        return new SpecException(path + ": " + doing + " - "
-                + (ex instanceof AccessDeniedException ? "permission denied - " + reason : reason));
+        new ProjectFiles(this.root).write(path, content);
     }
 }

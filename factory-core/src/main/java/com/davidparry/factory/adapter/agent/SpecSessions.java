@@ -23,9 +23,11 @@ import org.springframework.ai.tool.metadata.ToolMetadata;
 
 /**
  * The spec server of each checkout a session opens: one factory-spec-mcp process per checkout, rooted
- * at it. An agent is given only the server's requirement and spec tools in {@link SpecMcpTools#SPEC},
- * each one made with {@code by: automatic} by {@link AutomaticToolCallback}, so no agent can relay a
- * person's approval. The factory keeps the server's client for its own calls.
+ * at it. An agent is given only the server's requirement and spec tools in {@link SpecMcpTools#SPEC}
+ * and its project reads in {@link SpecMcpTools#PROJECT_READS}, as {@link SpecMcpTools} picks them per
+ * agent, each one made with {@code by: automatic} by {@link AutomaticToolCallback}, so no agent can
+ * relay a person's approval. The factory keeps the server's client for its own calls, which write a
+ * project's tests and run them.
  *
  * <p>A server starts when a step first asks for its checkout, and is closed once it has gone the idle
  * period without a call, which is checked once every idle period. The next call starts it again: a
@@ -69,10 +71,15 @@ public final class SpecSessions implements AutoCloseable {
 
     /**
      * One server per checkout, started from the factory-spec-mcp jar {@code jar} names, and closed after
-     * {@code idle} without a call.
+     * {@code idle} without a call. No server runs a test.
      */
     public static SpecSessions start(Supplier<String> jar, Duration idle) {
-        SpecSessions sessions = new SpecSessions(new StdioSpecClient(jar)::open, idle, System::nanoTime, true);
+        return start(jar, idle, StdioSpecClient.Runs.OFF);
+    }
+
+    /** The same, with each server running its checkout's tests as {@code runs} says. */
+    public static SpecSessions start(Supplier<String> jar, Duration idle, StdioSpecClient.Runs runs) {
+        SpecSessions sessions = new SpecSessions(new StdioSpecClient(jar, runs)::open, idle, System::nanoTime, true);
         sessions.sweeper = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().name("spec-sessions-idle").daemon().factory());
         sessions.sweeper.scheduleWithFixedDelay(sessions::sweep, idle.toNanos(), idle.toNanos(), TimeUnit.NANOSECONDS);

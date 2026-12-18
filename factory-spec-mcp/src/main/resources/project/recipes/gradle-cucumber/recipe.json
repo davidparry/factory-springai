@@ -1,0 +1,27 @@
+{
+  "id": "gradle-cucumber",
+  "ecosystem": "gradle",
+  "summary": "Cucumber JVM on the JUnit Platform: the io.cucumber:cucumber-bom platform, cucumber-java, cucumber-junit-platform-engine and junit-platform-suite on testImplementation, useJUnitPlatform() on the test task, and a @Suite runner in the glue package that reads the features under src/test/resources/features.",
+  "closes": ["bdd-missing", "bdd-not-wired"],
+  "options": [
+    { "name": "spring", "description": "true on a Spring Boot unit: also adds cucumber-spring and a @CucumberContextConfiguration class, so step definitions share the application context." },
+    { "name": "glue", "description": "The glue package under the unit's base package; the default is the base package with .cucumber appended." }
+  ],
+  "imports": [
+    { "coordinate": "io.cucumber:cucumber-bom", "version": "@cucumber.version@" },
+    { "coordinate": "org.junit:junit-bom", "version": "@junit-jupiter.version@", "unless": "spring-boot-managed" }
+  ],
+  "dependencies": [
+    { "coordinate": "io.cucumber:cucumber-java", "configuration": "testImplementation" },
+    { "coordinate": "io.cucumber:cucumber-junit-platform-engine", "configuration": "testImplementation" },
+    { "coordinate": "org.junit.platform:junit-platform-suite", "configuration": "testImplementation" },
+    { "coordinate": "io.cucumber:cucumber-spring", "configuration": "testImplementation", "when": "spring" },
+    { "coordinate": "org.junit.platform:junit-platform-launcher", "configuration": "testRuntimeOnly" }
+  ],
+  "tasks": ["junit-platform"],
+  "files": [
+    { "template": "RunCucumberTest.java.tmpl", "path": "{testRoot}/{gluePath}/RunCucumberTest.java" },
+    { "template": "CucumberSpringConfiguration.java.tmpl", "path": "{testRoot}/{gluePath}/CucumberSpringConfiguration.java", "when": "spring" },
+    { "template": "junit-platform.properties", "path": "{testResources}/junit-platform.properties", "merge": "properties" }
+  ]
+}

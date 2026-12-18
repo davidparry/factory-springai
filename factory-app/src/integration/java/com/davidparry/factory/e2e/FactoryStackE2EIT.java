@@ -504,7 +504,8 @@ class FactoryStackE2EIT {
     /**
      * A run sent through the stack's intake, carrying a memory context: the readiness agent asks a
      * question, which the waiting notice carries, the answer resumes the run through design and
-     * traceability, and completion leaves the answer in the context and in long-term memory. Every
+     * traceability, the test branch ends at its setup with no checkout to test and no model call, and
+     * completion leaves the answer in the context and in long-term memory. Every
      * model call reports usage, so each writes spend rows, and on a stack that publishes board events
      * every board write goes out but the run's checkpoints, which the completed run has hidden.
      */
@@ -560,6 +561,12 @@ class FactoryStackE2EIT {
                 .containsEntry(Producer.agent(AgentId.DESIGN_TASK_PLAN.value()), 1L)
                 .containsEntry(Producer.agent(AgentId.TRACEABILITY.value()), 1L)
                 .containsEntry(Producer.agent(AgentId.DESIGN_TECHNICAL.value()), 1L);
+        assertThat(attempts).as("with no checkout, the setup finds nothing to test and the test branch ends there")
+                .containsEntry(Producer.agent(AgentId.TESTS_SETUP.value()), 1L)
+                .doesNotContainKeys(Producer.agent(AgentId.TESTS_SCENARIOS.value()),
+                        Producer.agent(AgentId.TESTS_UNIT.value()), Producer.agent(AgentId.ARCHITECTURE_REVIEW.value()));
+        assertThat(this.memory.history(work)).extracting(MemoryEntry::slice).as("and nothing was inspected or run")
+                .doesNotContain(MemoryId.PROJECT, MemoryId.TEST_RUNS);
         assertThat(store().boardEntries(work, "attempts"))
                 .as("the memory backend holds every attempt the board reports")
                 .isEqualTo(attempts.values().stream().mapToLong(Long::longValue).sum());

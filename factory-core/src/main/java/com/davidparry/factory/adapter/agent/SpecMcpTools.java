@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.agent;
 
+import java.util.HashSet;
 import java.util.Set;
 
 import com.davidparry.factory.domain.agent.AgentId;
@@ -10,7 +11,13 @@ import com.davidparry.factory.domain.agent.AgentId;
  * after: they read and write the requirements and the specs of the project the server is rooted at,
  * across every requirements file that project holds and the files they include, and they keep that
  * structure and how the requirements connect. The catalog and design agents, which work from the
- * requirements, are given them for reading and for writing. Nothing makes an agent call them. An
+ * requirements, are given them for reading and for writing. The testing agents and the architecture
+ * review are given the requirement reads, {@link #SPEC_READS}, and the project reads,
+ * {@link #PROJECT_READS}, and never a write: the factory writes the setup, scenarios, tests, stubs
+ * and methods, and runs the tests, itself, so no agent can fake a red run and every write can be
+ * taken back. The unit step, which places the stubs and methods its tests call among the code that
+ * is there, and the review, which judges where they went, are also given the source reads,
+ * {@link #SOURCE_READS}. Nothing makes an agent call them. An
  * agent given them is not given the session command tool, {@link #COMMAND}, whose commands could
  * write the catalog around the server; the survey and the judge keep it. Every call an agent makes
  * is {@code by: automatic} ({@link AutomaticToolCallback}), so the server's review decides what it
@@ -20,9 +27,9 @@ import com.davidparry.factory.domain.agent.AgentId;
  * Nor can it add a file to the catalog through {@code include_add}, which the factory calls itself.
  * The architecture survey works from the index it is given and the readiness judge from the
  * document in its message, and neither is given them: their prompts call for no such tool, and
- * the schemas would spend the window their input needs. The Rust tool's tools that run or
- * generate code and tests, which factory-spec-mcp does not serve, stay off every agent, as do its
- * project and diff tools. The local Git MCP server's tools, named in {@link #GIT}, stay off every
+ * the schemas would spend the window their input needs. The tools that write a project's tests and
+ * build or run its tests, and the Rust tool's that run or generate code or read a diff, stay off
+ * every agent. The local Git MCP server's tools, named in {@link #GIT}, stay off every
  * agent. The factory calls {@code clone_repository} itself. {@link #CLIENT} is
  * {@code repositories_for_client}, and only the readiness judge is given it. A tool from any other
  * MCP server is left as it is.
@@ -45,18 +52,17 @@ final class SpecMcpTools {
      */
     static final Set<String> CLIENT = Set.of("repositories_for_client");
 
-    /**
-     * The spec server's requirement and spec tools: reading every requirement and spec, and
-     * writing them. They match the tool names factory-spec-mcp lists, apart from {@code include_add},
-     * which only the factory calls.
-     */
-    static final Set<String> SPEC = Set.of(
+    /** The spec server's tools that read the requirements and specs, and judge them without writing. */
+    static final Set<String> SPEC_READS = Set.of(
             "list_requirements",
             "get_requirement",
             "feature_list",
             "feature_read",
             "validate_spec",
-            "refine_requirement",
+            "refine_requirement");
+
+    /** The spec server's tools that write the requirements, apart from those only the factory calls. */
+    static final Set<String> SPEC_WRITES = Set.of(
             "requirement_create",
             "requirement_reword",
             "requirement_update",
@@ -65,24 +71,64 @@ final class SpecMcpTools {
             "requirement_mark_implemented");
 
     /**
-     * The spec tools that change the catalog's files, which the factory does itself, and the Rust spec
-     * tool's that execute or generate code, tests or scenarios, read the project and its diff, or
-     * record an ask in the caller's words. No agent is given them in this factory.
+     * The spec server's requirement and spec tools: reading every requirement and spec, and
+     * writing them. They match the tool names factory-spec-mcp lists, apart from {@code include_add},
+     * which only the factory calls.
+     */
+    static final Set<String> SPEC = union(SPEC_READS, SPEC_WRITES);
+
+    /**
+     * The spec server's tools that read how the project builds and tests: its root, its units and their
+     * test setup, the steps no step definition matches, and the phase its test runs left. Only the
+     * agents in {@link #TESTING} are given them.
+     */
+    static final Set<String> PROJECT_READS = Set.of(
+            "project_root",
+            "project_inspect",
+            "step_definitions_find",
+            "get_tdd_state");
+
+    /**
+     * The spec server's tools that read a unit's source code: an outline of how it is organized, with
+     * the conventions of its languages and frameworks, and lines of one of its files.
+     */
+    static final Set<String> SOURCE_READS = Set.of(
+            "source_outline",
+            "source_read");
+
+    /**
+     * The agents that write a project's tests, and the review that reads them, which read the
+     * requirements and the project and write neither.
+     */
+    static final Set<AgentId> TESTING = Set.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
+            AgentId.ARCHITECTURE_REVIEW);
+
+    /**
+     * The agents given {@link #SOURCE_READS}: the unit step, which decides where new code goes among the
+     * code there, and the review, which judges where it went.
+     */
+    static final Set<AgentId> SOURCE_READERS = Set.of(AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW);
+
+    /**
+     * The spec tools that change the catalog's files, the project's tests or its build, or run its
+     * tests, which the factory does itself, and the Rust spec tool's that execute or generate code,
+     * tests or scenarios, read the project's diff, or record an ask in the caller's words. No agent is
+     * given them in this factory.
      */
     private static final Set<String> EXECUTION = Set.of(
             "include_add",
             "requirement_ask",
-            "run_tests",
-            "get_tdd_state",
-            "start_refactor",
-            "project_root",
-            "project_inspect",
+            "test_setup_apply",
             "feature_create",
             "scenario_add",
             "scenario_update",
             "scenario_delete",
+            "test_source_write",
+            "stub_write",
+            "stub_methods_add",
+            "run_tests",
+            "start_refactor",
             "command_run",
-            "step_definitions_find",
             "step_definition_create",
             "unit_test_create",
             "git_diff");
@@ -96,9 +142,12 @@ final class SpecMcpTools {
     private SpecMcpTools() {
     }
 
-    /** Whether {@code tool} is one of the spec server's requirement and spec tools. */
+    /**
+     * Whether {@code tool} is one of the spec server's tools an agent may be given: a requirement, spec,
+     * project or source tool.
+     */
     static boolean spec(String tool) {
-        return SPEC.contains(tool);
+        return SPEC.contains(tool) || PROJECT_READS.contains(tool) || SOURCE_READS.contains(tool);
     }
 
     /** Whether {@code agent} should be given the MCP tool named {@code tool}. */
@@ -112,8 +161,17 @@ final class SpecMcpTools {
         if (EXECUTION.contains(tool)) {
             return false;
         }
-        if (SPEC.contains(tool)) {
+        if (SPEC_READS.contains(tool)) {
             return specAgent(agent);
+        }
+        if (SPEC_WRITES.contains(tool)) {
+            return specAgent(agent) && !TESTING.contains(agent);
+        }
+        if (PROJECT_READS.contains(tool)) {
+            return TESTING.contains(agent);
+        }
+        if (SOURCE_READS.contains(tool)) {
+            return SOURCE_READERS.contains(agent);
         }
         if (COMMAND.equals(tool)) {
             return !specAgent(agent);
@@ -124,5 +182,11 @@ final class SpecMcpTools {
     /** Whether {@code agent} is given the spec tools at all: not the survey, and not the judge. */
     static boolean specAgent(AgentId agent) {
         return !AgentId.ARCHITECTURE_SURVEY.equals(agent) && !AgentId.READINESS.equals(agent);
+    }
+
+    private static Set<String> union(Set<String> first, Set<String> second) {
+        Set<String> all = new HashSet<>(first);
+        all.addAll(second);
+        return Set.copyOf(all);
     }
 }

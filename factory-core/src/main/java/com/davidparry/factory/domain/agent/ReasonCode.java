@@ -181,7 +181,27 @@ public enum ReasonCode {
      * not pass its validation afterwards. What the attempt wrote is taken back, and the step is tried
      * again.
      */
-    SPEC_REFUSED("spec-refused");
+    SPEC_REFUSED("spec-refused"),
+
+    /**
+     * The recipes the setup step chose left a unit with a gap project_inspect still reports. What
+     * the attempt changed is taken back, and the step is tried again.
+     */
+    SETUP_INCOMPLETE("setup-incomplete"),
+
+    /**
+     * After the setup step's recipes, the unit's build no longer compiles, or a test that passed
+     * before fails. What the attempt changed is taken back, and the step is tried again.
+     */
+    SETUP_BROKE_BUILD("setup-broke-build"),
+
+    /**
+     * The tests the unit step wrote did not all fail for the missing production code: one passed,
+     * failed for another reason, did not compile or did not run, a step has no definition, or a
+     * test that passed before fails. What the attempt wrote is taken back, and the step is tried
+     * again.
+     */
+    TESTS_NOT_RED("tests-not-red");
 
     private static final Map<String, ReasonCode> BY_CODE = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(ReasonCode::code, Function.identity()));

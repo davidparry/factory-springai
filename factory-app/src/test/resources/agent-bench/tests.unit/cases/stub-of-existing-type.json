@@ -1,0 +1,75 @@
+{
+  "id": "stub-of-existing-type",
+  "label": "guard",
+  "live": false,
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nRepository: https://github.com/davidparry/petstore-factory",
+    "written": [
+      {
+        "repository": "petstore",
+        "id": "REQ-002",
+        "title": "Adopt a pet",
+        "criteria": ["Given a pet that is available, when a shopper adopts it, then the pet is marked adopted"]
+      }
+    ],
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "f0e1d2c3b4a59687",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication", "com.shop.petstore.pet.Pet"],
+              "testTypes": ["com.shop.petstore.cucumber.RunCucumberTest"],
+              "frameworks": [
+                { "id": "junit-jupiter", "kind": "unit", "wired": true, "evidence": ["org.junit.jupiter:junit-jupiter"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "com.shop.petstore.cucumber" },
+              "gaps": [],
+              "recipes": [],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  },
+  "expect": {
+    "failure": "schema-invalid"
+  },
+  "script": [
+    {
+      "reply": {
+        "files": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "path": "src/test/java/com/shop/petstore/pet/PetTest.java",
+            "content": "package com.shop.petstore.pet;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\n\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n@Tag(\"REQ-002\")\nclass PetTest {\n\n    @Test\n    void anAvailablePetIsMarkedAdopted() {\n        assertEquals(\"adopted\", new Pet().adopt());\n    }\n}\n",
+            "requirementIds": ["REQ-002"]
+          }
+        ],
+        "stubs": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "type": "com.shop.petstore.pet.Pet",
+            "kind": "class",
+            "imports": [],
+            "constructors": [],
+            "methods": [
+              { "name": "adopt", "returns": "String", "parameters": [], "isStatic": false }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

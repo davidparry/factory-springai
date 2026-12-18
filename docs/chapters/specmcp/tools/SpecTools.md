@@ -8,7 +8,8 @@ The spec tools of one project root, as MCP tool specifications. Names, descripti
 
 Public surface:
 
-- `SpecTools(Path root)`: The tools for the project at `root`, a real path.
+- `SpecTools(Path root)`: The tools for the project at `root`, a real path, with test runs off.
+- `SpecTools(Path root, RunSettings settings)`: The tools for the project at `root`, a real path, running tests as `settings` allow.
 - `static List<Tool> definitions()`: The tool definitions, in the order they are served.
 - `List<SyncToolSpecification> specifications()`: Every tool, bound to its handler.
 - `CallToolResult call(String name, Map<String, Object> arguments)`: Run the tool `name` with `arguments`.
@@ -25,10 +26,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `SpecTools` responsible for?
 2. Which methods does `SpecTools` expose?
-3. What does the test `theToolsAreServedInTheRecordedOrderWithIncludeAddLast` cover?
+3. What does the test `theCatalogToolsKeepTheRecordedOrderAndTheProjectToolsFollow` cover?
 
 ### Answers
 
 1. The spec tools of one project root, as MCP tool specifications.
 2. `definitions`, `specifications`, `call`.
-3. `theToolsAreServedInTheRecordedOrderWithIncludeAddLast` in [factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/tools/SpecToolsTest.java](../../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/tools/SpecToolsTest.java) is the first test of `SpecTools`. It exercises the behavior named by that method: the tools are served in the recorded order with include add last. Other tests in that file: `anUnknownToolOrAMalformedCallIsRefusedAsAResult`, `aReadyAskTellsHowToDeliverItAndAnOpenOneWhatIsOpen`, `validationReportsAnUnreadableCatalogAsItsOneIssue`, `aStructuralIssueIsRepairedInTheFileAndTheRestByRewording`, `anUnknownIdIsRefusedWithWhereToFindTheValidOnes`, `relativeIncludesWalkUpAndDownBetweenCatalogDirectories`.
+3. `theCatalogToolsKeepTheRecordedOrderAndTheProjectToolsFollow` in [factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/tools/SpecToolsTest.java](../../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/tools/SpecToolsTest.java) is the first test of `SpecTools`. It exercises the behavior named by that method: the catalog tools keep the recorded order and the project tools follow. Other tests in that file: `anUnknownToolOrAMalformedCallIsRefusedAsAResult`, `aReadyAskTellsHowToDeliverItAndAnOpenOneWhatIsOpen`, `validationReportsAnUnreadableCatalogAsItsOneIssue`, `aStructuralIssueIsRepairedInTheFileAndTheRestByRewording`, `anUnknownIdIsRefusedWithWhereToFindTheValidOnes`, `relativeIncludesWalkUpAndDownBetweenCatalogDirectories`.

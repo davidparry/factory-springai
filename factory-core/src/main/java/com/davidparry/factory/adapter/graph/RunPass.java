@@ -65,7 +65,7 @@ final class RunPass {
     private static final String CONSECUTIVE_FAILURES = "consecutive-failures";
 
     /** The screen's refusals that fail a step and escalate the run; a narrative is not a requirement, so not out-of-scope. */
-    private static final Set<ReasonCode> SCREENED = EnumSet.of(ReasonCode.PROMPT_INJECTION, ReasonCode.HARMFUL_REQUEST,
+    static final Set<ReasonCode> SCREENED = EnumSet.of(ReasonCode.PROMPT_INJECTION, ReasonCode.HARMFUL_REQUEST,
             ReasonCode.SCREEN_UNAVAILABLE);
 
     /** The steps that run before design, which a person's confirmation of the catalog does not hold back. */
@@ -153,7 +153,10 @@ final class RunPass {
     /**
      * The requirements, then each answer a person gave, oldest first, then each decision note, then
      * each application survey the technical step recorded, until the screen refuses one. The answers a memory context brought in count as a person's: a person
-     * gave them to an earlier run, whose screen may have been weaker.
+     * gave them to an earlier run, whose screen may have been weaker. Then each reading of the
+     * checkouts' builds and each test run the testing steps recorded, which came from the client's
+     * repository; they are not requirements, so only an injection, a harmful request or a screen that
+     * cannot judge refuses them.
      */
     Optional<ReasonCode> screen() {
         long began = this.wiring.clock().millis();
@@ -177,6 +180,14 @@ final class RunPass {
                 break;
             }
             blocked = this.wiring.screen().inspect(survey.payload());
+        }
+        for (MemoryId slice : List.of(MemoryId.PROJECT, MemoryId.TEST_RUNS)) {
+            for (MemoryEntry read : this.board.written(slice)) {
+                if (blocked.isPresent()) {
+                    break;
+                }
+                blocked = this.wiring.screen().inspect(read.payload()).filter(SCREENED::contains);
+            }
         }
         this.wiring.observer().screened(blocked.map(ReasonCode::code).orElse(RunObserver.ALLOWED),
                 Duration.ofMillis(Math.max(0, this.wiring.clock().millis() - began)));
@@ -387,7 +398,8 @@ final class RunPass {
 
     /**
      * Readiness ran out of clarification rounds: its pack's {@code failed} rule asks a person, whom the
-     * run then waits for, or the run escalates.
+     * run then waits for, or the run escalates. A run whose last review still asks for changes, with
+     * no person's approval, escalates.
      */
     String roundsExhausted(String work) {
         keep(this.wiring.gate().roundsExhausted(this.board)
@@ -403,10 +415,11 @@ final class RunPass {
     }
 
     /**
-     * Adds the run to the memory contexts it publishes to. The run is recorded completed once the
-     * graph ends.
+     * Drops the journals the testing steps kept, since nothing sends them back now, and adds the run to
+     * the memory contexts it publishes to. The run is recorded completed once the graph ends.
      */
     String complete(String work) {
+        this.wiring.repositories().endTests(this.board.view());
         this.wiring.runMemory().completed(this.board, this.targets);
         return work;
     }
@@ -538,6 +551,14 @@ final class RunPass {
             StepOutcome<O> surveyed = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
                     .run(step.key(), this.board.history(step.key()), this::survey, listener, options));
             return surveyed;
+        }
+        if (TestingSteps.STEPS.contains(id)) {
+            TestingSteps testing = new TestingSteps(this.wiring, this.board, this.contexts);
+            @SuppressWarnings("unchecked")
+            StepOutcome<O> tested = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
+                    .run(step.key(), this.board.history(step.key()), attempt -> testing.attempt(step, attempt), listener,
+                            options));
+            return tested;
         }
         Agent<I, O> agent = this.wiring.catalog().require(id, step.inputType(), step.outputType());
         return observer.observeStep(id, () -> this.wiring.runner().run(step.key(), this.board.history(step.key()),

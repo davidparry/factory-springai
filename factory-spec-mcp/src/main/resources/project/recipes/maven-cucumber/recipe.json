@@ -1,0 +1,26 @@
+{
+  "id": "maven-cucumber",
+  "ecosystem": "maven",
+  "summary": "Cucumber JVM on the JUnit Platform: imports io.cucumber:cucumber-bom, adds cucumber-java, cucumber-junit-platform-engine and junit-platform-suite with test scope, and writes a @Suite runner in the glue package that reads the features under src/test/resources/features.",
+  "closes": ["bdd-missing", "bdd-not-wired"],
+  "options": [
+    { "name": "spring", "description": "true on a Spring Boot unit: also adds cucumber-spring and a @CucumberContextConfiguration class, so step definitions share the application context." },
+    { "name": "glue", "description": "The glue package under the unit's base package; the default is the base package with .cucumber appended." }
+  ],
+  "imports": [
+    { "coordinate": "io.cucumber:cucumber-bom", "version": "@cucumber.version@" },
+    { "coordinate": "org.junit:junit-bom", "version": "@junit-jupiter.version@", "unless": "spring-boot-managed" }
+  ],
+  "dependencies": [
+    { "coordinate": "io.cucumber:cucumber-java", "scope": "test" },
+    { "coordinate": "io.cucumber:cucumber-junit-platform-engine", "scope": "test" },
+    { "coordinate": "org.junit.platform:junit-platform-suite", "scope": "test" },
+    { "coordinate": "io.cucumber:cucumber-spring", "scope": "test", "when": "spring" }
+  ],
+  "tasks": [],
+  "files": [
+    { "template": "RunCucumberTest.java.tmpl", "path": "{testRoot}/{gluePath}/RunCucumberTest.java" },
+    { "template": "CucumberSpringConfiguration.java.tmpl", "path": "{testRoot}/{gluePath}/CucumberSpringConfiguration.java", "when": "spring" },
+    { "template": "junit-platform.properties", "path": "{testResources}/junit-platform.properties", "merge": "properties" }
+  ]
+}

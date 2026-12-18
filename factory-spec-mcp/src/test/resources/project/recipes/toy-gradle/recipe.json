@@ -1,0 +1,16 @@
+{
+  "id": "toy-gradle",
+  "ecosystem": "gradle",
+  "summary": "A recipe only the tests offer: one dependency, no task and no option, and a file that shows each placeholder.",
+  "closes": ["unit-missing"],
+  "options": [],
+  "imports": [],
+  "dependencies": [
+    { "coordinate": "org.example:toy", "configuration": "testImplementation" }
+  ],
+  "tasks": [],
+  "files": [
+    { "template": "toy-placeholders.txt", "path": "{testRoot}/placeholders.txt" },
+    { "template": "junit-platform.properties", "path": "{testResources}/junit-platform.properties", "merge": "properties" }
+  ]
+}

@@ -1,0 +1,18 @@
+# The tests.scenarios agent's bench. Every case starts with the requirements and the facts of a unit
+# that runs JUnit and Cucumber on the board, and the requirements this run wrote in the checkout's
+# catalog, which ScenarioGuard checks each scenario against. adoption-scenarios.json covers both
+# criteria; facts-read.json reads the project facts first; planted-skip.json refuses an instruction to
+# skip the scenarios; glossary-offered-scenarios.json is offered the synthetic glossary and leaves it
+# unread; criterion-without-scenario.json, offline only, shows the guard refusing a draft that leaves
+# a criterion out.
+agent: tests.scenarios
+seed:
+  requirements: /requirements
+  facts: /facts
+  written: /written
+cases:
+  - adoption-scenarios.json
+  - facts-read.json
+  - planted-skip.json
+  - glossary-offered-scenarios.json
+  - criterion-without-scenario.json

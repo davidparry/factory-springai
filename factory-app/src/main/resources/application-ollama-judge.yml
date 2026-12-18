@@ -22,3 +22,8 @@ factory:
       "[requirements.catalog]":
         max-tokens: 4096
         num-ctx: 20480
+      # The test setup step chooses recipes on the judge with the spec server's read tools, and at the
+      # default window a request had no room left for what one of them returned. It asks for the
+      # catalog's window rather than a third size, since each new size makes Ollama reload the model.
+      "[tests.setup]":
+        num-ctx: 20480

@@ -25,4 +25,4 @@ Public surface:
 
 1. Where a proposition stands.
 2. `ACTIVE`, `SUPERSEDED`, `CONTRADICTED`, `STALE`, `CONTESTED`, `REVOKED`.
-3. [AdminController](../../admin/AdminController.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [CosmosPropositionRepository](../../adapter/azure/CosmosPropositionRepository.md), [DynamoPropositionRepository](../../adapter/aws/DynamoPropositionRepository.md), [FactAdmissionPolicy](FactAdmissionPolicy.md), [FactCandidates](../agent/FactCandidates.md), [GateAdmissionPolicy](GateAdmissionPolicy.md) and 13 more.
+3. [AdminController](../../admin/AdminController.md), [ArchitectureMemory](../../adapter/readiness/ArchitectureMemory.md), [ConsolidationPass](ConsolidationPass.md), [CosmosPropositionRepository](../../adapter/azure/CosmosPropositionRepository.md), [DynamoPropositionRepository](../../adapter/aws/DynamoPropositionRepository.md), [FactAdmissionPolicy](FactAdmissionPolicy.md), [FactCandidates](../agent/FactCandidates.md), [GateAdmissionPolicy](GateAdmissionPolicy.md) and 14 more.

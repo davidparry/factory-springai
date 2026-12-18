@@ -1107,7 +1107,7 @@ class CheckoutSessionsTest {
         return new CatalogDraft(drafted);
     }
 
-    private static McpSyncClient gitThatClones() {
+    static McpSyncClient gitThatClones() {
         McpSyncClient git = mock(McpSyncClient.class);
         when(git.listTools()).thenReturn(new ListToolsResult(List.of(Tool.builder("clone_repository").description("clone")
                 .inputSchema(Map.of("type", "object")).build()), null));

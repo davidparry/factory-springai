@@ -34,9 +34,32 @@ public record AgentId(String value) {
 
     /**
      * Surveys the application the run points at and writes the technical design after the
-     * requirements are traced. It is the last step of a run.
+     * requirements are traced. It is the last design step.
      */
     public static final AgentId DESIGN_TECHNICAL = new AgentId("design.technical");
+
+    /**
+     * Chooses the recipe that adds JUnit or Cucumber to each unit of a checkout that lacks them. The
+     * factory inspects the checkout first, and records the step's success without a model when every
+     * unit already runs both.
+     */
+    public static final AgentId TESTS_SETUP = new AgentId("tests.setup");
+
+    /** Writes a Cucumber scenario for each acceptance criterion of the requirements this run wrote. */
+    public static final AgentId TESTS_SCENARIOS = new AgentId("tests.scenarios");
+
+    /**
+     * Writes the step definitions, the unit tests, and the throwing production stubs and methods that
+     * make every scenario and test fail until the production code exists.
+     */
+    public static final AgentId TESTS_UNIT = new AgentId("tests.unit");
+
+    /**
+     * Reads the scenarios, the unit tests, the stubs and the methods against the requirements, the
+     * technical design and the code that is there, and sends the scenarios or the unit tests back with
+     * what to change. It is the last step of a run.
+     */
+    public static final AgentId ARCHITECTURE_REVIEW = new AgentId("architecture.review");
 
     /** Chooses which overflowing memory goes into another agent's prompt. */
     public static final AgentId MEMORY_SELECTOR = new AgentId("memory-selector");

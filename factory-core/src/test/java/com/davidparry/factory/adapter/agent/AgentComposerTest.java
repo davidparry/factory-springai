@@ -32,6 +32,17 @@ import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TechnicalDesignGuard;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.ArchitectureReviewGuard;
+import com.davidparry.factory.domain.testing.ProjectSessions;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.RedTestsGuard;
+import com.davidparry.factory.domain.testing.ReviewBrief;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.ScenarioGuard;
+import com.davidparry.factory.domain.testing.TestSetupGuard;
+import com.davidparry.factory.domain.testing.TestSetupPlan;
+import com.davidparry.factory.domain.testing.TestingBrief;
 import com.davidparry.factory.domain.design.TraceabilityGuard;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
@@ -153,6 +164,15 @@ class AgentComposerTest {
                         RequirementsAndDraft::render, new TraceabilityGuard(codec)),
                 AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
                         RequirementsAndDraft::render, new TechnicalDesignGuard(codec)),
+                AgentBinding.of(AgentId.TESTS_SETUP, TestingBrief.class, TestSetupPlan.class, TestingBrief::render,
+                        new TestSetupGuard()),
+                AgentBinding.of(AgentId.TESTS_SCENARIOS, TestingBrief.class, ScenarioDraft.class, TestingBrief::render,
+                        new ScenarioGuard(board -> List.of())),
+                AgentBinding.of(AgentId.TESTS_UNIT, TestingBrief.class, RedTests.class, TestingBrief::render,
+                        new RedTestsGuard(board -> List.of())),
+                AgentBinding.of(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class, ArchitectureReview.class,
+                        ReviewBrief::render, new ArchitectureReviewGuard(new ProjectSessions() {
+                        })),
                 AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
                         MemorySelectionRequest::render));
     }

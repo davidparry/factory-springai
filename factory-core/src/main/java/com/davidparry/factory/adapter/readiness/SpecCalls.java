@@ -113,7 +113,8 @@ public final class SpecCalls {
         return Standing.of(call(client, "requirement_decide", arguments, step, observer));
     }
 
-    private static JsonNode call(McpSyncClient client, String tool, Map<String, Object> arguments, AgentId step,
+    /** The JSON object {@code tool} answers with; {@link Refused} when the server marks it an error or sends other text. */
+    static JsonNode call(McpSyncClient client, String tool, Map<String, Object> arguments, AgentId step,
             AgentObserver observer) {
         CallToolResult result = McpCalls.call(client, new CallToolRequest(tool, arguments), step, observer);
         String text = GitCalls.text(result);
@@ -132,7 +133,7 @@ public final class SpecCalls {
         throw new Refused("The spec server answered " + tool + " with " + (text.isBlank() ? "nothing" : text) + ".");
     }
 
-    private static List<String> strings(JsonNode array) {
+    static List<String> strings(JsonNode array) {
         List<String> values = new ArrayList<>();
         array.forEach(value -> values.add(value.asString("")));
         return List.copyOf(values);

@@ -9,6 +9,11 @@ Feature-file text as a `FeatureDoc`, through Cucumber's own parser. The parser d
 Public surface:
 
 - `static FeatureDoc parse(String path, String content)`: `content` parsed; a refusal names the file `path`.
+- `static List<PickleStep> pickleSteps(String path, String content)`: Every step Cucumber would run for `content`, scenario by scenario; a refusal names the file `path`.
+
+Nested record `Gherkin.PickleStep`: One step of a scenario as Cucumber runs it: an outline's rows expanded, the background's steps included.
+
+- `PickleStep(String scenario, String text)`
 
 ## Libraries in this chapter
 
@@ -25,5 +30,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Feature-file text as a `FeatureDoc`, through Cucumber's own parser.
-2. `parse`.
-3. `aFeatureReadsWithItsHeaderNarrativeScenariosAndClosingComments` in [factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/features/GherkinTest.java](../../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/features/GherkinTest.java) is the first test of `Gherkin`. It exercises the behavior named by that method: a feature reads with its header narrative scenarios and closing comments. Other tests in that file: `aFeatureWithoutCommentsOrNarrativeLeavesThemOut`, `textThatIsNotAFeatureIsRefused`.
+2. `parse`, `pickleSteps`.
+3. `aFeatureReadsWithItsHeaderNarrativeScenariosAndClosingComments` in [factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/features/GherkinTest.java](../../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/features/GherkinTest.java) is the first test of `Gherkin`. It exercises the behavior named by that method: a feature reads with its header narrative scenarios and closing comments. Other tests in that file: `aFeatureWithoutCommentsOrNarrativeLeavesThemOut`, `textThatIsNotAFeatureIsRefused`, `theStepsCucumberRunsIncludeTheBackgroundAndEveryOutlineRow`.

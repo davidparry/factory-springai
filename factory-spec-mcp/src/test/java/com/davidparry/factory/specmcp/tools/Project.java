@@ -15,6 +15,7 @@ import com.davidparry.factory.specmcp.catalog.Question;
 import com.davidparry.factory.specmcp.catalog.Requirement;
 import com.davidparry.factory.specmcp.catalog.Spec;
 import com.davidparry.factory.specmcp.catalog.SpecJson;
+import com.davidparry.factory.specmcp.project.RunSettings;
 import com.davidparry.factory.specmcp.rules.Asks;
 import com.davidparry.factory.specmcp.rules.Fingerprints;
 
@@ -41,6 +42,10 @@ final class Project {
     final SpecTools tools;
 
     Project(Path dir) {
+        this(dir, RunSettings.OFF);
+    }
+
+    Project(Path dir, RunSettings settings) {
         try {
             this.root = dir.toRealPath();
             Files.createDirectories(this.root.resolve("requirements"));
@@ -48,7 +53,7 @@ final class Project {
         catch (IOException ex) {
             throw new UncheckedIOException(ex);
         }
-        this.tools = new SpecTools(this.root);
+        this.tools = new SpecTools(this.root, settings);
     }
 
     static String criterion(String id) {

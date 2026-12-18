@@ -1,6 +1,7 @@
 package com.davidparry.factory.specmcp.tools;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -11,7 +12,16 @@ import org.slf4j.LoggerFactory;
 
 import com.davidparry.factory.specmcp.catalog.CatalogFiles;
 import com.davidparry.factory.specmcp.catalog.SpecException;
+import com.davidparry.factory.specmcp.features.FeatureEdit;
 import com.davidparry.factory.specmcp.features.ProjectFeatures;
+import com.davidparry.factory.specmcp.project.MemberStubs;
+import com.davidparry.factory.specmcp.project.ProjectInspector;
+import com.davidparry.factory.specmcp.project.RunSettings;
+import com.davidparry.factory.specmcp.project.Stubs;
+import com.davidparry.factory.specmcp.project.TestSetup;
+import com.davidparry.factory.specmcp.project.TestSources;
+import com.davidparry.factory.specmcp.project.runner.Processes;
+import com.davidparry.factory.specmcp.project.runner.TestRunner;
 
 import io.modelcontextprotocol.server.McpServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolResult;
@@ -39,12 +49,22 @@ public final class SpecTools {
 
     private final Object lock = new Object();
 
-    /** The tools for the project at {@code root}, a real path. */
+    /** The tools for the project at {@code root}, a real path, with test runs off. */
     public SpecTools(Path root) {
+        this(root, RunSettings.OFF);
+    }
+
+    /** The tools for the project at {@code root}, a real path, running tests as {@code settings} allow. */
+    public SpecTools(Path root, RunSettings settings) {
         CatalogFiles files = new CatalogFiles(root);
         ProjectFeatures features = new ProjectFeatures(root);
         SpecReads reads = new SpecReads(files, features);
         SpecWrites writes = new SpecWrites(root, files, features);
+        ProjectInspector inspector = new ProjectInspector(root, settings);
+        ProjectReads project = new ProjectReads(root, inspector, features);
+        ProjectWrites changes = new ProjectWrites(inspector, new FeatureEdit(root), new TestSetup(root),
+                new TestSources(root), new Stubs(root), new MemberStubs(root),
+                new TestRunner(root, settings, Processes.system(), Clock.systemUTC()));
         this.handlers = Map.ofEntries(
                 Map.entry("list_requirements", reads::list),
                 Map.entry("get_requirement", reads::get),
@@ -58,7 +78,22 @@ public final class SpecTools {
                 Map.entry("requirement_delete", writes::delete),
                 Map.entry("requirement_decide", writes::decide),
                 Map.entry("requirement_mark_implemented", writes::markImplemented),
-                Map.entry("include_add", writes::include));
+                Map.entry("include_add", writes::include),
+                Map.entry("project_root", project::root),
+                Map.entry("get_tdd_state", project::tddState),
+                Map.entry("project_inspect", project::inspect),
+                Map.entry("step_definitions_find", project::steps),
+                Map.entry("test_setup_apply", changes::setup),
+                Map.entry("feature_create", changes::featureCreate),
+                Map.entry("scenario_add", changes::scenarioAdd),
+                Map.entry("scenario_update", changes::scenarioUpdate),
+                Map.entry("scenario_delete", changes::scenarioDelete),
+                Map.entry("test_source_write", changes::sourceWrite),
+                Map.entry("stub_write", changes::stubWrite),
+                Map.entry("run_tests", changes::runTests),
+                Map.entry("source_outline", project::outline),
+                Map.entry("source_read", project::read),
+                Map.entry("stub_methods_add", changes::stubMethodsAdd));
     }
 
     /** The tool definitions, in the order they are served. */

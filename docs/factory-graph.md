@@ -139,11 +139,18 @@ flowchart TD
   rounds -->|no| answered{{"A prior-qa entry<br/>newer than the verdict?"}}
   answered -->|no| awaitAnswers["await-answers: awaiting-answers"]
   answered -->|yes| nextRound["readiness, the next round"]
-  newest -->|READY| chain["The first of requirements.catalog,<br/>design.components, design.risks,<br/>design.task-plan, traceability and<br/>design.technical with no success"]
-  chain -->|"all six have succeeded"| complete["complete"]
+  newest -->|READY| chain["The first of requirements.catalog,<br/>design.components, design.risks,<br/>design.task-plan, traceability,<br/>design.technical and tests.setup<br/>with no success"]
+  chain -->|"all seven have succeeded"| testable{{"The newest project facts name<br/>a unit the factory tests?"}}
+  testable -->|no| complete["complete"]
+  testable -->|yes| reviewed{"The architecture review<br/>of the newest round"}
+  reviewed -->|approved| complete
+  reviewed -->|"asks for changes, on the last round<br/>of max-review-rounds or marked final"| finalApproved{{"A person approved<br/>that review?"}}
+  finalApproved -->|yes| complete
+  finalApproved -->|no| reviewExhausted["rounds-exhausted:<br/>review-rounds"]
+  reviewed -->|"none yet, or it asks for changes<br/>with a round left"| testChain["In the round it opens, the first with no success of<br/>tests.scenarios, in round 1 or after a scenario finding,<br/>tests.unit and architecture.review"]
 ```
 
-Readiness reads the survey's picture ahead of the requirements, and the client id and its repositories as a header. The catalog and design steps read the same picture and requirements, and the task plan, traceability and the technical design also read the newest component draft. A success a person sent back with `proceed` or `needs-info` does not count, so the route runs that step again.
+Readiness reads the survey's picture ahead of the requirements, and the client id and its repositories as a header. The catalog and design steps read the same picture and requirements, and the task plan, traceability and the technical design also read the newest component draft. The testing steps read the requirements, and the factory adds the newest project facts. `tests.setup` chooses its recipes from those alone, on the judge. `tests.scenarios` and `tests.unit` also read the technical design and the requirements this run wrote, and `tests.unit` the newest scenario draft. `architecture.review` reads the newest scenario draft and unit tests, and the factory adds an outline of the code they touch from the spec server. A round the review sends back starts at `tests.scenarios` when a finding is about a scenario, and at `tests.unit` otherwise. Before each step of that round runs, the factory takes back what the rounds it replaces wrote, newest first, and gives the step the findings about it as notes. A success a person sent back with `proceed` or `needs-info` does not count, so the route runs that step again.
 
 Each wait is two nodes. The route names `await-answers` or `await-person`, and the walker enters `ask-answers` or `ask-person`, which keeps the wait's stop. `CheckpointFeature` saves its checkpoint, and the walker goes on over an edge with no condition into the wait itself, an `AgentNodes.interrupt` node that interrupts the run. A later pass that finds the reply on the board resumes the run inside the wait with `resumeResult`: the answer, the decision on the newest request, or its expiry, as a `HumanReply`. The wait returns it, and its edges read the route again from the board: an answer leads to the next readiness round, an approval on to the next step, a send-back to the same step again, and a rejection or an expiry to `escalate`. A pass that finds no reply resumes from the checkpoint and interrupts again inside the wait, without a second clarification round or request. Spring AI Agent tests the edges out of a resumed node again, so the preparing node's single edge is what brings every resume back into its wait.
 
@@ -167,7 +174,15 @@ flowchart TD
   risks --> taskPlan["design.task-plan"]
   taskPlan --> traceability["traceability"]
   traceability --> technical["design.technical"]
-  technical --> completeNode(["complete"])
+  technical --> testsSetup["tests.setup"]
+  testsSetup -->|"no unit to test"| completeNode(["complete"])
+  testsSetup -->|"a unit to test"| testsScenarios["tests.scenarios"]
+  testsScenarios --> testsUnit["tests.unit"]
+  testsUnit --> review["architecture.review"]
+  review -->|approved| completeNode
+  review -->|"a scenario finding"| testsScenarios
+  review -->|"code findings"| testsUnit
+  review -->|"rounds spent"| roundsExhausted
   components -.->|"confirm sent back with needs-info"| catalog
   components -->|"the catalog not confirmed,<br/>or a pack's rule asks"| awaitPerson["await-person"]
   awaitPerson -.->|"a decision"| components
@@ -176,15 +191,15 @@ flowchart TD
 
 Any step whose pack has a rule moves to `await-person` and back the same way. The picture draws one: `design.components` waiting until a person confirms the catalog.
 
-A checkout the git server refuses, at the survey or at the catalog step, is recorded as the next readiness round's verdict, `NEEDS_CLARIFICATION`, naming the refusal. Neither step is recorded as succeeded, so the run waits for answers, and the refusal counts toward `max-clarification-rounds`. The catalog step does the same when the checkout's spec file no longer matches the one recorded. `rounds-exhausted` asks a person when the readiness pack has a `failed` rule; the shipped pack has none, so the run escalates. `complete` adds the run to its memory contexts, and the run is recorded `completed` when the graph ends. [Judging readiness](asdlc-readiness.md) and [Designing from a ready verdict](asdlc-design.md) are the lessons.
+A checkout the git server refuses, at the survey or at the catalog step, is recorded as the next readiness round's verdict, `NEEDS_CLARIFICATION`, naming the refusal. Neither step is recorded as succeeded, so the run waits for answers, and the refusal counts toward `max-clarification-rounds`. The catalog step does the same when the checkout's spec file no longer matches the one recorded. `rounds-exhausted` asks a person when the readiness pack has a `failed` rule; the shipped pack has none, so the run escalates. After `tests.setup`, the route goes to `complete` when no checkout has a unit the factory tests, as on every run without a checkout. The review's rounds are spent when the last one still asks for changes. The factory marks that review `final`, and the shipped review pack's `output` rule asks a person about it before the route reads it: an approval completes the run. Without such a rule, `rounds-exhausted` escalates the run with `review-rounds`. `complete` adds the run to its memory contexts, and the run is recorded `completed` when the graph ends. [Judging readiness](asdlc-readiness.md), [Designing from a ready verdict](asdlc-design.md) and [Writing failing tests](asdlc-tests.md) are the lessons.
 
 ## Inside a step node
 
-Every step node runs `RunPass.step`. A design step first checks that a person confirmed the catalog. Then [StepRunner](chapters/domain/agent/StepRunner.md) runs the attempts, and the outcome decides how the node ends. A request the step opens does not end the node: the step keeps the request's stop and returns, and the route takes the run to `await-person`, where it waits.
+Every step node runs `RunPass.step`. A design or testing step first checks that a person confirmed the catalog. Then [StepRunner](chapters/domain/agent/StepRunner.md) runs the attempts, and the outcome decides how the node ends. A request the step opens does not end the node: the step keeps the request's stop and returns, and the route takes the run to `await-person`, where it waits.
 
 ```mermaid
 flowchart TD
-  stepNode(["A step node: RunPass.step"]) --> isDesign{{"A design step: components, risks,<br/>task plan, traceability or technical?"}}
+  stepNode(["A step node: RunPass.step"]) --> isDesign{{"A step after the catalog: components,<br/>risks, task plan, traceability,<br/>technical or a testing step?"}}
   isDesign -->|no| runner
   isDesign -->|yes| unconfirmed{{"An ask the catalog step wrote<br/>that no person has confirmed?"}}
   unconfirmed -->|no| runner
@@ -235,7 +250,7 @@ flowchart TD
   narrativeScreen -->|yes| pictureRecorded["The picture is recorded"]
 ```
 
-Every other step's attempt goes through PackAgent, after a check of its own at the catalog step and at the technical design:
+An attempt at readiness, the catalog or a design step goes through PackAgent, after a check of its own at the catalog step and at the technical design:
 
 ```mermaid
 flowchart TD
@@ -255,6 +270,43 @@ flowchart TD
   writes -->|no| specRefused["spec-refused,<br/>a semantic failure.<br/>The attempt's writes<br/>are taken back."]
   writes -->|"yes, or nothing to write"| success["The success is recorded.<br/>A catalog success records its asks,<br/>posts its criteria on the board and<br/>files the requirements for later runs.<br/>A technical success writes<br/>design/technical-design.md."]
 ```
+
+A testing step's attempt calls its model through PackAgent only when there is something to set up or to cover. The agent only reads; [TestingSteps](chapters/adapter/graph/TestingSteps.md) makes every write and every test run through the checkout's spec server:
+
+```mermaid
+flowchart TD
+  testAttempt(["An attempt at a testing step"]) --> whichTest{"Which step?"}
+  whichTest -->|tests.setup| inspect["Each checkout's spec server reads its facts<br/>with project_inspect. The screen reads them,<br/>and they are recorded and remembered."]
+  inspect --> baseline["Each unit the factory tests runs its<br/>tests once, the baseline, and the<br/>screen reads every run"]
+  baseline --> gaps{"A unit lacks a unit-test<br/>framework or Cucumber?"}
+  gaps -->|no| noModel["The success is recorded<br/>without calling the model"]
+  gaps -->|yes| setupModel["PackAgent: the model chooses<br/>a recipe for each gap"]
+  setupModel --> apply["The spec server applies the recipes,<br/>inspects again and runs the tests"]
+  apply --> setupChecks{{"No gap is left, the build compiles,<br/>and no test fails that passed before?"}}
+  setupChecks -->|no| setupFailed["setup-incomplete or setup-broke-build,<br/>a semantic failure. The attempt's<br/>writes are taken back."]
+  setupChecks -->|yes| setupRecorded["The facts and the runs are recorded"]
+  whichTest -->|"tests.scenarios, tests.unit<br/>or architecture.review"| written{{"This run wrote a requirement in<br/>a checkout with a unit the factory tests?"}}
+  written -->|no| noModel
+  written -->|"yes, at tests.scenarios<br/>or tests.unit"| testModel["PackAgent: the model writes the scenarios,<br/>or the tests, stubs and methods"]
+  testModel -->|tests.scenarios| features{{"The spec server writes the feature<br/>files, and validate_spec passes?"}}
+  features -->|no| specRefused["spec-refused. The attempt's<br/>writes are taken back."]
+  features -->|yes| draftRecorded["The draft is recorded"]
+  testModel -->|tests.unit| stubs["The spec server writes the stubs,<br/>the methods on types that exist,<br/>then the tests"]
+  stubs --> defined{{"A step definition matches<br/>every step of the scenarios?"}}
+  defined -->|no| notRed["tests-not-red. The attempt's<br/>writes are taken back."]
+  defined -->|yes| redRun["Each unit's tests run,<br/>and the screen reads the run"]
+  redRun --> red{"RedCheck judges the run<br/>against the baseline"}
+  red -->|RED| redRecorded["The success carries the run"]
+  red -->|"UNVERIFIED: no build tool here"| unverified["The success carries the run,<br/>and a person is asked to confirm it"]
+  red -->|NOT_RED| notRed
+  written -->|"yes, at architecture.review"| outline["Each unit's spec server outlines the packages<br/>and types the tests touch with source_outline,<br/>and the screen reads the outline"]
+  outline --> reviewModel["PackAgent: the model reviews the round,<br/>and may read the code with source_read"]
+  reviewModel --> findingsScreen{{"The screen passes<br/>the findings?"}}
+  findingsScreen -->|no| findingsRefused["The review is taken back,<br/>and the run escalates"]
+  findingsScreen -->|yes| reviewRecorded["The review is recorded, marked final when it<br/>still asks for changes on the last round. One that<br/>approves after a send-back ends design/technical-design.md<br/>with what the earlier rounds found."]
+```
+
+The facts, the runs and the outline come from the client's repository, so the screen reads them before any prompt does, as it reads the failure a retry is told about. The review's findings quote that code and later prompts carry them, so the screen reads them too. A refusal fails the step with the screen's reason, and the pass escalates the run. [Writing failing tests](asdlc-tests.md) has the rules for RED and the commands a run may use.
 
 [PackAgent](chapters/adapter/agent/PackAgent.md) checks each call, in this order:
 
@@ -280,12 +332,16 @@ flowchart TD
 | `design.task-plan` | design | [TaskPlanGuard](chapters/domain/design/TaskPlanGuard.md), as `traceability` | never | the spec server's tools |
 | `traceability` | decision | [TraceabilityGuard](chapters/domain/design/TraceabilityGuard.md), as `traceability` | never | the spec server's tools |
 | `design.technical` | design | [TechnicalDesignGuard](chapters/domain/design/TechnicalDesignGuard.md), then `validate_spec` | `failed`, an open technology choice | `board`, the spec server's tools |
+| `tests.setup` | decision | [TestSetupGuard](chapters/domain/testing/TestSetupGuard.md): only a recipe `project_inspect` offered the unit, and one for every unit with a gap; then no gap is left and the build still compiles | `failed` | `board`, the spec server's requirement and project reads |
+| `tests.scenarios` | design | [ScenarioGuard](chapters/domain/testing/ScenarioGuard.md): a Given, a When and a Then in each scenario, and a scenario for every criterion of the requirements this run wrote; then `validate_spec` | never | `board`, the spec server's requirement and project reads |
+| `tests.unit` | design | [RedTestsGuard](chapters/domain/testing/RedTestsGuard.md): a unit test tagged with each requirement, a stub only of a type that does not exist, and a method only on one that does; then [RedCheck](chapters/domain/testing/RedCheck.md) judges the run | `failed`, a run this host could not make | `board`, the spec server's requirement, project and source reads |
+| `architecture.review` | design | [ArchitectureReviewGuard](chapters/domain/testing/ArchitectureReviewGuard.md): each finding points at a scenario, stub, method or test this run wrote, and a home is a production type the unit has; then the screen reads the findings | `failed`, a final review that still asks for changes | `board`, the spec server's requirement, project and source reads |
 
-A guard failure is `schema-invalid` unless the table says `traceability`, and a `validate_spec` failure is `spec-refused`. ReadinessGuard does not fail an attempt: it rewrites the verdict, and each correction counts as a guardrail violation. [SpecMcpTools](chapters/adapter/agent/SpecMcpTools.md) decides the MCP tools: an agent given the spec server's tools is not given `run_command`, every call it makes to the server is `by: automatic`, and the git server's tools stay off every agent.
+A guard failure is `schema-invalid` unless the table says `traceability`, and a `validate_spec` failure is `spec-refused`. A setup that leaves a gap open or breaks the build is `setup-incomplete` or `setup-broke-build`, and tests that are not RED are `tests-not-red`. ReadinessGuard does not fail an attempt: it rewrites the verdict, and each correction counts as a guardrail violation. [SpecMcpTools](chapters/adapter/agent/SpecMcpTools.md) decides the MCP tools: an agent given the spec server's tools is not given `run_command`, every call it makes to the server is `by: automatic`, the testing agents and the review get only its reads, `source_outline` and `source_read` only `tests.unit` and the review, and the git server's tools stay off every agent.
 
 ## Where a person decides
 
-[HumanGate](chapters/domain/run/HumanGate.md) asks a person when a rule in an agent's pack holds. Two shipped packs have rules.
+[HumanGate](chapters/domain/run/HumanGate.md) asks a person when a rule in an agent's pack holds. Five shipped packs have rules.
 
 ```mermaid
 flowchart TD
@@ -295,6 +351,11 @@ flowchart TD
     catalogConfirm["requirements.catalog: confirm,<br/>before the first design step"]
     technicalFailed["design.technical: failed"]
     technicalOpen["design.technical: output,<br/>a technology choice left open"]
+    setupFailed["tests.setup: failed"]
+    unitFailed["tests.unit: failed"]
+    unitUnverified["tests.unit: output, a run<br/>this host could not make"]
+    reviewFailed["architecture.review: failed"]
+    reviewFinal["architecture.review: output, a final<br/>review that still asks for changes"]
   end
   shipped --> sentBack{{"The step was sent back<br/>max-reruns times already?"}}
   sentBack -->|yes| rerunsExhausted["escalated: reruns-exhausted"]
@@ -314,11 +375,12 @@ A request stays open 72 hours by default (`expires`), and a person may send one 
 
 Each limit is in [application.yml](../factory-app/src/main/resources/application.yml) under `factory.runs`, unless named otherwise. [RunLimits](chapters/domain/run/RunLimits.md) holds them.
 
-- `max-steps`, 16 distinct steps: `terminated` with `step-limit`. The longest route is 10.
+- `max-steps`, 20 distinct steps: `terminated` with `step-limit`. The longest route is 17: the survey, 3 readiness rounds, the catalog, the five design steps, the test setup, then 2 rounds each of the scenarios, the unit tests and the review.
 - `max-tokens`, 600,000 over every attempt: `terminated` with `token-budget`.
 - `max-duration`, 30 minutes from the first start, less the time a person's request kept the run waiting: `terminated` with `run-deadline`.
 - `max-clarification-rounds`, 3 readiness verdicts: `escalated` with `clarification-rounds`.
 - `max-questions`, 5 questions in one round's notice.
+- `max-review-rounds`, 2 architecture review rounds, so one send-back. The last round's review that still asks for changes goes to a person; without a rule to ask one, the run is `escalated` with `review-rounds`.
 - `step-deadline`, 5 minutes from when a step starts or resumes: `terminated` with `step-deadline`.
 - `transient-retries` 2, `conflict-retries` 2, `semantic-retries` 1, and `max-consecutive-failures` 3.
 - `lease`, 30 seconds: a pass renews its work's turn every third of it, and the turn of an instance that died frees itself when it runs out.
@@ -355,9 +417,9 @@ Triage, draft and review are isolated subagents on the decision model. Their cal
 
 ## What the pictures leave out
 
-- [FactoryGraph](chapters/adapter/graph/FactoryGraph.md) gives the start, every step node, `rounds-exhausted` and both waits a conditional edge to each of thirteen nodes: the eight steps, `ask-answers` and `ask-person`, which the route names `await-answers` and `await-person`, `rounds-exhausted`, `escalate` and `complete`. The first edge calls `RunPass.reroute()`, which asks `HumanGate.hold` and reads `FactoryRoute.next` once, and the other edges test that route. The edges out of a wait map the person's reply back to the work's id. The pictures draw only the moves the route can make, and each wait as one node. `complete` has one edge, to the graph's end, and `escalate` stops the pass.
+- [FactoryGraph](chapters/adapter/graph/FactoryGraph.md) gives the start, every step node, `rounds-exhausted` and both waits a conditional edge to each of seventeen nodes: the twelve steps, `ask-answers` and `ask-person`, which the route names `await-answers` and `await-person`, `rounds-exhausted`, `escalate` and `complete`. The first edge calls `RunPass.reroute()`, which asks `HumanGate.hold` and reads `FactoryRoute.next` once, and the other edges test that route. The edges out of a wait map the person's reply back to the work's id. The pictures draw only the moves the route can make, and each wait as one node. `complete` has one edge, to the graph's end, and `escalate` stops the pass.
 - Retries happen inside a step node. The board records every attempt, and no edge leads from a node back to itself.
-- The admin Workflow tab draws [WorkflowView](chapters/adapter/graph/WorkflowView.md)'s shape. It draws each wait as one node, and gives every step a move to `await-person` and back, labelled only at the catalog. It has no move from the survey or the catalog to `await-answers`, and none from `await-answers` back to the survey. The node it marks as current is `await-person` while the newest request is undecided. Otherwise it comes from `FactoryRoute.next`, so it names the node the engine runs next.
+- The admin Workflow tab draws [WorkflowView](chapters/adapter/graph/WorkflowView.md)'s shape. It draws each wait as one node, and gives every step a move to `await-person` and back, labelled only at the catalog. It has no move from the survey or the catalog to `await-answers`, and none from `await-answers` back to the survey. It draws the review's moves back to `tests.scenarios` and `tests.unit`, on to `complete`, and to `rounds-exhausted`, and a node holds the attempts of every round of its step. The node it marks as current is `await-person` while the newest request is undecided. Otherwise it comes from `FactoryRoute.next`, so it names the node the engine runs next.
 
 ## Redrawing the picture
 

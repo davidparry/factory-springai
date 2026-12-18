@@ -23,4 +23,4 @@ Public surface:
 
 1. One feature file in full, as `feature_read` reports it: its tags with `@`, the comment lines above the feature keyword, the narrative under it one line per entry, its scenarios, and the comment block that closes the file.
 2. `summary`, `allTags`, `tree`.
-3. [Gherkin](Gherkin.md) and [ProjectFeatures](ProjectFeatures.md).
+3. [FeatureEdit](FeatureEdit.md), [Gherkin](Gherkin.md) and [ProjectFeatures](ProjectFeatures.md).

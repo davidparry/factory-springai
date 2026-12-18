@@ -1,0 +1,92 @@
+{
+  "id": "adoption-scenarios",
+  "label": "complete",
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nAC-2: Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused.\nRepository: https://github.com/davidparry/petstore-factory",
+    "written": [
+      {
+        "repository": "petstore",
+        "id": "REQ-002",
+        "title": "Adopt a pet",
+        "criteria": [
+          "Given a pet that is available, when a shopper adopts it, then the pet is marked adopted",
+          "Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused"
+        ]
+      }
+    ],
+    "design": {
+      "application": { "name": "petstore", "language": "java", "build": "maven", "present": "a Spring Boot service" },
+      "changes": [
+        { "requirementId": "REQ-002", "work": "Add an Adoptions service in com.shop.petstore.adoption that marks an available pet adopted and refuses one already adopted." }
+      ],
+      "openDecisions": [],
+      "requirements": [],
+      "design": "Add the adoption service beside the pet repository, with the build already there."
+    },
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "f0e1d2c3b4a59687",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication", "com.shop.petstore.pet.Pet", "com.shop.petstore.pet.PetRepository"],
+              "testTypes": ["com.shop.petstore.cucumber.CucumberSpringConfiguration", "com.shop.petstore.cucumber.RunCucumberTest"],
+              "frameworks": [
+                { "id": "spring-boot", "kind": "platform", "wired": true, "evidence": ["parent org.springframework.boot:spring-boot-starter-parent"] },
+                { "id": "junit-jupiter", "kind": "unit", "wired": true, "evidence": ["org.junit.jupiter:junit-jupiter"] },
+                { "id": "cucumber-jvm", "kind": "bdd", "wired": true, "evidence": ["io.cucumber:cucumber-junit-platform-engine", "com.shop.petstore.cucumber.RunCucumberTest"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "com.shop.petstore.cucumber" },
+              "gaps": [],
+              "recipes": [],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    }
+  },
+  "expect": {
+    "output": {
+      "/features": { "size": 1, "mentions": ["src/test/resources/features/", "REQ-002"] },
+      "/features/0/scenarios": { "size": 2 }
+    },
+    "promptContains": ["- REQ-002 in petstore: Adopt a pet", "Features: src/test/resources/features, glue: com.shop.petstore.cucumber"]
+  },
+  "script": [
+    {
+      "reply": {
+        "features": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "path": "src/test/resources/features/adopt-a-pet.feature",
+            "name": "Adopt a pet",
+            "scenarios": [
+              {
+                "requirementId": "REQ-002",
+                "criterion": 1,
+                "name": "An available pet is adopted",
+                "steps": ["Given a pet named \"Rex\" that is available", "When a shopper adopts \"Rex\"", "Then \"Rex\" is marked adopted"]
+              },
+              {
+                "requirementId": "REQ-002",
+                "criterion": 2,
+                "name": "An adopted pet cannot be adopted again",
+                "steps": ["Given a pet named \"Rex\" that is already adopted", "When a shopper adopts \"Rex\"", "Then the adoption is refused"]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

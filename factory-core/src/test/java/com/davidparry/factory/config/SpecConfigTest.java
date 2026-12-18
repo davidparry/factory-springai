@@ -8,6 +8,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import com.davidparry.factory.adapter.agent.SpecJar;
 import com.davidparry.factory.adapter.agent.SpecSessions;
+import com.davidparry.factory.adapter.agent.StdioSpecClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -19,7 +20,8 @@ class SpecConfigTest {
     @Test
     void theBeanStartsEachCheckoutsServerFromTheJarTheSettingNames() {
         try (SpecSessions sessions = new SpecConfig().specSessions(
-                new SpecProperties("classpath:spec/no-such-server.jar", Duration.ofMinutes(1)))) {
+                new SpecProperties("classpath:spec/no-such-server.jar", Duration.ofMinutes(1)),
+                new TestRunProperties(null, null))) {
             assertThat(sessions.require(this.checkout)).hasValueSatisfying(reason -> assertThat(reason)
                     .startsWith("The spec MCP server jar classpath:spec/no-such-server.jar is not there"));
         }
@@ -34,5 +36,17 @@ class SpecConfigTest {
         assertThat(new SpecProperties(SpecJar.BUNDLED, Duration.ofSeconds(-1))).isEqualTo(defaults);
         assertThat(new SpecProperties(" /opt/factory-spec-mcp.jar ", Duration.ofSeconds(30)))
                 .isEqualTo(new SpecProperties("/opt/factory-spec-mcp.jar", Duration.ofSeconds(30)));
+    }
+
+    @Test
+    void testRunsAreOnForFourMinutesUnlessTheSettingsSayOtherwise() {
+        TestRunProperties defaults = new TestRunProperties(true, Duration.ofMinutes(4));
+
+        assertThat(new TestRunProperties(null, null)).isEqualTo(defaults);
+        assertThat(new TestRunProperties(true, Duration.ZERO)).isEqualTo(defaults);
+        assertThat(new TestRunProperties(true, Duration.ofSeconds(-1))).isEqualTo(defaults);
+        assertThat(new TestRunProperties(false, Duration.ofMinutes(2)).runs())
+                .isEqualTo(new StdioSpecClient.Runs(false, Duration.ofMinutes(2)));
+        assertThat(defaults.runs()).isEqualTo(new StdioSpecClient.Runs(true, Duration.ofMinutes(4)));
     }
 }

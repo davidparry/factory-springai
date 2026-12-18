@@ -4,13 +4,13 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-`factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, and how long a pass holds its work's turn without renewing it. Anything left out keeps the default of `RetryPolicy.defaults()` or `RunLimits.defaults()`, and a lease of 30 seconds.
+`factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, how many architecture review rounds it gets, and how long a pass holds its work's turn without renewing it. Anything left out keeps the default of `RetryPolicy.defaults()` or `RunLimits.defaults()`, and a lease of 30 seconds.
 
 Annotations: `@ConfigurationProperties("factory.runs")`.
 
 Public surface:
 
-- `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices, Duration lease)`
+- `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices, Duration lease, Integer maxReviewRounds)`
 
 ## Libraries in this chapter
 
@@ -26,6 +26,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, and how long a pass holds its work's turn without renewing it.
-2. `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices, Duration lease)`
+1. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, how many architecture review rounds it gets, and how long a pass holds its work's turn without renewing it.
+2. `RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds, Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries, Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier, Duration maxBackoff, List<String> promoteSlices, Duration lease, Integer maxReviewRounds)`
 3. `aSettingLeftOutKeepsItsDefault` in [factory-core/src/test/java/com/davidparry/factory/config/RunPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/RunPropertiesTest.java) is the first test of `RunProperties`. It exercises the behavior named by that method: a setting left out keeps its default. Other tests in that file: `eachSettingIsTheLimitRetryOrLeaseItNames`.

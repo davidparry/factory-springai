@@ -11,15 +11,15 @@ import com.davidparry.factory.domain.run.RunLimits;
 /**
  * {@code factory.runs}: how a run retries its steps, when it stops, how many questions it asks in a
  * round while it waits for answers, which board slices it promotes to its memory contexts when it
- * completes, and how long a pass holds its work's turn without renewing it. Anything left out keeps
- * the default of {@link RetryPolicy#defaults()} or {@link RunLimits#defaults()}, and a lease of 30
- * seconds.
+ * completes, how many architecture review rounds it gets, and how long a pass holds its work's turn
+ * without renewing it. Anything left out keeps the default of {@link RetryPolicy#defaults()} or
+ * {@link RunLimits#defaults()}, and a lease of 30 seconds.
  */
 @ConfigurationProperties("factory.runs")
 public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDuration, Integer maxClarificationRounds,
         Integer maxQuestions, Duration stepDeadline, Integer transientRetries, Integer conflictRetries,
         Integer semanticRetries, Integer maxConsecutiveFailures, Duration initialBackoff, Double backoffMultiplier,
-        Duration maxBackoff, List<String> promoteSlices, Duration lease) {
+        Duration maxBackoff, List<String> promoteSlices, Duration lease, Integer maxReviewRounds) {
 
     private static final Duration LEASE = Duration.ofSeconds(30);
 
@@ -39,7 +39,8 @@ public record RunProperties(Integer maxSteps, Long maxTokens, Duration maxDurati
                 or(this.maxDuration, defaults.maxDuration()),
                 or(this.maxClarificationRounds, defaults.maxClarificationRounds()),
                 or(this.maxQuestions, defaults.maxQuestions()),
-                this.promoteSlices == null ? defaults.promoteSlices() : this.promoteSlices);
+                this.promoteSlices == null ? defaults.promoteSlices() : this.promoteSlices,
+                or(this.maxReviewRounds, defaults.maxReviewRounds()));
     }
 
     Duration passLease() {

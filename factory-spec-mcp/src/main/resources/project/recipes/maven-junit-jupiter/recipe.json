@@ -1,0 +1,15 @@
+{
+  "id": "maven-junit-jupiter",
+  "ecosystem": "maven",
+  "summary": "JUnit Jupiter for unit tests: the org.junit.jupiter:junit-jupiter aggregate with test scope, versioned by org.junit:junit-bom unless Spring Boot already manages it.",
+  "closes": ["unit-missing", "unit-not-wired"],
+  "options": [],
+  "imports": [
+    { "coordinate": "org.junit:junit-bom", "version": "@junit-jupiter.version@", "unless": "spring-boot-managed" }
+  ],
+  "dependencies": [
+    { "coordinate": "org.junit.jupiter:junit-jupiter", "scope": "test" }
+  ],
+  "tasks": [],
+  "files": []
+}

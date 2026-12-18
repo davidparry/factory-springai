@@ -1,11 +1,13 @@
 package com.davidparry.factory.bench;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
@@ -60,8 +62,9 @@ public class BenchConfig {
     @Bean
     CatalogRunner catalogRunner(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec,
             PropositionRepository propositions, ImprovementStore store, Clock clock, JsonMapper json,
-            SyntheticMcpServer mcp) {
-        return new CatalogRunner(catalog, memory, codec, propositions, store, clock, json, mcp);
+            SyntheticMcpServer mcp, @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
+        return new CatalogRunner(catalog, memory, codec, propositions, store, clock, json, mcp,
+                Path.of(sandbox.strip()));
     }
 
     @Bean

@@ -47,6 +47,8 @@ Public surface:
 - `Optional<ApplicationLocator> application()`: The application locator written at the first start, if the start named one.
 - `void record(ApplicationLocator locator)`: Records where the technical design reads the application.
 - `void recordSurvey(Object survey)`: Records the survey the technical design is checked against.
+- `void recordProject(Object facts)`: Records the newest facts of how the run's checkouts build and test, which the testing steps read.
+- `void recordTestRun(Object run)`: Records one run of a unit's tests on the factory host, or the run a person has to confirm.
 - `void recordTechnicalDesign(String design)`: Records the technical design narrative so a later read can fetch it.
 - `void recordAsks(List<String> asks)`: Records the asks the catalog step wrote, each line a repository and an ask id, in place of the last.
 - `void recordSpecRelease(String release)`: Records the name and version of the spec server that wrote the catalog, unless the newest entry has them.
@@ -54,6 +56,8 @@ Public surface:
 - `void record(ScreenAllowance allowance)`: Records that a person overruled the screen on the work.
 - `void recordFailure(AttemptContext attempt, AgentId agent, StepFailure failure)`: The failed attempt's record, with the manifest of its latest call's memory when it had one.
 - `void recordSuccess(AttemptContext attempt, AgentId agent, Object output)`: For agents that do not write their own record; the output lands in the record alone.
+- `void replaceSuccess(AttemptContext attempt, AgentId agent, Object output)`: Puts `output` in place of the success the agent recorded for `attempt`: a record of the same attempt carrying `output` is appended, and the agent's is hidden, so the attempt and its tokens count once.
+- `void takeBackSuccess(AttemptContext attempt)`: Hides the success the agent recorded for `attempt`, when the factory fails the attempt after the agent answered: the failure's record then stands for the attempt alone.
 - `List<MemoryEntry> appendAtHead(Producer producer, List<NewEntry> entries)`: Appends at whatever the head is now, for writes that do not depend on what the board held.
 
 ## Training
@@ -65,5 +69,5 @@ Public surface:
 ### Answers
 
 1. A run's view of its work's board: the attempts made at each step, the run's status, and the slices a run's next step is chosen from.
-2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLinks`, `nextIssue`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `copyContext`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordTechnicalDesign`, `recordAsks`, `recordSpecRelease`, `recordFailure`, `recordSuccess`, `appendAtHead`.
-3. `anAttemptsRecordAndItsMemoryPackLandTogether` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java): Either record lands in one append with the manifest of the memory pack its latest call was given, and the archived board keeps both. Other tests in that file: `blankRequirementsAreNone`, `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.
+2. `work`, `clientId`, `snapshot`, `view`, `written`, `hasEntriesFrom`, `requirements`, `attempts`, `succeeded`, `history`, `newestSuccess`, `humanRequests`, `humanRequest`, `currentLinks`, `nextIssue`, `links`, `decision`, `lastRerun`, `reruns`, `humanWaitMillis`, `decisionNotes`, `record`, `stepsStarted`, `tokensSpent`, `output`, `newestSequence`, `state`, `copyContext`, `governance`, `recordDecision`, `application`, `recordSurvey`, `recordProject`, `recordTestRun`, `recordTechnicalDesign`, `recordAsks`, `recordSpecRelease`, `recordFailure`, `recordSuccess`, `replaceSuccess`, `takeBackSuccess`, `appendAtHead`.
+3. `anAttemptsRecordAndItsMemoryPackLandTogether` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunBoardTest.java): Either record lands in one append with the manifest of the memory pack its latest call was given, and the archived board keeps both. Other tests in that file: `projectFactsAndTestRunsAreRecordedOnTheirOwnSlices`, `blankRequirementsAreNone`, `entriesOfAnotherTypeInARecordSliceAreLeftOut`, `theFirstDecisionOnARequestCountsAndOnlyThoseSendingTheStepBackAreReruns`, `onlyNotesAPersonWroteAreTheirs`, `aFailedAttemptHasNoOutputToRead`, `theNewestGovernanceRecordCounts`, `aReplacedSuccessStandsForTheAttemptAndCountsItsTokensOnce`, `aReplacementWithoutTheAgentsRecordIsTheAttemptsFirstAndLandsWithItsPack`, `aTakenBackSuccessLeavesTheRecordsOfEveryOtherAttempt`, `anAppendThatKeepsConflictingFailsWithTheLastConflict`.

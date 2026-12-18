@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
@@ -381,6 +382,16 @@ public final class RunBoard {
         appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.SURVEY, Objects.requireNonNull(survey, "survey"))));
     }
 
+    /** Records the newest facts of how the run's checkouts build and test, which the testing steps read. */
+    public void recordProject(Object facts) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.PROJECT, Objects.requireNonNull(facts, "facts"))));
+    }
+
+    /** Records one run of a unit's tests on the factory host, or the run a person has to confirm. */
+    public void recordTestRun(Object run) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.TEST_RUNS, Objects.requireNonNull(run, "run"))));
+    }
+
     /** Records the technical design narrative so a later read can fetch it. */
     public void recordTechnicalDesign(String design) {
         appendAtHead(COORDINATOR, List.of(new NewEntry(MemoryId.TECHNICAL_DESIGN, "String", design)));
@@ -423,12 +434,50 @@ public final class RunBoard {
         appendAtHead(Producer.agent(agent.value()), record.entries(this.codec, attempt.report().pack()));
     }
 
+    /**
+     * Puts {@code output} in place of the success the agent recorded for {@code attempt}: a record of
+     * the same attempt carrying {@code output} is appended, and the agent's is hidden, so the attempt
+     * and its tokens count once. With no record from the agent, the output is recorded as
+     * {@link #recordSuccess} records it.
+     */
+    public void replaceSuccess(AttemptContext attempt, AgentId agent, Object output) {
+        List<RecordedAttempt> earlier = successes(attempt);
+        StepAttempt record = StepAttempt.succeeded(attempt, agent, this.codec.typeOf(output.getClass()),
+                this.codec.encode(output));
+        appendAtHead(Producer.agent(agent.value()),
+                record.entries(this.codec, earlier.isEmpty() ? attempt.report().pack() : null));
+        earlier.forEach(this::hide);
+    }
+
+    /**
+     * Hides the success the agent recorded for {@code attempt}, when the factory fails the attempt
+     * after the agent answered: the failure's record then stands for the attempt alone.
+     */
+    public void takeBackSuccess(AttemptContext attempt) {
+        successes(attempt).forEach(this::hide);
+    }
+
+    private List<RecordedAttempt> successes(AttemptContext attempt) {
+        return attempts(attempt.step()).stream()
+                .filter(recorded -> recorded.attempt().succeeded() && recorded.attempt().number() == attempt.number())
+                .toList();
+    }
+
+    private void hide(RecordedAttempt recorded) {
+        atHead(() -> this.memory.hide(this.work, this.memory.head(this.work), recorded.entry().sequence()));
+    }
+
     /** Appends at whatever the head is now, for writes that do not depend on what the board held. */
     public List<MemoryEntry> appendAtHead(Producer producer, List<NewEntry> entries) {
+        return atHead(() -> this.memory.append(this.work, this.memory.head(this.work), producer, entries));
+    }
+
+    /** Makes {@code write} at the board's head, again at the new head when another writer got there first. */
+    private <T> T atHead(Supplier<T> write) {
         MemoryConflictException last = null;
         for (int tries = 0; tries < APPEND_TRIES; tries++) {
             try {
-                return this.memory.append(this.work, this.memory.head(this.work), producer, entries);
+                return write.get();
             }
             catch (MemoryConflictException conflict) {
                 last = conflict;

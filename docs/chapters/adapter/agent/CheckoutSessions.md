@@ -26,7 +26,21 @@ Public surface:
 - `List<SpecDocument.Entry> existing(BoardView board)`: The requirements the catalogs held when the catalog step first opened them in this session.
 - `String release()`
 - `void remember(BoardView board)`
-- `List<ToolCallback> forAgent(AgentId agent, WorkId work)`: The agents that work from the requirements are given the spec tools, not the survey or the judge.
+- `List<ToolCallback> forAgent(AgentId agent, WorkId work)`: The spec tools `SpecMcpTools` gives `agent`: the catalog and design agents read and write the requirements, the testing agents read them and the project, and the survey and the judge get none.
+- `ProjectFacts inspect(BoardView board)`
+- `void rememberFacts(BoardView board, ProjectFacts facts)`
+- `List<SpecRequirement> written(BoardView board)`
+- `void beginTests(BoardView board, StepKey step)`
+- `void takeBack(BoardView board, StepKey step)`: Restores the journal `step` keeps for each checkout the run's facts name, then removes its folder.
+- `void endTests(BoardView board)`
+- `List<String> applySetup(BoardView board, TestSetupPlan plan)`: Applies each choice through its checkout's spec server, after copying the unit's build file and test resources, the files a recipe changes; the server reports each file it wrote.
+- `void writeScenarios(BoardView board, ScenarioDraft draft)`
+- `void writeTests(BoardView board, RedTests tests)`
+- `List<String> undefinedSteps(BoardView board, ScenarioDraft draft)`
+- `TestRun runTests(BoardView board, ProjectFacts.Target target, String kind)`: A refused run takes back what the attempt wrote, as a refused write does.
+- `boolean typeExists(BoardView board, ProjectFacts.Target target, String type)`: Whether the type's Java source is under one of the unit's production roots, in its checkout as it is now.
+- `String outline(BoardView board, ProjectFacts.Target target, List<String> packages, List<String> types)`: The spec server's outline of the unit, as the JSON it replies with, or why it gave none.
+- `void recordReview(BoardView board, List<String> resolved)`: Rewrites the end of each design checkout's technical design, which the design step wrote, if it is there.
 - `List<Found> projects(BoardView board)`: The project URLs `repositories_for_client` returned for this work's client id.
 
 ## Libraries in this chapter
@@ -46,5 +60,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Checks the work's projects out under `factory.sandbox.root/<session>/<name>` through the git MCP server.
-2. `open`, `prepare`, `surveyed`, `surveyInput`, `acceptSurvey`, `architectureArea`, `write`, `beginDesign`, `acceptDesign`, `unconfirmed`, `confirm`, `criteria`, `existing`, `release`, `remember`, `forAgent`, `projects`.
+2. `open`, `prepare`, `surveyed`, `surveyInput`, `acceptSurvey`, `architectureArea`, `write`, `beginDesign`, `acceptDesign`, `unconfirmed`, `confirm`, `criteria`, `existing`, `release`, `remember`, `forAgent`, `inspect`, `rememberFacts`, `written`, `beginTests`, `takeBack`, `endTests`, `applySetup`, `writeScenarios`, `writeTests`, `undefinedSteps`, `runTests`, `typeExists`, `outline`, `recordReview`, `projects`.
 3. `aBlankSandboxIsRefusedAndABoardWithoutARepositoryDoesNothing` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutSessionsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutSessionsTest.java) is the first test of `CheckoutSessions`. It exercises the behavior named by that method: a blank sandbox is refused and a board without a repository does nothing. Other tests in that file: `anEmptyClientListWithAUrlOnTheBoardIsAClarification`, `theRequestIsRecordedAsAnAskAndTheReplyIsWrittenUnderItThroughTheServer`, `aRerunTakesBackWhatThisRunRecordedAndTakesUpAnAskNothingWasWrittenUnder`, `aNewProjectsEmptyCatalogIsNotCheckedBeforeItsFirstAsk`, `aCatalogThatDoesNotValidateOrAnAskTheServerRefusesIsTheClarification`, `aReplyTheServerRefusesIsTakenBackAndFailsTheAttemptWithoutQuotingIt`, `aReplyThatLeavesTheCatalogInvalidOrWritesNothingIsTakenBack`, `whatTheCatalogAgentWroteItselfIsKeptAndNotWrittenAgain`, `anAskGoesInAFileOfItsOwnOnceTheRootIsFull`, `theTechnicalDesignIsWrittenThroughTheServerUnderTheRunsAsk`, `aTechnicalRequirementGoesUnderTheNewestAskOrNoneWhenTheRunRecordedNone`, `aTechnicalDesignWithoutASpecServerIsOnlyItsNarrativeAndAFileInTheWayIsReported`, `aTechnicalFileTheSpecServerCannotIncludeFailsTheAttempt`, `confirmationNamesWhatStillHoldsEachAskBack`, `theCriteriaPostedAreThoseOfTheRequirementsTheStepAddedOrRewordedInAnyFile`, `aCatalogThatCannotBeReadWhenTheStepBeginsIsNotedOnceItCanBe`, `withMoreThanOneCheckoutEachRequirementAlreadyThereNamesItsRepository`, `aCheckoutWhoseRequirementsPathIsAFileCannotBeGivenACatalog`, `aFileLimitBelowOneIsRefused`, `theSpringListBeanIsTheGitClientAndEachCloneIsCountedUnderItsStep`, `aChangedCatalogIsAClarificationAndTheSpecServerIsNotStartedAgain`, `aChangeToAnIncludedCatalogFileIsAlsoAClarification`, `openingForTheSurveyDoesNotCompareTheCatalog`, `theSurveyReadsTheCheckoutAndOneArea`, `aRefusedCloneBecomesTheClarification`, `aCloneFailureKeepsTheServersMessage`, `anApiUrlInTheStoryIsNotCheckedOutWhenTheAnswerNamesTheRepository`, `eachCheckoutGetsItsOwnAskAndItsOwnSpecTools`, `aCheckoutWithNoCatalogIsGivenAnEmptyOneForItsSpecServer`, `aLaterSessionOnARepositoryWithoutACatalogIsNotTakenForDrift`, `aCatalogWithoutTheSpecServerJarIsBlockedWithWhereItWasLookedFor`, `aServerClosedWhileTheStepRanIsStartedAgainToWriteAndOneThatCannotStartFailsTheAttempt`, `aSessionIdChecksTheRepositoryOutUnderTheSandboxAndAParentSegmentIsRefused`, `aCheckoutThatFailsWithoutSayingWhyStillAsksTheQuestion`, `aSandboxThatCannotBeCreatedFailsBeforeTheModelAndBeforeAnyClone`, `aClientIdChecksOutTheProjectsTheClientServerReturns`, `eachProjectLookupIsCountedUnderTheStepThatAskedAndAnErrorReplyNamesNoProject`.

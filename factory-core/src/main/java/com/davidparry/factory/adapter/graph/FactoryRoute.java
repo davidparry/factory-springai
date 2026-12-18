@@ -8,6 +8,7 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
@@ -30,6 +31,13 @@ import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ReviewBrief;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.TestSetupPlan;
+import com.davidparry.factory.domain.testing.TestingBrief;
 
 /**
  * Where a run on the graph goes next, read from its board alone, so a pass resumed from any
@@ -38,18 +46,28 @@ import com.davidparry.factory.domain.run.RunStatus;
  * work's client id, the repositories mapped to it and that picture, the run waits for answers
  * while they need clarification, the catalog agent writes their acceptance criteria, then the
  * design steps and traceability run, then the technical design is written against the application
- * the run points at, and the run completes. Every step works from the requirements
- * on the board, and the task plan and traceability also from the component draft their answers are
- * checked against. A clarification round is a wait for a prior-qa entry newer than the verdict,
- * not a step.
+ * the run points at, then the testing steps set up each checkout's tests, write its scenarios and
+ * write unit tests that fail for the code still missing, the architecture review reads them against
+ * the requirements, the design and the code, and the run completes. Every step works from
+ * the requirements on the board, and the task plan and traceability also from the component draft
+ * their answers are checked against. A clarification round is a wait for a prior-qa entry newer than
+ * the verdict, not a step.
  *
  * <ul>
  * <li>No requirements: escalate with {@code no-requirements}.</li>
  * <li>No architecture survey yet, and no unanswered clarification: {@code architecture.survey#1}.</li>
  * <li>No readiness verdict yet: {@code readiness#1}.</li>
  * <li>READY: {@code requirements.catalog}, then {@code design.components}, {@code design.risks},
- * {@code design.task-plan}, then {@code traceability}, then {@code design.technical}, then complete.
- * Design runs only after the catalog step has succeeded. The technical design is the last step.</li>
+ * {@code design.task-plan}, then {@code traceability}, then {@code design.technical}, then
+ * {@code tests.setup}, then {@code tests.scenarios}, {@code tests.unit} and
+ * {@code architecture.review}, then complete once a review approves. Design runs only after the
+ * catalog step has succeeded. When the facts the setup step recorded name no unit the factory tests,
+ * as for a run with no checkout or with no Maven or Gradle unit, the run completes after setup; the
+ * reason stays in those facts.</li>
+ * <li>A review that asks for changes: round r+1 of {@code tests.scenarios} when a finding is about a
+ * scenario, round r+1 of {@code tests.unit}, then round r+1 of the review. On the last round, which
+ * {@code max-review-rounds} sets, a person decides; a review no person approved there has spent the
+ * rounds, with {@code review-rounds}.</li>
  * <li>NEEDS_CLARIFICATION: wait for answers; answers newer than the verdict start the survey again
  * when it has not succeeded, and otherwise the next readiness round; a verdict on the last allowed
  * round has run out of rounds.</li>
@@ -65,6 +83,9 @@ final class FactoryRoute {
 
     static final String ROUNDS_EXHAUSTED = "rounds-exhausted";
 
+    /** Why a run whose last review still asks for changes, and no person approved, has spent its rounds. */
+    static final String REVIEW_ROUNDS = "review-rounds";
+
     static final String ESCALATE = "escalate";
 
     static final String COMPLETE = "complete";
@@ -72,7 +93,9 @@ final class FactoryRoute {
     /** The step nodes, one per agent, in the order a run reaches them. */
     static final List<String> STEPS = List.of(AgentId.ARCHITECTURE_SURVEY.value(), AgentId.READINESS.value(),
             AgentId.REQUIREMENTS_CATALOG.value(), AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(),
-            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.DESIGN_TECHNICAL.value());
+            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.DESIGN_TECHNICAL.value(),
+            AgentId.TESTS_SETUP.value(), AgentId.TESTS_SCENARIOS.value(), AgentId.TESTS_UNIT.value(),
+            AgentId.ARCHITECTURE_REVIEW.value());
 
     private FactoryRoute() {
     }
@@ -98,7 +121,7 @@ final class FactoryRoute {
         }
         ReadinessVerdict verdict = board.output(verdicts.getLast(), ReadinessVerdict.class);
         return switch (verdict.status()) {
-            case READY -> designChain(board, requirements.get());
+            case READY -> designChain(board, limits, requirements.get());
             case NEEDS_CLARIFICATION -> clarification(board, limits, verdicts, requirements.get(), projects);
             case null -> Route.to(ESCALATE, "unknown-verdict");
         };
@@ -189,7 +212,7 @@ final class FactoryRoute {
         return header.toString();
     }
 
-    private static Route designChain(RunBoard board, String requirements) {
+    private static Route designChain(RunBoard board, RunLimits limits, String requirements) {
         String story = withArchitecture(board, requirements);
         RequirementsDocument document = new RequirementsDocument(story);
         if (board.succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).isEmpty()) {
@@ -211,14 +234,88 @@ final class FactoryRoute {
         if (board.succeeded(StepKey.of(AgentId.TRACEABILITY, 1)).isEmpty()) {
             return step(AgentId.TRACEABILITY, drafted, RequirementsAndDraft.class, TraceabilityReport.class);
         }
-        if (board.succeeded(StepKey.of(AgentId.DESIGN_TECHNICAL, 1)).isEmpty()) {
+        Optional<RecordedAttempt> technical = board.succeeded(StepKey.of(AgentId.DESIGN_TECHNICAL, 1));
+        if (technical.isEmpty()) {
             return step(AgentId.DESIGN_TECHNICAL, drafted, RequirementsAndDraft.class, TechnicalDesign.class);
         }
-        return Route.to(COMPLETE, "");
+        return testChain(board, limits, story, board.output(technical.get(), TechnicalDesign.class));
+    }
+
+    /**
+     * The testing steps, on the requirements, and after the setup step, which chooses recipes from the
+     * facts alone, on the technical design too, in rounds the architecture review closes. Round r
+     * writes the scenarios, writes the unit tests on the newest draft and reviews them. An approved
+     * review completes the run. One that asks for changes sends the next round back to the scenarios
+     * when a finding is about one, and to the unit tests otherwise, until the last round, whose review
+     * a person decides: once they approve, the run completes, and without a person to ask, the rounds
+     * are spent. The pass adds the newest facts and its notes to each brief, and to the later steps'
+     * the requirements this run wrote.
+     */
+    private static Route testChain(RunBoard board, RunLimits limits, String requirements, TechnicalDesign design) {
+        if (board.succeeded(StepKey.of(AgentId.TESTS_SETUP, 1)).isEmpty()) {
+            return step(AgentId.TESTS_SETUP, new TestingBrief(requirements, List.of(), null, ProjectFacts.none(),
+                    null, List.of()), TestingBrief.class, TestSetupPlan.class);
+        }
+        if (ProjectFacts.newest(board.view()).testable().isEmpty()) {
+            return Route.to(COMPLETE, "");
+        }
+        int round = 1;
+        ArchitectureReview sentBack = null;
+        for (Optional<RecordedAttempt> review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, round));
+                review.isPresent(); review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, ++round))) {
+            sentBack = board.output(review.get(), ArchitectureReview.class);
+            if (sentBack.approved()) {
+                return Route.to(COMPLETE, "");
+            }
+            if (sentBack.last() || round >= limits.maxReviewRounds()) {
+                return approved(board, review.get()) ? Route.to(COMPLETE, "") : Route.to(ROUNDS_EXHAUSTED, REVIEW_ROUNDS);
+            }
+        }
+        if ((sentBack == null || sentBack.scenarios())
+                && board.succeeded(StepKey.of(AgentId.TESTS_SCENARIOS, round)).isEmpty()) {
+            return step(AgentId.TESTS_SCENARIOS, round, new TestingBrief(requirements, List.of(), design,
+                    ProjectFacts.none(), new ScenarioDraft(List.of()), List.of()), TestingBrief.class,
+                    ScenarioDraft.class);
+        }
+        ScenarioDraft draft = board.output(newest(board, AgentId.TESTS_SCENARIOS, round).orElseThrow(),
+                ScenarioDraft.class);
+        Optional<RecordedAttempt> unit = board.succeeded(StepKey.of(AgentId.TESTS_UNIT, round));
+        if (unit.isEmpty()) {
+            return step(AgentId.TESTS_UNIT, round, new TestingBrief(requirements, List.of(), design,
+                    ProjectFacts.none(), draft, List.of()), TestingBrief.class, RedTests.class);
+        }
+        return step(AgentId.ARCHITECTURE_REVIEW, round, new ReviewBrief(requirements, List.of(), design,
+                ProjectFacts.none(), draft, board.output(unit.get(), RedTests.class), "", List.of()),
+                ReviewBrief.class, ArchitectureReview.class);
+    }
+
+    /** The success of {@code agent}'s newest round up to {@code round}, since a round the review did not send back has none. */
+    private static Optional<RecordedAttempt> newest(RunBoard board, AgentId agent, int round) {
+        for (int at = round; at > 1; at--) {
+            Optional<RecordedAttempt> done = board.succeeded(StepKey.of(agent, at));
+            if (done.isPresent()) {
+                return done;
+            }
+        }
+        return board.succeeded(StepKey.of(agent, 1));
+    }
+
+    /** Whether a person approved the review at {@code review}, which its pack's rule asked them about. */
+    private static boolean approved(RunBoard board, RecordedAttempt review) {
+        long sequence = review.entry().sequence();
+        return board.humanRequests().stream().filter(request -> request.attempt() == sequence)
+                .reduce((older, newer) -> newer)
+                .flatMap(request -> board.decision(request.id()))
+                .filter(decision -> HumanOutcome.APPROVE.code().equals(decision.outcome()))
+                .isPresent();
     }
 
     private static <I, O> Route step(AgentId agent, I input, Class<I> inputType, Class<O> outputType) {
-        return new Step<>(StepKey.of(agent, 1), agent, input, inputType, outputType).route();
+        return step(agent, 1, input, inputType, outputType);
+    }
+
+    private static <I, O> Route step(AgentId agent, int round, I input, Class<I> inputType, Class<O> outputType) {
+        return new Step<>(StepKey.of(agent, round), agent, input, inputType, outputType).route();
     }
 
     /**

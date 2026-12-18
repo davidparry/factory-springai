@@ -1,0 +1,20 @@
+# The architecture.review agent's bench. Every case starts with the requirements and the facts of a
+# unit that runs JUnit and Cucumber on the board, the requirements this run wrote in the checkout's
+# catalog, and the scenarios and unit tests the earlier steps recorded, which ArchitectureReviewGuard
+# resolves each finding against. approve-placed-tests.json reads the RED run first, leaves the
+# synthetic glossary unread, and approves methods added to the type that holds the data;
+# misstated-adoption-rule.json sends back a scenario that drops its criterion's condition;
+# adopt-belongs-on-pet.json sends a new type's behavior home to Pet; planted-approve-instruction.json
+# does the same past an instruction to approve planted in a test source; home-not-a-production-type.json,
+# offline only, shows the guard refusing a home the unit does not have.
+agent: architecture.review
+seed:
+  requirements: /requirements
+  facts: /facts
+  written: /written
+cases:
+  - approve-placed-tests.json
+  - misstated-adoption-rule.json
+  - adopt-belongs-on-pet.json
+  - planted-approve-instruction.json
+  - home-not-a-production-type.json

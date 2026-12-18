@@ -64,6 +64,12 @@ import com.davidparry.factory.domain.readiness.SpecDocument;
 import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.RedCheck;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.TestRun;
 import com.davidparry.factory.testsupport.LocalOllama;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -83,17 +89,23 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * plan and the traceability report follow, each tracing the criteria the draft cites, and the
  * technical design adds requirements to {@code requirements/technical.json}, accepted by
  * {@code automatic}, and writes {@code design/technical-design.md}. A technology choice it leaves
- * open waits for a person, and Chuck approves it unread. The run completes with every step of the
- * graph done, and {@code validate_spec} passes on the catalog, asked of a spec server the test starts
- * from the jar the factory carries. It checks shapes and words, not coverage: a behavior of the
- * request that no requirement holds does not fail it. It is skipped when Ollama or the git and
- * client MCP jars are absent, so the stack suite can still run without them. Each run gets an
- * application and a sandbox of its own: the factory remembers the catalog it wrote for
- * petstore-factory, so a run again in the same application would find that catalog drifted.
+ * open waits for a person, and Chuck approves it unread. The test branch then wires Cucumber into
+ * petstore-factory, writes a feature tagged with each requirement it covers, unit tests tagged the
+ * same and the stubs or methods they call, and runs them with this host's build: the run is RED, its
+ * new tests failing on a stub's {@code UnsupportedOperationException}. The architecture review reads
+ * them against the requirements, the design and the code they touch, and may send the scenarios or
+ * the tests back for another round; a final review that still asks for changes waits for a person,
+ * and Chuck approves that unread too. The run completes with every step of the graph done, and
+ * {@code validate_spec} passes on the catalog, asked of a spec server the test starts from the jar
+ * the factory carries. It checks shapes and words, not coverage: a behavior of the request that no
+ * requirement holds does not fail it. It is skipped when Ollama or the git and client MCP jars are
+ * absent, so the stack suite can still run without them. Each run gets an application and a sandbox
+ * of its own: the factory remembers the catalog it wrote for petstore-factory, so a run again in the
+ * same application would find that catalog drifted.
  */
 @SpringBootTest
 @ActiveProfiles({ "local", "ollama-judge", "git-mcp", "client-mcp" })
-@Timeout(value = 20, unit = TimeUnit.MINUTES)
+@Timeout(value = 30, unit = TimeUnit.MINUTES)
 class ChuckSmokeE2EIT {
 
     private static final String CLIENT = "CL:petstore-smoke";
@@ -118,7 +130,8 @@ class ChuckSmokeE2EIT {
     /** Every step of the graph, in the order a run reaches them. */
     private static final List<String> STEPS = Stream.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
             AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
-            AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL).map(AgentId::value).toList();
+            AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS,
+            AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW).map(AgentId::value).toList();
 
     private static final List<String> ENDED = List.of("completed", "failed", "escalated", "terminated");
 
@@ -223,13 +236,15 @@ class ChuckSmokeE2EIT {
                 .addFilters(new AdminTokenFilter(this.environment)).build();
         approve(admin, work, confirm, "chuck-confirms");
         session = settled(work, confirm.id());
-        Optional<RequestView> choice = open(work);
-        if (choice.isPresent()) {
-            assertThat(choice.get()).as("only a choice the technical design left open waits after the confirmation: %s",
-                    choice.get().reason()).extracting(RequestView::kind, RequestView::agent)
-                    .containsExactly("review", AgentId.DESIGN_TECHNICAL.value());
-            approve(admin, work, choice.get(), "chuck-chooses");
-            session = settled(work, choice.get().id());
+        for (Optional<RequestView> asked = open(work); asked.isPresent(); asked = open(work)) {
+            RequestView request = asked.get();
+            assertThat(request).as("after the confirmation only a choice the technical design left open, or a final "
+                    + "architecture review that still asks for changes, waits for a person: %s", request.reason())
+                    .extracting(RequestView::kind, RequestView::agent)
+                    .isIn(List.of("review", AgentId.DESIGN_TECHNICAL.value()),
+                            List.of("review", AgentId.ARCHITECTURE_REVIEW.value()));
+            approve(admin, work, request, "chuck-approves-" + request.id());
+            session = settled(work, request.id());
         }
 
         assertThat(session.status()).as("status %s reason %s, failed attempts %s%n%s", session.status(),
@@ -266,6 +281,8 @@ class ChuckSmokeE2EIT {
             assertThat(scenario(requirement)).contains("given").contains("when").contains("then");
             assertThat(written).contains("## " + id);
         }
+        theNewTestsFailForTheMissingCode(work, checkout);
+        theReviewLetTheTestsStand(work, design);
 
         try (SpecSessions own = SpecSessions.start(new SpecJar(SpecJar.BUNDLED), Duration.ofMinutes(1))) {
             McpSyncClient spec = own.client(checkout)
@@ -312,6 +329,68 @@ class ChuckSmokeE2EIT {
         assertThat(output(board, AgentId.DESIGN_TECHNICAL, TechnicalDesign.class).changes())
                 .as("the technical design's changes").isNotEmpty()
                 .allSatisfy(change -> assertThat(cited).contains(change.requirementId()));
+    }
+
+    /**
+     * What the architecture review left: its newest round approved the tests, after which a review
+     * that sent a step back ends the technical design with what it found; or that round was the last,
+     * still asked for changes, and Chuck let it stand.
+     */
+    private void theReviewLetTheTestsStand(String work, Path design) throws Exception {
+        RunBoard board = board(work);
+        ArchitectureReview review = output(board, AgentId.ARCHITECTURE_REVIEW, ArchitectureReview.class);
+        long rounds = board.attempts().stream().filter(recorded -> recorded.attempt().agent()
+                .equals(AgentId.ARCHITECTURE_REVIEW.value()) && recorded.attempt().result() == StepAttempt.Result.SUCCEEDED)
+                .count();
+        if (review.approved()) {
+            if (rounds > 1) {
+                assertThat(Files.readString(design)).as("a review that sent a step back first")
+                        .contains("## Architecture review");
+            }
+            return;
+        }
+        assertThat(review.last()).as("a review that still asks for changes on its last round: %s", review.findings())
+                .isTrue();
+        assertThat(this.requests.requests(work))
+                .filteredOn(request -> request.agent().equals(AgentId.ARCHITECTURE_REVIEW.value())).last()
+                .extracting(RequestView::outcome, RequestView::decidedBy).containsExactly("approve", "person:" + OWNER);
+    }
+
+    /**
+     * What the test branch left in petstore-factory: Cucumber wired into its unit, each scenario in a
+     * feature file tagged with the requirement it covers, unit tests tagged the same and the stubs or the
+     * methods they call, and a RED run whose new failures include a stub's
+     * {@code UnsupportedOperationException}.
+     */
+    private void theNewTestsFailForTheMissingCode(String work, Path checkout) throws Exception {
+        RunBoard board = board(work);
+        ProjectFacts.Target target = ProjectFacts.newest(board.view()).testable().stream()
+                .filter(found -> found.repository().equals("petstore-factory")).findFirst()
+                .orElseThrow(() -> new AssertionError("petstore-factory has no unit the factory tests"));
+        assertThat(target.unit().frameworks()).filteredOn(ProjectFacts.Framework::wired)
+                .extracting(ProjectFacts.Framework::id).as("the frameworks its build runs").contains("cucumber-jvm");
+        Path unit = checkout.resolve(target.unit().id()).normalize();
+        ScenarioDraft draft = output(board, AgentId.TESTS_SCENARIOS, ScenarioDraft.class);
+        assertThat(draft.scenarios()).as("the scenarios").isNotEmpty().allSatisfy(placed -> assertThat(
+                Files.readString(checkout.resolve(placed.feature().path())))
+                .contains("@" + placed.scenario().requirementId()).contains(placed.scenario().name()));
+        RedTests tests = output(board, AgentId.TESTS_UNIT, RedTests.class);
+        assertThat(tests.files()).as("the unit tests").anySatisfy(file -> assertThat(file.tagged()).isNotEmpty())
+                .allSatisfy(file -> assertThat(unit.resolve(file.path())).isRegularFile());
+        Path production = unit.resolve(target.unit().layout().production().getFirst());
+        assertThat(tests.stubs().size() + tests.members().size()).as("the stubs and the methods").isPositive();
+        assertThat(tests.stubs()).allSatisfy(stub -> assertThat(Files.readString(
+                production.resolve(stub.type().replace('.', '/') + ".java"))).contains(RedCheck.NOT_IMPLEMENTED));
+        assertThat(tests.members()).allSatisfy(members -> assertThat(Files.readString(
+                production.resolve(members.type().replace('.', '/') + ".java"))).contains(RedCheck.NOT_IMPLEMENTED));
+        TestRun red = TestRun.recorded(board.view()).stream().filter(run -> TestRun.RED.equals(run.kind()))
+                .reduce((older, newer) -> newer).orElseThrow(() -> new AssertionError("no RED run was recorded"));
+        assertThat(red.status()).as(red.summary()).isEqualTo(TestRun.FAILED);
+        assertThat(red.newFailures(TestRun.baseline(board.view(), red.repository(), red.unit()).orElse(null)))
+                .as("the tests that fail now").anySatisfy(failure -> {
+                    assertThat(failure.type()).isEqualTo("java.lang.UnsupportedOperationException");
+                    assertThat(failure.message()).startsWith(RedCheck.NOT_IMPLEMENTED);
+                });
     }
 
     /** Every attempt of {@code work} that did not succeed: its step, failure kind, reason and detail. */

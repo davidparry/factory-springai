@@ -60,6 +60,9 @@ Public surface:
 - `DESIGN_DEFERRED("design-deferred")`: A verdict asked how to build the request.
 - `SANDBOX_UNAVAILABLE("sandbox-unavailable")`: The sandbox directory could not be created, or the path is not a writable directory.
 - `SPEC_REFUSED("spec-refused")`: The spec server refused a requirement the catalog or technical step wrote, or the catalog did not pass its validation afterwards.
+- `SETUP_INCOMPLETE("setup-incomplete")`: The recipes the setup step chose left a unit with a gap project_inspect still reports.
+- `SETUP_BROKE_BUILD("setup-broke-build")`: After the setup step's recipes, the unit's build no longer compiles, or a test that passed before fails.
+- `TESTS_NOT_RED("tests-not-red")`: The tests the unit step wrote did not all fail for the missing production code: one passed, failed for another reason, did not compile or did not run, a step has no definition, or a test that passed before fails.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
 - `static Optional<ReasonCode> of(String code)`: The reason `code` spells; empty for an `http-<status>` code or one an older build stored.
 - `String toString()`

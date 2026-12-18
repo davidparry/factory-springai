@@ -4,7 +4,7 @@ Package `com.davidparry.factory.specmcp`. Source: [factory-spec-mcp/src/main/jav
 
 ## The type
 
-Starts the spec MCP server on standard input and output for the project named by `SPEC_MCP_ROOT`. Standard output carries the protocol alone; logging goes to standard error. The server stops when its client closes standard input.
+Starts the spec MCP server on standard input and output for the project named by `SPEC_MCP_ROOT`. `SPEC_MCP_RUN_ENABLED` and `SPEC_MCP_RUN_TIMEOUT` say whether and for how long it may run the project's tests. Standard output carries the protocol alone; logging goes to standard error. The server stops when its client closes standard input.
 
 Public surface:
 
@@ -28,4 +28,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Starts the spec MCP server on standard input and output for the project named by `SPEC_MCP_ROOT`.
 2. `main`.
-3. `main` calls `getenv`, `isBlank`, `error`, `exit`, `of`, `toRealPath`, `start`, `builder`, `build`, `info`, `version`. Source: [factory-spec-mcp/src/main/java/com/davidparry/factory/specmcp/SpecMcpApplication.java](../../../factory-spec-mcp/src/main/java/com/davidparry/factory/specmcp/SpecMcpApplication.java).
+3. `main` calls `getenv`, `isBlank`, `error`, `exit`, `of`, `toRealPath`, `from`, `start`, `builder`, `build`, `info`, `version`, `enabled`, `timeout`, `toSeconds`. Source: [factory-spec-mcp/src/main/java/com/davidparry/factory/specmcp/SpecMcpApplication.java](../../../factory-spec-mcp/src/main/java/com/davidparry/factory/specmcp/SpecMcpApplication.java).

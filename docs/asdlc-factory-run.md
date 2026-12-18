@@ -27,7 +27,7 @@ The pass stops itself when it crosses a limit in [application.yml](../factory-ap
 
 ## From another agent
 
-Another agent sends the same start as an A2A message to `/a2a`, with `REQ-1` as the task's `contextId`. [WorkAgent](chapters/a2a/WorkAgent.md) hands it to the same `IntakePump`, so the pass above runs unchanged. A wait for answers comes back as `input-required`, with readiness's open questions, and the agent's reply is the answer that resumes the run. A wait for a person comes back as `input-required` too, and the person still answers on the request's page. A completed pass returns the five design outputs as the task's artifacts. Any other final status fails the task, and `GET /api/runs/REQ-1` gives the reason.
+Another agent sends the same start as an A2A message to `/a2a`, with `REQ-1` as the task's `contextId`. [WorkAgent](chapters/a2a/WorkAgent.md) hands it to the same `IntakePump`, so the pass above runs unchanged. A wait for answers comes back as `input-required`, with readiness's open questions, and the agent's reply is the answer that resumes the run. A wait for a person comes back as `input-required` too, and the person still answers on the request's page. A completed pass returns the five design outputs as the task's artifacts, then the output of each testing step that ran. Any other final status fails the task, and `GET /api/runs/REQ-1` gives the reason.
 
 ## Exercise
 

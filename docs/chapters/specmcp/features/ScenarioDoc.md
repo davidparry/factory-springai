@@ -21,4 +21,4 @@ Public surface:
 
 1. One scenario: its name, its tags with `@`, and its steps as written, keyword first.
 2. `tree`.
-3. [FeatureDoc](FeatureDoc.md) and [Gherkin](Gherkin.md).
+3. [FeatureDoc](FeatureDoc.md), [FeatureEdit](FeatureEdit.md) and [Gherkin](Gherkin.md).

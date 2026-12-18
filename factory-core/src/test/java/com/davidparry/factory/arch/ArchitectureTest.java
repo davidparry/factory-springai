@@ -169,15 +169,19 @@ class ArchitectureTest {
 
     /**
      * The repository picture is part of readiness. The graph records it and does not read the
-     * checkout. Design is shown the narrative and asks for one area through the tool.
+     * checkout. Design is shown the narrative and asks for one area through the tool. The tests are
+     * set up, written as scenarios and written as failing unit tests after the technical design.
      */
     private static final List<String> RUN_STEPS = List.of("architecture.survey", "readiness", "requirements.catalog",
-            "design.components", "design.risks", "design.task-plan", "traceability", "design.technical");
+            "design.components", "design.risks", "design.task-plan", "traceability", "design.technical", "tests.setup",
+            "tests.scenarios", "tests.unit", "architecture.review");
 
     @ArchTest
     static final ArchRule theRepositoryPictureLivesWithReadiness = classes()
             .that()
             .haveSimpleNameStartingWith("Architecture")
+            .and()
+            .haveSimpleNameNotStartingWith("ArchitectureReview")
             .or()
             .haveSimpleName("AreaBrief")
             .or()
@@ -186,6 +190,14 @@ class ArchitectureTest {
             .resideInAnyPackage("com.davidparry.factory.domain.readiness", "com.davidparry.factory.adapter.readiness",
                     "com.davidparry.factory.adapter.agent")
             .because("the picture, its memory, and the one-area tool belong to the survey");
+
+    @ArchTest
+    static final ArchRule theArchitectureReviewLivesWithTesting = classes()
+            .that()
+            .haveSimpleNameStartingWith("ArchitectureReview")
+            .should()
+            .resideInAPackage("com.davidparry.factory.domain.testing")
+            .because("the review reads what the testing steps wrote, not the survey's picture");
 
     @ArchTest
     static final ArchRule designDoesNotReadTheRepositoryPicture = noClasses()

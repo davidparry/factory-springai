@@ -1,0 +1,220 @@
+package com.davidparry.factory.specmcp.project.runner;
+
+import java.io.IOException;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
+
+import com.davidparry.factory.specmcp.catalog.SpecException;
+import com.davidparry.factory.specmcp.catalog.TddLog;
+import com.davidparry.factory.specmcp.project.RunSettings;
+import com.davidparry.factory.specmcp.project.Signatures.Run;
+import com.davidparry.factory.specmcp.project.Unit;
+
+/**
+ * One unit's tests, run on this host with the command its ecosystem's definition gives and nothing a caller
+ * wrote: started without a shell at the unit's build root, with only the environment the run settings pass,
+ * stopped with every process it started when it passes the timeout, its JUnit XML reports read for the
+ * counts and each test's outcome, and the outcome appended to the phase log. Only the reports the run
+ * wrote are read: a report an earlier run left as it was, such as one for a test removed since, is not.
+ * A host that lacks what the build needs, or where runs are off, runs nothing and says so, so a person
+ * can run the tests and confirm.
+ */
+public final class TestRunner {
+
+    /** A run stopped at the timeout. */
+    public static final String TIMEOUT = "timeout";
+
+    /** A run in which the build ran no test. */
+    public static final String NO_TESTS = "no-tests";
+
+    /** No run: this host cannot run the unit's tests. */
+    public static final String UNAVAILABLE = "unavailable";
+
+    static final Duration DRAIN = Duration.ofSeconds(10);
+
+    static final Duration CLOCK_SKEW = Duration.ofSeconds(2);
+
+    private final Path root;
+
+    private final RunSettings settings;
+
+    private final Processes processes;
+
+    private final Clock clock;
+
+    /** Runs in the project at {@code root}, a real path, with {@code settings}, started by {@code processes}. */
+    public TestRunner(Path root, RunSettings settings, Processes processes, Clock clock) {
+        this.root = root;
+        this.settings = settings;
+        this.processes = processes;
+        this.clock = clock;
+    }
+
+    /** Run the tests of {@code unit}, and log the phase the outcome leaves. */
+    public Map<String, Object> run(Unit unit) {
+        if (!unit.testable()) {
+            throw new SpecException("Unit " + unit.id() + " is not one the factory runs tests for.");
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("unit", unit.id());
+        if (!unit.build().runnable()) {
+            body.put("status", UNAVAILABLE);
+            body.put("missing", unit.build().missing());
+            body.put("nextStep", "This host cannot run the tests (" + String.join("; ", unit.build().missing())
+                    + "): a person runs them and confirms the result.");
+            return body;
+        }
+        Run run = unit.ecosystem().run();
+        List<String> shown = command(unit, run, unit.build().launcher());
+        Map<Path, FileTime> left = reports(unit, run);
+        Instant started = this.clock.instant();
+        Process process;
+        try {
+            process = this.processes.start(command(unit, run, unit.build().executable()),
+                    this.root.resolve(unit.build().root()).normalize(), this.settings.environment());
+        }
+        catch (IOException ex) {
+            throw new SpecException("The tests of unit " + unit.id() + " did not start: " + ex.getMessage());
+        }
+        Output output = Output.read(process.getInputStream(), run.compileFailures());
+        closeInput(process);
+        boolean finished;
+        try {
+            finished = process.waitFor(this.settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        }
+        catch (InterruptedException ex) {
+            kill(process);
+            Thread.currentThread().interrupt();
+            throw new SpecException("The test run of unit " + unit.id() + " was interrupted and stopped.");
+        }
+        if (!finished) {
+            kill(process);
+        }
+        output.await(DRAIN);
+        Reports reports = new Reports();
+        if (finished) {
+            read(reports(unit, run), left, started.minus(CLOCK_SKEW), reports);
+        }
+        String status = status(finished, output.compiled(), reports, finished ? process.exitValue() : 0);
+        String phase = TddLog.record(this.root, reports.run(), status, this.clock.instant());
+        body.put("status", status);
+        body.put("runner", unit.build().launcher());
+        body.put("command", String.join(" ", shown));
+        body.put("compiled", output.compiled());
+        body.put("exitCode", finished ? process.exitValue() : null);
+        body.put("tests", reports.tests());
+        body.put("failures", reports.failures());
+        body.put("errors", reports.errors());
+        body.put("skipped", reports.skipped());
+        body.put("outcomes", reports.outcomes());
+        body.put("phase", phase);
+        if (TddLog.BROKEN.equals(status) || TIMEOUT.equals(status)) {
+            body.put("output", output.tail());
+        }
+        body.put("nextStep", nextStep(status));
+        return body;
+    }
+
+    private static String status(boolean finished, boolean compiled, Reports reports, int exitCode) {
+        if (!finished) {
+            return TIMEOUT;
+        }
+        if (!compiled) {
+            return TddLog.BROKEN;
+        }
+        if (reports.failures() + reports.errors() > 0) {
+            return TddLog.FAILED;
+        }
+        if (exitCode != 0) {
+            return TddLog.BROKEN;
+        }
+        return reports.tests() == 0 ? NO_TESTS : TddLog.PASSED;
+    }
+
+    private String nextStep(String status) {
+        return switch (status) {
+            case TddLog.PASSED -> "Every test passed: the bar is GREEN.";
+            case TddLog.FAILED -> "Tests failed: the bar is RED. Each failure should be the missing production code "
+                    + "- a stub's UnsupportedOperationException or a failed assertion - never a mistake in the test.";
+            case TddLog.BROKEN -> "The build broke before its tests finished: read output, fix the test sources or "
+                    + "the setup, and run the tests again.";
+            case TIMEOUT -> "The run passed the " + this.settings.timeout().toSeconds() + "-second limit and was "
+                    + "stopped with every process it started.";
+            default -> "The build ran no test: call project_inspect to see whether the test runner is wired.";
+        };
+    }
+
+    static List<String> command(Unit unit, Run run, String launcher) {
+        String module = Path.of(unit.build().root()).normalize().relativize(Path.of(unit.dir()).normalize())
+            .toString();
+        List<String> command = new ArrayList<>();
+        for (String part : run.test()) {
+            if ("{launcher}".equals(part)) {
+                command.add(launcher);
+            }
+            else if (!"{module}".equals(part)) {
+                command.add(part);
+            }
+            else if (!module.isEmpty()) {
+                run.module().forEach(argument -> command.add(argument.replace("{module}", module)));
+            }
+        }
+        return command;
+    }
+
+    /** Each report the run's patterns match in {@code unit} now, with the time it was last written. */
+    private Map<Path, FileTime> reports(Unit unit, Run run) {
+        Map<Path, FileTime> found = new LinkedHashMap<>();
+        for (String glob : run.reports()) {
+            Path pattern = this.root.resolve(unit.dir()).resolve(glob).normalize();
+            try (DirectoryStream<Path> files = Files.newDirectoryStream(pattern.getParent(),
+                    pattern.getFileName().toString())) {
+                for (Path report : files) {
+                    found.put(report, Files.getLastModifiedTime(report));
+                }
+            }
+            catch (IOException ex) {
+                // No report directory adds no report.
+            }
+        }
+        return found;
+    }
+
+    /** Reads each report written since {@code since} that is not one of {@code left} as it was before the run. */
+    private static void read(Map<Path, FileTime> now, Map<Path, FileTime> left, Instant since, Reports reports) {
+        now.forEach((report, written) -> {
+            if (!written.toInstant().isBefore(since) && !written.equals(left.get(report))) {
+                try {
+                    reports.add(Files.readString(report));
+                }
+                catch (IOException ex) {
+                    // A report that cannot be read adds no test.
+                }
+            }
+        });
+    }
+
+    private static void closeInput(Process process) {
+        try {
+            process.getOutputStream().close();
+        }
+        catch (IOException ex) {
+            // The run ended before its input was closed.
+        }
+    }
+
+    private static void kill(Process process) {
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+    }
+}

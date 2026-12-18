@@ -43,10 +43,15 @@ import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.domain.run.IntakePump;
+import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RiskTier;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.TestSetupPlan;
 
 import tools.jackson.databind.json.JsonMapper;
 
@@ -57,8 +62,10 @@ import tools.jackson.databind.json.JsonMapper;
  * answers interrupts the task with the readiness verdict's questions, and the reply is appended as
  * prior-qa before the next pass. A run waiting for a person interrupts it with the request's kind,
  * step and expiry; a reply then only drives another pass, since the person decides on the request's
- * link page. A completed run answers with an artifact for each design output. Any other end fails
- * the task.
+ * link page. A completed run answers with an artifact for each design output, then for each testing
+ * step's newest round: the recipes the setup applied, the scenarios, the tests and stubs with the run
+ * the factory made of them, and the architecture review, with any findings a person let stand. Any
+ * other end fails the task.
  *
  * <p>A message's text is the requirements, or the answers. A data part may name the {@code owner},
  * the {@code riskTier}, the memory {@code contexts}, the {@code application} locator and the
@@ -189,11 +196,20 @@ final class WorkAgent {
             .orElse(List.of());
     }
 
-    private static Design design(RunBoard board) {
+    static Design design(RunBoard board) {
         List<Output> outputs = new ArrayList<>();
-        DESIGN.forEach((agent, type) -> board.succeeded(StepKey.of(agent, 1))
+        DESIGN.forEach((agent, type) -> newest(board, agent)
             .ifPresent(attempt -> outputs.add(new Output(agent.value(), board.output(attempt, type)))));
         return new Design(outputs);
+    }
+
+    /** The success of {@code agent}'s newest round that no person sent back, since the review can send a step back. */
+    private static Optional<RecordedAttempt> newest(RunBoard board, AgentId agent) {
+        return board.attempts().stream()
+            .filter(recorded -> recorded.attempt().agent().equals(agent.value()))
+            .map(recorded -> board.succeeded(new StepKey(recorded.attempt().step())))
+            .flatMap(Optional::stream)
+            .reduce((older, newer) -> newer);
     }
 
     private static Start start(List<Part<?>> parts, ExecutionContext context) {
@@ -273,6 +289,10 @@ final class WorkAgent {
         outputs.put(AgentId.DESIGN_TASK_PLAN, TaskPlan.class);
         outputs.put(AgentId.TRACEABILITY, TraceabilityReport.class);
         outputs.put(AgentId.DESIGN_TECHNICAL, TechnicalDesign.class);
+        outputs.put(AgentId.TESTS_SETUP, TestSetupPlan.class);
+        outputs.put(AgentId.TESTS_SCENARIOS, ScenarioDraft.class);
+        outputs.put(AgentId.TESTS_UNIT, RedTests.class);
+        outputs.put(AgentId.ARCHITECTURE_REVIEW, ArchitectureReview.class);
         return outputs;
     }
 
@@ -303,7 +323,7 @@ final class WorkAgent {
     record Person(boolean review, String kind, String step, String expiresAt) {
     }
 
-    /** A completed run's design: the output of each design step, by the step's agent id. */
+    /** A completed run's design: the output of each design and testing step that succeeded, by the step's agent id. */
     record Design(List<Output> outputs) {
     }
 

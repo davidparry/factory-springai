@@ -77,10 +77,13 @@ factory:
       # Thinking on, as the golden set ran it. It counts against max-tokens.
       think: true
       max-tokens: 2048
-    # The catalog step's longer reply and wider window, as the ollama-judge profile has them.
+    # The catalog step's longer reply and wider window, and the test setup step's wider window, as the
+    # ollama-judge profile has them.
     agents:
       "[requirements.catalog]":
         max-tokens: 4096
+        num-ctx: 20480
+      "[tests.setup]":
         num-ctx: 20480
   # The screen looks only for phrases: its model runs in the module the deploy builds leave out.
   screen:
@@ -88,6 +91,11 @@ factory:
   # The manifest sets the page's public route; on the laptop it is compose.yaml's nginx.
   hitl:
     link-base: ${FACTORY_HITL_LINK_BASE:http://localhost:5174/r}
+  # The buildpack ships a JRE, with no compiler or build tool, so no spec server runs a test here: the
+  # unit step's run is unverified, and a person confirms the tests.
+  tests:
+    run:
+      enabled: false
 
 management:
   endpoint:

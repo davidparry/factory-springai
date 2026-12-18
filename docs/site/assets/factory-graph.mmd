@@ -114,7 +114,8 @@ waiting: awaiting-answers
 the notice asks up to 5 questions`"]
     roundsExhausted["`**rounds-exhausted**
 at 3 verdicts, escalated:
-clarification-rounds`"]
+clarification-rounds; when the review's
+rounds are spent, escalated: review-rounds`"]
     catalog["`**requirements.catalog**
 decision model, the spec server's tools
 CatalogGuard, then validate_spec
@@ -142,6 +143,28 @@ design model, board
 reads the application, and the screen reads its survey
 TechnicalDesignGuard, then validate_spec
 writes design/technical-design.md`"]
+    testsSetup["`**tests.setup**
+decision model, board, after project_inspect
+and a run of each unit's tests, the screen first
+TestSetupGuard: only a recipe the facts offer,
+then the recipes, no gap left, the build still green`"]
+    testsScenarios["`**tests.scenarios**
+design model, board
+ScenarioGuard: a scenario for each criterion
+of the requirements this run wrote,
+then the feature files and validate_spec`"]
+    testsUnit["`**tests.unit**
+design model, board, the source reads
+RedTestsGuard: a tagged test for each requirement,
+a stub only of a new type, a method only on one
+that exists, every step defined,
+then a run that RedCheck holds RED`"]
+    review["`**architecture.review**
+design model, board, source_outline, source_read
+ArchitectureReviewGuard: each finding points at
+what this run wrote, and a home is a type the unit has;
+then the screen on the findings, and a send-back
+takes the rounds it replaces back, newest first`"]
     completeNode(["`**complete**
 adds the run to its memory contexts`"])
   end
@@ -163,7 +186,15 @@ adds the run to its memory contexts`"])
   risks --> taskPlan
   taskPlan --> traceability
   traceability --> technical
-  technical --> completeNode
+  technical --> testsSetup
+  testsSetup -->|"no unit to test"| completeNode
+  testsSetup -->|"a unit to test"| testsScenarios
+  testsScenarios --> testsUnit
+  testsUnit --> review
+  review -->|approved| completeNode
+  review -->|"a scenario finding"| testsScenarios
+  review -->|"code findings"| testsUnit
+  review -->|"rounds spent, and no person approved"| roundsExhausted
 
   subgraph around ["Around every node: PassInterceptors, outermost first"]
     killNode{"`**KillSwitch**
@@ -233,7 +264,11 @@ or a deadline`"]
     rules["`**Rules in the shipped packs**
 requirements.catalog: failed, an overlap,
 and confirm before design
-design.technical: failed, an open choice`"]
+design.technical: failed, an open choice
+tests.setup: failed
+tests.unit: failed, a run this host could not make
+architecture.review: failed, and a final
+review that still asks for changes`"]
     rerunsCheck{{"`The step was sent back
 max-reruns times, 2 by default?`"}}
     rerunsStop["escalated: reruns-exhausted"]
@@ -286,8 +321,8 @@ next pass resumes inside the wait`"]
   isFinal -->|no| keepCheckpoint
 
   subgraph limits ["Limits: factory.runs and the packs"]
-    limitList["`16 steps, 600,000 tokens, 30 minutes less a person's wait
-3 clarification rounds, 5 questions a round
+    limitList["`20 steps, 600,000 tokens, 30 minutes less a person's wait
+3 clarification rounds, 5 questions a round, 2 review rounds
 a 5-minute step deadline, and retries 2, 2 and 1
 3 failures in a row, 72-hour requests, 2 reruns of a step
 5 calls of each tool and 20 in all, 1,000-token tool results

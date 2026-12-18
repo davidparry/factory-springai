@@ -12,21 +12,21 @@ Libraries: `org.springframework.boot:spring-boot-starter-web`, `org.springframew
 
 Packages:
 
-- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 51 types
+- [`com.davidparry.factory.adapter.agent`](../adapter/agent/AgentComposer.md), in Adapter: agents and Spring AI: 52 types
 - [`com.davidparry.factory.adapter.archive`](../adapter/archive/ObjectRunArchive.md), in Adapter: run archive: 2 types
 - [`com.davidparry.factory.adapter.cli`](../adapter/cli/CliCalls.md), in Adapter: session commands: 4 types
 - [`com.davidparry.factory.adapter.events`](../adapter/events/BoardEvent.md), in Adapter: board events: 3 types
-- [`com.davidparry.factory.adapter.graph`](../adapter/graph/BoardCheckpointStore.md), in Adapter: Spring AI Agent graphs: 14 types
+- [`com.davidparry.factory.adapter.graph`](../adapter/graph/BoardCheckpointStore.md), in Adapter: Spring AI Agent graphs: 15 types
 - [`com.davidparry.factory.adapter.human`](../adapter/human/AnswerForm.md), in Adapter: asking a person: 21 types
 - [`com.davidparry.factory.adapter.improvement`](../adapter/improvement/GitHubChangePublisher.md), in Adapter: improvement: 11 types
 - [`com.davidparry.factory.adapter.llm`](../adapter/llm/AgentCostBudget.md), in Adapter: models and budgets: 42 types
 - [`com.davidparry.factory.adapter.memory`](../adapter/memory/BoardPassLocks.md), in Adapter: board storage: 12 types
 - [`com.davidparry.factory.adapter.messages`](../adapter/messages/InMemoryRunIntake.md), in Adapter: run messages: 9 types
-- [`com.davidparry.factory.adapter.readiness`](../adapter/readiness/ApplicationSources.md), in Adapter: accepted requirements: 10 types
+- [`com.davidparry.factory.adapter.readiness`](../adapter/readiness/ApplicationSources.md), in Adapter: accepted requirements: 12 types
 - [`com.davidparry.factory.adapter.secrets`](../adapter/secrets/EnvSecretSource.md), in Adapter: secrets: 3 types
 - [`com.davidparry.factory.adapter.yaml`](../adapter/yaml/YamlBinding.md), in Adapter: YAML: 1 type
 - [`com.davidparry.factory.backend`](../backend/BackendAutoConfigurationFilter.md), in Backend selection: 13 types
-- [`com.davidparry.factory.config`](../config/AgentConfig.md), in Configuration: 29 types
+- [`com.davidparry.factory.config`](../config/AgentConfig.md), in Configuration: 30 types
 - [`com.davidparry.factory.domain`](../domain/package-info.md), in Domain: 0 types
 - [`com.davidparry.factory.domain.agent`](../domain/agent/package-info.md), in Domain: agents: 73 types
 - [`com.davidparry.factory.domain.design`](../domain/design/package-info.md), in Domain: design: 15 types
@@ -37,6 +37,7 @@ Packages:
 - [`com.davidparry.factory.domain.model`](../domain/model/package-info.md), in Domain: models: 6 types
 - [`com.davidparry.factory.domain.readiness`](../domain/readiness/package-info.md), in Domain: readiness: 27 types
 - [`com.davidparry.factory.domain.run`](../domain/run/package-info.md), in Domain: runs: 53 types
+- [`com.davidparry.factory.domain.testing`](../domain/testing/package-info.md), in Domain: testing: 16 types
 - [`com.davidparry.factory.observability`](../observability/AppMeters.md), in Observability: 9 types
 
 Registers:
@@ -56,9 +57,9 @@ Files:
 - [`src/test/resources/golden/design/cites-ac.json`](../../../factory-core/src/test/resources/golden/design/cites-ac.json): Read by [DesignGoldenTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGoldenTest.java).
 - [`src/test/resources/golden/design/unknown-id.json`](../../../factory-core/src/test/resources/golden/design/unknown-id.json): Read by [DesignGoldenTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignGoldenTest.java).
 - [`src/test/resources/profiles/projects/ledger.yml`](../../../factory-core/src/test/resources/profiles/projects/ledger.yml): A project overlay for the tests: the ledger project's technical design states money its own way. Read by [ProfileCompilerTest](../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ProfileCompilerTest.java).
-- Agent packs: [architecture.survey](../agents/architecture.survey.md), [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [design.technical](../agents/design.technical.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md), [requirements.catalog](../agents/requirements.catalog.md) and [traceability](../agents/traceability.md).
+- Agent packs: [architecture.review](../agents/architecture.review.md), [architecture.survey](../agents/architecture.survey.md), [design-components](../agents/design-components.md), [design.risks](../agents/design.risks.md), [design.task-plan](../agents/design.task-plan.md), [design.technical](../agents/design.technical.md), [improvement.draft](../agents/improvement.draft.md), [improvement.review](../agents/improvement.review.md), [improvement.triage](../agents/improvement.triage.md), [memory-selector](../agents/memory-selector.md), [readiness](../agents/readiness.md), [requirements.catalog](../agents/requirements.catalog.md), [tests.scenarios](../agents/tests.scenarios.md), [tests.setup](../agents/tests.setup.md), [tests.unit](../agents/tests.unit.md) and [traceability](../agents/traceability.md).
 
-Test sources: 375 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 391 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

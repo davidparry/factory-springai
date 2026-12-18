@@ -1,0 +1,10 @@
+package {gluePackage};
+
+import io.cucumber.spring.CucumberContextConfiguration;
+import org.springframework.boot.test.context.SpringBootTest;
+
+/** Starts the application context the step definitions in this package share. */
+@CucumberContextConfiguration
+@SpringBootTest
+public class CucumberSpringConfiguration {
+}

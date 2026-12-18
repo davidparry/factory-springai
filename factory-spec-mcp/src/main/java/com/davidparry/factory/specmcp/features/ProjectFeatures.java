@@ -21,7 +21,7 @@ import com.davidparry.factory.specmcp.rules.Validator;
  */
 public final class ProjectFeatures implements Validator.FeatureFiles {
 
-    private static final Set<String> SKIPPED = Set.of("target", "node_modules", "bin", "obj", ".git", ".spec");
+    static final Set<String> SKIPPED = Set.of("target", "node_modules", "bin", "obj", ".git", ".spec");
 
     private final Path root;
 
@@ -32,10 +32,33 @@ public final class ProjectFeatures implements Validator.FeatureFiles {
 
     /** Every feature file, in path order. */
     public List<FeatureSummary> list() {
+        return files().stream().map(path -> parse(path).summary()).toList();
+    }
+
+    /** The path of every feature file relative to the root, in path order, none of them parsed. */
+    public List<String> paths() {
+        return files().stream().map(path -> this.root.relativize(path).toString()).toList();
+    }
+
+    /** Every step Cucumber would run for the feature file at {@code path}, relative to the project root. */
+    public List<Gherkin.PickleStep> pickleSteps(String path) {
+        if (!exists(path)) {
+            throw new SpecException(path + ": no such feature file. Call feature list to see valid paths.");
+        }
+        Path file = this.root.resolve(path).normalize();
+        try {
+            return Gherkin.pickleSteps(path, Files.readString(file));
+        }
+        catch (IOException ex) {
+            throw new SpecException(path + ": not readable - " + ProjectPaths.reason(ex));
+        }
+    }
+
+    private List<Path> files() {
         List<Path> paths = new ArrayList<>();
         collect(this.root, paths);
         paths.sort(Comparator.comparing(path -> this.root.relativize(path).toString().replace('/', '\0')));
-        return paths.stream().map(path -> parse(path).summary()).toList();
+        return paths;
     }
 
     /** The feature file at {@code path}, relative to the project root. */

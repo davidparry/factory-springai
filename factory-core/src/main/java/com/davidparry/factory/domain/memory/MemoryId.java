@@ -32,6 +32,18 @@ public record MemoryId(String value) {
      */
     public static final MemoryId SPEC_RELEASE = new MemoryId("spec-release");
 
+    /**
+     * How each checkout builds and tests, as the spec server's {@code project_inspect} read it: its
+     * units, their frameworks and their gaps. Written by the run, not by a pack; the newest entry wins.
+     */
+    public static final MemoryId PROJECT = new MemoryId("project");
+
+    /**
+     * Each test run the factory started in a checkout: the baseline before setup, the build after it,
+     * and the run that has to be RED. Written by the run, not by a pack.
+     */
+    public static final MemoryId TEST_RUNS = new MemoryId("test-runs");
+
     /** The application locator, written once at the first start. */
     public static final MemoryId APPLICATION = new MemoryId("application");
 

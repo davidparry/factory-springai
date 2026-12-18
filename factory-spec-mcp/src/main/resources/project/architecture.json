@@ -1,0 +1,347 @@
+{
+  "languages": [
+    {
+      "id": "java",
+      "conventions": [
+        "A type lives in the package of the feature or layer it belongs to, one top-level type per file, in the file and directory its name and package give.",
+        "Behavior that reads or changes a type's state is a method of that type; a new class is for a new responsibility, not for one more operation on an existing one.",
+        "Before adding a type, look for one that already holds the data or the responsibility, and extend it rather than duplicate it.",
+        "A static helper class is for stateless functions with no natural home; it does not take over the behavior of a domain type.",
+        "Depend on an interface only at a boundary, such as storage, the network or another module, or where there is more than one implementation."
+      ]
+    },
+    {
+      "id": "kotlin",
+      "conventions": [
+        "A class lives in the package of its feature or layer, in a file named after it; small declarations that belong together may share a file.",
+        "Behavior that reads or changes a class's state is a member of that class, or an extension function beside it when the class cannot change.",
+        "A data class holds values; behavior with rules belongs on the class that owns the data, not in a top-level utility.",
+        "An object is for a true singleton or a companion's factory functions, not a bag of unrelated functions."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*(?:@[\\w.]+(?:\\([^)\\n]*\\))?[ \\t]+)*(?:(?:public|private|protected|internal|open|abstract|sealed|data|enum|inner|value|annotation|final|expect|actual)[ \\t]+)*(?:class|interface|object)[ \\t]+([A-Za-z_]\\w*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:@[\\w.]+(?:\\([^)\\n]*\\))?[ \\t]+)*(?:(?:public|private|protected|internal|open|abstract|override|final|suspend|inline|operator|infix|tailrec|external|expect|actual)[ \\t]+)*fun[ \\t]+(?:<[^>\\n]*>[ \\t]*)?(?:[\\w.<>?]+\\.)?([A-Za-z_]\\w*)[ \\t]*\\("
+        }
+      ]
+    },
+    {
+      "id": "typescript",
+      "conventions": [
+        "A module groups one feature or one layer; a new export goes in the module that owns the data it works on.",
+        "Behavior on a class's state is a method of that class; a free function is for stateless logic.",
+        "Types and interfaces sit beside the code that produces them; a shared type stays in the module the features already import it from.",
+        "Do not add a module that does what an existing one already exports."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?(?:declare[ \\t]+)?(?:abstract[ \\t]+)?(?:class|interface|enum|type)[ \\t]+([A-Za-z_$][\\w$]*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?(?:async[ \\t]+)?function\\*?[ \\t]*([A-Za-z_$][\\w$]*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:export[ \\t]+)?(?:const|let|var)[ \\t]+([A-Za-z_$][\\w$]*)[ \\t]*(?::[^=\\n]+)?=[ \\t]*(?:async[ \\t]+)?(?:\\([^)\\n]*\\)|[A-Za-z_$][\\w$]*)[ \\t]*(?::[^=\\n]+)?=>"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]+(?:(?:public|private|protected|static|readonly|async|abstract|override|get|set)[ \\t]+)*(?!(?:if|for|while|switch|catch|return|function|new|await|typeof)\\b)([A-Za-z_$][\\w$]*)[ \\t]*(?:<[^>\\n]*>)?\\([^)\\n]*\\)[ \\t]*(?::[^{;\\n]+)?\\{"
+        }
+      ]
+    },
+    {
+      "id": "javascript",
+      "conventions": [
+        "A module groups one feature or one layer; a new export goes in the module that owns the data it works on.",
+        "Behavior on a class's state is a method of that class; a free function is for stateless logic.",
+        "Do not add a module that does what an existing one already exports."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?class[ \\t]+([A-Za-z_$][\\w$]*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:export[ \\t]+)?(?:default[ \\t]+)?(?:async[ \\t]+)?function\\*?[ \\t]*([A-Za-z_$][\\w$]*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:export[ \\t]+)?(?:const|let|var)[ \\t]+([A-Za-z_$][\\w$]*)[ \\t]*=[ \\t]*(?:async[ \\t]+)?(?:\\([^)\\n]*\\)|[A-Za-z_$][\\w$]*)[ \\t]*=>"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]+(?:(?:static|async|get|set)[ \\t]+)*(?!(?:if|for|while|switch|catch|return|function|new|await|typeof)\\b)([A-Za-z_$][\\w$]*)[ \\t]*\\([^)\\n]*\\)[ \\t]*\\{"
+        }
+      ]
+    },
+    {
+      "id": "python",
+      "conventions": [
+        "A module groups one feature or one layer; a new function or class goes in the module that owns the data it works on.",
+        "Behavior on an object's state is a method of its class; a module-level function is for stateless logic.",
+        "A package's __init__.py gives its public API; code outside the package does not reach into its private modules.",
+        "Reuse an existing class or function rather than adding one that duplicates it."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*class[ \\t]+([A-Za-z_]\\w*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:async[ \\t]+)?def[ \\t]+([A-Za-z_]\\w*)"
+        }
+      ]
+    },
+    {
+      "id": "go",
+      "conventions": [
+        "A package is one responsibility, named for what it provides; a new function or type goes in the package that owns its data.",
+        "Behavior on a type's state is a method with a receiver of that type.",
+        "An interface is declared where it is used, kept small, and added only for a boundary or more than one implementation.",
+        "A test sits beside the code it tests, in a _test.go file of the same package."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^type[ \\t]+([A-Za-z_]\\w*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^func[ \\t]+(?:\\([^)\\n]*\\)[ \\t]*)?([A-Za-z_]\\w*)"
+        }
+      ]
+    },
+    {
+      "id": "rust",
+      "conventions": [
+        "A module is one responsibility; a new function or type goes in the module that owns its data.",
+        "Behavior on a type's state goes in an impl block of that type; behavior shared across types is a trait.",
+        "An item is private unless another module uses it.",
+        "Unit tests sit in a #[cfg(test)] module of the file they test; integration tests go under tests/."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*(?:pub(?:\\([^)\\n]*\\))?[ \\t]+)?(?:struct|enum|trait|union|type)[ \\t]+([A-Za-z_]\\w*)"
+        },
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*impl(?:<[^>\\n]*>)?[ \\t]+(?:[\\w:<>, ]+[ \\t]+for[ \\t]+)?([A-Za-z_]\\w*)"
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:pub(?:\\([^)\\n]*\\))?[ \\t]+)?(?:const[ \\t]+)?(?:async[ \\t]+)?(?:unsafe[ \\t]+)?(?:extern[ \\t]+\"[^\"\\n]*\"[ \\t]+)?fn[ \\t]+([A-Za-z_]\\w*)"
+        }
+      ]
+    },
+    {
+      "id": "csharp",
+      "conventions": [
+        "A type lives in the namespace and folder of its feature or layer, one public type per file named after it.",
+        "Behavior on a type's state is a method of that type; a static class is for stateless helpers only.",
+        "Depend on an interface only at a boundary or where there is more than one implementation.",
+        "Reuse an existing type rather than adding one that duplicates it."
+      ],
+      "declarations": [
+        {
+          "kind": "type",
+          "pattern": "^[ \\t]*(?:\\[[^\\]\\n]*\\][ \\t]*)*(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|ref|unsafe|file|new)[ \\t]+)*(?:class|interface|struct|enum|record(?:[ \\t]+(?:class|struct))?)[ \\t]+([A-Za-z_]\\w*)"
+        },
+        {
+          "kind": "constructor",
+          "pattern": "^[ \\t]*(?:public|private|protected|internal)[ \\t]+([A-Z]\\w*)[ \\t]*\\("
+        },
+        {
+          "kind": "function",
+          "pattern": "^[ \\t]*(?:\\[[^\\]\\n]*\\][ \\t]*)*(?:(?:public|private|protected|internal|static|virtual|override|abstract|async|sealed|extern|new|partial|unsafe)[ \\t]+)+[\\w.?\\[\\]]+(?:<[^\\n(]*>)?[ \\t]+([A-Za-z_]\\w*)[ \\t]*(?:<[^>\\n]*>)?[ \\t]*\\("
+        }
+      ]
+    }
+  ],
+  "frameworks": [
+    {
+      "id": "spring-boot",
+      "conventions": [
+        "A controller turns a request into calls and the result into a response; it holds no business rule and delegates to a service or the domain.",
+        "Business rules live in services and domain types; a repository only stores and loads.",
+        "Beans are injected through constructors; configuration lives in @Configuration and properties classes.",
+        "Component scanning finds a bean only under the package of the @SpringBootApplication class."
+      ]
+    },
+    {
+      "id": "junit-jupiter",
+      "conventions": [
+        "A unit test sits under the test root in the package of the class it tests, in a class named after it with a Test suffix.",
+        "One behavior per test method, named for that behavior; @Tag ties a test to its requirement id.",
+        "A test calls production code through its public API, never through reflection or private state."
+      ]
+    },
+    {
+      "id": "junit4",
+      "conventions": [
+        "A unit test sits under the test root in the package of the class it tests, in a class named after it with a Test suffix.",
+        "One behavior per @Test method, named for that behavior."
+      ]
+    },
+    {
+      "id": "testng",
+      "conventions": [
+        "A test sits under the test root in the package of the class it tests, in a class named after it with a Test suffix.",
+        "One behavior per @Test method; groups tie tests to what they cover."
+      ]
+    },
+    {
+      "id": "cucumber-jvm",
+      "conventions": [
+        "Feature files live under the features directory of the test resources; step definitions live in the glue package.",
+        "A step definition turns a step into calls on production code; it holds no business rule.",
+        "A step definition whose expression already matches a step is reused before a new one is written.",
+        "A scenario states one rule of its requirement in the requirement's words and is tagged with the requirement id."
+      ]
+    },
+    {
+      "id": "jest",
+      "conventions": [
+        "A test file sits beside the module it tests or under the tests directory, named after it with .test or .spec.",
+        "A test imports the module's exports, never its internals."
+      ]
+    },
+    {
+      "id": "vitest",
+      "conventions": [
+        "A test file sits beside the module it tests or under the tests directory, named after it with .test or .spec.",
+        "A test imports the module's exports, never its internals."
+      ]
+    },
+    {
+      "id": "mocha",
+      "conventions": [
+        "Tests live under the test directory, one file per module tested.",
+        "A test imports the module's exports, never its internals."
+      ]
+    },
+    {
+      "id": "node-test",
+      "conventions": [
+        "A test file sits beside the module it tests or under the test directory, named after it with .test.",
+        "A test imports the module's exports, never its internals."
+      ]
+    },
+    {
+      "id": "playwright",
+      "conventions": [
+        "End-to-end tests live in their own directory and drive the running application through its pages or its HTTP API only."
+      ]
+    },
+    {
+      "id": "cucumber-js",
+      "conventions": [
+        "Feature files live in the features directory; step definitions live beside them in a step definitions directory.",
+        "A step definition calls the application's code; it holds no business rule."
+      ]
+    },
+    {
+      "id": "playwright-bdd",
+      "conventions": [
+        "Feature files live in the features directory; steps are defined with createBdd and drive the application through its pages.",
+        "A step definition holds no business rule."
+      ]
+    },
+    {
+      "id": "pytest",
+      "conventions": [
+        "Tests live under tests/, in files named test_<module>.py, as functions named test_<behavior>.",
+        "Shared fixtures live in conftest.py rather than being copied between test files."
+      ]
+    },
+    {
+      "id": "unittest",
+      "conventions": [
+        "Tests live under tests/, in unittest.TestCase classes whose methods are named test_<behavior>."
+      ]
+    },
+    {
+      "id": "behave",
+      "conventions": [
+        "Features live under features/, and their step implementations under features/steps/.",
+        "A step implementation holds no business rule."
+      ]
+    },
+    {
+      "id": "pytest-bdd",
+      "conventions": [
+        "Feature files live under features/; test modules bind them with @scenario and define steps with @given, @when and @then.",
+        "A step implementation holds no business rule."
+      ]
+    },
+    {
+      "id": "go-test",
+      "conventions": [
+        "Tests sit beside the code in _test.go files of the same package, as TestXxx(t *testing.T) functions, table-driven where cases share one shape."
+      ]
+    },
+    {
+      "id": "testify",
+      "conventions": [
+        "Assertions use testify's assert or require, as the existing tests do."
+      ]
+    },
+    {
+      "id": "godog",
+      "conventions": [
+        "Features live under features/; step functions are registered in an InitializeScenario function."
+      ]
+    },
+    {
+      "id": "cargo-test",
+      "conventions": [
+        "Unit tests sit in a #[cfg(test)] module of the file they test; integration tests live under tests/."
+      ]
+    },
+    {
+      "id": "cucumber-rs",
+      "conventions": [
+        "Features live under tests/features; steps are functions on a World type marked #[given], #[when] and #[then]."
+      ]
+    },
+    {
+      "id": "xunit",
+      "conventions": [
+        "Tests live in a separate test project that mirrors the production namespaces, one test class per class tested."
+      ]
+    },
+    {
+      "id": "nunit",
+      "conventions": [
+        "Tests live in a separate test project that mirrors the production namespaces, one [TestFixture] class per class tested."
+      ]
+    },
+    {
+      "id": "mstest",
+      "conventions": [
+        "Tests live in a separate test project that mirrors the production namespaces, one [TestClass] per class tested."
+      ]
+    },
+    {
+      "id": "reqnroll",
+      "conventions": [
+        "Feature files live under Features/; step definitions live in [Binding] classes, one per area of the domain."
+      ]
+    },
+    {
+      "id": "specflow",
+      "conventions": [
+        "Feature files live under Features/; step definitions live in [Binding] classes, one per area of the domain."
+      ]
+    }
+  ]
+}

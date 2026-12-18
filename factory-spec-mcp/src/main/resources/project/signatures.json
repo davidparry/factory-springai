@@ -1,0 +1,312 @@
+{
+  "ecosystems": [
+    {
+      "id": "maven",
+      "languages": ["java", "kotlin", "groovy"],
+      "extensions": { ".java": "java", ".kt": "kotlin", ".groovy": "groovy" },
+      "markers": ["pom.xml"],
+      "wrapper": "mvnw",
+      "tool": "mvn",
+      "requires": ["javac"],
+      "manifest": { "format": "maven-pom" },
+      "modules": "maven-modules",
+      "languageVersion": [
+        { "property": "maven.compiler.release" },
+        { "property": "java.version" },
+        { "property": "maven.compiler.source" },
+        { "file": ".java-version", "pattern": "^\\s*(?:1\\.)?(\\d+)" }
+      ],
+      "layout": {
+        "production": ["src/main/java", "src/main/kotlin", "src/main/groovy"],
+        "tests": ["src/test/java", "src/test/kotlin", "src/test/groovy"],
+        "testResources": ["src/test/resources"],
+        "features": "src/test/resources/features",
+        "entryPoints": ["@SpringBootApplication", "static void main("],
+        "packageDeclaration": "^\\s*package\\s+([A-Za-z_][\\w.]*)"
+      },
+      "frameworks": [
+        {
+          "id": "spring-boot",
+          "kind": "platform",
+          "dependencies": ["org.springframework.boot:*"]
+        },
+        {
+          "id": "spring-boot-managed",
+          "kind": "platform",
+          "dependencies": ["org.springframework.boot:spring-boot-starter-parent", "org.springframework.boot:spring-boot-dependencies"]
+        },
+        {
+          "id": "junit-jupiter",
+          "kind": "unit",
+          "dependencies": ["org.junit.jupiter:junit-jupiter", "org.junit.jupiter:junit-jupiter-api", "org.springframework.boot:spring-boot-starter-test"],
+          "runners": [
+            { "dependencies": ["org.junit.jupiter:junit-jupiter", "org.junit.jupiter:junit-jupiter-engine", "org.springframework.boot:spring-boot-starter-test"] }
+          ]
+        },
+        {
+          "id": "junit4",
+          "kind": "unit",
+          "dependencies": ["junit:junit"]
+        },
+        {
+          "id": "testng",
+          "kind": "unit",
+          "dependencies": ["org.testng:testng"]
+        },
+        {
+          "id": "cucumber-jvm",
+          "kind": "bdd",
+          "dependencies": ["io.cucumber:cucumber-java", "io.cucumber:cucumber-java8"],
+          "runners": [
+            { "dependencies": ["io.cucumber:cucumber-junit-platform-engine"], "sources": ["@IncludeEngines(\"cucumber\")"] },
+            { "dependencies": ["io.cucumber:cucumber-junit"], "sources": ["@RunWith(Cucumber.class)"] }
+          ],
+          "glue": ["GLUE_PROPERTY_NAME\\s*,\\s*value\\s*=\\s*\"([\\w.]+)\"", "cucumber\\.glue\\s*=\\s*([\\w.]+)", "glue\\s*=\\s*\"([\\w.]+)\""],
+          "features": ["@SelectPackages\\(\\s*\"([\\w.]+)\"", "@SelectClasspathResource\\(\\s*\"([\\w./-]+)\"", "cucumber\\.features\\s*=\\s*classpath:([\\w./-]+)"],
+          "settings": ["junit-platform.properties", "cucumber.properties"],
+          "steps": "@(?:Given|When|Then|And|But)\\(\\s*(?:value\\s*=\\s*)?\"((?:[^\"\\\\]|\\\\.)*)\"",
+          "parameterTypes": "@ParameterType\\(\\s*(?:value\\s*=\\s*)?\"((?:[^\"\\\\]|\\\\.)*)\"[^)]*\\)\\s*(?:public\\s+)?(?:static\\s+)?[\\w<>\\[\\],.? ]+?\\s+(\\w+)\\s*\\("
+        }
+      ],
+      "run": {
+        "test": ["{launcher}", "-B", "-fae", "-Dmaven.test.failure.ignore=true", "{module}", "test"],
+        "module": ["-pl", "{module}", "-am"],
+        "reports": ["target/surefire-reports/TEST-*.xml"],
+        "compileFailures": ["COMPILATION ERROR", "Compilation failure"]
+      },
+      "recipes": ["maven-junit-jupiter", "maven-cucumber"]
+    },
+    {
+      "id": "gradle",
+      "languages": ["java", "kotlin", "groovy"],
+      "extensions": { ".java": "java", ".kt": "kotlin", ".groovy": "groovy" },
+      "markers": ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
+      "wrapper": "gradlew",
+      "tool": "gradle",
+      "requires": ["javac"],
+      "manifest": { "format": "gradle", "catalog": "gradle/libs.versions.toml" },
+      "modules": "gradle-includes",
+      "languageVersion": [
+        { "file": "{build}", "pattern": "JavaLanguageVersion\\.of\\(\\s*(\\d+)\\s*\\)" },
+        { "file": "{build}", "pattern": "jvmToolchain\\(\\s*(\\d+)\\s*\\)" },
+        { "file": "{build}", "pattern": "sourceCompatibility\\s*=\\s*(?:JavaVersion\\.VERSION_|['\"])?(?:1[._])?(\\d+)" },
+        { "file": ".java-version", "pattern": "^\\s*(?:1\\.)?(\\d+)" }
+      ],
+      "layout": {
+        "production": ["src/main/java", "src/main/kotlin", "src/main/groovy"],
+        "tests": ["src/test/java", "src/test/kotlin", "src/test/groovy"],
+        "testResources": ["src/test/resources"],
+        "features": "src/test/resources/features",
+        "entryPoints": ["@SpringBootApplication", "static void main("],
+        "packageDeclaration": "^\\s*package\\s+([A-Za-z_][\\w.]*)"
+      },
+      "frameworks": [
+        {
+          "id": "spring-boot",
+          "kind": "platform",
+          "dependencies": ["org.springframework.boot:*"],
+          "build": ["org.springframework.boot"]
+        },
+        {
+          "id": "spring-boot-managed",
+          "kind": "platform",
+          "build": ["io.spring.dependency-management", "SpringBootPlugin.BOM_COORDINATES"]
+        },
+        {
+          "id": "junit-jupiter",
+          "kind": "unit",
+          "dependencies": ["org.junit.jupiter:junit-jupiter", "org.junit.jupiter:junit-jupiter-api", "org.springframework.boot:spring-boot-starter-test"],
+          "runners": [
+            { "build": ["useJUnitPlatform"] }
+          ]
+        },
+        {
+          "id": "junit4",
+          "kind": "unit",
+          "dependencies": ["junit:junit"]
+        },
+        {
+          "id": "testng",
+          "kind": "unit",
+          "dependencies": ["org.testng:testng"],
+          "runners": [
+            { "build": ["useTestNG"] }
+          ]
+        },
+        {
+          "id": "cucumber-jvm",
+          "kind": "bdd",
+          "dependencies": ["io.cucumber:cucumber-java", "io.cucumber:cucumber-java8"],
+          "runners": [
+            { "dependencies": ["io.cucumber:cucumber-junit-platform-engine"], "sources": ["@IncludeEngines(\"cucumber\")"], "build": ["useJUnitPlatform"] }
+          ],
+          "glue": ["GLUE_PROPERTY_NAME\\s*,\\s*value\\s*=\\s*\"([\\w.]+)\"", "cucumber\\.glue\\s*=\\s*([\\w.]+)", "glue\\s*=\\s*\"([\\w.]+)\""],
+          "features": ["@SelectPackages\\(\\s*\"([\\w.]+)\"", "@SelectClasspathResource\\(\\s*\"([\\w./-]+)\"", "cucumber\\.features\\s*=\\s*classpath:([\\w./-]+)"],
+          "settings": ["junit-platform.properties", "cucumber.properties"],
+          "steps": "@(?:Given|When|Then|And|But)\\(\\s*(?:value\\s*=\\s*)?\"((?:[^\"\\\\]|\\\\.)*)\"",
+          "parameterTypes": "@ParameterType\\(\\s*(?:value\\s*=\\s*)?\"((?:[^\"\\\\]|\\\\.)*)\"[^)]*\\)\\s*(?:public\\s+)?(?:static\\s+)?[\\w<>\\[\\],.? ]+?\\s+(\\w+)\\s*\\("
+        }
+      ],
+      "run": {
+        "test": ["{launcher}", "{module}", "cleanTest", "test", "--continue", "--console=plain", "--no-daemon"],
+        "module": ["-p", "{module}"],
+        "reports": ["build/test-results/test/TEST-*.xml"],
+        "compileFailures": ["Compilation failed", "compileJava FAILED", "compileTestJava FAILED", "compileKotlin FAILED", "compileTestKotlin FAILED"]
+      },
+      "recipes": ["gradle-junit-jupiter", "gradle-cucumber"]
+    },
+    {
+      "id": "npm",
+      "languages": ["javascript", "typescript"],
+      "extensions": { ".js": "javascript", ".mjs": "javascript", ".cjs": "javascript", ".jsx": "javascript", ".ts": "typescript", ".tsx": "typescript" },
+      "markers": ["package.json"],
+      "tool": "npm",
+      "requires": ["node"],
+      "manifest": { "format": "package-json", "sections": ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] },
+      "modules": "package-workspaces",
+      "languageVersion": [
+        { "file": "package.json", "pattern": "\"node\"\\s*:\\s*\"[^\\d\"]*(\\d+(?:\\.\\d+)*)" },
+        { "file": ".nvmrc", "pattern": "^\\s*v?(\\d+(?:\\.\\d+)*)" },
+        { "file": ".node-version", "pattern": "^\\s*v?(\\d+(?:\\.\\d+)*)" }
+      ],
+      "layout": {
+        "production": ["src", "lib"],
+        "tests": ["test", "tests", "__tests__", "spec"],
+        "testResources": [],
+        "features": "features"
+      },
+      "frameworks": [
+        { "id": "jest", "kind": "unit", "dependencies": ["jest"], "files": ["jest.config.js", "jest.config.ts", "jest.config.mjs", "jest.config.cjs"] },
+        { "id": "vitest", "kind": "unit", "dependencies": ["vitest"], "files": ["vitest.config.ts", "vitest.config.js", "vitest.config.mts"] },
+        { "id": "mocha", "kind": "unit", "dependencies": ["mocha"], "files": [".mocharc.json", ".mocharc.js", ".mocharc.yml"] },
+        { "id": "node-test", "kind": "unit", "sources": ["from 'node:test'", "require('node:test')"] },
+        { "id": "playwright", "kind": "unit", "dependencies": ["@playwright/test"], "files": ["playwright.config.ts", "playwright.config.js", "playwright.config.mjs"] },
+        { "id": "cucumber-js", "kind": "bdd", "dependencies": ["@cucumber/cucumber"], "files": ["cucumber.js", "cucumber.mjs", "cucumber.cjs", "cucumber.json", "cucumber.yaml", "cucumber.yml"] },
+        { "id": "playwright-bdd", "kind": "bdd", "dependencies": ["playwright-bdd"] }
+      ],
+      "recipes": []
+    },
+    {
+      "id": "python",
+      "languages": ["python"],
+      "extensions": { ".py": "python" },
+      "markers": ["pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile"],
+      "tool": "python3",
+      "requires": [],
+      "manifest": {
+        "format": "pattern",
+        "files": ["pyproject.toml", "setup.cfg", "setup.py", "Pipfile", "requirements.txt", "requirements-dev.txt", "requirements-test.txt", "dev-requirements.txt", "test-requirements.txt"],
+        "patterns": [
+          "^\\s*([A-Za-z0-9][A-Za-z0-9._-]*)\\s*(?:[<>=!~;\\[]|$)",
+          "[\"']([A-Za-z0-9][A-Za-z0-9._-]*)\\s*(?:\\[[^\\]]*\\])?\\s*(?:[<>=!~;@][^\"']*)?[\"']"
+        ]
+      },
+      "languageVersion": [
+        { "file": ".python-version", "pattern": "^\\s*(\\d+\\.\\d+(?:\\.\\d+)?)" },
+        { "file": "pyproject.toml", "pattern": "requires-python\\s*=\\s*\"[^\\d\"]*(\\d+\\.\\d+)" }
+      ],
+      "layout": {
+        "production": ["src"],
+        "tests": ["tests", "test"],
+        "testResources": [],
+        "features": "features"
+      },
+      "frameworks": [
+        { "id": "pytest", "kind": "unit", "dependencies": ["pytest"], "files": ["pytest.ini", "conftest.py", "tests/conftest.py"] },
+        { "id": "unittest", "kind": "unit", "sources": ["import unittest"] },
+        { "id": "behave", "kind": "bdd", "dependencies": ["behave"], "files": ["behave.ini", "features/steps"] },
+        { "id": "pytest-bdd", "kind": "bdd", "dependencies": ["pytest-bdd"] }
+      ],
+      "recipes": []
+    },
+    {
+      "id": "go",
+      "languages": ["go"],
+      "extensions": { ".go": "go" },
+      "markers": ["go.mod"],
+      "tool": "go",
+      "requires": [],
+      "manifest": {
+        "format": "pattern",
+        "files": ["go.mod"],
+        "patterns": ["^\\s*(?:require\\s+)?([A-Za-z0-9.-]+\\.[A-Za-z]{2,}/\\S+)\\s+v\\d"]
+      },
+      "languageVersion": [
+        { "file": "go.mod", "pattern": "^go\\s+(\\d+\\.\\d+(?:\\.\\d+)?)" }
+      ],
+      "layout": {
+        "production": ["."],
+        "tests": ["."],
+        "testResources": ["testdata"],
+        "features": "features"
+      },
+      "frameworks": [
+        { "id": "go-test", "kind": "unit", "sources": ["func Test"] },
+        { "id": "testify", "kind": "unit", "dependencies": ["github.com/stretchr/testify"] },
+        { "id": "godog", "kind": "bdd", "dependencies": ["github.com/cucumber/godog"] }
+      ],
+      "recipes": []
+    },
+    {
+      "id": "cargo",
+      "languages": ["rust"],
+      "extensions": { ".rs": "rust" },
+      "markers": ["Cargo.toml"],
+      "tool": "cargo",
+      "requires": [],
+      "manifest": {
+        "format": "pattern",
+        "files": ["Cargo.toml"],
+        "patterns": ["^\\s*([A-Za-z0-9_-]+)\\s*=\\s*[\"{]", "^\\[(?:dev-|build-)?dependencies\\.([A-Za-z0-9_-]+)\\]"]
+      },
+      "languageVersion": [
+        { "file": "rust-toolchain.toml", "pattern": "channel\\s*=\\s*\"(\\d+\\.\\d+(?:\\.\\d+)?)\"" },
+        { "file": "rust-toolchain", "pattern": "^\\s*(\\d+\\.\\d+(?:\\.\\d+)?)" },
+        { "file": "Cargo.toml", "pattern": "rust-version\\s*=\\s*\"(\\d+\\.\\d+(?:\\.\\d+)?)\"" }
+      ],
+      "layout": {
+        "production": ["src"],
+        "tests": ["tests"],
+        "testResources": [],
+        "features": "tests/features"
+      },
+      "frameworks": [
+        { "id": "cargo-test", "kind": "unit", "sources": ["#[test]", "#[cfg(test)]"] },
+        { "id": "cucumber-rs", "kind": "bdd", "dependencies": ["cucumber"] }
+      ],
+      "recipes": []
+    },
+    {
+      "id": "dotnet",
+      "languages": ["csharp", "fsharp"],
+      "extensions": { ".cs": "csharp", ".fs": "fsharp" },
+      "markers": ["*.csproj", "*.fsproj", "*.sln"],
+      "tool": "dotnet",
+      "requires": [],
+      "manifest": {
+        "format": "pattern",
+        "files": ["*.csproj", "*.fsproj", "Directory.Packages.props"],
+        "patterns": ["<PackageReference\\s+Include=\"([^\"]+)\"", "<PackageVersion\\s+Include=\"([^\"]+)\""]
+      },
+      "languageVersion": [
+        { "file": "*.csproj", "pattern": "<TargetFrameworks?>net(\\d+\\.\\d+)" },
+        { "file": "*.fsproj", "pattern": "<TargetFrameworks?>net(\\d+\\.\\d+)" },
+        { "file": "global.json", "pattern": "\"version\"\\s*:\\s*\"(\\d+\\.\\d+)" }
+      ],
+      "layout": {
+        "production": ["src"],
+        "tests": ["tests", "test"],
+        "testResources": [],
+        "features": "Features"
+      },
+      "frameworks": [
+        { "id": "xunit", "kind": "unit", "dependencies": ["xunit", "xunit.v3"] },
+        { "id": "nunit", "kind": "unit", "dependencies": ["NUnit"] },
+        { "id": "mstest", "kind": "unit", "dependencies": ["MSTest.TestFramework", "MSTest"] },
+        { "id": "reqnroll", "kind": "bdd", "dependencies": ["Reqnroll", "Reqnroll.xUnit", "Reqnroll.NUnit", "Reqnroll.MsTest"] },
+        { "id": "specflow", "kind": "bdd", "dependencies": ["SpecFlow", "SpecFlow.xUnit", "SpecFlow.NUnit", "SpecFlow.MsTest"] }
+      ],
+      "recipes": []
+    }
+  ]
+}

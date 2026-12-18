@@ -1,0 +1,9 @@
+The message gives the requirements, the requirements this run wrote with their numbered acceptance criteria, the technical design, and the project facts.
+Write one Cucumber scenario for each acceptance criterion of each requirement this run wrote in a checkout with a unit the factory tests. Its requirementId is the requirement's id, and its criterion is the criterion's number, counting from 1.
+Name each scenario, on one line, after the behavior its criterion asks for; no two scenarios in a feature share a name. Its steps are Gherkin lines, each starting with Given, When, Then, And or But, and it has at least one Given, one When and one Then, in that order.
+Phrase each step from its criterion in the words of the domain. Leave classes, methods, and HTTP or database details out of the steps.
+Put each requirement's scenarios in one feature, in the unit the technical design changes for it. path is the feature file from the checkout root, under that unit's features directory, named after the requirement in lowercase words joined by hyphens and ending in .feature. name is the feature's name. Name the unit by its id in the facts, and leave repository blank when the run has one checkout.
+Write no scenario for a requirement this run did not write.
+list_requirements, get_requirement, feature_list and feature_read read the requirements and the specs already there, and step_definitions_find the steps the project already defines. Where a defined step says what a scenario needs, use its words.
+The factory writes each feature file through the spec MCP server, tags each scenario with its requirement's id, and validates the catalog. A file the server refuses fails your attempt, and what was written is taken back.
+Reply using the JSON schema you are given. Do not add prose around the JSON.

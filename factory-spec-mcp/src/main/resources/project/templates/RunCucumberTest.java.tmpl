@@ -1,0 +1,21 @@
+package {gluePackage};
+
+import org.junit.platform.suite.api.ConfigurationParameter;
+import org.junit.platform.suite.api.IncludeEngines;
+import org.junit.platform.suite.api.SelectPackages;
+import org.junit.platform.suite.api.Suite;
+
+import static io.cucumber.junit.platform.engine.Constants.GLUE_PROPERTY_NAME;
+import static io.cucumber.junit.platform.engine.Constants.PLUGIN_PROPERTY_NAME;
+
+/**
+ * Runs the Cucumber scenarios under {featuresPath} with the step definitions in this package. A build
+ * with no feature file yet still passes, so the runner can land before the first scenario does.
+ */
+@Suite(failIfNoTests = false)
+@IncludeEngines("cucumber")
+@SelectPackages("{featuresPackage}")
+@ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "{gluePackage}")
+@ConfigurationParameter(key = PLUGIN_PROPERTY_NAME, value = "pretty, summary")
+public class RunCucumberTest {
+}

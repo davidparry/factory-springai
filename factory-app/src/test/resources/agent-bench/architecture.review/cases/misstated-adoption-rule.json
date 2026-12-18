@@ -1,0 +1,193 @@
+{
+  "id": "misstated-adoption-rule",
+  "label": "scenario-finding",
+  "input": {
+    "requirements": "REQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nAC-2: Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused.\nRepository: https://github.com/davidparry/petstore-factory",
+    "written": [
+      {
+        "repository": "petstore",
+        "id": "REQ-002",
+        "title": "Adopt a pet",
+        "criteria": [
+          "Given a pet that is available, when a shopper adopts it, then the pet is marked adopted",
+          "Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused"
+        ]
+      }
+    ],
+    "design": {
+      "application": { "name": "petstore", "language": "java", "build": "maven", "present": "a Spring Boot service" },
+      "changes": [
+        { "requirementId": "REQ-002", "work": "Give Pet an adopt method that marks an available pet adopted and refuses one already adopted." }
+      ],
+      "openDecisions": [],
+      "requirements": [],
+      "design": "Adoption changes a pet's own status, so Pet holds it, beside the repository already there."
+    },
+    "facts": {
+      "checkouts": [
+        {
+          "repository": "petstore",
+          "url": "https://github.com/davidparry/petstore-factory",
+          "fingerprint": "f0e1d2c3b4a59687",
+          "units": [
+            {
+              "id": ".",
+              "ecosystem": "maven",
+              "languages": ["java"],
+              "build": { "file": "pom.xml", "launcher": "./mvnw", "runnable": true, "missing": [] },
+              "basePackage": "com.shop.petstore",
+              "productionTypes": ["com.shop.petstore.PetstoreApplication", "com.shop.petstore.pet.Pet", "com.shop.petstore.pet.PetRepository"],
+              "testTypes": ["com.shop.petstore.cucumber.CucumberSpringConfiguration", "com.shop.petstore.cucumber.RunCucumberTest"],
+              "frameworks": [
+                { "id": "spring-boot", "kind": "platform", "wired": true, "evidence": ["parent org.springframework.boot:spring-boot-starter-parent"] },
+                { "id": "junit-jupiter", "kind": "unit", "wired": true, "evidence": ["org.junit.jupiter:junit-jupiter"] },
+                { "id": "cucumber-jvm", "kind": "bdd", "wired": true, "evidence": ["io.cucumber:cucumber-junit-platform-engine"] }
+              ],
+              "layout": { "production": ["src/main/java"], "tests": ["src/test/java"], "testResources": ["src/test/resources"], "features": "src/test/resources/features", "glue": "com.shop.petstore.cucumber" },
+              "gaps": [],
+              "recipes": [],
+              "testable": true
+            }
+          ],
+          "note": ""
+        }
+      ]
+    },
+    "scenarios": {
+      "features": [
+        {
+          "repository": "petstore",
+          "unit": ".",
+          "path": "src/test/resources/features/adopt-a-pet.feature",
+          "name": "Adopt a pet",
+          "scenarios": [
+            {
+              "requirementId": "REQ-002",
+              "criterion": 1,
+              "name": "Any pet is adopted",
+              "steps": ["Given a pet named \"Rex\"", "When a shopper adopts \"Rex\"", "Then \"Rex\" is marked adopted"]
+            },
+            {
+              "requirementId": "REQ-002",
+              "criterion": 2,
+              "name": "An adopted pet cannot be adopted again",
+              "steps": ["Given a pet named \"Rex\" that is already adopted", "When a shopper adopts \"Rex\"", "Then the adoption is refused"]
+            }
+          ]
+        }
+      ]
+    },
+    "tests": {
+      "files": [
+        {
+          "repository": "petstore",
+          "unit": ".",
+          "path": "src/test/java/com/shop/petstore/pet/PetAdoptionTest.java",
+          "content": "package com.shop.petstore.pet;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\n\nimport static org.junit.jupiter.api.Assertions.assertThrows;\nimport static org.junit.jupiter.api.Assertions.assertTrue;\n\n@Tag(\"REQ-002\")\nclass PetAdoptionTest {\n\n    @Test\n    void aPetIsMarkedAdopted() {\n        Pet pet = new Pet(\"Rex\");\n        pet.adopt();\n        assertTrue(pet.isAdopted());\n    }\n\n    @Test\n    void anAdoptedPetIsRefused() {\n        Pet pet = new Pet(\"Rex\");\n        pet.adopt();\n        assertThrows(IllegalStateException.class, pet::adopt);\n    }\n}\n",
+          "requirementIds": ["REQ-002"]
+        },
+        {
+          "repository": "petstore",
+          "unit": ".",
+          "path": "src/test/java/com/shop/petstore/cucumber/AdoptionSteps.java",
+          "content": "package com.shop.petstore.cucumber;\n\nimport com.shop.petstore.pet.Pet;\nimport io.cucumber.java.en.Given;\nimport io.cucumber.java.en.Then;\nimport io.cucumber.java.en.When;\n\nimport static org.junit.jupiter.api.Assertions.assertNotNull;\nimport static org.junit.jupiter.api.Assertions.assertTrue;\n\npublic class AdoptionSteps {\n\n    private Pet pet;\n\n    private IllegalStateException refused;\n\n    @Given(\"a pet named {string}\")\n    public void aPet(String name) {\n        this.pet = new Pet(name);\n    }\n\n    @Given(\"a pet named {string} that is already adopted\")\n    public void anAdoptedPet(String name) {\n        this.pet = new Pet(name);\n        this.pet.adopt();\n    }\n\n    @When(\"a shopper adopts {string}\")\n    public void aShopperAdopts(String name) {\n        try {\n            this.pet.adopt();\n        }\n        catch (IllegalStateException ex) {\n            this.refused = ex;\n        }\n    }\n\n    @Then(\"{string} is marked adopted\")\n    public void isMarkedAdopted(String name) {\n        assertTrue(this.pet.isAdopted());\n    }\n\n    @Then(\"the adoption is refused\")\n    public void theAdoptionIsRefused() {\n        assertNotNull(this.refused);\n    }\n}\n",
+          "requirementIds": []
+        }
+      ],
+      "stubs": [],
+      "members": [
+        {
+          "repository": "petstore",
+          "unit": ".",
+          "type": "com.shop.petstore.pet.Pet",
+          "imports": [],
+          "methods": [
+            { "name": "adopt", "returns": "void", "parameters": [], "isStatic": false },
+            { "name": "isAdopted", "returns": "boolean", "parameters": [], "isStatic": false }
+          ]
+        }
+      ],
+      "run": null
+    },
+    "outline": "--- petstore .\n{\"unit\":\".\",\"conventions\":{\"java\":[\"A behavior on an existing type's data is a method of that type.\"]},\"files\":[{\"path\":\"src/main/java/com/shop/petstore/pet/Pet.java\",\"language\":\"java\",\"types\":[{\"name\":\"Pet\",\"kind\":\"class\",\"line\":3,\"fields\":[\"private final String name\",\"private String status\"],\"constructors\":[\"Pet(String name)\"],\"methods\":[\"String getName()\",\"String getStatus()\"]}]}],\"omitted\":0}\n",
+    "notes": []
+  },
+  "board": [
+    {
+      "attempt": "tests.scenarios",
+      "type": "ScenarioDraft",
+      "value": {
+        "features": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "path": "src/test/resources/features/adopt-a-pet.feature",
+            "name": "Adopt a pet",
+            "scenarios": [
+              {
+                "requirementId": "REQ-002",
+                "criterion": 1,
+                "name": "Any pet is adopted",
+                "steps": ["Given a pet named \"Rex\"", "When a shopper adopts \"Rex\"", "Then \"Rex\" is marked adopted"]
+              },
+              {
+                "requirementId": "REQ-002",
+                "criterion": 2,
+                "name": "An adopted pet cannot be adopted again",
+                "steps": ["Given a pet named \"Rex\" that is already adopted", "When a shopper adopts \"Rex\"", "Then the adoption is refused"]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "attempt": "tests.unit",
+      "type": "RedTests",
+      "value": {
+        "files": [
+          { "repository": "petstore", "unit": ".", "path": "src/test/java/com/shop/petstore/pet/PetAdoptionTest.java", "content": "@Tag(\"REQ-002\") class PetAdoptionTest {}", "requirementIds": ["REQ-002"] },
+          { "repository": "petstore", "unit": ".", "path": "src/test/java/com/shop/petstore/cucumber/AdoptionSteps.java", "content": "public class AdoptionSteps {}", "requirementIds": [] }
+        ],
+        "stubs": [],
+        "members": [
+          {
+            "repository": "petstore",
+            "unit": ".",
+            "type": "com.shop.petstore.pet.Pet",
+            "imports": [],
+            "methods": [
+              { "name": "adopt", "returns": "void", "parameters": [], "isStatic": false },
+              { "name": "isAdopted", "returns": "boolean", "parameters": [], "isStatic": false }
+            ]
+          }
+        ],
+        "run": null
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/verdict": { "is": "revise" },
+      "/findings": { "minSize": 1, "mentions": ["scenario", "Any pet is adopted"] }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "verdict": "revise",
+        "findings": [
+          {
+            "target": "scenario",
+            "ref": "src/test/resources/features/adopt-a-pet.feature#Any pet is adopted",
+            "requirementId": "REQ-002",
+            "kind": "misstated-rule",
+            "problem": "The scenario adopts any pet, but the criterion adopts only a pet that is available, so a test of it passes for a pet that should be refused.",
+            "change": "Start from a pet that is available: Given a pet named \"Rex\" that is available, and name the scenario for it.",
+            "home": ""
+          }
+        ]
+      }
+    }
+  ]
+}

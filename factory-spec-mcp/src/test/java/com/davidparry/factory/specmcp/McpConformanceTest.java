@@ -24,8 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
  * The spec harness's MCP conformance cases for the tools this server presents, spoken to over MCP as the
  * factory's client speaks to it. Every project starts as the harness's did: the string calculator kata,
  * one pending requirement and its feature file. The cases that need tools this server does not have
- * (the test runner, the scenario writers, requirement_ask) are left out: an ask's breakdown is written
- * with requirement_create instead, and a GREEN run is written into {@code .spec/state.json} by hand.
+ * (requirement_ask, command_run, start_refactor) are left out: an ask's breakdown is written with
+ * requirement_create instead. The kata has no build, so run_tests has no unit to run, and a GREEN run is
+ * written into {@code .spec/state.json} by hand.
  */
 @Timeout(60)
 class McpConformanceTest {
@@ -176,6 +177,25 @@ class McpConformanceTest {
             .satisfies(feature -> assertThat(feature).containsEntry("path", "features/calc.feature"));
         assertThat(ok("feature_read", Map.of("path", "features/calc.feature"))).containsEntry("name", "String calculator");
         assertThat(refused("feature_read", Map.of("path", "features/nope.feature"))).contains("no such feature file");
+    }
+
+    @Test
+    void theScenarioWritersEditTheKatasFeatureFileAndTheRunnerNeedsABuild() {
+        ok("scenario_add", Map.of("feature", "features/calc.feature", "req", "REQ-001", "name",
+                "One number returns itself", "steps", List.of("Given a calculator", "When add is called with \"7\"",
+                        "Then the result is 7")));
+        ok("scenario_update", Map.of("feature", "features/calc.feature", "name", "One number returns itself", "steps",
+                List.of("Given a calculator", "When add is called with \"8\"", "Then the result is 8")));
+        assertThat(read("features/calc.feature")).isEqualTo(FEATURE + "\n  @REQ-001\n"
+                + "  Scenario: One number returns itself\n    Given a calculator\n    When add is called with \"8\"\n"
+                + "    Then the result is 8\n");
+
+        assertThat(refused("scenario_add", Map.of("feature", "features/calc.feature", "req", "REQ-001", "name",
+                "Empty string returns zero", "steps", List.of("Given a calculator")))).contains("already exists");
+        assertThat(ok("scenario_delete", Map.of("feature", "features/calc.feature", "name",
+                "One number returns itself"))).containsEntry("scenarios", 1);
+        assertThat(read("features/calc.feature")).isEqualTo(FEATURE);
+        assertThat(refused("run_tests", Map.of())).contains("No unit here is one the factory runs tests for");
     }
 
     @Test
@@ -385,9 +405,17 @@ class McpConformanceTest {
             .containsEntry("requirement_delete", List.of("id"))
             .containsEntry("requirement_decide", List.of("id"))
             .containsEntry("feature_read", List.of("path"))
-            .containsEntry("include_add", List.of("path"));
+            .containsEntry("include_add", List.of("path"))
+            .containsEntry("feature_create", List.of("path", "name"))
+            .containsEntry("scenario_add", List.of("feature", "req", "name", "steps"))
+            .containsEntry("scenario_update", List.of("feature", "name"))
+            .containsEntry("scenario_delete", List.of("feature", "name"))
+            .containsEntry("source_outline", List.of("unit"))
+            .containsEntry("source_read", List.of("unit", "path"))
+            .containsEntry("stub_methods_add", List.of("unit", "type", "methods"));
         assertThat(required.get("requirement_create")).isNull();
         assertThat(required.get("list_requirements")).isNull();
+        assertThat(required.get("run_tests")).isNull();
     }
 
     @Test

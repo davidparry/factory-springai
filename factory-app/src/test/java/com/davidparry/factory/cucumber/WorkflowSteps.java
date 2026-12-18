@@ -458,6 +458,19 @@ public class WorkflowSteps {
         this.design.respondsWith(TECHNICAL);
     }
 
+    /** Queues the design branch's replies now, then what {@code after} queues for the steps after the design. */
+    void queueDesign(Runnable after) {
+        this.designScripted = true;
+        this.design.respondsWith(componentDraft("Billing"));
+        queueDesignFollowUps();
+        after.run();
+    }
+
+    /** The work the scenario's run is for. */
+    WorkId work() {
+        return this.work;
+    }
+
     private String judgePrompt() {
         return this.judge.lastPrompt().getUserMessage().getText();
     }

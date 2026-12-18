@@ -68,8 +68,9 @@ public final class WorkflowView {
     /**
      * The graph every run walks: the start, one node per agent in {@link FactoryRoute#STEPS}, and
      * the five nodes a run can stop on. The edges are the routes {@link FactoryRoute} and the
-     * {@link com.davidparry.factory.domain.run.HumanGate} take; any step's pack may ask a person, so
-     * every step has a route to the person's wait and back.
+     * {@link com.davidparry.factory.domain.run.HumanGate} take, including the review's back to the
+     * scenarios and the unit tests; any step's pack may ask a person, so every step has a route to
+     * the person's wait and back.
      */
     public static Shape shape() {
         List<Node> nodes = new ArrayList<>();
@@ -95,7 +96,12 @@ public final class WorkflowView {
         for (int index = catalog; index < FactoryRoute.STEPS.size() - 1; index++) {
             edges.add(new Edge(FactoryRoute.STEPS.get(index), FactoryRoute.STEPS.get(index + 1), ""));
         }
-        edges.add(new Edge(FactoryRoute.STEPS.getLast(), FactoryRoute.COMPLETE, ""));
+        edges.add(new Edge(FactoryRoute.STEPS.getLast(), FactoryRoute.COMPLETE, "approved"));
+        edges.add(new Edge(AgentId.TESTS_SETUP.value(), FactoryRoute.COMPLETE, "no unit to test"));
+        String review = AgentId.ARCHITECTURE_REVIEW.value();
+        edges.add(new Edge(review, AgentId.TESTS_SCENARIOS.value(), "a scenario finding"));
+        edges.add(new Edge(review, AgentId.TESTS_UNIT.value(), "code findings"));
+        edges.add(new Edge(review, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
         String catalogStep = AgentId.REQUIREMENTS_CATALOG.value();
         for (String step : FactoryRoute.STEPS) {
             boolean labelled = step.equals(catalogStep);

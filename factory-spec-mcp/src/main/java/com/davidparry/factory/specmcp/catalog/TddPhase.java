@@ -10,18 +10,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The test-driven phase the spec tool's test runs left recorded for a project in {@code .spec/state.json}:
- * the phase of the newest entry in the current session's log, or in the single log a file from before
- * sessions holds. The current session is the one the state file names, else the one the memory file
- * beside it names. A project without the file, or with nothing logged for its current session, is at
- * START. This server runs no tests and records no phase of its own.
+ * The test-driven phase the test runs left recorded for a project in {@code .spec/state.json}: the phase
+ * of the newest entry in the current session's log, or in the single log a file from before sessions
+ * holds. The current session is the one the state file names, else the one the memory file beside it
+ * names. A project without the file, or with nothing logged for its current session, is at START. The
+ * spec tool's runs and this server's {@code run_tests} both write the log, in the same format.
  */
 public final class TddPhase {
 
     /** The phase of a project nothing has recorded a test run for. */
     public static final String START = "START";
 
-    private static final String STATE_FILE = ".spec/state.json";
+    static final String STATE_FILE = ".spec/state.json";
 
     private static final String MEMORY_FILE = ".spec/memory.json";
 
@@ -32,21 +32,35 @@ public final class TddPhase {
 
     /** The phase recorded for the project at {@code root}, a real path. */
     public static String of(Path root) {
-        JsonNode state = read(root, STATE_FILE).orElse(null);
+        return entries(root).map(entries -> entries.get(entries.size() - 1).path("phase")).filter(JsonNode::isString)
+            .map(JsonNode::stringValue).orElse(START);
+    }
+
+    /** The current session's log, oldest entry first; empty when nothing is logged. */
+    static Optional<JsonNode> entries(Path root) {
+        JsonNode state = state(root).orElse(null);
         if (state == null) {
-            return START;
+            return Optional.empty();
         }
         JsonNode entries = state.path("entries");
         if (state.has("sessions")) {
-            String current = current(state).or(() -> read(root, MEMORY_FILE).flatMap(TddPhase::current))
-                .orElse(null);
+            String current = session(root, state).orElse(null);
             entries = current == null ? null : state.path("sessions").path(current).path("entries");
         }
         if (entries == null || !entries.isArray() || entries.isEmpty()) {
-            return START;
+            return Optional.empty();
         }
-        JsonNode phase = entries.get(entries.size() - 1).path("phase");
-        return phase.isString() ? phase.stringValue() : START;
+        return Optional.of(entries);
+    }
+
+    /** The state file as it is on disk. */
+    static Optional<JsonNode> state(Path root) {
+        return read(root, STATE_FILE);
+    }
+
+    /** The current session of {@code state}: the one it names, else the one the memory file names. */
+    static Optional<String> session(Path root, JsonNode state) {
+        return current(state).or(() -> read(root, MEMORY_FILE).flatMap(TddPhase::current));
     }
 
     private static Optional<String> current(JsonNode file) {
