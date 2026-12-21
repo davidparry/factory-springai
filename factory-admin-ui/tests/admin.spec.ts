@@ -173,15 +173,19 @@ test("runs, a stopped pass, and its local improvement are on the page", async ({
   await expect(page.getByRole("heading", { name: `Run ${pass}` })).toBeVisible();
   await expect(page.getByText("FAILED · STOPPED")).toBeVisible();
   await expect(page.locator(".warning").filter({ hasText: remoteNote }).first()).toBeVisible();
+  await page.getByRole("link", { name: "Judgments" }).click();
   await expect(page.getByText("Local branch improve/billing/design-components", { exact: true })).toBeVisible();
   await expect(page.locator("code", { hasText: "improve/billing/design-components" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Diff" })).toBeVisible();
   await expect(page.getByText("only real ids").first()).toBeVisible();
+  await page.getByRole("link", { name: "Memory" }).click();
   await expect(page.locator("pre.hidden")).toContainText("internal scratch");
 
   await page.getByRole("link", { name: "Work billing" }).first().click();
   await expect(page.getByRole("heading", { name: "billing" })).toBeVisible();
+  await page.getByRole("button", { name: "Long-term" }).click();
   await expect(page.getByText("retain for 90 days")).toBeVisible();
+  await page.getByRole("button", { name: "Context" }).click();
   await expect(page.getByRole("link", { name: "ctx-billing" }).first()).toBeVisible();
   await expect(page.getByText("Scope: default / factory / Billing / https://github.com/acme/billing")).toBeVisible();
   await expect(page.getByText("Session generation: 2")).toBeVisible();
@@ -218,6 +222,7 @@ test("improvements warn when the remote cannot take a pull request and a suggest
   await page.goto("/improvements");
   await expect(page.getByRole("heading", { name: "Improvements" })).toBeVisible();
   await expect(page.locator(".warning").filter({ hasText: remoteNote }).first()).toBeVisible();
+  await page.getByRole("link", { name: "design.components" }).click();
   await expect(page.getByText("Harness prompt")).toBeVisible();
   await page.getByRole("button", { name: "Copy" }).click();
   await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -346,6 +351,7 @@ test("an empty factory tells you there is nothing stored yet", async ({ page }) 
   await expect(page.getByText("none yet")).toBeVisible();
   await expect(page.getByText("Scope: default / factory / Application", { exact: true })).toBeVisible();
   await expect(page.getByText("Session generation: no projection yet")).toBeVisible();
+  await page.getByRole("link", { name: "Requests for a person" }).click();
   await expect(page.getByText("No rule has asked a person about this work.")).toBeVisible();
 });
 
@@ -415,6 +421,7 @@ test("the work page lists its requests for a person and makes a new link for an 
 
   await page.goto("/works/billing");
   await page.getByLabel("Admin token").fill("factory-token");
+  await page.getByRole("link", { name: "Requests for a person" }).click();
   await expect(page.getByRole("heading", { name: "Requests for a person" })).toBeVisible();
   const open = page.getByRole("article", { name: "Request req-1" });
   await expect(open.getByRole("heading")).toContainText("Decide how design.components goes on · open");

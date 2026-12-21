@@ -453,14 +453,17 @@ test("the workflow tab draws the graph, the agents and every connected MCP serve
   await expect(page.locator("svg.workflow .edge-label").filter({ hasText: "survey recorded" })).toBeVisible();
   await expect(page.locator("svg.workflow .edge-label").filter({ hasText: "needs clarification" })).toBeVisible();
   await expect(page.getByText("requirements.", { exact: true })).toBeVisible();
-
-  await expect(page.getByText("factory-client-mcp")).toBeVisible();
-  await expect(page.getByText("clone_repository, commit")).toBeVisible();
-  await expect(page.getByRole("row", { name: /improvement\.triage/ })).toContainText("no, it judges finished passes");
-  await expect(page.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
-  await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client, run_command");
   await expect(page.getByRole("link", { name: work })).toBeVisible();
   await expect(page.getByRole("row", { name: /CL:Rattt/ })).toContainText("1 of 13");
+
+  await page.getByRole("link", { name: "MCP servers" }).click();
+  await expect(page.getByText("factory-client-mcp")).toBeVisible();
+  await expect(page.getByText("clone_repository, commit")).toBeVisible();
+  await expect(page.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: "Agents" }).click();
+  await expect(page.getByRole("row", { name: /improvement\.triage/ })).toContainText("no, it judges finished passes");
+  await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client, run_command");
   expect(bearers.every((bearer) => bearer === "" || bearer === "Bearer factory-token")).toBe(true);
   expect(bearers.some((bearer) => bearer === "Bearer factory-token")).toBe(true);
 });
@@ -514,12 +517,16 @@ test("a session shows the node its run is on, the agent there and the memory beh
   await expect(attempt).toContainText("none");
   await expect(reading).toContainText("chose its model: claude-sonnet-5-5 refused the key, gpt-5.6 answered");
 
+  await page.getByRole("link", { name: "Memory" }).click();
   await expect(page.getByRole("heading", { name: "Memory" })).toBeVisible();
   await expect(page.getByText("A pet store needs a checkout.")).toBeVisible();
+  await page.getByRole("button", { name: "Context" }).click();
   await expect(page.getByText("pets are audited")).toBeVisible();
+  await page.getByRole("button", { name: "Long-term" }).click();
   await expect(page.getByText("a checkout always takes a card")).toBeVisible();
-  await expect(page.getByText("No rule has asked a person about this work.")).toBeVisible();
   await expect(page.getByText("No passes are linked here.")).toBeVisible();
+  await page.getByRole("link", { name: "Requests for a person" }).click();
+  await expect(page.getByText("No rule has asked a person about this work.")).toBeVisible();
 });
 
 test("a run waiting for a person says what it waits for, and the node it waits on runs no agent", async ({ page }) => {
@@ -610,6 +617,7 @@ test("a run waiting for a person asks on the node it waits on, says why the step
     { outcome: "needs-info", comment: "The catalog holds no requirement yet; write each behavior as new" },
   ]);
 
+  await page.getByRole("link", { name: "Requests for a person" }).click();
   const listed = page.getByRole("region", { name: "Requests for a person" });
   await expect(listed.getByRole("article", { name: "Request req-7" })).toContainText("Answer it on the await-person node");
   await expect(listed.getByRole("button", { name: "Send answer" })).toHaveCount(0);
@@ -752,7 +760,9 @@ test("an empty factory lists no session and names no MCP server", async ({ page 
 
   await page.goto("/workflow");
   await expect(page.getByText("No requirement has been posted yet.")).toBeVisible();
+  await page.goto("/mcp-servers");
   await expect(page.getByText("This process is connected to no MCP server.")).toBeVisible();
+  await page.goto("/agents");
   await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("none");
 });
 
@@ -804,6 +814,7 @@ test("the list says so when the server refuses the agents", async ({ page }) => 
 
   await page.goto("/workflow");
   await expect(page.getByRole("heading", { name: "Workflow" })).toBeVisible();
+  await page.goto("/agents");
   await expect(page.locator(".error")).toContainText("404");
 });
 
@@ -819,6 +830,7 @@ test("the page says so when the server refuses the memory", async ({ page }) => 
 
   await page.goto(`/workflow/${work}`);
   await expect(page.getByRole("button", { name: "design.components active" })).toBeVisible();
+  await page.getByRole("link", { name: "Memory" }).click();
   await expect(page.locator(".error")).toContainText("404");
 });
 

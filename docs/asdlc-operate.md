@@ -1,19 +1,26 @@
 # Operating the pass
 
-The lessons before this one decide a status, a refusal, a verdict, a design step, a memory, or a judgment. This lesson is where you look to see that decision, and which settings change it. The admin UI is [factory-admin-ui/src/App.tsx](../factory-admin-ui/src/App.tsx). It has no generated chapter: the generator covers Java, packs, and project files, and this client is TypeScript. The API it calls is [AdminController](chapters/admin/AdminController.md), [RunController](chapters/admin/RunController.md), and [PrometheusController](chapters/admin/PrometheusController.md).
+The lessons before this one decide a status, a refusal, a verdict, a design step, a memory, or a judgment. This lesson is where you look to see that decision, and which settings change it. The admin UI is [factory-admin-ui](../factory-admin-ui/src). [App.tsx](../factory-admin-ui/src/App.tsx) maps each address to a screen in [pages](../factory-admin-ui/src/pages), the pieces several screens share are in [parts](../factory-admin-ui/src/parts), the sidebar and top bar are in [shell](../factory-admin-ui/src/shell), and the cards, tables, and badges are in [ui](../factory-admin-ui/src/ui). It has no generated chapter: the generator covers Java, packs, and project files, and this client is TypeScript. The API it calls is [AdminController](chapters/admin/AdminController.md), [RunController](chapters/admin/RunController.md), and [PrometheusController](chapters/admin/PrometheusController.md).
 
 Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`, for `/a2a` when the A2A server is on, and for `/api/intake` when the intake is on.
 
 ## Where each decision shows up
 
+The sidebar groups the screens: Monitor holds Overview, Events, and Prometheus; Pipeline holds Requirements, Workflow, Runs, and Run ids; Agents and tools holds Agents and MCP servers; Learning holds Improvements. A screen with sections shows them as tabs, and the open tab is part of the address, such as `/runs/<id>?tab=judgments`, so a link or the Back button returns to the same section.
+
 | You want to know | Open |
 | --- | --- |
 | How many passes sit in each state, which backend each component uses, and which `app.ai.*` meters this process is publishing | Overview |
-| The work id, the factory status, and the improvement state of a pass | Runs, then the run |
-| The suggestion, the kind, the publish note, the local ref, the diff, and the conversation the worker read | Improvements, or the judgments on the run |
+| The work id, the factory status, and the improvement state of a pass | Runs, then the run's Summary tab |
+| The board, contexts, and long-term propositions a pass read | The run's Memory tab, or the work or context it names |
+| The suggestion, the kind, the publish note, the local ref, the diff, and the conversation the worker read | Improvements, then a suggestion's Suggestion, Change, and Evidence tabs, or the run's Judgments and Conversation tabs |
+| Where a requirement is on the workflow, each step's attempts and review rounds, and what waits for a person | Workflow, then a session's Run, Requests for a person, and Memory tabs |
+| Which passes share a work, context, or proposition id | Run ids |
+| The model role, guard, skills, tools, board slices, and system prompt of an agent | Agents, then the agent |
+| The MCP servers this process is connected to, and the tools each one offers | MCP servers |
 | Board events for a work | Events |
-| Samples and alerts from a Prometheus server | Prometheus |
-| The chapter for a type, from inside the UI | A chapter link |
+| Samples and alerts from a Prometheus server | Prometheus, with a tab for each metric group |
+| The chapter for a type, from inside the UI | The Explain button beside a heading, or a name with a dotted underline, then the chapter link in the explanation |
 
 A suggestion can be deleted once the improvement row is no longer open. The Prometheus page reads the server named by `factory.prometheus.url`. It does not scrape this process. The `local` profile points that URL at `http://127.0.0.1:9090`, which is the Prometheus in the Cloud Foundry laptop stack. An empty URL leaves the page with nothing to chart. Overview still lists the meters this process publishes, including `app.ai.run.status`, `app.ai.screen`, `app.ai.step.attempt`, `app.ai.guardrail.violation`, and the gauge `app.ai.requirements.pending.evaluation`, which is there from startup. `app.ai.verdict` appears once a readiness verdict reaches the board, and `app.ai.clarification.round` once a run first waits for answers.
 

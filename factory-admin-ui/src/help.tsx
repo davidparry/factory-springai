@@ -1,75 +1,209 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { Link, useParams } from "react-router-dom";
 import type { Help } from "./explain";
 
-const delayMs = 1000;
+const openDelayMs = 400;
+const closeDelayMs = 150;
 
-/** Shows an explanation after the pointer has rested on the icon for one second, with a chapter link when one exists. */
-export function Tip({ help, children }: { help?: Help; children: ReactNode }) {
+/**
+ * An explanation behind a button, with a chapter link when one exists. Resting the pointer opens it after a moment;
+ * keyboard focus or a tap opens it at once; Escape, leaving it or a press elsewhere closes it. On a heading, label or
+ * column the button is an icon named Explain. On an enumerated value the value itself is the button.
+ */
+export function Tip({ help, children, value = false, className }: {
+  help?: Help;
+  children?: ReactNode;
+  value?: boolean;
+  className?: string;
+}) {
   const [open, setOpen] = useState(false);
-  const [place, setPlace] = useState({ left: 0, top: 0 });
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const timer = useRef<number | null>(null);
-  const host = useRef<HTMLSpanElement>(null);
-  const body = useRef<HTMLSpanElement>(null);
+  const returning = useRef(false);
+  const host = useRef<HTMLButtonElement>(null);
+  const bubble = useRef<HTMLSpanElement>(null);
+  const id = useId();
 
-  function arm() {
-    const box = host.current?.getBoundingClientRect();
-    if (timer.current !== null) {
-      window.clearTimeout(timer.current);
-    }
-    timer.current = window.setTimeout(() => {
-      if (box !== undefined) {
-        setPlace(withinView(box, 22 * 16, 8 * 16));
-      }
-      setOpen(true);
-    }, delayMs);
-  }
-
-  function disarm() {
+  function clear() {
     if (timer.current !== null) {
       window.clearTimeout(timer.current);
       timer.current = null;
     }
+  }
+
+  function show() {
+    clear();
+    setOpen(true);
+  }
+
+  function hide() {
+    clear();
     setOpen(false);
   }
 
-  useEffect(() => () => {
-    if (timer.current !== null) {
-      window.clearTimeout(timer.current);
-    }
-  }, []);
+  function later(action: () => void, ms: number) {
+    clear();
+    timer.current = window.setTimeout(action, ms);
+  }
 
-  useEffect(() => {
-    if (!open || host.current === null || body.current === null) {
+  function within(node: EventTarget | null): boolean {
+    return node instanceof Node && (host.current?.contains(node) === true || bubble.current?.contains(node) === true);
+  }
+
+  useEffect(() => clear, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPlace(null);
       return;
     }
-    const anchor = host.current.getBoundingClientRect();
-    const tip = body.current.getBoundingClientRect();
-    setPlace(withinView(anchor, tip.width, tip.height));
+    if (host.current !== null && bubble.current !== null) {
+      const box = bubble.current.getBoundingClientRect();
+      setPlace(withinView(host.current.getBoundingClientRect(), box.width, box.height));
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const press = (event: Event) => {
+      if (!within(event.target)) {
+        hide();
+      }
+    };
+    const scroll = (event: Event) => {
+      if (!within(event.target)) {
+        hide();
+      }
+    };
+    document.addEventListener("pointerdown", press);
+    window.addEventListener("scroll", scroll, true);
+    window.addEventListener("resize", hide);
+    return () => {
+      document.removeEventListener("pointerdown", press);
+      window.removeEventListener("scroll", scroll, true);
+      window.removeEventListener("resize", hide);
+    };
   }, [open]);
 
   if (help === undefined || help.text === "") {
     return <>{children}</>;
   }
+
+  const handlers = {
+    onClick: () => (open ? hide() : show()),
+    onFocus: (event: FocusEvent<HTMLButtonElement>) => {
+      if (returning.current) {
+        returning.current = false;
+      }
+      else if (event.currentTarget.matches(":focus-visible")) {
+        show();
+      }
+    },
+    onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+      if (!within(event.relatedTarget)) {
+        hide();
+      }
+    },
+    onKeyDown: (event: KeyboardEvent<HTMLButtonElement>) => {
+      if (event.key === "Escape" && open) {
+        event.stopPropagation();
+        hide();
+      }
+    },
+    onPointerEnter: (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType !== "touch") {
+        later(show, openDelayMs);
+      }
+    },
+    onPointerLeave: (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.pointerType !== "touch") {
+        later(hide, closeDelayMs);
+      }
+    },
+  };
   const chapterName = help.chapter?.split("/").pop();
+  const shown = open ? (
+    <span
+      className="tip-bubble"
+      id={id}
+      role="tooltip"
+      ref={bubble}
+      style={place === null ? { left: 0, top: 0, visibility: "hidden" } : place}
+      onPointerEnter={clear}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "touch") {
+          later(hide, closeDelayMs);
+        }
+      }}
+      onBlur={(event) => {
+        if (!within(event.relatedTarget)) {
+          hide();
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.stopPropagation();
+          hide();
+          returning.current = true;
+          host.current?.focus();
+        }
+      }}
+    >
+      <span>{help.text}</span>
+      {help.chapter !== undefined && chapterName !== undefined ? (
+        <Link to={`/chapters/${help.chapter}`}>{chapterName}</Link>
+      ) : null}
+    </span>
+  ) : null;
+
+  if (value) {
+    return (
+      <>
+        <button
+          type="button"
+          className={className === undefined ? "tip-value" : `${className} tip-value`}
+          ref={host}
+          aria-expanded={open}
+          aria-describedby={open ? id : undefined}
+          {...handlers}
+        >
+          {children}
+        </button>
+        {shown}
+      </>
+    );
+  }
   return (
     <>
       {children}
-      <span className="tip" ref={host} onPointerEnter={arm} onPointerLeave={disarm} aria-label="Explain">
-        <svg className="tip-mark" viewBox="0 0 16 16" aria-hidden="true">
+      <button
+        type="button"
+        className="tip"
+        ref={host}
+        aria-label="Explain"
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        {...handlers}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
           <circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" strokeWidth="1.4" />
           <circle cx="8" cy="5.1" r="0.9" fill="currentColor" />
           <path d="M8 7.5v3.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>
-        {open ? (
-          <span className="tip-body" role="tooltip" ref={body} style={{ left: place.left, top: place.top }}>
-            <span>{help.text}</span>
-            {help.chapter !== undefined && chapterName !== undefined ? (
-              <Link to={`/chapters/${help.chapter}`}>{chapterName}</Link>
-            ) : null}
-          </span>
-        ) : null}
-      </span>
+      </button>
+      {shown}
     </>
   );
 }
@@ -134,7 +268,7 @@ export function ChapterPage() {
     return <p className="error">{error}</p>;
   }
   if (text === null) {
-    return <p>Loading the chapter.</p>;
+    return <p className="loading">Loading the chapter.</p>;
   }
   return (
     <article className="chapter">
