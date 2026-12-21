@@ -37,9 +37,9 @@ import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
-import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -205,8 +205,8 @@ class ModelProvidersE2EIT {
         ReadinessVerdict verdict = this.catalog
                 .require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
                 .run(new RequirementsDocument(STORY + REPOSITORY), sourced());
-        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class)
-                .run(new RequirementsAndDraft(STORY, DRAFT), drafted());
+        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class, TaskPlan.class)
+                .run(new TaskPlanBrief(STORY, DRAFT), drafted());
         RiskList risks = this.catalog.require(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class)
                 .run(new RequirementsDocument(STORY), Sessions.fresh());
 
@@ -251,8 +251,8 @@ class ModelProvidersE2EIT {
         double failedBefore = routed(AgentId.DESIGN_TASK_PLAN, DESIGN_MODEL, "failed-rate-limited");
         double servedBefore = routed(AgentId.DESIGN_TASK_PLAN, DESIGN_FALLBACK, "served");
 
-        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class)
-                .run(new RequirementsAndDraft(STORY + surge, DRAFT), drafted());
+        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class, TaskPlan.class)
+                .run(new TaskPlanBrief(STORY + surge, DRAFT), drafted());
 
         assertThat(plan.tasks()).extracting(TaskPlan.Task::requirementId).containsExactly("AC-1");
         assertThat(PROVIDERS.requests("POST", "/v1/messages", surge))

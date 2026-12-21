@@ -89,8 +89,8 @@ public interface ProjectSessions {
 
     /**
      * Ends each checkout's {@code design/technical-design.md} with an {@code ## Architecture review}
-     * section listing {@code resolved}, the findings that sent the tests back before the review
-     * approved them, in place of the section an earlier call wrote.
+     * section listing {@code resolved}, the findings that sent the design or the tests back before a
+     * review approved them, and those a person let stand, in place of the section an earlier call wrote.
      */
     default void recordReview(BoardView board, List<String> resolved) {
     }

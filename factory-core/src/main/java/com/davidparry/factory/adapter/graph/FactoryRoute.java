@@ -10,10 +10,14 @@ import org.jspecify.annotations.Nullable;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
+import com.davidparry.factory.domain.design.DesignReviewBrief;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -45,25 +49,31 @@ import com.davidparry.factory.domain.testing.TestingBrief;
  * repository before the requirements are refined. The readiness agent then judges them, under the
  * work's client id, the repositories mapped to it and that picture, the run waits for answers
  * while they need clarification, the catalog agent writes their acceptance criteria, then the
- * design steps and traceability run, then the technical design is written against the application
- * the run points at, then the testing steps set up each checkout's tests, write its scenarios and
- * write unit tests that fail for the code still missing, the architecture review reads them against
- * the requirements, the design and the code, and the run completes. Every step works from
- * the requirements on the board, and the task plan and traceability also from the component draft
- * their answers are checked against. A clarification round is a wait for a prior-qa entry newer than
- * the verdict, not a step.
+ * design steps and traceability run, the design review reads them against the requirements and the
+ * product, then the technical design is written against the application the run points at, then
+ * the testing steps set up each checkout's tests, write its scenarios and write unit tests that fail
+ * for the code still missing, the architecture review reads them against the requirements, the
+ * design and the code, and the run completes. Every step works from the requirements on the board,
+ * and the task plan, traceability, the design review and the technical design also from the newest
+ * component draft their answers are checked against. A clarification round is a wait for a prior-qa
+ * entry newer than the verdict, not a step.
  *
  * <ul>
  * <li>No requirements: escalate with {@code no-requirements}.</li>
  * <li>No architecture survey yet, and no unanswered clarification: {@code architecture.survey#1}.</li>
  * <li>No readiness verdict yet: {@code readiness#1}.</li>
  * <li>READY: {@code requirements.catalog}, then {@code design.components}, {@code design.risks},
- * {@code design.task-plan}, then {@code traceability}, then {@code design.technical}, then
- * {@code tests.setup}, then {@code tests.scenarios}, {@code tests.unit} and
- * {@code architecture.review}, then complete once a review approves. Design runs only after the
- * catalog step has succeeded. When the facts the setup step recorded name no unit the factory tests,
- * as for a run with no checkout or with no Maven or Gradle unit, the run completes after setup; the
- * reason stays in those facts.</li>
+ * {@code design.task-plan}, then {@code traceability}, then {@code architecture.design-review}, then
+ * {@code design.technical} once a design review approves, then {@code tests.setup}, then
+ * {@code tests.scenarios}, {@code tests.unit} and {@code architecture.review}, then complete once a
+ * review approves. Design runs only after the catalog step has succeeded. When the facts the setup
+ * step recorded name no unit the factory tests, as for a run with no checkout or with no Maven or
+ * Gradle unit, the run completes after setup; the reason stays in those facts.</li>
+ * <li>A design review that asks for changes: round r+1 of {@code design.components} when a finding is
+ * about a component, round r+1 of {@code design.task-plan} and {@code traceability}, then round r+1
+ * of the design review. On the last round, which {@code max-design-review-rounds} sets, a person
+ * decides; a design review no person approved there has spent the rounds, with
+ * {@code design-review-rounds}.</li>
  * <li>A review that asks for changes: round r+1 of {@code tests.scenarios} when a finding is about a
  * scenario, round r+1 of {@code tests.unit}, then round r+1 of the review. On the last round, which
  * {@code max-review-rounds} sets, a person decides; a review no person approved there has spent the
@@ -86,6 +96,9 @@ final class FactoryRoute {
     /** Why a run whose last review still asks for changes, and no person approved, has spent its rounds. */
     static final String REVIEW_ROUNDS = "review-rounds";
 
+    /** Why a run whose last design review still asks for changes, and no person approved, has spent its rounds. */
+    static final String DESIGN_REVIEW_ROUNDS = "design-review-rounds";
+
     static final String ESCALATE = "escalate";
 
     static final String COMPLETE = "complete";
@@ -93,9 +106,9 @@ final class FactoryRoute {
     /** The step nodes, one per agent, in the order a run reaches them. */
     static final List<String> STEPS = List.of(AgentId.ARCHITECTURE_SURVEY.value(), AgentId.READINESS.value(),
             AgentId.REQUIREMENTS_CATALOG.value(), AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(),
-            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.DESIGN_TECHNICAL.value(),
-            AgentId.TESTS_SETUP.value(), AgentId.TESTS_SCENARIOS.value(), AgentId.TESTS_UNIT.value(),
-            AgentId.ARCHITECTURE_REVIEW.value());
+            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.ARCHITECTURE_DESIGN_REVIEW.value(),
+            AgentId.DESIGN_TECHNICAL.value(), AgentId.TESTS_SETUP.value(), AgentId.TESTS_SCENARIOS.value(),
+            AgentId.TESTS_UNIT.value(), AgentId.ARCHITECTURE_REVIEW.value());
 
     private FactoryRoute() {
     }
@@ -212,33 +225,137 @@ final class FactoryRoute {
         return header.toString();
     }
 
+    /**
+     * The design steps, in rounds the design review closes. Round 1 drafts the components, lists the
+     * risks, plans the tasks, traces the draft and reviews it. An approved review goes on to the
+     * technical design. One that asks for changes sends the next round back to the components when a
+     * finding is about one, and to the task plan otherwise; the risks read only the requirements, so
+     * they run once. Each step a round sends back is given its own output from the round it replaces
+     * and what the review found in it, and the task plan its earlier plan whenever it runs again. The
+     * last round's review a person decides: once they approve, the technical design is written, and
+     * without a person to ask, the rounds are spent. Once the technical design is written, the design
+     * is done.
+     */
     private static Route designChain(RunBoard board, RunLimits limits, String requirements) {
         String story = withArchitecture(board, requirements);
-        RequirementsDocument document = new RequirementsDocument(story);
         if (board.succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).isEmpty()) {
             return step(AgentId.REQUIREMENTS_CATALOG, catalogTask(board, requirements), RequirementsDocument.class,
                     CatalogDraft.class);
         }
-        Optional<RecordedAttempt> components = board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 1));
-        if (components.isEmpty()) {
-            return step(AgentId.DESIGN_COMPONENTS, document, RequirementsDocument.class, ComponentDraft.class);
+        if (board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 1)).isEmpty()) {
+            return step(AgentId.DESIGN_COMPONENTS, new ComponentBrief(story), ComponentBrief.class,
+                    ComponentDraft.class);
         }
-        if (board.succeeded(StepKey.of(AgentId.DESIGN_RISKS, 1)).isEmpty()) {
-            return step(AgentId.DESIGN_RISKS, document, RequirementsDocument.class, RiskList.class);
-        }
-        RequirementsAndDraft drafted = new RequirementsAndDraft(story,
-                board.output(components.get(), ComponentDraft.class));
-        if (board.succeeded(StepKey.of(AgentId.DESIGN_TASK_PLAN, 1)).isEmpty()) {
-            return step(AgentId.DESIGN_TASK_PLAN, drafted, RequirementsAndDraft.class, TaskPlan.class);
-        }
-        if (board.succeeded(StepKey.of(AgentId.TRACEABILITY, 1)).isEmpty()) {
-            return step(AgentId.TRACEABILITY, drafted, RequirementsAndDraft.class, TraceabilityReport.class);
+        Optional<RecordedAttempt> risks = board.succeeded(StepKey.of(AgentId.DESIGN_RISKS, 1));
+        if (risks.isEmpty()) {
+            return step(AgentId.DESIGN_RISKS, new RequirementsDocument(story), RequirementsDocument.class,
+                    RiskList.class);
         }
         Optional<RecordedAttempt> technical = board.succeeded(StepKey.of(AgentId.DESIGN_TECHNICAL, 1));
-        if (technical.isEmpty()) {
-            return step(AgentId.DESIGN_TECHNICAL, drafted, RequirementsAndDraft.class, TechnicalDesign.class);
+        if (technical.isPresent()) {
+            return testChain(board, limits, story, board.output(technical.get(), TechnicalDesign.class));
         }
-        return testChain(board, limits, story, board.output(technical.get(), TechnicalDesign.class));
+        int round = 1;
+        DesignReview sentBack = null;
+        for (Optional<RecordedAttempt> review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, round));
+                review.isPresent(); review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, ++round))) {
+            sentBack = board.output(review.get(), DesignReview.class);
+            if (sentBack.approved()) {
+                return technical(board, story, round);
+            }
+            if (sentBack.last() || round >= limits.maxDesignReviewRounds()) {
+                return approved(board, review.get()) ? technical(board, story, round)
+                        : Route.to(ROUNDS_EXHAUSTED, DESIGN_REVIEW_ROUNDS);
+            }
+        }
+        int previous = round - 1;
+        if (sentBack != null && AgentId.DESIGN_COMPONENTS.equals(designSentTo(sentBack))
+                && board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, round)).isEmpty()) {
+            return step(AgentId.DESIGN_COMPONENTS, round, new ComponentBrief(story, draft(board, previous),
+                    found(sentBack, previous, DesignReview.COMPONENT)), ComponentBrief.class, ComponentDraft.class);
+        }
+        ComponentDraft draft = draft(board, round);
+        Optional<RecordedAttempt> plan = board.succeeded(StepKey.of(AgentId.DESIGN_TASK_PLAN, round));
+        if (plan.isEmpty()) {
+            TaskPlanBrief brief = sentBack == null ? new TaskPlanBrief(story, draft)
+                    : new TaskPlanBrief(story, draft, board.output(newest(board, AgentId.DESIGN_TASK_PLAN, previous)
+                            .orElseThrow(), TaskPlan.class), found(sentBack, previous, DesignReview.TASK));
+            return step(AgentId.DESIGN_TASK_PLAN, round, brief, TaskPlanBrief.class, TaskPlan.class);
+        }
+        if (board.succeeded(StepKey.of(AgentId.TRACEABILITY, round)).isEmpty()) {
+            return step(AgentId.TRACEABILITY, round, new RequirementsAndDraft(story, draft), RequirementsAndDraft.class,
+                    TraceabilityReport.class);
+        }
+        return step(AgentId.ARCHITECTURE_DESIGN_REVIEW, round, new DesignReviewBrief(story, draft,
+                board.output(risks.get(), RiskList.class), board.output(plan.get(), TaskPlan.class),
+                sentBack == null ? List.of() : found(sentBack, previous, null)), DesignReviewBrief.class,
+                DesignReview.class);
+    }
+
+    /** The technical design, on the draft of the round whose review closed the design, and told every design finding. */
+    private static Route technical(RunBoard board, String story, int round) {
+        return step(AgentId.DESIGN_TECHNICAL, new RequirementsAndDraft(story, draft(board, round),
+                designFindings(board).stream().map(DesignFinding::note).toList()), RequirementsAndDraft.class,
+                TechnicalDesign.class);
+    }
+
+    /** The newest component draft up to {@code round}, since a round the review sent back to the task plan drafts none. */
+    private static ComponentDraft draft(RunBoard board, int round) {
+        return board.output(newest(board, AgentId.DESIGN_COMPONENTS, round).orElseThrow(), ComponentDraft.class);
+    }
+
+    /**
+     * What the review of {@code round} found, as the notes of the step it sends back: the findings about
+     * {@code target}, or all of them for a null target, which the next review checks were taken up.
+     */
+    private static List<String> found(DesignReview review, int round, @Nullable String target) {
+        return review.findings().stream().filter(finding -> target == null || target.equals(finding.target()))
+                .map(finding -> "The design review of round " + round + " found " + finding.note()).toList();
+    }
+
+    /** The step a design review that asks for changes sends the run back to: the components when a finding is about one. */
+    static AgentId designSentTo(DesignReview review) {
+        return review.components() ? AgentId.DESIGN_COMPONENTS : AgentId.DESIGN_TASK_PLAN;
+    }
+
+    /** The step a review of the tests that asks for changes sends the run back to: the scenarios when a finding is about one. */
+    static AgentId testSentTo(ArchitectureReview review) {
+        return review.scenarios() ? AgentId.TESTS_SCENARIOS : AgentId.TESTS_UNIT;
+    }
+
+    /**
+     * Every finding of the design review rounds, oldest first. A finding of a round another round
+     * followed was changed in that round; one of the last round a person let stand, since the design
+     * goes on from a review that asks for changes only once a person approves it.
+     */
+    static List<DesignFinding> designFindings(RunBoard board) {
+        List<DesignFinding> found = new ArrayList<>();
+        Optional<RecordedAttempt> review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1));
+        for (int round = 1; review.isPresent(); round++) {
+            Optional<RecordedAttempt> next = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, round + 1));
+            int at = round;
+            board.output(review.get(), DesignReview.class).findings()
+                    .forEach(finding -> found.add(new DesignFinding(at, finding, next.isEmpty())));
+            review = next;
+        }
+        return List.copyOf(found);
+    }
+
+    /** A finding of the design review of {@code round}, and whether a person let it stand rather than the next round changing the design. */
+    record DesignFinding(int round, DesignReview.Finding finding, boolean letStand) {
+
+        /** The finding as the technical design and the review of the tests are told it. */
+        String note() {
+            return "The design review of round " + this.round + " found " + this.finding.note()
+                    + (this.letStand ? " A person let it stand." : " Round " + (this.round + 1)
+                            + " changed the design for it.");
+        }
+
+        /** The finding as the technical design's review section lists it. */
+        String line() {
+            return "Design round " + this.round + (this.letStand ? ", let stand by a person: " : ": ")
+                    + this.finding.note();
+        }
     }
 
     /**
@@ -271,7 +388,7 @@ final class FactoryRoute {
                 return approved(board, review.get()) ? Route.to(COMPLETE, "") : Route.to(ROUNDS_EXHAUSTED, REVIEW_ROUNDS);
             }
         }
-        if ((sentBack == null || sentBack.scenarios())
+        if ((sentBack == null || AgentId.TESTS_SCENARIOS.equals(testSentTo(sentBack)))
                 && board.succeeded(StepKey.of(AgentId.TESTS_SCENARIOS, round)).isEmpty()) {
             return step(AgentId.TESTS_SCENARIOS, round, new TestingBrief(requirements, List.of(), design,
                     ProjectFacts.none(), new ScenarioDraft(List.of()), List.of()), TestingBrief.class,

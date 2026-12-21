@@ -37,9 +37,9 @@ import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.AttemptReport;
 import com.davidparry.factory.domain.agent.ModelRole;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.model.PromptUsage;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.AnthropicApi;
 import com.davidparry.factory.testsupport.Sessions;
@@ -136,8 +136,8 @@ class DesignAnthropicIT {
         long plansBefore = contextPlans();
 
         ComponentDraft draft = this.catalog
-                .require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                .run(new RequirementsDocument(STORY), Sessions.fresh());
+                .require(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class)
+                .run(new ComponentBrief(STORY), Sessions.fresh());
 
         log.info("design.components on {} drafted {}", this.designModel, draft.names());
         assertThat(draft.names()).isNotEmpty();
@@ -186,8 +186,8 @@ class DesignAnthropicIT {
     private AttemptReport draft(String story) {
         AttemptContext attempt = AttemptContext.first(StepKey.of(AgentId.DESIGN_COMPONENTS, 1));
         ComponentDraft draft = this.catalog
-                .require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                .run(new RequirementsDocument(story), Sessions.fresh().withAttempt(attempt));
+                .require(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class)
+                .run(new ComponentBrief(story), Sessions.fresh().withAttempt(attempt));
         assertThat(draft.names()).isNotEmpty();
         return attempt.report();
     }

@@ -6,4 +6,5 @@ Put each requirement's scenarios in one feature, in the unit the technical desig
 Write no scenario for a requirement this run did not write.
 list_requirements, get_requirement, feature_list and feature_read read the requirements and the specs already there, and step_definitions_find the steps the project already defines. Where a defined step says what a scenario needs, use its words.
 The factory writes each feature file through the spec MCP server, tags each scenario with its requirement's id, and validates the catalog. A file the server refuses fails your attempt, and what was written is taken back.
+When the notes say what a review of an earlier round found, make every change a note names. What that round wrote was taken back, so write every scenario again, and keep each one no note names as it was.
 Reply using the JSON schema you are given. Do not add prose around the JSON.

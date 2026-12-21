@@ -20,6 +20,7 @@ class RunLimitsTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 1, MINUTE, 0, 1, List.of()));
         assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 1, MINUTE, 1, 0, List.of()));
         assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 1, MINUTE, 1, 1, List.of(), 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> new RunLimits(1, 1, MINUTE, 1, 1, List.of(), 1, 0));
     }
 
     @Test
@@ -46,5 +47,20 @@ class RunLimitsTest {
         assertThat(RunLimits.defaults().maxReviewRounds()).isEqualTo(2);
         assertThat(new RunLimits(1, 1, MINUTE, 1, 1, List.of()).maxReviewRounds()).isEqualTo(RunLimits.REVIEW_ROUNDS);
         assertThat(new RunLimits(1, 1, MINUTE, 1, 1, List.of(), 1).maxReviewRounds()).isEqualTo(1);
+    }
+
+    @Test
+    void aRunGetsTwoDesignReviewRoundsUnlessItsLimitsSayOtherwise() {
+        assertThat(RunLimits.defaults().maxDesignReviewRounds()).isEqualTo(2);
+        assertThat(new RunLimits(1, 1, MINUTE, 1, 1, List.of()).maxDesignReviewRounds())
+                .isEqualTo(RunLimits.DESIGN_REVIEW_ROUNDS);
+        assertThat(new RunLimits(1, 1, MINUTE, 1, 1, List.of(), 3).maxDesignReviewRounds())
+                .isEqualTo(RunLimits.DESIGN_REVIEW_ROUNDS);
+        assertThat(new RunLimits(1, 1, MINUTE, 1, 1, List.of(), 3, 1).maxDesignReviewRounds()).isEqualTo(1);
+    }
+
+    @Test
+    void theDefaultStepsCoverTheLongestRouteWithRoomToSpare() {
+        assertThat(RunLimits.defaults().maxSteps()).as("22 steps on the longest route").isEqualTo(25);
     }
 }

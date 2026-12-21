@@ -10,5 +10,6 @@ requirementId is the requirement the finding concerns, one this run wrote. probl
 A scenario's kind is misstated-rule, missing-rule or extra-behavior. The kind of a stub, a member or a test is belongs-on-existing-type, duplicates-existing, wrong-place, breaks-layering, design-mismatch or test-not-tied.
 For belongs-on-existing-type and duplicates-existing, home is the fully qualified name of the production type the code belongs on, as the facts or the outline give it. The factory refuses a home the unit does not have. Leave home empty for the other kinds.
 A scenario finding sends the scenarios back and then the tests; any other finding sends the tests back alone. Each step is given your findings about what it writes. Ask only for changes the requirements, the design or the layout of the code call for, not for matters of taste. When the notes say an earlier review asked for changes, check that they were made.
+When the notes say what the design review found before the design was written, check that the scenarios, stubs, methods and tests keep each change the design made for it. A stub, a method or a test that undoes one is a design-mismatch.
 Leave final out; the factory sets it.
 Reply using the JSON schema you are given. Do not add prose around the JSON.

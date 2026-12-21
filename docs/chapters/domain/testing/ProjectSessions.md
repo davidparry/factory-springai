@@ -21,7 +21,7 @@ Public surface:
 - `default TestRun runTests(BoardView board, ProjectFacts.Target target, String kind)`: Runs the tests of `target`, recorded as a run of `kind`.
 - `default String outline(BoardView board, ProjectFacts.Target target, List<String> packages, List<String> types)`: The conventions of `target`'s languages and frameworks and an outline of its code in `packages` and of `types`, as its spec server reads them, or why it could not.
 - `default boolean typeExists(BoardView board, ProjectFacts.Target target, String type)`: Whether the source of the Java type `type` is in one of the production roots of `target`'s unit.
-- `default void recordReview(BoardView board, List<String> resolved)`: Ends each checkout's `design/technical-design.md` with an `## Architecture review` section listing `resolved`, the findings that sent the tests back before the review approved them, in place of the section an earlier call wrote.
+- `default void recordReview(BoardView board, List<String> resolved)`: Ends each checkout's `design/technical-design.md` with an `## Architecture review` section listing `resolved`, the findings that sent the design or the tests back before a review approved them, and those a person let stand, in place of the section an earlier call wrote.
 
 Implemented by [SessionRepositories](../readiness/SessionRepositories.md).
 

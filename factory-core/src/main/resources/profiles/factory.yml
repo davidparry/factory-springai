@@ -47,6 +47,13 @@ rules:
       no id the draft lacks.
     agents: [traceability]
     checks: [traceability-guard]
+  - id: design-review-points-at-the-design
+    kind: hard-constraint
+    text: >-
+      A design review that asks for changes names a finding, and every finding points at a component
+      on the newest draft or a task on the newest plan, and cites a requirement id that draft cites.
+    agents: [architecture.design-review]
+    checks: [design-review-guard]
   - id: changes-cite-drafted-requirements
     kind: hard-constraint
     text: >-

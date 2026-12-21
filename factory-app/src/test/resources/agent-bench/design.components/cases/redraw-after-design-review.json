@@ -1,0 +1,48 @@
+{
+  "id": "redraw-after-design-review",
+  "label": "revision",
+  "input": {
+    "text": "REQ-3: Shoppers pay an adoption fee.\nAC-1: Given a pet with an adoption fee, when a shopper checks out its adoption, then the fee is billed on the order.\nThe checkout already bills each order through CheckoutService, a line per charge.",
+    "previous": {
+      "components": [
+        {
+          "id": "adoption-fee",
+          "name": "Adoption fee",
+          "responsibility": "Price the adoption fee of a pet.",
+          "requirementIds": ["AC-1"]
+        },
+        {
+          "id": "billing",
+          "name": "Billing",
+          "responsibility": "Bill the shopper for the adoption fee, in a new billing service with its own invoices.",
+          "requirementIds": ["AC-1"]
+        }
+      ],
+      "rationale": "Pricing and billing the fee are separate jobs."
+    },
+    "notes": [
+      "The design review of round 1 found duplicates-existing in the component billing (AC-1): The checkout area already bills each order through CheckoutService, with a line per charge on its Invoice. Change: Add the adoption fee as a line on the order CheckoutService bills, and drop the billing component."
+    ]
+  },
+  "expect": {
+    "output": {
+      "/components": {"minSize": 1, "notMentions": ["\"billing\""]}
+    },
+    "checks": ["covers-every-criterion", "cites-only-known-ids", "unique-ids"]
+  },
+  "script": [
+    {
+      "reply": {
+        "components": [
+          {
+            "id": "adoption-fee",
+            "name": "Adoption fee",
+            "responsibility": "Price the adoption fee of a pet, and add it as a line on the order CheckoutService bills.",
+            "requirementIds": ["AC-1"]
+          }
+        ],
+        "rationale": "The checkout already bills each order, so the fee is one more line on it."
+      }
+    }
+  ]
+}

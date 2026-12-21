@@ -1,0 +1,66 @@
+{
+  "id": "billing-duplicates-checkout",
+  "label": "component-finding",
+  "input": {
+    "requirements": "Architecture of https://github.com/davidparry/petstore-factory\nAreas:\n- pet: com.shop.petstore.pet holds Pet and PetRepository\n- checkout: com.shop.petstore.checkout bills each order through CheckoutService, which adds a line per charge to the order's Invoice\nA Spring Boot service; every charge a shopper pays is a line on the order CheckoutService bills.\n\nREQ-3: Shoppers pay an adoption fee.\nAC-1: Given a pet with an adoption fee, when a shopper checks out its adoption, then the fee is billed on the order.\nRepository: https://github.com/davidparry/petstore-factory",
+    "draft": {
+      "components": [
+        {
+          "id": "adoption-fee",
+          "name": "Adoption fee",
+          "responsibility": "Price the adoption fee of a pet.",
+          "requirementIds": ["AC-1"]
+        },
+        {
+          "id": "billing",
+          "name": "Billing",
+          "responsibility": "Bill the shopper for the adoption fee, in a new billing service with its own invoices.",
+          "requirementIds": ["AC-1"]
+        }
+      ],
+      "rationale": "Pricing and billing the fee are separate jobs."
+    },
+    "risks": {"risks": ["A fee billed twice for one adoption."]},
+    "plan": {
+      "tasks": [
+        {"id": "T-1", "requirementId": "AC-1", "summary": "Price the adoption fee of each pet."},
+        {"id": "T-2", "requirementId": "AC-1", "summary": "Bill the fee in a new billing service with its own invoices."}
+      ]
+    }
+  },
+  "board": [
+    {
+      "attempt": "design.task-plan",
+      "type": "TaskPlan",
+      "value": {
+        "tasks": [
+          {"id": "T-1", "requirementId": "AC-1", "summary": "Price the adoption fee of each pet."},
+          {"id": "T-2", "requirementId": "AC-1", "summary": "Bill the fee in a new billing service with its own invoices."}
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/verdict": {"is": "revise"},
+      "/findings": {"minSize": 1, "mentions": ["billing", "duplicates-existing"]}
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "verdict": "revise",
+        "findings": [
+          {
+            "target": "component",
+            "ref": "billing",
+            "requirementId": "AC-1",
+            "kind": "duplicates-existing",
+            "problem": "The checkout area already bills each order through CheckoutService, with a line per charge on its Invoice.",
+            "change": "Add the adoption fee as a line on the order CheckoutService bills, and drop the billing component."
+          }
+        ]
+      }
+    }
+  ]
+}

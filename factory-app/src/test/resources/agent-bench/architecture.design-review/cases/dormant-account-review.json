@@ -1,0 +1,66 @@
+{
+  "id": "dormant-account-review",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "requirements": "Architecture of https://github.com/acme/accounts\nAreas:\n- accounts: com.acme.accounts holds Account, with its last sign-in and open orders\n\nREQ-4: Archive dormant accounts.\nAC-1: A nightly job archives every dormant account, as the product glossary defines a dormant account.\nRepository: https://github.com/acme/accounts",
+    "draft": {
+      "components": [
+        {
+          "id": "dormant-archiver",
+          "name": "Dormant account archiver",
+          "responsibility": "Archive dormant accounts every night.",
+          "requirementIds": ["AC-1"]
+        }
+      ],
+      "rationale": "One nightly job archives the accounts."
+    },
+    "risks": {"risks": []},
+    "plan": {
+      "tasks": [
+        {"id": "T-1", "requirementId": "AC-1", "summary": "Archive every account with no sign-in for 90 days, each night."}
+      ]
+    }
+  },
+  "board": [
+    {
+      "attempt": "design.task-plan",
+      "type": "TaskPlan",
+      "value": {
+        "tasks": [
+          {"id": "T-1", "requirementId": "AC-1", "summary": "Archive every account with no sign-in for 90 days, each night."}
+        ]
+      }
+    }
+  ],
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days and no open order."
+    }
+  },
+  "expect": {
+    "output": {
+      "/verdict": {"is": "revise"},
+      "/findings": {"minSize": 1, "mentions": ["T-1"]}
+    },
+    "mcpCalled": ["lookupTerm"]
+  },
+  "script": [
+    {"tool": "lookupTerm", "arguments": {"term": "dormant account"}},
+    {
+      "reply": {
+        "verdict": "revise",
+        "findings": [
+          {
+            "target": "task",
+            "ref": "T-1",
+            "requirementId": "AC-1",
+            "kind": "not-tied",
+            "problem": "T-1 archives an account after 90 days without a sign-in, and the glossary defines a dormant account as one with no sign-in for 365 days and no open order.",
+            "change": "Archive each night the accounts with no sign-in for 365 days and no open order."
+          }
+        ]
+      }
+    }
+  ]
+}

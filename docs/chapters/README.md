@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 18. Project types: 748. Agent packs: 16. Project files, suites and build tools: 90.
+Modules: 18. Project types: 755. Agent packs: 17. Project files, suites and build tools: 90.
 
 ## Modules
 
@@ -186,13 +186,19 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ApplicationRead](domain/design/ApplicationRead.md)
 - [ApplicationReader](domain/design/ApplicationReader.md)
 - [ApplicationSurvey](domain/design/ApplicationSurvey.md)
+- [ComponentBrief](domain/design/ComponentBrief.md)
 - [ComponentDraft](domain/design/ComponentDraft.md)
 - [DesignGuard](domain/design/DesignGuard.md)
 - [DesignOutputs](domain/design/DesignOutputs.md)
+- [DesignReview](domain/design/DesignReview.md)
+- [DesignReviewBrief](domain/design/DesignReviewBrief.md)
+- [DesignReviewGuard](domain/design/DesignReviewGuard.md)
+- [DesignTables](domain/design/DesignTables.md)
 - [RequirementsAndDraft](domain/design/RequirementsAndDraft.md)
 - [RiskGuard](domain/design/RiskGuard.md)
 - [RiskList](domain/design/RiskList.md)
 - [TaskPlan](domain/design/TaskPlan.md)
+- [TaskPlanBrief](domain/design/TaskPlanBrief.md)
 - [TaskPlanGuard](domain/design/TaskPlanGuard.md)
 - [TechnicalDesign](domain/design/TechnicalDesign.md)
 - [TechnicalDesignGuard](domain/design/TechnicalDesignGuard.md)
@@ -437,6 +443,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.adapter.graph` in `factory-core`
 
 - [BoardCheckpointStore](adapter/graph/BoardCheckpointStore.md)
+- [DesignReviewStep](adapter/graph/DesignReviewStep.md)
 - [EmptyReplyAdvisor](adapter/graph/EmptyReplyAdvisor.md)
 - [FactoryGraph](adapter/graph/FactoryGraph.md)
 - [FactoryRoute](adapter/graph/FactoryRoute.md)
@@ -1046,6 +1053,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 Prompt text owned by this repository.
 
+- [architecture.design-review](agents/architecture.design-review.md)
 - [architecture.review](agents/architecture.review.md)
 - [architecture.survey](agents/architecture.survey.md)
 - [design-components](agents/design-components.md)

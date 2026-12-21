@@ -504,12 +504,13 @@ class CheckoutSessionsTestingTest {
         CheckoutSessions sessions = sessions();
         Path design = this.checkout().resolve("design/technical-design.md");
 
-        sessions.recordReview(board(), List.of("Round 1: a"));
+        sessions.recordReview(board(), List.of("Design round 1: a"));
         assertThat(design).as("a checkout the design step wrote nothing in is left alone").doesNotExist();
 
         write("design/technical-design.md", "# Technical design\n\nThe cart totals its items.\n\n");
-        sessions.recordReview(board(), List.of("Round 1: a"));
-        sessions.recordReview(board(), List.of("Round 1: b", "Round 2: c"));
+        sessions.recordReview(board(), List.of("Design round 1: a"));
+        sessions.recordReview(board(), List.of("Design round 1: a", "Design round 2, let stand by a person: b",
+                "Test round 1: c"));
         assertThat(read("design/technical-design.md")).isEqualTo("""
                 # Technical design
 
@@ -517,14 +518,16 @@ class CheckoutSessionsTestingTest {
 
                 ## Architecture review
 
-                What the architecture review found before it approved the tests, each changed in the round that followed:
+                What the architecture reviews found before they approved the design and the tests. Each finding was \
+                changed in the round that followed, unless a person let it stand:
 
-                - Round 1: b
-                - Round 2: c
+                - Design round 1: a
+                - Design round 2, let stand by a person: b
+                - Test round 1: c
                 """);
 
         Files.write(design, new byte[] { (byte) 0xC3, (byte) 0x28 });
-        assertThatThrownBy(() -> sessions.recordReview(board(), List.of("Round 1: a")))
+        assertThatThrownBy(() -> sessions.recordReview(board(), List.of("Test round 1: a")))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("Could not write the architecture review into " + design);
     }
@@ -536,7 +539,7 @@ class CheckoutSessionsTestingTest {
                 SpecDocument.MAX_PER_FILE, specSessions());
 
         assertThat(sessions.prepare(board())).isEmpty();
-        for (AgentId reader : List.of(AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW)) {
+        for (AgentId reader : List.of(AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW, AgentId.ARCHITECTURE_DESIGN_REVIEW)) {
             assertThat(sessions.forAgent(reader, WORK)).extracting(tool -> tool.getToolDefinition().name())
                     .as(reader.value())
                     .containsExactly("list_requirements", "get_requirement", "validate_spec", "refine_requirement",

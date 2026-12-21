@@ -47,6 +47,7 @@ import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
+import com.davidparry.factory.testsupport.ScriptedCheckout;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -91,6 +92,9 @@ public class WorkflowSteps {
     @Autowired
     @Qualifier("anthropicScript")
     private ScriptedChatModel design;
+
+    @Autowired
+    private ScriptedCheckout checkout;
 
     private WorkId work;
 
@@ -451,10 +455,19 @@ public class WorkflowSteps {
     static final String CATALOG = "{\"criteria\":[{\"id\":\"AC-1\",\"text\":\"Given X is asked for, when it runs,"
             + " then X happens\"}],\"overlaps\":[]}";
 
+    static final String DESIGN_APPROVED = "{\"verdict\":\"approved\",\"findings\":[]}";
+
+    /**
+     * The replies after the component draft. The design review asks its model only when the run wrote a
+     * requirement in a checkout, so its approval is queued then.
+     */
     private void queueDesignFollowUps() {
         this.design.respondsWith(RISKS);
         this.design.respondsWith(TASKS);
         this.judge.respondsWith(TRACE);
+        if (this.checkout.wroteRequirements()) {
+            this.design.respondsWith(DESIGN_APPROVED);
+        }
         this.design.respondsWith(TECHNICAL);
     }
 
@@ -464,6 +477,12 @@ public class WorkflowSteps {
         this.design.respondsWith(componentDraft("Billing"));
         queueDesignFollowUps();
         after.run();
+    }
+
+    /** Lets {@code replies} queue every reply of the design branch, its rounds included, in place of the run's. */
+    void queueDesignRounds(Runnable replies) {
+        this.designScripted = true;
+        replies.run();
     }
 
     /** The work the scenario's run is for. */

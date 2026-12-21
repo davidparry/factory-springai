@@ -348,7 +348,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **RunDriver**. Drives one pass of a work's run and returns where it stopped. Library: none.
 - **RunGovernance**. Who is accountable for a run, and the `RiskTier` it was started at. Library: none.
 - **RunIntake**. Accepts a start or a clarification answer for a work. Library: none.
-- **RunLimits**. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, readiness rounds before it escalates, and architecture review rounds before a person decides. Library: none.
+- **RunLimits**. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, readiness rounds before it escalates, and design review and architecture review rounds before a person decides. Library: none.
 - **RunMemory**. What a run does with memory that outlives it: draw on it when the run first starts, add to it when the run completes, and learn from how it ended, whatever the end. Library: none.
 - **RunNotice**. Publishes a run's status when it waits for answers, completes or escalates. Library: none.
 - **RunObserver**. Hears how a run's steps and status move, what its prompt screen decides and when a guardrail stops it, for metrics and traces. Library: none.
@@ -376,19 +376,25 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ApplicationRead**. What a technical-design step learned about the application. Library: none.
 - **ApplicationReader**. Reads the application a run points at. Library: none.
 - **ApplicationSurvey**. What a tree already declares, read from its build files. Library: none.
+- **ComponentBrief**. What the design-components agent is shown: the requirements, after the survey's picture of the repository, and on a round the design review sent back, the draft of the round it replaces and what the review found in it. Library: none.
 - **ComponentDraft**. Structured output of the design-components agent: each component names the requirement ids it covers. Library: none.
 - **DesignGuard**. Checks that the design-components agent's draft covers the requirements: it needs a component, every component must cite a requirement id, and when the board holds requirements every cited id has to appear in that text and every acceptance criterion that text defines, as `RequirementIds.covered` reads it, has to be cited by some component. Library: none.
 - **DesignOutputs**. What the design guards read from the board: a step's newest successful output, and a draft's ids. Library: none.
-- **RequirementsAndDraft**. What the task-plan and traceability agents are shown: the requirements, and the component draft whose requirement ids their answer must cite, as `TaskPlanGuard` and `TraceabilityGuard` check it against the board. Library: none.
+- **DesignReview**. Structured output of the `architecture.design-review` agent: whether the component draft and the task plan carry the requirements into the product as it is laid out, and for a verdict of `revise` the findings that say what is wrong and the change that fixes it. Library: Jackson.
+- **DesignReviewBrief**. What the design review is shown: the requirements, after the survey's picture of the repository, the newest component draft with each component's responsibility, the risks, the newest task plan, and the factory's notes, which on a later round hold what the earlier rounds found. Library: none.
+- **DesignReviewGuard**. Checks the design review. Library: none.
+- **DesignTables**. The lines the design briefs show a draft, a plan and the notes in. Library: none.
+- **RequirementsAndDraft**. What the traceability and technical agents are shown: the requirements, and the component draft whose requirement ids their answer must cite, as `TraceabilityGuard` and `TechnicalDesignGuard` check it against the board, and for the technical design the notes that say what the design review found. Library: none.
 - **RiskGuard**. Checks the design-risks agent's list: no risk is blank, and none is listed twice, whatever its letter case or spacing. Library: none.
 - **RiskList**. Structured output of the design-risks agent: the risks the requirements imply, one string each. Library: none.
 - **TaskPlan**. Structured output of the design-task-plan agent: the tasks the requirements call for, each citing one requirement id. Library: none.
+- **TaskPlanBrief**. What the design-task-plan agent is shown: the requirements and the component draft whose requirement ids its tasks must cite, as `TaskPlanGuard` checks them against the board, and on a round the design review sent back, the plan of the round it replaces and what the review found in it. Library: none.
 - **TaskPlanGuard**. Checks the design-task-plan agent's tasks against the board: every task must cite a requirement id a component on the newest draft cites. Library: none.
 - **TechnicalDesign**. Structured output of the design-technical agent. Library: none.
 - **TechnicalDesignGuard**. Checks the technical design. Library: none.
 - **TraceabilityGuard**. Checks the traceability agent's report against the board: it must cover every requirement id on the newest component draft and name no id that draft lacks, and every task in the newest task plan must cite an id on the draft. Library: none.
 - **TraceabilityReport**. Structured output of the traceability agent: the requirement ids the draft covers. Library: none.
-- **package-info**. The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan and the traceability report, with the `RequirementsAndDraft` that shows the task-plan and traceability agents the draft their answers are checked against. Library: Spring Modulith.
+- **package-info**. The design steps' structured outputs and the guards that check them: the component draft, the risks, the task plan, the traceability report and the design review, with the briefs that show each agent what it works from: `ComponentBrief` for the components, `TaskPlanBrief` for the task plan, `RequirementsAndDraft` for traceability and the technical design, and `DesignReviewBrief` for the review. Library: Spring Modulith.
 
 ### Domain: testing
 
@@ -436,7 +442,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ReadinessVerdict**. Structured output of the readiness agent: its call on the requirements, how confident it is, what is missing, the acceptance criteria it cites, and why. Library: none.
 - **RepositoryUrls**. Public https repository URLs in the shape `factory-git-mcp` checks out: `https` with a host, an owner and a name, and no user, query or fragment. Library: none.
 - **RequirementsCatalog**. The requirements file the next stage reads. Library: none.
-- **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness, components and risks agents, and gives the same text to the task plan and traceability in a `RequirementsAndDraft`, beside the component draft. Library: none.
+- **RequirementsDocument**. The requirements text every step of a run works from: the run policy wraps the newest requirements on the board in one for the readiness and risks agents, gives the same text to the components agent in a `ComponentBrief`, and to the task plan, traceability and the design review beside the component draft. Library: none.
 - **RequirementsOutcome**. What happens when a requirements verdict is READY. Library: none.
 - **RequirementsProposer**. A READY verdict's requirements become a pinned SEMANTIC proposition with the authority of an `Authority.ACCEPTED_REQUIREMENT`: they are a fact about the application, and they do not fade the way the verdict's episodic note does. Library: none.
 - **SessionRepositories**. Checks the repositories named on a board out under that work's session folder. Library: none.
@@ -627,6 +633,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 `com.davidparry.factory.adapter.graph` in `factory-core`
 
 - **BoardCheckpointStore**. Keeps each run's checkpoint on its work's board, in the `MemoryId.CHECKPOINTS` slice, so the board stays the run's record and a run resumes on whichever process reads it next. Library: Spring AI Agent, Jackson.
+- **DesignReviewStep**. An attempt at the design review, which reads the newest component draft and task plan against the requirements and the product the run changes, and writes nothing. Library: none.
 - **EmptyReplyAdvisor**. Fails a call whose final reply has no text, so an improvement agent that answers nothing fails its call rather than reading as a reply that is not JSON. Library: Spring AI, Spring Framework.
 - **FactoryGraph**. The graph a run's pass walks. Library: Spring AI Agent.
 - **FactoryRoute**. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says. Library: none.
@@ -994,7 +1001,7 @@ Each line is one type in this repository. **Library** is what that type imports.
 - **ProfileConfig**. The profile every agent pack is composed with. Library: Spring Framework.
 - **ProviderConfig**. One `ProviderSupport` per provider, over whichever chat models auto-configured. Library: Spring AI, Spring Framework, Spring Boot, Jackson.
 - **RunConfig**. Runs: how a step's failures are classified and retried, what a run may spend, the `RunDriver` that drives the run, and the memory contexts a run reads and adds to. Library: Spring Framework, Spring Boot.
-- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, how many architecture review rounds it gets, and how long a pass holds its work's turn without renewing it. Library: Spring Boot.
+- **RunProperties**. `factory.runs`: how a run retries its steps, when it stops, how many questions it asks in a round while it waits for answers, which board slices it promotes to its memory contexts when it completes, how many architecture review and design review rounds it gets, and how long a pass holds its work's turn without renewing it. Library: Spring Boot.
 - **SpecConfig**. The spec server. Library: Spring Boot, Spring Framework.
 - **SpecProperties**. `factory.spec`: the factory-spec-mcp jar each checkout's spec server runs, the one bundled in the application unless `jar` names another, and how long a server may go without a call before it is closed, ten minutes unless `idle` names a positive duration. Library: Spring Boot.
 - **TestRunProperties**. `factory.tests.run`: whether each checkout's spec server may run its tests on this host, on unless `enabled` is false, and how long one run may take, four minutes unless `timeout` names a positive duration. Library: Spring Boot.
@@ -1220,5 +1227,6 @@ Prompt text owned by this repository, loaded by ClasspathAgentPackLoader. Not a 
 - **tests.setup**. The message gives the requirements, the requirements this run wrote, the technical design, and the project facts: each checkout's units, how each one builds, the test frameworks it declares and whether its build runs them, where its sources and features go, its gaps, and the recipes that close them. Model role decision. Files: `factory-core/src/main/resources/agents/tests.setup/agent.md` and `system.md`.
 - **tests.unit**. The message gives the requirements, the requirements this run wrote with their acceptance criteria, the technical design, the project facts, and the Cucumber scenarios already written for those requirements. Model role design. Files: `factory-core/src/main/resources/agents/tests.unit/agent.md` and `system.md`.
 - **architecture.review**. The message gives the requirements, after the survey's picture of the repository, the requirements this run wrote with their acceptance criteria, the technical design, the project facts, the Cucumber scenarios, and the unit tests, stubs and methods written for them, with the conventions and outline of the code they touch. Model role design. Files: `factory-core/src/main/resources/agents/architecture.review/agent.md` and `system.md`.
+- **architecture.design-review**. The message gives the requirements, after the survey's picture of the repository, the component draft with each component's responsibility, the risks, and the task plan. Model role design. Files: `factory-core/src/main/resources/agents/architecture.design-review/agent.md` and `system.md`.
 
-Project types cataloged: 726.
+Project types cataloged: 733.

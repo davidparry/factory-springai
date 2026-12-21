@@ -932,8 +932,9 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     /** Rewrites the end of each design checkout's technical design, which the design step wrote, if it is there. */
     @Override
     public void recordReview(BoardView board, List<String> resolved) {
-        StringBuilder section = new StringBuilder(REVIEW).append("\n\nWhat the architecture review found before it"
-                + " approved the tests, each changed in the round that followed:\n\n");
+        StringBuilder section = new StringBuilder(REVIEW).append("\n\nWhat the architecture reviews found before they"
+                + " approved the design and the tests. Each finding was changed in the round that followed, unless a"
+                + " person let it stand:\n\n");
         resolved.forEach(line -> section.append("- ").append(line).append('\n'));
         for (Path checkout : destinations(board, AgentId.DESIGN_TECHNICAL)) {
             Path file = checkout.resolve("design").resolve("technical-design.md");

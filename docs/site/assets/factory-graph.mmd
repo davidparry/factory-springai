@@ -114,7 +114,9 @@ waiting: awaiting-answers
 the notice asks up to 5 questions`"]
     roundsExhausted["`**rounds-exhausted**
 at 3 verdicts, escalated:
-clarification-rounds; when the review's
+clarification-rounds; when the design
+review's rounds are spent, escalated:
+design-review-rounds; when the review's
 rounds are spent, escalated: review-rounds`"]
     catalog["`**requirements.catalog**
 decision model, the spec server's tools
@@ -138,11 +140,18 @@ an id the draft cites`"]
     traceability["`**traceability**
 decision model
 TraceabilityGuard: exactly the draft's ids`"]
+    designReview["`**architecture.design-review**
+design model, board, architecture-area, the source reads
+approves without its model when no requirement was written
+DesignReviewGuard: each finding points at a component
+or a task of the newest draft or plan, and cites a
+criterion the draft cites; then the screen on the findings`"]
     technical["`**design.technical**
 design model, board
 reads the application, and the screen reads its survey
 TechnicalDesignGuard, then validate_spec
-writes design/technical-design.md`"]
+writes design/technical-design.md, ending
+with what the design review found`"]
     testsSetup["`**tests.setup**
 decision model, board, after project_inspect
 and a run of each unit's tests, the screen first
@@ -185,7 +194,12 @@ adds the run to its memory contexts`"])
   components --> risks
   risks --> taskPlan
   taskPlan --> traceability
-  traceability --> technical
+  traceability --> designReview
+  designReview -->|approved| technical
+  designReview -->|"a component finding"| components
+  designReview -->|"task findings only"| taskPlan
+  designReview -->|"rounds spent, and no person approved"| roundsExhausted
+  components -->|"later rounds"| taskPlan
   technical --> testsSetup
   testsSetup -->|"no unit to test"| completeNode
   testsSetup -->|"a unit to test"| testsScenarios
@@ -264,6 +278,8 @@ or a deadline`"]
     rules["`**Rules in the shipped packs**
 requirements.catalog: failed, an overlap,
 and confirm before design
+architecture.design-review: failed, and a final
+design review that still asks for changes
 design.technical: failed, an open choice
 tests.setup: failed
 tests.unit: failed, a run this host could not make
@@ -321,8 +337,9 @@ next pass resumes inside the wait`"]
   isFinal -->|no| keepCheckpoint
 
   subgraph limits ["Limits: factory.runs and the packs"]
-    limitList["`20 steps, 600,000 tokens, 30 minutes less a person's wait
-3 clarification rounds, 5 questions a round, 2 review rounds
+    limitList["`25 steps, 600,000 tokens, 30 minutes less a person's wait
+3 clarification rounds, 5 questions a round,
+2 design review rounds, 2 review rounds
 a 5-minute step deadline, and retries 2, 2 and 1
 3 failures in a row, 72-hour requests, 2 reruns of a step
 5 calls of each tool and 20 in all, 1,000-token tool results
@@ -339,7 +356,7 @@ leases it for 5 minutes`"]
     prior["`The agent's 5 most
 recent judgments`"]
     draft["`**improvement.draft**`"]
-    review["`**improvement.review**`"]
+    improvementReview["`**improvement.review**`"]
     acceptCheck{{"`Review accepts, and the
 allowlist allows every edit?`"}}
     redraft["`**improvement.draft** again,
@@ -363,8 +380,8 @@ of its diff are stored`"]
   kindCheck -->|"none or instruction"| judged
   kindCheck -->|"pack, code or configuration"| prior
   prior --> draft
-  draft --> review
-  review --> acceptCheck
+  draft --> improvementReview
+  improvementReview --> acceptCheck
   acceptCheck -->|yes| judged
   acceptCheck -->|no| redraft
   redraft --> rereview

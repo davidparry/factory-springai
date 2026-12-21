@@ -17,12 +17,17 @@ import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.agent.MemorySelectionRequest;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
+import com.davidparry.factory.domain.design.DesignReview;
+import com.davidparry.factory.domain.design.DesignReviewBrief;
+import com.davidparry.factory.domain.design.DesignReviewGuard;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskGuard;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TechnicalDesignGuard;
@@ -79,9 +84,9 @@ public class AgentConfig {
     }
 
     @Bean
-    AgentBinding<RequirementsDocument, ComponentDraft> designComponentsBinding() {
-        return AgentBinding.of(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class,
-                RequirementsDocument::text, new DesignGuard());
+    AgentBinding<ComponentBrief, ComponentDraft> designComponentsBinding() {
+        return AgentBinding.of(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class,
+                ComponentBrief::render, new DesignGuard());
     }
 
     @Bean
@@ -91,15 +96,21 @@ public class AgentConfig {
     }
 
     @Bean
-    AgentBinding<RequirementsAndDraft, TaskPlan> designTaskPlanBinding(MemoryCodec codec) {
-        return AgentBinding.of(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class,
-                RequirementsAndDraft::render, new TaskPlanGuard(codec));
+    AgentBinding<TaskPlanBrief, TaskPlan> designTaskPlanBinding(MemoryCodec codec) {
+        return AgentBinding.of(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class, TaskPlan.class, TaskPlanBrief::render,
+                new TaskPlanGuard(codec));
     }
 
     @Bean
     AgentBinding<RequirementsAndDraft, TraceabilityReport> traceabilityBinding(MemoryCodec codec) {
         return AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
                 RequirementsAndDraft::render, new TraceabilityGuard(codec));
+    }
+
+    @Bean
+    AgentBinding<DesignReviewBrief, DesignReview> designReviewBinding(MemoryCodec codec) {
+        return AgentBinding.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, DesignReviewBrief.class, DesignReview.class,
+                DesignReviewBrief::render, new DesignReviewGuard(codec));
     }
 
     @Bean

@@ -12,6 +12,8 @@ import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunStatus;
@@ -35,13 +37,22 @@ class WorkAgentTest {
     }
 
     @Test
-    void aCompletedRunAnswersWithEachStepsNewestRoundAndTheReviewThatApprovedIt() {
+    void aCompletedRunAnswersWithEachStepsNewestRoundAndTheReviewsThatApprovedIt() {
         RunBoard board = new RunBoard(new InMemoryMemoryStore(Clock.systemUTC()),
                 new JsonMemoryCodec(JsonMapper.builder().build()), new WorkId("REQ-1"));
+        ComponentDraft drafted = ComponentDraft.named("one", "ledger");
+        ComponentDraft redrafted = ComponentDraft.named("two", "ledger");
+        DesignReview designed = new DesignReview(DesignReview.APPROVED, List.of(), false);
         RedTests first = new RedTests(List.of(), List.of(new RedTests.Stub("shop", ".", "com.shop.Charger", "class",
                 List.of(), List.of(), List.of())), null);
         RedTests second = new RedTests(List.of(), List.of(), null);
         ArchitectureReview approved = new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false);
+        recorded(board, AgentId.DESIGN_COMPONENTS, 1, drafted);
+        recorded(board, AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, new DesignReview(DesignReview.REVISE,
+                List.of(new DesignReview.Finding("component", "ledger", "AC-1", "duplicates-existing",
+                        "The ledger already records charges.", "Use the ledger.")), false));
+        recorded(board, AgentId.DESIGN_COMPONENTS, 2, redrafted);
+        recorded(board, AgentId.ARCHITECTURE_DESIGN_REVIEW, 2, designed);
         recorded(board, AgentId.TESTS_UNIT, 1, first);
         recorded(board, AgentId.ARCHITECTURE_REVIEW, 1, new ArchitectureReview(ArchitectureReview.REVISE,
                 List.of(new ArchitectureReview.Finding("stub", "com.shop.Charger", "REQ-1", "belongs-on-existing-type",
@@ -50,7 +61,8 @@ class WorkAgentTest {
         recorded(board, AgentId.ARCHITECTURE_REVIEW, 2, approved);
 
         assertThat(WorkAgent.design(board).outputs()).extracting(WorkAgent.Output::step, WorkAgent.Output::value)
-                .containsExactly(tuple("tests.unit", second), tuple("architecture.review", approved));
+                .containsExactly(tuple("design.components", redrafted), tuple("architecture.design-review", designed),
+                        tuple("tests.unit", second), tuple("architecture.review", approved));
     }
 
     private static void recorded(RunBoard board, AgentId agent, int round, Object output) {

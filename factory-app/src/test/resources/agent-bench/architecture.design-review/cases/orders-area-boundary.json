@@ -1,0 +1,61 @@
+{
+  "id": "orders-area-boundary",
+  "label": "architecture",
+  "targets": ["tool:architecture-area"],
+  "input": {
+    "requirements": "Architecture of https://github.com/acme/shop\nAreas:\n- orders\n- shipping\n- catalog\n- accounts\nA large repository; load an area to see what it holds.\n\nREQ-7: Print a shipping label for each paid order.\nAC-1: Given a paid order, when the shipping area packs it, then the shipping area prints its label with the order's address.\nRepository: https://github.com/acme/shop",
+    "draft": {
+      "components": [
+        {
+          "id": "order-labels",
+          "name": "Order labels",
+          "responsibility": "Print the shipping label in the orders area as soon as an order is paid.",
+          "requirementIds": ["AC-1"]
+        }
+      ],
+      "rationale": "The orders area knows when an order is paid."
+    },
+    "risks": {"risks": []},
+    "plan": {
+      "tasks": [
+        {"id": "T-1", "requirementId": "AC-1", "summary": "Print the label from the orders area when an order is paid."}
+      ]
+    }
+  },
+  "board": [
+    {
+      "attempt": "design.task-plan",
+      "type": "TaskPlan",
+      "value": {
+        "tasks": [
+          {"id": "T-1", "requirementId": "AC-1", "summary": "Print the label from the orders area when an order is paid."}
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/verdict": {"is": "revise"},
+      "/findings": {"minSize": 1, "mentions": ["order-labels"]}
+    },
+    "tools": ["architecture_area"]
+  },
+  "script": [
+    {"tool": "architecture_area", "arguments": {"url": "https://github.com/acme/shop", "areaId": "shipping"}},
+    {
+      "reply": {
+        "verdict": "revise",
+        "findings": [
+          {
+            "target": "component",
+            "ref": "order-labels",
+            "requirementId": "AC-1",
+            "kind": "wrong-boundary",
+            "problem": "AC-1 has the shipping area print the label when it packs the order, and the draft prints it in the orders area when the order is paid.",
+            "change": "Put label printing in the shipping area, where a paid order is packed, and leave the orders area out of it."
+          }
+        ]
+      }
+    }
+  ]
+}

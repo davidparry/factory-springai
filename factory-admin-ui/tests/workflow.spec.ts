@@ -2,17 +2,20 @@ import { expect, test, type Page } from "@playwright/test";
 
 const work = "82c6fd03-477d-4c99-ab84-98407adbfab5";
 
+/** The steps of FactoryRoute.STEPS, in the order a run takes them. */
+const steps = [
+  "architecture.survey", "readiness", "requirements.catalog", "design.components", "design.risks", "design.task-plan",
+  "traceability", "architecture.design-review", "design.technical", "tests.setup", "tests.scenarios", "tests.unit",
+  "architecture.review",
+];
+
+/** WorkflowView.shape(): the start, the steps, the nodes a run stops on, and every route between them. */
 const shape = {
   nodes: [
     { id: "start", kind: "control", title: "Start" },
-    { id: "architecture.survey", kind: "step", title: "architecture.survey" },
-    { id: "readiness", kind: "step", title: "readiness" },
-    { id: "requirements.catalog", kind: "step", title: "requirements.catalog" },
-    { id: "design.components", kind: "step", title: "design.components" },
-    { id: "design.risks", kind: "step", title: "design.risks" },
-    { id: "design.task-plan", kind: "step", title: "design.task-plan" },
-    { id: "traceability", kind: "step", title: "traceability" },
+    ...steps.map((id) => ({ id, kind: "step", title: id })),
     { id: "await-answers", kind: "control", title: "Waiting for answers" },
+    { id: "await-person", kind: "control", title: "Waiting for a person" },
     { id: "rounds-exhausted", kind: "control", title: "Rounds spent" },
     { id: "escalate", kind: "control", title: "Escalated" },
     { id: "complete", kind: "control", title: "Complete" },
@@ -26,11 +29,21 @@ const shape = {
     { from: "readiness", to: "rounds-exhausted", label: "rounds spent" },
     { from: "readiness", to: "escalate", label: "no verdict" },
     { from: "readiness", to: "requirements.catalog", label: "ready" },
-    { from: "requirements.catalog", to: "design.components", label: "" },
-    { from: "design.components", to: "design.risks", label: "" },
-    { from: "design.risks", to: "design.task-plan", label: "" },
-    { from: "design.task-plan", to: "traceability", label: "" },
-    { from: "traceability", to: "complete", label: "" },
+    ...steps.slice(2, -1).map((step, index) => ({ from: step, to: steps[index + 3], label: "" })),
+    { from: "architecture.review", to: "complete", label: "approved" },
+    { from: "tests.setup", to: "complete", label: "no unit to test" },
+    { from: "design.components", to: "design.task-plan", label: "later rounds" },
+    { from: "architecture.design-review", to: "design.components", label: "a component finding" },
+    { from: "architecture.design-review", to: "design.task-plan", label: "task findings only" },
+    { from: "architecture.design-review", to: "rounds-exhausted", label: "rounds spent" },
+    { from: "architecture.review", to: "tests.scenarios", label: "a scenario finding" },
+    { from: "architecture.review", to: "tests.unit", label: "code findings" },
+    { from: "architecture.review", to: "rounds-exhausted", label: "rounds spent" },
+    ...steps.flatMap((step) => [
+      { from: step, to: "await-person", label: step === "requirements.catalog" ? "asks a person" : "" },
+      { from: "await-person", to: step, label: step === "requirements.catalog" ? "decided" : "" },
+    ]),
+    { from: "await-person", to: "escalate", label: "rejected or expired" },
   ],
 };
 
@@ -82,13 +95,19 @@ const refused: Attempt = {
   routing: [],
 };
 
+type Finding = { target: string; ref: string; requirementId: string; kind: string; problem: string; change: string };
+
+type Round = { round: number; verdict: string; last: boolean; sentTo: string; findings: Finding[] };
+
 /** One run's nodes: the steps behind the node it is on are done, everything after is pending. */
-function nodes(active: string, state: string, made: Record<string, Attempt[]> = {}, drawn = shape): unknown[] {
-  const reached = drawn.nodes.findIndex((node) => node.id === active);
-  return drawn.nodes.map((node, index) => ({
+function nodes(active: string, state: string, made: Record<string, Attempt[]> = {},
+  rounds: Record<string, Round[]> = {}): unknown[] {
+  const reached = shape.nodes.findIndex((node) => node.id === active);
+  return shape.nodes.map((node, index) => ({
     id: node.id,
     state: node.id === active ? state : index < reached && node.kind === "step" ? "done" : "pending",
     attempts: made[node.id] ?? [],
+    rounds: rounds[node.id] ?? [],
   }));
 }
 
@@ -129,16 +148,6 @@ const stopped = {
   nodes: nodes("design.components", "failed", { readiness: [judged], "design.components": [refused] }),
 };
 
-/** The shape with the node a run waits on for a person, which every step can route to. */
-const asking = {
-  nodes: [...shape.nodes, { id: "await-person", kind: "control", title: "Waiting for a person" }],
-  edges: [
-    ...shape.edges,
-    { from: "requirements.catalog", to: "await-person", label: "asks a person" },
-    { from: "await-person", to: "requirements.catalog", label: "decided" },
-  ],
-};
-
 const why = "REQ-001 was not in the catalog when this step began, which held no requirement";
 
 const catalogRefused: Attempt = {
@@ -164,7 +173,49 @@ const waitingForPerson = {
   active: "await-person",
   activeState: "waiting",
   activeReason: "awaiting-decision",
-  nodes: nodes("await-person", "waiting", { readiness: [judged], "requirements.catalog": [catalogRefused] }, asking),
+  nodes: nodes("await-person", "waiting", { readiness: [judged], "requirements.catalog": [catalogRefused] }),
+};
+
+const duplicate: Finding = {
+  target: "component",
+  ref: "billing",
+  requirementId: "AC-1",
+  kind: "duplicates-existing",
+  problem: "The ledger already bills.",
+  change: "Bill on the ledger.",
+};
+
+const untied: Finding = {
+  target: "task",
+  ref: "t1",
+  requirementId: "AC-1",
+  kind: "not-tied",
+  problem: "Billing is not what AC-1 asks for.",
+  change: "Tie t1 to AC-1.",
+};
+
+/** The design review sent the components back once, and approved round 2, so the technical design runs. */
+const redesigned = {
+  ...running,
+  active: "design.technical",
+  stepsRun: 13,
+  nodes: nodes("design.technical", "active", { readiness: [judged] }, {
+    "architecture.design-review": [
+      { round: 1, verdict: "revise", last: false, sentTo: "design.components", findings: [duplicate] },
+      { round: 2, verdict: "approved", last: false, sentTo: "", findings: [] },
+    ],
+  }),
+};
+
+/** The design review still asks for changes on its last round, so the run waits for a person. */
+const designAsked = {
+  ...waitingForPerson,
+  nodes: nodes("await-person", "waiting", { readiness: [judged] }, {
+    "architecture.design-review": [
+      { round: 1, verdict: "revise", last: false, sentTo: "design.task-plan", findings: [untied] },
+      { round: 2, verdict: "revise", last: true, sentTo: "", findings: [untied] },
+    ],
+  }),
 };
 
 /** The catalog's duplicate review, answered with a note that sent the step back. */
@@ -216,6 +267,21 @@ const refusal = {
   decidedAt: null,
 };
 
+/** The design review's last round still asks for changes, so its pack asks a person to review it. */
+const designReviewAsk = {
+  ...refusal,
+  id: "req-9",
+  kind: "review",
+  agent: "architecture.design-review",
+  step: "architecture.design-review#2",
+  rule: "output",
+  reason: "",
+  tries: 0,
+  title: "Review the architecture.design-review output",
+  question: "<p><strong>architecture.design-review</strong> still asks for changes on its last round.</p>",
+  outcomes: ["approve", "needs-info", "reject"],
+};
+
 const summary = {
   work,
   clientId: "CL:Rattt",
@@ -224,7 +290,7 @@ const summary = {
   active: "design.components",
   activeState: "active",
   done: 1,
-  steps: 6,
+  steps: 13,
 };
 
 const judge = {
@@ -394,7 +460,7 @@ test("the workflow tab draws the graph, the agents and every connected MCP serve
   await expect(page.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
   await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client, run_command");
   await expect(page.getByRole("link", { name: work })).toBeVisible();
-  await expect(page.getByRole("row", { name: /CL:Rattt/ })).toContainText("1 of 6");
+  await expect(page.getByRole("row", { name: /CL:Rattt/ })).toContainText("1 of 13");
   expect(bearers.every((bearer) => bearer === "" || bearer === "Bearer factory-token")).toBe(true);
   expect(bearers.some((bearer) => bearer === "Bearer factory-token")).toBe(true);
 });
@@ -503,7 +569,7 @@ test("a run waiting for a person asks on the node it waits on, says why the step
     }
   });
   await api(page, answers({
-    "/api/admin/workflows": { shape: asking, workflows: [summary] },
+    "/api/admin/workflows": { shape, workflows: [summary] },
     [`/api/admin/workflows/${work}`]: waitingForPerson,
     [`/api/admin/works/${work}/human-requests`]: [reviewed, refusal],
     [`/api/admin/works/${work}/human-requests/req-7/answer`]: { ...refusal, status: "answered" },
@@ -552,7 +618,7 @@ test("a run waiting for a person asks on the node it waits on, says why the step
 
 test("a run waiting for a person while another node is picked offers to open the request", async ({ page }) => {
   await api(page, answers({
-    "/api/admin/workflows": { shape: asking, workflows: [summary] },
+    "/api/admin/workflows": { shape, workflows: [summary] },
     [`/api/admin/workflows/${work}`]: waitingForPerson,
     [`/api/admin/works/${work}/human-requests`]: [refusal],
   }));
@@ -569,13 +635,77 @@ test("a run waiting for a person while another node is picked offers to open the
 
 test("the node a run waits on says so when no request is open", async ({ page }) => {
   await api(page, answers({
-    "/api/admin/workflows": { shape: asking, workflows: [summary] },
+    "/api/admin/workflows": { shape, workflows: [summary] },
     [`/api/admin/workflows/${work}`]: waitingForPerson,
     [`/api/admin/works/${work}/human-requests`]: [reviewed],
   }));
 
   await page.goto(`/workflow/${work}`);
   await expect(page.getByLabel("Node await-person")).toContainText("No request is waiting for a person on this work.");
+});
+
+test("the design review sits between traceability and the technical design, its loops drawn as labelled arcs", async ({ page }) => {
+  await api(page);
+
+  await page.goto("/workflow");
+  const graph = page.locator("svg.workflow");
+  await expect(graph.locator(".node[aria-label='architecture.design-review pending']")).toBeVisible();
+  const arcs = graph.locator(".edge.arc .edge-label");
+  await expect(arcs, "every route that skips a step is an arc over the row").toHaveText([
+    "no unit to test", "later rounds", "a component finding", "task findings only", "a scenario finding",
+  ]);
+  await expect(graph.locator(".edge:not(.arc) .edge-label").filter({ hasText: "code findings" }),
+    "a route back to the step next to it stays on the row").toBeVisible();
+
+  const row = Number(await graph.locator(".node[aria-label='design.components pending'] rect").getAttribute("y"));
+  const wide = Number(await arcs.filter({ hasText: "a component finding" }).getAttribute("y"));
+  const narrow = Number(await arcs.filter({ hasText: "task findings only" }).getAttribute("y"));
+  expect(narrow, "the arc's label is above the step row").toBeLessThan(row);
+  expect(wide, "the loop to the components spans the loop to the task plan, so its label sits higher")
+    .toBeLessThan(narrow - 9);
+});
+
+test("a design review that sent the components back shows what each round found and where it sent the run", async ({ page }) => {
+  await api(page, answers({ [`/api/admin/workflows/${work}`]: redesigned }));
+
+  await page.goto(`/workflow/${work}`);
+  await page.getByRole("button", { name: "architecture.design-review done" }).click();
+  const rounds = page.getByLabel("Node architecture.design-review").getByRole("region", { name: "Review rounds" });
+  await expect(rounds.getByRole("heading", { name: "Review rounds" })).toBeVisible();
+  await expect(rounds.getByRole("paragraph")).toHaveText([
+    "Round 1 · revise · sent back to design.components",
+    "Round 2 · approved",
+  ]);
+  const finding = rounds.getByRole("table", { name: "Round 1 findings" }).getByRole("row", { name: /billing/ });
+  await expect(finding).toContainText("component");
+  await expect(finding).toContainText("AC-1");
+  await expect(finding).toContainText("duplicates-existing");
+  await expect(finding).toContainText("The ledger already bills.");
+  await expect(finding).toContainText("Bill on the ledger.");
+  await expect(rounds.getByRole("table", { name: "Round 2 findings" }), "an approval found nothing").toHaveCount(0);
+
+  await page.getByRole("button", { name: "design.components done" }).click();
+  await expect(page.getByLabel("Node design.components").getByRole("region", { name: "Review rounds" }),
+    "a step that is not a review has no rounds").toHaveCount(0);
+});
+
+test("a last design round that still asks for changes shows every round to the person deciding it", async ({ page }) => {
+  await api(page, answers({
+    [`/api/admin/workflows/${work}`]: designAsked,
+    [`/api/admin/works/${work}/human-requests`]: [designReviewAsk],
+  }));
+
+  await page.goto(`/workflow/${work}`);
+  const open = page.getByLabel("Node await-person").getByRole("article", { name: "Request req-9" });
+  await expect(open.getByRole("heading", { name: "What architecture.design-review tried" })).toBeVisible();
+  const rounds = open.getByRole("region", { name: "Review rounds" });
+  await expect(rounds.getByRole("heading", { name: "Review rounds" })).toBeVisible();
+  await expect(rounds.getByRole("paragraph")).toHaveText([
+    "Round 1 · revise · sent back to design.task-plan",
+    "Round 2 · revise · asked a person",
+  ]);
+  await expect(rounds.getByRole("table", { name: "Round 2 findings" }).getByRole("row", { name: /not-tied/ }))
+    .toContainText("Tie t1 to AC-1.");
 });
 
 test("a node is picked with the keyboard as well as the pointer", async ({ page }) => {

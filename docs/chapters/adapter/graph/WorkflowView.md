@@ -36,7 +36,15 @@ Nested record `WorkflowView.Workflow`: One run's workflow: where it is, what it 
 
 Nested record `WorkflowView.NodeState`: One node of one run, with every attempt its agent made, oldest first.
 
-- `NodeState(String id, String state, List<Attempt> attempts)`
+- `NodeState(String id, String state, List<Attempt> attempts, List<ReviewRound> rounds)`
+
+Nested record `WorkflowView.ReviewRound`: One round of a review, read from the round's newest success.
+
+- `ReviewRound(int round, String verdict, boolean last, String sentTo, List<ReviewFinding> findings)`
+
+Nested record `WorkflowView.ReviewFinding`: One finding of a review round, in the shape the design review and the review of the tests share.
+
+- `ReviewFinding(String target, String ref, String requirementId, String kind, String problem, String change)`
 
 Nested record `WorkflowView.Attempt`: One attempt at a step, as the board recorded it.
 
@@ -52,4 +60,4 @@ Nested record `WorkflowView.Attempt`: One attempt at a step, as the board record
 
 1. A run's workflow as a graph someone can look at: the nodes `FactoryRoute` routes between, the node the run is on, the state of every other node, and the attempts each step recorded.
 2. `shape`, `list`, `of`.
-3. `theShapeIsEveryNodeARunCanBeOnAndTheRoutesBetweenThem` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/WorkflowViewTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/WorkflowViewTest.java) is the first test of `WorkflowView`. It exercises the behavior named by that method: the shape is every node a run can be on and the routes between them. Other tests in that file: `aWorkNobodyHasWrittenToHasNoWorkflow`, `aPostedRequirementPutsTheRunOnReadinessWithEveryOtherNodePending`, `aStepThatSucceededIsDoneAndItsAttemptsAreOnItsNode`, `aStepThatOnlyFailedIsFailedAndTheFailureIsOnTheAttempt`, `aRunWaitingForAnswersIsWaitingOnTheAwaitNode`, `aRunWhoseNewestRequestIsUndecidedIsWaitingOnThePersonsNodeUntilTheyDecide`, `aRunInFlightIsActiveOnTheStepItIsOn`, `aNodeTheRunIsNoLongerOnWithNothingButFailuresReadsAsFailed`, `aRunThatCompletedIsDoneOnTheCompleteNode`, `aRunThatEscalatedIsFailedOnTheNodeItStoppedOn`, `theRoundsAreSpentWhenTheLimitsAllowNoMore`, `checkpointsAreCountedAndTheListNamesEverySession`, `aSessionWithoutABoardIsLeftOutOfTheList`.
+3. `theShapeIsEveryNodeARunCanBeOnAndTheRoutesBetweenThem` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/WorkflowViewTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/WorkflowViewTest.java) is the first test of `WorkflowView`. It exercises the behavior named by that method: the shape is every node a run can be on and the routes between them. Other tests in that file: `aWorkNobodyHasWrittenToHasNoWorkflow`, `aPostedRequirementPutsTheRunOnReadinessWithEveryOtherNodePending`, `aStepThatSucceededIsDoneAndItsAttemptsAreOnItsNode`, `aStepThatOnlyFailedIsFailedAndTheFailureIsOnTheAttempt`, `aRunWaitingForAnswersIsWaitingOnTheAwaitNode`, `aRunWhoseNewestRequestIsUndecidedIsWaitingOnThePersonsNodeUntilTheyDecide`, `aRunInFlightIsActiveOnTheStepItIsOn`, `aNodeTheRunIsNoLongerOnWithNothingButFailuresReadsAsFailed`, `aRunThatCompletedIsDoneOnTheCompleteNode`, `aRunThatEscalatedIsFailedOnTheNodeItStoppedOn`, `theRoundsAreSpentWhenTheLimitsAllowNoMore`, `theReviewNodesCarryEachRoundsVerdictFindingsAndTheStepItSentTheRunBackTo`, `aRoundThatAsksForChangesWithNoRoundLeftSendsTheRunNowhereSinceAPersonDecidesIt`, `checkpointsAreCountedAndTheListNamesEverySession`, `aSessionWithoutABoardIsLeftOutOfTheList`.

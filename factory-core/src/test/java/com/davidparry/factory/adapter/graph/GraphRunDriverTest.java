@@ -46,7 +46,9 @@ import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
@@ -84,6 +86,7 @@ import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.run.RunStatus;
+import com.davidparry.factory.domain.testing.SpecRequirement;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
 import com.davidparry.factory.testsupport.ScriptedScreenModel;
@@ -121,6 +124,8 @@ class GraphRunDriverTest {
     private final Deque<Function<AgentSession, Object>> readiness = new ArrayDeque<>();
 
     private final Deque<Function<AgentSession, Object>> design = new ArrayDeque<>();
+
+    private final Deque<Function<AgentSession, Object>> designReviews = new ArrayDeque<>();
 
     private final Map<AgentId, Integer> calls = new HashMap<>();
 
@@ -165,8 +170,8 @@ class GraphRunDriverTest {
         RunResult completed = graph().run(RunRequest.of(WORK));
 
         assertThat(completed.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(completed.stepsRun()).as("the second round, the six steps after it and the test setup, which "
-                + "finds no checkout").isEqualTo(8);
+        assertThat(completed.stepsRun()).as("the second round, the seven steps after it, the design review among "
+                + "them, and the test setup, which finds no checkout").isEqualTo(9);
         assertThat(this.checkpoints.getLatestSnapshot(RUN)).isNull();
         assertThat(this.memory.visible(WORK, MemoryId.CHECKPOINTS)).isEmpty();
     }
@@ -205,8 +210,51 @@ class GraphRunDriverTest {
         RunResult resumed = graph().run(RunRequest.of(WORK));
 
         assertThat(resumed.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(resumed.stepsRun()).as("the five design steps and the test setup").isEqualTo(6);
+        assertThat(resumed.stepsRun()).as("the five design steps, the design review and the test setup").isEqualTo(7);
         assertThat(this.calls).containsEntry(AgentId.READINESS, 1).containsEntry(AgentId.DESIGN_COMPONENTS, 2);
+    }
+
+    @Test
+    void aPassThatStopsInsideADesignRoundResumesItFromTheCheckpointOfTheReviewThatOpenedIt() {
+        postRequirements();
+        this.readiness.add(session -> READY);
+        this.design.add(session -> ComponentDraft.named("one", "ledger"));
+        this.design.add(session -> {
+            throw new Crash();
+        });
+        DesignReview.Finding duplicate = new DesignReview.Finding("component", "ledger", "AC-1", "duplicates-existing",
+                "The cart already stores charges.", "Store the charge on the cart.");
+        this.designReviews.add(session -> new DesignReview(DesignReview.REVISE, List.of(duplicate), false));
+        SessionRepositories written = new SessionRepositories() {
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+
+            @Override
+            public List<SpecRequirement> written(BoardView board) {
+                return List.of(new SpecRequirement("shop", "REQ-1", "Charge", List.of("X happens")));
+            }
+        };
+
+        assertThatThrownBy(() -> driver(written).run(RunRequest.of(WORK))).isInstanceOf(Crash.class);
+        assertThat(this.checkpoints.getLatestSnapshot(RUN)).isNotNull()
+                .satisfies(snapshot -> assertThat(snapshot.getName()).isEqualTo("architecture.design-review"));
+
+        this.design.add(session -> ComponentDraft.named("two", "ledger"));
+        this.designReviews.add(session -> new DesignReview(DesignReview.APPROVED, List.of(), false));
+        RunResult resumed = driver(written).run(RunRequest.of(WORK));
+
+        assertThat(resumed.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(resumed.stepsRun()).as("round 2's components, task plan, traceability and review, the technical "
+                + "design and the test setup").isEqualTo(6);
+        assertThat(this.calls).containsEntry(AgentId.READINESS, 1).containsEntry(AgentId.DESIGN_RISKS, 1)
+                .containsEntry(AgentId.DESIGN_COMPONENTS, 3).containsEntry(AgentId.DESIGN_TASK_PLAN, 2)
+                .containsEntry(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2);
+        assertThat(this.seen).filteredOn(ComponentBrief.class::isInstance).last()
+                .isEqualTo(new ComponentBrief("Must do X. AC-1: X happens.", ComponentDraft.named("one", "ledger"),
+                        List.of("The design review of round 1 found " + duplicate.note())));
+        assertThat(board().succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 2))).isPresent();
     }
 
     @Test
@@ -1036,7 +1084,7 @@ class GraphRunDriverTest {
             public Set<AgentId> registered() {
                 return Set.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS, AgentId.DESIGN_COMPONENTS,
                         AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY,
-                        AgentId.DESIGN_TECHNICAL);
+                        AgentId.ARCHITECTURE_DESIGN_REVIEW, AgentId.DESIGN_TECHNICAL);
             }
         };
     }
@@ -1066,6 +1114,9 @@ class GraphRunDriverTest {
         }
         if (id.equals(AgentId.DESIGN_TASK_PLAN)) {
             return new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "do the work")));
+        }
+        if (id.equals(AgentId.ARCHITECTURE_DESIGN_REVIEW)) {
+            return this.designReviews.removeFirst().apply(session);
         }
         if (id.equals(AgentId.DESIGN_TECHNICAL)) {
             return new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",

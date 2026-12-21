@@ -65,7 +65,7 @@ Running a client's build runs its code: its build plugins, its tests, and whatev
 
 ## The architecture review
 
-`architecture.review` reads the round as the application's architect would: the scenarios against the requirements this run wrote, the tests against the scenarios, and the stubs and methods against the technical design and the code they land in. The factory adds an outline of that code to its brief. For each unit, `source_outline` gives the conventions for its languages and frameworks, from factory-spec-mcp's `project/architecture.json`, and the declarations of the sources in the packages the stubs, methods and tests are in, and of the types the methods go on. The outline comes from the client's repository, so the screen reads it first. The agent can read more with `source_read`. It asks only for changes the requirements, the design or the layout of the code call for, not for matters of taste.
+`architecture.review` reads the round as the application's architect would: the scenarios against the requirements this run wrote, the tests against the scenarios, and the stubs and methods against the technical design and the code they land in. The factory adds an outline of that code to its brief. For each unit, `source_outline` gives the conventions for its languages and frameworks, from factory-spec-mcp's `project/architecture.json`, and the declarations of the sources in the packages the stubs, methods and tests are in, and of the types the methods go on. The outline comes from the client's repository, so the screen reads it first. The agent can read more with `source_read`. It is also told every finding of the [design review](asdlc-design.md#design-review-rounds), each marked as changed by the next design round or let stand by a person, and checks that the code was written to the design those findings left. It asks only for changes the requirements, the design or the layout of the code call for, not for matters of taste.
 
 The review approves, or it asks for changes with findings. Each finding names what it is about, a scenario, a stub, a method or a test, the requirement it concerns, the problem and the change:
 
@@ -80,7 +80,7 @@ A review that asks for changes opens the next round. A scenario finding sends th
 
 `factory.runs.max-review-rounds`, 2 by default, bounds the rounds, so a run gets one send-back. A review on the last round that still asks for changes is marked `final`, and the review pack's `output` rule asks a person. Approve lets the round stand and completes the run. Needs-info has the review read it again with the person's note, for instance on why a finding does not apply. Reject ends the run.
 
-When a review approves after a send-back, the factory ends `design/technical-design.md` with an `## Architecture review` section listing what each earlier round found, so the design keeps why the code went where it did.
+When a review approves, and a design review or an earlier round of this review asked for changes, the factory ends `design/technical-design.md` with an `## Architecture review` section listing what each found, the design rounds first and then the test rounds, so the design keeps why the code went where it did. It replaces the section the technical design wrote with the design rounds alone.
 
 ## What the steps do not check
 
@@ -94,7 +94,7 @@ The run page shows four more succeeded steps after `design.technical`, the archi
 - `src/test/resources/features` has a feature file tagged with each requirement.
 - The test sources hold the tests, the step definitions and the runner.
 - The stubs sit under the production sources, and a method the tests call on a class that exists is in that class.
-- After a send-back, `design/technical-design.md` ends with the `## Architecture review` section.
+- After a send-back by either review, `design/technical-design.md` ends with the `## Architecture review` section.
 
 A run with no checkout shows `tests.setup` succeeded with no recipe chosen, and no other testing step.
 

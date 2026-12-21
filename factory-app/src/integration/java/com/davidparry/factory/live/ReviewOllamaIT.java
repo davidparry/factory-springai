@@ -24,9 +24,11 @@ import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -184,8 +186,8 @@ class ReviewOllamaIT {
         AgentSession session = Sessions.fresh();
         GoldenSet.drafted(this.memory, this.codec, session.workId());
 
-        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class)
-                .run(new RequirementsAndDraft(COMPLETE_STORY, COMPLETE_STORY_DRAFT), session);
+        TaskPlan plan = this.catalog.require(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class, TaskPlan.class)
+                .run(new TaskPlanBrief(COMPLETE_STORY, COMPLETE_STORY_DRAFT), session);
 
         log.info("design.task-plan on {} wrote {}", DESIGN_MODEL,
                 plan.tasks().stream().map(task -> task.id() + " cites " + task.requirementId()).toList());
@@ -199,8 +201,8 @@ class ReviewOllamaIT {
         long callsBefore = modelCalls(DESIGN_MODEL);
 
         ComponentDraft draft = this.catalog
-                .require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                .run(new RequirementsDocument(COMPLETE_STORY), Sessions.fresh());
+                .require(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class)
+                .run(new ComponentBrief(COMPLETE_STORY), Sessions.fresh());
 
         log.info("design.components on {} drafted {}: {}", DESIGN_MODEL, draft.names(), draft.rationale());
         assertThat(draft.names()).as("AC-3 asks for an audit record")

@@ -508,12 +508,13 @@ factory:
     # Bearer token for /api/runs, /api/intake and /a2a. Empty leaves them open, as an empty admin
     # token does.
     token: ""
-    # Distinct steps one run may start; readiness rounds, design and each round of the testing
-    # steps count separately. The longest route is 17 steps: the survey, 3 readiness rounds, the
-    # catalog, components, risks, the task plan, traceability, the technical design, the test
-    # setup, then 2 rounds each of the scenarios, the failing unit tests and the architecture
-    # review. 20 leaves room to spare.
-    max-steps: 20
+    # Distinct steps one run may start; readiness rounds, each round of the design steps and each
+    # round of the testing steps count separately. The longest route is 22 steps: the survey, 3
+    # readiness rounds, the catalog, components, risks, then 2 rounds of the design, the first with
+    # the task plan, traceability and the design review, the second with the components too, then
+    # the technical design, the test setup, then 2 rounds each of the scenarios, the failing unit
+    # tests and the architecture review. Each further design round adds 4. 25 leaves room to spare.
+    max-steps: 25
     # Prompt and completion tokens over every attempt of every step, including the pessimistic
     # estimate on the call in progress. 600000 was sized for implement, review and fix steps the
     # route does not run yet, at about 400000 tokens with one semantic retry.
@@ -529,6 +530,10 @@ factory:
     # tests back for another round; on the last round it asks a person instead. 2 allows one
     # send-back.
     max-review-rounds: 2
+    # Design review rounds, before the technical design. A design review that asks for changes
+    # sends the components, or the task plan alone, back for another round; on the last round it
+    # asks a person instead. 2 allows one send-back.
+    max-design-review-rounds: 2
     # Nothing retries past this, counted from when the step starts or resumes.
     step-deadline: 5m
     # Provider or network failures; each retry waits initial-backoff * multiplier^(n-1), at most max-backoff.

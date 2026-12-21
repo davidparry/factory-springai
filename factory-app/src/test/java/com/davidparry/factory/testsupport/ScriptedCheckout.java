@@ -76,6 +76,11 @@ public final class ScriptedCheckout implements SessionRepositories {
         return this;
     }
 
+    /** Whether the run wrote a requirement, so the design review asks its model. */
+    public boolean wroteRequirements() {
+        return !this.written.isEmpty();
+    }
+
     /** Answers every test run of {@code run}'s kind with {@code run}. */
     public ScriptedCheckout runs(TestRun run) {
         this.runs.put(run.kind(), run);
@@ -107,7 +112,7 @@ public final class ScriptedCheckout implements SessionRepositories {
         return List.copyOf(this.takenBack);
     }
 
-    /** What each review that approved after a send-back resolved, oldest first. */
+    /** What each review that sent the run back resolved, as the technical design gained it, oldest first. */
     public List<List<String>> reviews() {
         return List.copyOf(this.reviews);
     }

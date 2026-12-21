@@ -503,9 +503,10 @@ class FactoryStackE2EIT {
 
     /**
      * A run sent through the stack's intake, carrying a memory context: the readiness agent asks a
-     * question, which the waiting notice carries, the answer resumes the run through design and
-     * traceability, the test branch ends at its setup with no checkout to test and no model call, and
-     * completion leaves the answer in the context and in long-term memory. Every
+     * question, which the waiting notice carries, the answer resumes the run through design,
+     * traceability and a design review that approves without its model, since no checkout holds a
+     * requirement this run wrote, the test branch ends at its setup with no checkout to test and no
+     * model call, and completion leaves the answer in the context and in long-term memory. Every
      * model call reports usage, so each writes spend rows, and on a stack that publishes board events
      * every board write goes out but the run's checkpoints, which the completed run has hidden.
      */
@@ -561,6 +562,8 @@ class FactoryStackE2EIT {
                 .containsEntry(Producer.agent(AgentId.DESIGN_TASK_PLAN.value()), 1L)
                 .containsEntry(Producer.agent(AgentId.TRACEABILITY.value()), 1L)
                 .containsEntry(Producer.agent(AgentId.DESIGN_TECHNICAL.value()), 1L);
+        assertThat(attempts).as("with no requirement written in a checkout, the design review approves without its model")
+                .containsEntry(Producer.agent(AgentId.ARCHITECTURE_DESIGN_REVIEW.value()), 1L);
         assertThat(attempts).as("with no checkout, the setup finds nothing to test and the test branch ends there")
                 .containsEntry(Producer.agent(AgentId.TESTS_SETUP.value()), 1L)
                 .doesNotContainKeys(Producer.agent(AgentId.TESTS_SCENARIOS.value()),

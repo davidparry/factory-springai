@@ -160,9 +160,9 @@ class A2aServerIT {
             Task done = tasks.getLast();
             assertThat(done.status().state()).isEqualTo(TaskState.TASK_STATE_COMPLETED);
             assertThat(done.artifacts()).extracting(Artifact::artifactId)
-                .as("with no checkout, the setup finds nothing to test")
+                .as("with no checkout, the design review approves without its model and the setup finds nothing to test")
                 .containsExactly("design.components", "design.risks", "design.task-plan", "traceability",
-                        "design.technical", "tests.setup");
+                        "architecture.design-review", "design.technical", "tests.setup");
             assertThat(done.artifacts().getFirst().parts()).singleElement()
                 .isInstanceOfSatisfying(DataPart.class, part -> assertThat(part.data().toString()).contains("Billing"));
             assertThat(client.getTask(new TaskQueryParams(done.id()), signed).status().state())

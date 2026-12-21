@@ -5,6 +5,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 import java.util.function.Supplier;
 
@@ -198,6 +199,14 @@ public final class RunBoard {
     public Optional<HumanDecision> decision(String request) {
         return decisions().stream().map(RecordedDecision::decision)
                 .filter(decision -> decision.request().equals(request)).findFirst();
+    }
+
+    /** Whether a step made an attempt after the decision on {@code request}; false while it is undecided. */
+    public boolean attemptedSince(String request) {
+        OptionalLong decided = decisions().stream().filter(recorded -> recorded.decision().request().equals(request))
+                .mapToLong(RecordedDecision::sequence).findFirst();
+        return decided.isPresent()
+                && attempts().stream().anyMatch(recorded -> recorded.entry().sequence() > decided.getAsLong());
     }
 
     /** The newest decision that sent {@code step} back, if a person ever did. */

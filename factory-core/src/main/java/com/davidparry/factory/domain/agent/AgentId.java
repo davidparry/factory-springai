@@ -33,8 +33,14 @@ public record AgentId(String value) {
     public static final AgentId TRACEABILITY = new AgentId("traceability");
 
     /**
-     * Surveys the application the run points at and writes the technical design after the
-     * requirements are traced. It is the last design step.
+     * Reads the component draft and the task plan against the requirements and the code that is
+     * there, after traceability, and sends the components or the task plan back with what to change.
+     */
+    public static final AgentId ARCHITECTURE_DESIGN_REVIEW = new AgentId("architecture.design-review");
+
+    /**
+     * Surveys the application the run points at and writes the technical design after the design
+     * review approves the components and the task plan. It is the last design step.
      */
     public static final AgentId DESIGN_TECHNICAL = new AgentId("design.technical");
 

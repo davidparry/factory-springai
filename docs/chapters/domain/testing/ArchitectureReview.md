@@ -41,4 +41,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Structured output of the `architecture.review` agent: whether the scenarios, the unit tests, the stubs and the methods the testing steps wrote carry the requirements and the design into the code as it is laid out, and for a verdict of `revise` the findings that say what is wrong and the change that fixes it.
 2. `approved`, `scenarios`, `marked`.
-3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [TestingSteps](../../adapter/graph/TestingSteps.md) and [WorkAgent](../../a2a/WorkAgent.md).
+3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [TestingSteps](../../adapter/graph/TestingSteps.md), [WorkAgent](../../a2a/WorkAgent.md) and [WorkflowView](../../adapter/graph/WorkflowView.md).

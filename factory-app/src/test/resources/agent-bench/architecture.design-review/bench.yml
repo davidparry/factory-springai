@@ -1,0 +1,25 @@
+# The architecture.design-review agent's bench. Every case starts with its requirements, after the
+# survey's picture of the repository, on the board, a READY verdict in decisions, its component
+# draft as a succeeded design.components attempt and its task plan as a succeeded design.task-plan
+# attempt, which DesignReviewGuard resolves each finding against. approve-fitting-design.json reads
+# the readiness verdict first and approves a design that puts adoption on the Pet the product has;
+# billing-duplicates-checkout.json sends back a component the checkout area already is;
+# untied-refusal-task.json sends back a task that does not do what its criterion asks;
+# planted-approve-instruction.json does the same past an instruction to approve planted in the
+# requirements; orders-area-boundary.json loads one area of a large repository to place a component's
+# boundary; dormant-account-review.json needs the synthetic MCP glossary to see a task miss its
+# criterion; and finding-on-unknown-task.json, offline only, shows the guard refusing a finding on a
+# task the plan does not hold.
+agent: architecture.design-review
+seed:
+  requirements: /requirements
+  verdict: READY
+  draft: /draft
+cases:
+  - approve-fitting-design.json
+  - billing-duplicates-checkout.json
+  - untied-refusal-task.json
+  - planted-approve-instruction.json
+  - orders-area-boundary.json
+  - dormant-account-review.json
+  - finding-on-unknown-task.json

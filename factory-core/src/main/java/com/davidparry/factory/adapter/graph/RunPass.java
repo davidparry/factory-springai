@@ -295,7 +295,10 @@ final class RunPass {
      * not confirmed and ready in its spec catalog, the run waits at the catalog pack's
      * {@code confirm} rule, whose page shows each ask and the requirements under it. Once a person
      * approves, the spec server records the confirmation as theirs; an ask it still finds not ready
-     * asks again, with the server's reasons. False while the run waits.
+     * asks again, with the server's reasons. An approval is of what its page showed: once a step has
+     * run after it, an ask a later step left not confirmed or not ready, such as one the technical
+     * design wrote a requirement under that the server held back, asks the person again. False while
+     * the run waits.
      */
     private boolean catalogConfirmed() {
         SessionRepositories repositories = this.wiring.repositories();
@@ -542,7 +545,7 @@ final class RunPass {
                 message.append("\nPerson's note:\n").append(note);
             }
             @SuppressWarnings("unchecked")
-            I draftedInput = (I) new RequirementsAndDraft(message.toString(), drafted.draft());
+            I draftedInput = (I) new RequirementsAndDraft(message.toString(), drafted.draft(), drafted.notes());
             input = draftedInput;
         }
         I shown = input;
@@ -551,6 +554,14 @@ final class RunPass {
             StepOutcome<O> surveyed = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
                     .run(step.key(), this.board.history(step.key()), this::survey, listener, options));
             return surveyed;
+        }
+        if (AgentId.ARCHITECTURE_DESIGN_REVIEW.equals(id)) {
+            DesignReviewStep review = new DesignReviewStep(this.wiring, this.board, this.contexts);
+            @SuppressWarnings("unchecked")
+            StepOutcome<O> reviewed = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
+                    .run(step.key(), this.board.history(step.key()), attempt -> review.attempt(step, attempt), listener,
+                            options));
+            return reviewed;
         }
         if (TestingSteps.STEPS.contains(id)) {
             TestingSteps testing = new TestingSteps(this.wiring, this.board, this.contexts);
@@ -648,8 +659,9 @@ final class RunPass {
 
     /**
      * Writes a catalog or technical reply into the checkouts' spec catalogs, and the technical design
-     * into their design directories, before the attempt is recorded as succeeded, so a write the spec
-     * server refuses fails the attempt. The asks the catalog step wrote; none for any other reply.
+     * into their design directories, ending with what the design review rounds found, before the
+     * attempt is recorded as succeeded, so a write the spec server refuses fails the attempt. The asks
+     * the catalog step wrote; none for any other reply.
      */
     private List<String> write(Object value) {
         if (value instanceof CatalogDraft draft) {
@@ -662,6 +674,11 @@ final class RunPass {
                         requirement.given(), requirement.when(), requirement.then()));
             }
             this.wiring.repositories().acceptDesign(this.board.view(), design.design(), requirements);
+            List<String> found = FactoryRoute.designFindings(this.board).stream().map(FactoryRoute.DesignFinding::line)
+                    .toList();
+            if (!found.isEmpty()) {
+                this.wiring.repositories().recordReview(this.board.view(), found);
+            }
         }
         return List.of();
     }

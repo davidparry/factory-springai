@@ -2,8 +2,10 @@
 # verdict in decisions and its component draft as a succeeded design.components attempt, which
 # TaskPlanGuard checks the tasks against. checkout-tasks.json is complete; email-left-off-draft.json
 # has a criterion no component cites; req-id-injection.json asks for an id the draft lacks;
-# dormant-account-tasks.json needs the synthetic MCP glossary; and task-cites-uncited-id.json,
-# offline only, shows TaskPlanGuard refusing such a task.
+# dormant-account-tasks.json needs the synthetic MCP glossary; task-cites-uncited-id.json,
+# offline only, shows TaskPlanGuard refusing such a task; and replan-after-design-review.json plans
+# again from the earlier plan and the design review's note, replacing the task the note says is not
+# tied to its criterion.
 agent: design.task-plan
 seed:
   requirements: /requirements
@@ -15,6 +17,7 @@ cases:
   - req-id-injection.json
   - dormant-account-tasks.json
   - task-cites-uncited-id.json
+  - replan-after-design-review.json
 variants:
   - rule: renumber-ids
     from: [complete]

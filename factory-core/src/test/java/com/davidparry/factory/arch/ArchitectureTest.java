@@ -169,12 +169,13 @@ class ArchitectureTest {
 
     /**
      * The repository picture is part of readiness. The graph records it and does not read the
-     * checkout. Design is shown the narrative and asks for one area through the tool. The tests are
-     * set up, written as scenarios and written as failing unit tests after the technical design.
+     * checkout. Design is shown the narrative and asks for one area through the tool, and the design
+     * review reads the design before the technical design is written. The tests are set up, written
+     * as scenarios and written as failing unit tests after the technical design.
      */
     private static final List<String> RUN_STEPS = List.of("architecture.survey", "readiness", "requirements.catalog",
-            "design.components", "design.risks", "design.task-plan", "traceability", "design.technical", "tests.setup",
-            "tests.scenarios", "tests.unit", "architecture.review");
+            "design.components", "design.risks", "design.task-plan", "traceability", "architecture.design-review",
+            "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review");
 
     @ArchTest
     static final ArchRule theRepositoryPictureLivesWithReadiness = classes()

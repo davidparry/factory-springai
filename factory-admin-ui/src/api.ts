@@ -288,10 +288,33 @@ export type WorkflowAttempt = {
   routing: string[];
 };
 
+/** One finding of a review round, the same shape for the design review and the review of the tests. */
+export type WorkflowReviewFinding = {
+  target: string;
+  ref: string;
+  requirementId: string;
+  kind: string;
+  problem: string;
+  change: string;
+};
+
+/**
+ * One round of a review. `sentTo` names the step the round sent the run back to; it is empty on an
+ * approval, and on a last round, which a person decides.
+ */
+export type WorkflowReviewRound = {
+  round: number;
+  verdict: string;
+  last: boolean;
+  sentTo: string;
+  findings: WorkflowReviewFinding[];
+};
+
 export type WorkflowNodeState = {
   id: string;
   state: string;
   attempts: WorkflowAttempt[];
+  rounds: WorkflowReviewRound[];
 };
 
 export type Workflow = {

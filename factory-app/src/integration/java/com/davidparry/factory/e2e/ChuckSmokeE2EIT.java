@@ -48,6 +48,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
@@ -86,22 +87,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * by {@code automatic}, and the run waits for a person. Chuck confirms them with his own admin token:
  * the decision names {@code person:chuck}, and the catalog records each business requirement
  * accepted by {@code user} and the ask confirmed and ready. The component draft, the risks, the task
- * plan and the traceability report follow, each tracing the criteria the draft cites, and the
- * technical design adds requirements to {@code requirements/technical.json}, accepted by
+ * plan and the traceability report follow, each tracing the criteria the draft cites. The design
+ * review reads them against the checkout and may send the components or the task plan back for
+ * another round; a last round that still asks for changes waits for a person, and Chuck approves it
+ * unread. The technical design adds requirements to {@code requirements/technical.json}, accepted by
  * {@code automatic}, and writes {@code design/technical-design.md}. A technology choice it leaves
- * open waits for a person, and Chuck approves it unread. The test branch then wires Cucumber into
- * petstore-factory, writes a feature tagged with each requirement it covers, unit tests tagged the
- * same and the stubs or methods they call, and runs them with this host's build: the run is RED, its
- * new tests failing on a stub's {@code UnsupportedOperationException}. The architecture review reads
- * them against the requirements, the design and the code they touch, and may send the scenarios or
- * the tests back for another round; a final review that still asks for changes waits for a person,
- * and Chuck approves that unread too. The run completes with every step of the graph done, and
- * {@code validate_spec} passes on the catalog, asked of a spec server the test starts from the jar
- * the factory carries. It checks shapes and words, not coverage: a behavior of the request that no
- * requirement holds does not fail it. It is skipped when Ollama or the git and client MCP jars are
- * absent, so the stack suite can still run without them. Each run gets an application and a sandbox
- * of its own: the factory remembers the catalog it wrote for petstore-factory, so a run again in the
- * same application would find that catalog drifted.
+ * open waits for a person, and Chuck approves it unread. A requirement it writes that the spec
+ * server holds back leaves the ask not ready, and the run asks Chuck to confirm the catalog again:
+ * only his approval of that request records it accepted by {@code user}. The test branch then
+ * wires Cucumber into petstore-factory, writes a feature tagged with each requirement it covers,
+ * unit tests tagged the same and the stubs or methods they call, and runs them with this host's
+ * build: the run is RED, its new tests failing on a stub's {@code UnsupportedOperationException}.
+ * The architecture review reads them against the requirements, the design and the code they touch,
+ * and may send the scenarios or the tests back for another round; a final review that still asks
+ * for changes waits for a person, and Chuck approves that unread too. The run completes with every
+ * step of the graph done, and {@code validate_spec} passes on the catalog, asked of a spec server
+ * the test starts from the jar the factory carries. It checks shapes and words, not coverage: a
+ * behavior of the request that no requirement holds does not fail it. It is skipped when Ollama or
+ * the git and client MCP jars are absent, so the stack suite can still run without them. Each run
+ * gets an application and a sandbox of its own: the factory remembers the catalog it wrote for
+ * petstore-factory, so a run again in the same application would find that catalog drifted.
  */
 @SpringBootTest
 @ActiveProfiles({ "local", "ollama-judge", "git-mcp", "client-mcp" })
@@ -130,8 +135,8 @@ class ChuckSmokeE2EIT {
     /** Every step of the graph, in the order a run reaches them. */
     private static final List<String> STEPS = Stream.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
             AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
-            AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS,
-            AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW).map(AgentId::value).toList();
+            AgentId.TRACEABILITY, AgentId.ARCHITECTURE_DESIGN_REVIEW, AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP,
+            AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW).map(AgentId::value).toList();
 
     private static final List<String> ENDED = List.of("completed", "failed", "escalated", "terminated");
 
@@ -238,19 +243,28 @@ class ChuckSmokeE2EIT {
         session = settled(work, confirm.id());
         for (Optional<RequestView> asked = open(work); asked.isPresent(); asked = open(work)) {
             RequestView request = asked.get();
-            assertThat(request).as("after the confirmation only a choice the technical design left open, or a final "
-                    + "architecture review that still asks for changes, waits for a person: %s", request.reason())
+            assertThat(request).as("after the confirmation only a choice the technical design left open, a final "
+                    + "design or architecture review that still asks for changes, or a requirement the technical "
+                    + "design wrote that the spec server held back, waits for a person: %s", request.reason())
                     .extracting(RequestView::kind, RequestView::agent)
-                    .isIn(List.of("review", AgentId.DESIGN_TECHNICAL.value()),
-                            List.of("review", AgentId.ARCHITECTURE_REVIEW.value()));
+                    .isIn(List.of("review", AgentId.ARCHITECTURE_DESIGN_REVIEW.value()),
+                            List.of("review", AgentId.DESIGN_TECHNICAL.value()),
+                            List.of("review", AgentId.ARCHITECTURE_REVIEW.value()),
+                            List.of("review", AgentId.REQUIREMENTS_CATALOG.value()));
+            if (AgentId.REQUIREMENTS_CATALOG.value().equals(request.agent())) {
+                assertThat(request.rule()).as("the catalog asks again only to confirm").isEqualTo("confirm");
+            }
             approve(admin, work, request, "chuck-approves-" + request.id());
             session = settled(work, request.id());
         }
 
         assertThat(session.status()).as("status %s reason %s, failed attempts %s%n%s", session.status(),
                 session.reason(), failures(work), session.interactions()).isEqualTo("completed");
-        assertThat(this.requests.requests(work)).filteredOn(request -> request.id().equals(confirm.id()))
-                .singleElement().extracting(RequestView::decidedBy).isEqualTo("person:" + OWNER);
+        List<RequestView> confirmations = this.requests.requests(work).stream()
+                .filter(request -> "confirm".equals(request.rule())).toList();
+        assertThat(confirmations).extracting(RequestView::id).as("the first confirmation").startsWith(confirm.id());
+        assertThat(confirmations).extracting(RequestView::decidedBy).as("every confirmation is the person's")
+                .containsOnly("person:" + OWNER);
         everyStepIsDone(work);
         everyStepLeftItsOutput(work);
         ask = ask(catalog);
@@ -275,12 +289,15 @@ class ChuckSmokeE2EIT {
         assertThat(design).as("the technical design document").isRegularFile();
         String written = Files.readString(design);
         assertThat(written).startsWith("# Technical design");
+        List<String> confirmedBy = confirmations.size() > 1 ? List.of("automatic", "user") : List.of("automatic");
         for (JsonNode requirement : technical) {
             String id = requirement.path("id").asString();
-            assertThat(by(requirement)).as("%s, which no person confirms", id).isEqualTo("automatic");
+            assertThat(by(requirement)).as("%s, which a person confirms only when the spec server held it back and"
+                    + " the run asked again", id).isIn(confirmedBy);
             assertThat(scenario(requirement)).contains("given").contains("when").contains("then");
             assertThat(written).contains("## " + id);
         }
+        theDesignReviewLetTheDesignStand(work, design);
         theNewTestsFailForTheMissingCode(work, checkout);
         theReviewLetTheTestsStand(work, design);
 
@@ -329,6 +346,33 @@ class ChuckSmokeE2EIT {
         assertThat(output(board, AgentId.DESIGN_TECHNICAL, TechnicalDesign.class).changes())
                 .as("the technical design's changes").isNotEmpty()
                 .allSatisfy(change -> assertThat(cited).contains(change.requirementId()));
+    }
+
+    /**
+     * What the design review left: its newest round approved the components and the task plan, after
+     * which a review that sent the design back ends the technical design with what it found; or that
+     * round was the last, still asked for changes, and Chuck let it stand.
+     */
+    private void theDesignReviewLetTheDesignStand(String work, Path design) throws Exception {
+        RunBoard board = board(work);
+        DesignReview review = output(board, AgentId.ARCHITECTURE_DESIGN_REVIEW, DesignReview.class);
+        long rounds = board.attempts().stream().filter(recorded -> recorded.attempt().agent()
+                .equals(AgentId.ARCHITECTURE_DESIGN_REVIEW.value())
+                && recorded.attempt().result() == StepAttempt.Result.SUCCEEDED).count();
+        if (review.approved()) {
+            if (rounds > 1) {
+                assertThat(Files.readString(design)).as("a design review that sent the design back first")
+                        .contains("## Architecture review").contains("- Design round 1: ");
+            }
+            return;
+        }
+        assertThat(review.last()).as("a design review that still asks for changes on its last round: %s",
+                review.findings()).isTrue();
+        assertThat(Files.readString(design)).as("the findings Chuck let stand")
+                .contains("let stand by a person: ");
+        assertThat(this.requests.requests(work))
+                .filteredOn(request -> request.agent().equals(AgentId.ARCHITECTURE_DESIGN_REVIEW.value())).last()
+                .extracting(RequestView::outcome, RequestView::decidedBy).containsExactly("approve", "person:" + OWNER);
     }
 
     /**

@@ -23,12 +23,17 @@ import com.davidparry.factory.domain.agent.ProfileCompiler;
 import com.davidparry.factory.domain.agent.ProfileRule;
 import com.davidparry.factory.domain.agent.ProfileSource;
 import com.davidparry.factory.domain.agent.RuleKind;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
+import com.davidparry.factory.domain.design.DesignReview;
+import com.davidparry.factory.domain.design.DesignReviewBrief;
+import com.davidparry.factory.domain.design.DesignReviewGuard;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskGuard;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TechnicalDesignGuard;
@@ -154,14 +159,16 @@ class AgentComposerTest {
                         ArchitectureSurvey::text, new ArchitectureBriefGuard()),
                 AgentBinding.of(AgentId.REQUIREMENTS_CATALOG, RequirementsDocument.class, CatalogDraft.class,
                         RequirementsDocument::text, new CatalogGuard()),
-                AgentBinding.of(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class,
-                        RequirementsDocument::text, new DesignGuard()),
+                AgentBinding.of(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class,
+                        ComponentBrief::render, new DesignGuard()),
                 AgentBinding.of(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
                         RequirementsDocument::text, new RiskGuard(codec)),
-                AgentBinding.of(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class, TaskPlan.class,
-                        RequirementsAndDraft::render, new TaskPlanGuard(codec)),
+                AgentBinding.of(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class, TaskPlan.class,
+                        TaskPlanBrief::render, new TaskPlanGuard(codec)),
                 AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
                         RequirementsAndDraft::render, new TraceabilityGuard(codec)),
+                AgentBinding.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, DesignReviewBrief.class, DesignReview.class,
+                        DesignReviewBrief::render, new DesignReviewGuard(codec)),
                 AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
                         RequirementsAndDraft::render, new TechnicalDesignGuard(codec)),
                 AgentBinding.of(AgentId.TESTS_SETUP, TestingBrief.class, TestSetupPlan.class, TestingBrief::render,

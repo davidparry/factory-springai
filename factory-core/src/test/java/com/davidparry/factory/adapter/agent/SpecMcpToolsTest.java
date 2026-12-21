@@ -42,7 +42,8 @@ class SpecMcpToolsTest {
                 "scenario_add", "scenario_update", "scenario_delete", "test_source_write", "stub_write",
                 "stub_methods_add", "step_definition_create", "unit_test_create", "git_diff")) {
             for (AgentId agent : List.of(AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.TESTS_SETUP,
-                    AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW)) {
+                    AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW,
+                    AgentId.ARCHITECTURE_DESIGN_REVIEW)) {
                 assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
             }
             assertThat(SpecMcpTools.spec(tool)).as(tool + " is not a spec tool").isFalse();
@@ -50,9 +51,9 @@ class SpecMcpToolsTest {
     }
 
     @Test
-    void theTestingAgentsAndTheReviewReadTheRequirementsAndTheProjectAndWriteNeither() {
+    void theTestingAgentsAndTheReviewsReadTheRequirementsAndTheProjectAndWriteNeither() {
         for (AgentId agent : List.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
-                AgentId.ARCHITECTURE_REVIEW)) {
+                AgentId.ARCHITECTURE_REVIEW, AgentId.ARCHITECTURE_DESIGN_REVIEW)) {
             for (String tool : SpecMcpTools.SPEC_READS) {
                 assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets " + tool).isTrue();
             }
@@ -68,7 +69,7 @@ class SpecMcpToolsTest {
     }
 
     @Test
-    void onlyTheTestingAgentsReadTheProject() {
+    void onlyTheTestingAgentsAndTheReviewsReadTheProject() {
         for (String tool : SpecMcpTools.PROJECT_READS) {
             for (AgentId agent : List.of(AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_TECHNICAL, AgentId.READINESS,
                     AgentId.ARCHITECTURE_SURVEY)) {
@@ -83,12 +84,15 @@ class SpecMcpToolsTest {
     }
 
     @Test
-    void onlyTheUnitStepAndTheReviewReadTheSourceCode() {
+    void onlyTheUnitStepAndTheReviewsReadTheSourceCode() {
         for (String tool : SpecMcpTools.SOURCE_READS) {
             assertThat(SpecMcpTools.attach(AgentId.TESTS_UNIT, tool)).as("tests.unit gets " + tool).isTrue();
             assertThat(SpecMcpTools.attach(AgentId.ARCHITECTURE_REVIEW, tool)).as("the review gets " + tool).isTrue();
+            assertThat(SpecMcpTools.attach(AgentId.ARCHITECTURE_DESIGN_REVIEW, tool))
+                    .as("the design review gets " + tool).isTrue();
             for (AgentId agent : List.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.REQUIREMENTS_CATALOG,
-                    AgentId.DESIGN_TECHNICAL, AgentId.READINESS, AgentId.ARCHITECTURE_SURVEY)) {
+                    AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_TASK_PLAN, AgentId.DESIGN_TECHNICAL, AgentId.READINESS,
+                    AgentId.ARCHITECTURE_SURVEY)) {
                 assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
             }
             assertThat(SpecMcpTools.spec(tool)).as(tool + " comes from a checkout's spec server").isTrue();

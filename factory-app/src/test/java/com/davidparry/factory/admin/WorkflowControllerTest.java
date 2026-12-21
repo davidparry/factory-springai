@@ -21,6 +21,7 @@ import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -72,7 +73,7 @@ class WorkflowControllerTest {
         assertThat(session.get("active").asString()).isEqualTo("architecture.survey");
         assertThat(session.get("activeState").asString()).isEqualTo("active");
         assertThat(session.get("done").asInt()).isZero();
-        assertThat(session.get("steps").asInt()).isEqualTo(12);
+        assertThat(session.get("steps").asInt()).isEqualTo(13);
     }
 
     @Test
@@ -93,6 +94,31 @@ class WorkflowControllerTest {
         assertThat(readiness.get("state").asString()).isEqualTo("done");
         assertThat(readiness.get("attempts").get(0).get("step").asString()).isEqualTo("readiness#1");
         assertThat(readiness.get("attempts").get(0).get("result").asString()).isEqualTo("SUCCEEDED");
+    }
+
+    @Test
+    void aReviewNodeCarriesItsRoundsAndEveryOtherNodeNone() throws Exception {
+        post();
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1)),
+                AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReview(DesignReview.REVISE, List.of(new DesignReview.Finding(
+                        "component", "billing", "AC-1", "duplicates-existing", "The ledger already bills.",
+                        "Bill on the ledger.")), false));
+
+        JsonNode workflow = body(this.mvc.perform(get("/api/admin/workflows/REQ-7")).andExpect(status().isOk()));
+
+        JsonNode round = node(workflow, "architecture.design-review").get("rounds").get(0);
+        assertThat(round.get("round").asInt()).isEqualTo(1);
+        assertThat(round.get("verdict").asString()).isEqualTo("revise");
+        assertThat(round.get("last").asBoolean()).isFalse();
+        assertThat(round.get("sentTo").asString()).isEqualTo("design.components");
+        JsonNode finding = round.get("findings").get(0);
+        assertThat(finding.get("target").asString()).isEqualTo("component");
+        assertThat(finding.get("ref").asString()).isEqualTo("billing");
+        assertThat(finding.get("requirementId").asString()).isEqualTo("AC-1");
+        assertThat(finding.get("kind").asString()).isEqualTo("duplicates-existing");
+        assertThat(finding.get("problem").asString()).isEqualTo("The ledger already bills.");
+        assertThat(finding.get("change").asString()).isEqualTo("Bill on the ledger.");
+        assertThat(node(workflow, "readiness").get("rounds")).isEmpty();
     }
 
     @Test
@@ -139,6 +165,15 @@ class WorkflowControllerTest {
     private WorkflowController controller() {
         return new WorkflowController(new WorkflowView(this.memory, JsonFixtures.codec(), RunLimits.defaults()),
                 new AgentDirectory(new ClasspathAgentPackLoader(new DefaultResourceLoader()), List.of(), List.of()));
+    }
+
+    private static JsonNode node(JsonNode workflow, String id) {
+        for (JsonNode node : workflow.get("nodes")) {
+            if (node.get("id").asString().equals(id)) {
+                return node;
+            }
+        }
+        throw new AssertionError("No node " + id + " in the workflow");
     }
 
     private static JsonNode agent(JsonNode directory, String id) {

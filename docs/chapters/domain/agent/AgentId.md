@@ -17,7 +17,8 @@ Public surface:
 - `AgentId DESIGN_RISKS = new AgentId("design.risks")`
 - `AgentId DESIGN_TASK_PLAN = new AgentId("design.task-plan")`
 - `AgentId TRACEABILITY = new AgentId("traceability")`
-- `AgentId DESIGN_TECHNICAL = new AgentId("design.technical")`: Surveys the application the run points at and writes the technical design after the requirements are traced.
+- `AgentId ARCHITECTURE_DESIGN_REVIEW = new AgentId("architecture.design-review")`: Reads the component draft and the task plan against the requirements and the code that is there, after traceability, and sends the components or the task plan back with what to change.
+- `AgentId DESIGN_TECHNICAL = new AgentId("design.technical")`: Surveys the application the run points at and writes the technical design after the design review approves the components and the task plan.
 - `AgentId TESTS_SETUP = new AgentId("tests.setup")`: Chooses the recipe that adds JUnit or Cucumber to each unit of a checkout that lacks them.
 - `AgentId TESTS_SCENARIOS = new AgentId("tests.scenarios")`: Writes a Cucumber scenario for each acceptance criterion of the requirements this run wrote.
 - `AgentId TESTS_UNIT = new AgentId("tests.unit")`: Writes the step definitions, the unit tests, and the throwing production stubs and methods that make every scenario and test fail until the production code exists.

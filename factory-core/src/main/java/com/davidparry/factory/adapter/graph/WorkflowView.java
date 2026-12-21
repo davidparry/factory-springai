@@ -4,9 +4,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
 
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.StepAttempt;
+import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -18,6 +21,7 @@ import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.SessionIndex;
+import com.davidparry.factory.domain.testing.ArchitectureReview;
 
 /**
  * A run's workflow as a graph someone can look at: the nodes {@link FactoryRoute} routes between,
@@ -31,6 +35,9 @@ import com.davidparry.factory.domain.run.SessionIndex;
  * while a pass drives it, {@code waiting} while it needs a person, {@code done} when the run
  * completed, and {@code failed} when it stopped there. Every step behind it is {@code done} when it
  * succeeded and {@code failed} when it only ever failed; every node ahead of it is {@code pending}.
+ *
+ * <p>The two review nodes also carry their rounds: each round's verdict and findings, and the step
+ * it sent the run back to, which the route's own helpers name.
  */
 public final class WorkflowView {
 
@@ -68,9 +75,10 @@ public final class WorkflowView {
     /**
      * The graph every run walks: the start, one node per agent in {@link FactoryRoute#STEPS}, and
      * the five nodes a run can stop on. The edges are the routes {@link FactoryRoute} and the
-     * {@link com.davidparry.factory.domain.run.HumanGate} take, including the review's back to the
-     * scenarios and the unit tests; any step's pack may ask a person, so every step has a route to
-     * the person's wait and back.
+     * {@link com.davidparry.factory.domain.run.HumanGate} take, including the design review's back to
+     * the components and the task plan, a later round's from the components past the risks, and the
+     * review's back to the scenarios and the unit tests; any step's pack may ask a person, so every
+     * step has a route to the person's wait and back.
      */
     public static Shape shape() {
         List<Node> nodes = new ArrayList<>();
@@ -98,6 +106,11 @@ public final class WorkflowView {
         }
         edges.add(new Edge(FactoryRoute.STEPS.getLast(), FactoryRoute.COMPLETE, "approved"));
         edges.add(new Edge(AgentId.TESTS_SETUP.value(), FactoryRoute.COMPLETE, "no unit to test"));
+        String designReview = AgentId.ARCHITECTURE_DESIGN_REVIEW.value();
+        edges.add(new Edge(AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_TASK_PLAN.value(), "later rounds"));
+        edges.add(new Edge(designReview, AgentId.DESIGN_COMPONENTS.value(), "a component finding"));
+        edges.add(new Edge(designReview, AgentId.DESIGN_TASK_PLAN.value(), "task findings only"));
+        edges.add(new Edge(designReview, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
         String review = AgentId.ARCHITECTURE_REVIEW.value();
         edges.add(new Edge(review, AgentId.TESTS_SCENARIOS.value(), "a scenario finding"));
         edges.add(new Edge(review, AgentId.TESTS_UNIT.value(), "code findings"));
@@ -143,7 +156,8 @@ public final class WorkflowView {
                     .filter(recorded -> recorded.attempt().agent().equals(node.id()))
                     .map(WorkflowView::attempt)
                     .toList();
-            nodes.add(new NodeState(node.id(), node.id().equals(route.node()) ? activeState : reached(made), made));
+            nodes.add(new NodeState(node.id(), node.id().equals(route.node()) ? activeState : reached(made), made,
+                    rounds(board, node.id())));
         }
         return Optional.of(new Workflow(work.value(), board.clientId().orElse(null),
                 state.map(item -> item.status().code()).orElse(null), state.map(RunState::reason).orElse(null),
@@ -179,6 +193,47 @@ public final class WorkflowView {
         }
         return attempts.stream().anyMatch(attempt -> attempt.result().equals(StepAttempt.Result.SUCCEEDED.name()))
                 ? DONE : FAILED;
+    }
+
+    /** The rounds of a review's node, oldest first; every other node has none. */
+    private List<ReviewRound> rounds(RunBoard board, String node) {
+        if (node.equals(AgentId.ARCHITECTURE_DESIGN_REVIEW.value())) {
+            return rounds(board, AgentId.ARCHITECTURE_DESIGN_REVIEW, this.limits.maxDesignReviewRounds(), recorded -> {
+                DesignReview review = board.output(recorded, DesignReview.class);
+                return new Verdict(review.verdict(), review.approved(), review.last(), FactoryRoute.designSentTo(review),
+                        review.findings().stream().map(finding -> new ReviewFinding(finding.target(), finding.ref(),
+                                finding.requirementId(), finding.kind(), finding.problem(), finding.change())).toList());
+            });
+        }
+        if (node.equals(AgentId.ARCHITECTURE_REVIEW.value())) {
+            return rounds(board, AgentId.ARCHITECTURE_REVIEW, this.limits.maxReviewRounds(), recorded -> {
+                ArchitectureReview review = board.output(recorded, ArchitectureReview.class);
+                return new Verdict(review.verdict(), review.approved(), review.last(), FactoryRoute.testSentTo(review),
+                        review.findings().stream().map(finding -> new ReviewFinding(finding.target(), finding.ref(),
+                                finding.requirementId(), finding.kind(), finding.problem(), finding.change())).toList());
+            });
+        }
+        return List.of();
+    }
+
+    /**
+     * Each round's newest success, until a round has none. A round that asks for changes on the last
+     * round the review is given, or that the factory marked final, sends the run nowhere: a person
+     * decides it, as the route does.
+     */
+    private static List<ReviewRound> rounds(RunBoard board, AgentId review, int limit,
+            Function<RecordedAttempt, Verdict> read) {
+        List<ReviewRound> rounds = new ArrayList<>();
+        for (int round = 1;; round++) {
+            Optional<RecordedAttempt> success = board.succeeded(StepKey.of(review, round));
+            if (success.isEmpty()) {
+                return List.copyOf(rounds);
+            }
+            Verdict verdict = read.apply(success.get());
+            boolean last = !verdict.approved() && (verdict.last() || round >= limit);
+            rounds.add(new ReviewRound(round, verdict.verdict(), last,
+                    verdict.approved() || last ? "" : verdict.sentTo().value(), verdict.findings()));
+        }
     }
 
     private static Attempt attempt(RecordedAttempt recorded) {
@@ -221,8 +276,32 @@ public final class WorkflowView {
             int stepsRun, int checkpoints, List<String> contexts, List<NodeState> nodes) {
     }
 
-    /** One node of one run, with every attempt its agent made, oldest first. */
-    public record NodeState(String id, String state, List<Attempt> attempts) {
+    /**
+     * One node of one run, with every attempt its agent made, oldest first.
+     *
+     * @param rounds what each round of a review decided, oldest first; empty on every other node
+     */
+    public record NodeState(String id, String state, List<Attempt> attempts, List<ReviewRound> rounds) {
+    }
+
+    /**
+     * One round of a review, read from the round's newest success.
+     *
+     * @param verdict {@code approved} or {@code revise}
+     * @param last whether the round asked for changes when no further round was left, so a person decides it
+     * @param sentTo the step the round sent the run back to; empty on an approval and on a last round
+     */
+    public record ReviewRound(int round, String verdict, boolean last, String sentTo, List<ReviewFinding> findings) {
+    }
+
+    /** One finding of a review round, in the shape the design review and the review of the tests share. */
+    public record ReviewFinding(String target, String ref, String requirementId, String kind, String problem,
+            String change) {
+    }
+
+    /** What a round of either review decided, before the view works out where it sent the run. */
+    private record Verdict(String verdict, boolean approved, boolean last, AgentId sentTo,
+            List<ReviewFinding> findings) {
     }
 
     /** One attempt at a step, as the board recorded it. */

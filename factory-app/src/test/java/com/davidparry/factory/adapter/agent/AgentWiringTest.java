@@ -25,6 +25,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.LlmOptions;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -170,11 +171,11 @@ class AgentWiringTest {
     void theDesignComponentsAgentUsesClaudeWithItsOwnPrompt() {
         this.anthropic.respondsWith(componentJson());
 
-        Agent<RequirementsDocument, ComponentDraft> design = this.catalog.require(AgentId.DESIGN_COMPONENTS,
-                RequirementsDocument.class, ComponentDraft.class);
+        Agent<ComponentBrief, ComponentDraft> design = this.catalog.require(AgentId.DESIGN_COMPONENTS,
+                ComponentBrief.class, ComponentDraft.class);
         int ollamaBefore = this.ollama.callCount();
 
-        ComponentDraft draft = design.run(new RequirementsDocument("The billing component charges the card."),
+        ComponentDraft draft = design.run(new ComponentBrief("The billing component charges the card."),
                 Sessions.fresh());
 
         assertThat(draft.names()).containsExactly("Billing");
@@ -203,8 +204,8 @@ class AgentWiringTest {
         this.ollama.withOptions(this.ollamaModel.getOptions()).respondsWith(
                 "{\"status\":\"READY\",\"confidence\":0.91,\"missing\":[],\"criteriaChecklist\":[\"AC-1\"],\"rationale\":\"cited\"}");
         try {
-            this.catalog.require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                    .run(new RequirementsDocument("The billing component charges the card."), Sessions.fresh());
+            this.catalog.require(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class)
+                    .run(new ComponentBrief("The billing component charges the card."), Sessions.fresh());
             this.catalog.require(AgentId.READINESS, RequirementsDocument.class, ReadinessVerdict.class)
                     .run(new RequirementsDocument("Must do X. AC-1: X happens."), Sessions.fresh());
         }

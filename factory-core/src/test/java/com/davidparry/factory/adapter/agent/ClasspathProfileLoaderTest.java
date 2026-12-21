@@ -21,6 +21,7 @@ import com.davidparry.factory.domain.agent.ProfileCompiler;
 import com.davidparry.factory.domain.agent.ProfileRule;
 import com.davidparry.factory.domain.agent.RuleKind;
 import com.davidparry.factory.domain.design.DesignGuard;
+import com.davidparry.factory.domain.design.DesignReviewGuard;
 import com.davidparry.factory.domain.design.RiskGuard;
 import com.davidparry.factory.domain.design.TaskPlanGuard;
 import com.davidparry.factory.domain.design.TechnicalDesignGuard;
@@ -59,13 +60,14 @@ class ClasspathProfileLoaderTest {
     void theShippedDefaultsBindEachGuardedAgentToItsGuardAndSendNoModelAWord() {
         CompiledProfile profile = this.shipped.load(null);
 
-        assertThat(profile.rules()).hasSize(12).extracting(ProfileRule::kind).containsOnly(RuleKind.HARD_CONSTRAINT);
+        assertThat(profile.rules()).hasSize(13).extracting(ProfileRule::kind).containsOnly(RuleKind.HARD_CONSTRAINT);
         assertThat(Map.ofEntries(Map.entry(AgentId.READINESS, ReadinessGuard.CHECK),
                 Map.entry(AgentId.REQUIREMENTS_CATALOG, CatalogGuard.CHECK),
                 Map.entry(AgentId.ARCHITECTURE_SURVEY, ArchitectureBriefGuard.CHECK),
                 Map.entry(AgentId.DESIGN_COMPONENTS, DesignGuard.CHECK), Map.entry(AgentId.DESIGN_RISKS, RiskGuard.CHECK),
                 Map.entry(AgentId.DESIGN_TASK_PLAN, TaskPlanGuard.CHECK),
                 Map.entry(AgentId.TRACEABILITY, TraceabilityGuard.CHECK),
+                Map.entry(AgentId.ARCHITECTURE_DESIGN_REVIEW, DesignReviewGuard.CHECK),
                 Map.entry(AgentId.DESIGN_TECHNICAL, TechnicalDesignGuard.CHECK),
                 Map.entry(AgentId.TESTS_SETUP, TestSetupGuard.CHECK), Map.entry(AgentId.TESTS_SCENARIOS, ScenarioGuard.CHECK),
                 Map.entry(AgentId.TESTS_UNIT, RedTestsGuard.CHECK),
@@ -81,7 +83,7 @@ class ClasspathProfileLoaderTest {
     void aProjectsOverlayIsLaidOnTheDefaults() {
         CompiledProfile profile = this.shipped.load(" ledger ");
 
-        assertThat(profile.rules()).hasSize(14);
+        assertThat(profile.rules()).hasSize(15);
         assertThat(profile.instructionsFor(AgentId.DESIGN_TECHNICAL)).isEqualTo("""
                 ## Profile
                 - Required: State every amount in minor units, such as cents, never as a decimal.

@@ -12,6 +12,7 @@ import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
@@ -58,9 +59,9 @@ class WorkflowViewTest {
 
         assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                 .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
-                        "design.risks", "design.task-plan", "traceability", "design.technical", "tests.setup",
-                        "tests.scenarios", "tests.unit", "architecture.review", "await-answers", "await-person",
-                        "rounds-exhausted", "escalate", "complete");
+                        "design.risks", "design.task-plan", "traceability", "architecture.design-review",
+                        "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review",
+                        "await-answers", "await-person", "rounds-exhausted", "escalate", "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
                 .containsExactlyElementsOf(FactoryRoute.STEPS);
@@ -71,7 +72,12 @@ class WorkflowViewTest {
                         tuple("readiness", "await-answers", "needs clarification"),
                         tuple("await-answers", "readiness", "answer posted"),
                         tuple("readiness", "requirements.catalog", "ready"),
-                        tuple("traceability", "design.technical", ""),
+                        tuple("traceability", "architecture.design-review", ""),
+                        tuple("design.components", "design.task-plan", "later rounds"),
+                        tuple("architecture.design-review", "design.components", "a component finding"),
+                        tuple("architecture.design-review", "design.task-plan", "task findings only"),
+                        tuple("architecture.design-review", "rounds-exhausted", "rounds spent"),
+                        tuple("architecture.design-review", "design.technical", ""),
                         tuple("design.technical", "tests.setup", ""),
                         tuple("tests.setup", "tests.scenarios", ""),
                         tuple("tests.setup", "complete", "no unit to test"),
@@ -84,6 +90,9 @@ class WorkflowViewTest {
                         tuple("requirements.catalog", "await-person", "asks a person"),
                         tuple("await-person", "requirements.catalog", "decided"),
                         tuple("await-person", "escalate", "rejected or expired"));
+        assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to)
+                .as("the design is reviewed before the technical design is written")
+                .doesNotContain(tuple("traceability", "design.technical"));
         assertThat(FactoryRoute.STEPS).as("any step's pack may ask a person, and a decision routes on from the board")
                 .allSatisfy(step -> assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to)
                         .contains(tuple(step, "await-person"), tuple("await-person", step)));
@@ -281,6 +290,58 @@ class WorkflowViewTest {
     }
 
     @Test
+    void theReviewNodesCarryEachRoundsVerdictFindingsAndTheStepItSentTheRunBackTo() {
+        post();
+        reviewed(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, new DesignReview(DesignReview.REVISE, List.of(
+                new DesignReview.Finding("component", "billing", "AC-1", "duplicates-existing", "The ledger already bills.",
+                        "Bill on the ledger.")), false));
+        reviewed(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2, new DesignReview(DesignReview.APPROVED, List.of(), false));
+        reviewed(AgentId.ARCHITECTURE_REVIEW, 1, new ArchitectureReview(ArchitectureReview.REVISE, List.of(
+                new ArchitectureReview.Finding("scenario", "charge.feature#A charge", "AC-1", "misstated-rule",
+                        "Only accepted charges are stored.", "Accept the charge first.", "")), false));
+        reviewed(AgentId.ARCHITECTURE_REVIEW, 2, new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(rounds(workflow, "architecture.design-review")).containsExactly(
+                new WorkflowView.ReviewRound(1, "revise", false, "design.components", List.of(
+                        new WorkflowView.ReviewFinding("component", "billing", "AC-1", "duplicates-existing",
+                                "The ledger already bills.", "Bill on the ledger."))),
+                new WorkflowView.ReviewRound(2, "approved", false, "", List.of()));
+        assertThat(rounds(workflow, "architecture.review")).containsExactly(
+                new WorkflowView.ReviewRound(1, "revise", false, "tests.scenarios", List.of(
+                        new WorkflowView.ReviewFinding("scenario", "charge.feature#A charge", "AC-1", "misstated-rule",
+                                "Only accepted charges are stored.", "Accept the charge first."))),
+                new WorkflowView.ReviewRound(2, "approved", false, "", List.of()));
+        assertThat(workflow.nodes())
+                .filteredOn(node -> !List.of("architecture.design-review", "architecture.review").contains(node.id()))
+                .allSatisfy(node -> assertThat(node.rounds()).as(node.id()).isEmpty());
+    }
+
+    @Test
+    void aRoundThatAsksForChangesWithNoRoundLeftSendsTheRunNowhereSinceAPersonDecidesIt() {
+        post();
+        DesignReview.Finding untied = new DesignReview.Finding("task", "t1", "AC-1", "not-tied", "Billing is not AC-1.",
+                "Tie t1 to AC-1.");
+        reviewed(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, new DesignReview(DesignReview.REVISE, List.of(untied), false));
+        reviewed(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2, new DesignReview(DesignReview.REVISE, List.of(untied), true));
+        reviewed(AgentId.ARCHITECTURE_REVIEW, 1, new ArchitectureReview(ArchitectureReview.REVISE, List.of(
+                new ArchitectureReview.Finding("stub", "com.shop.Cart", "AC-1", "wrong-place", "Carts do not bill.",
+                        "Bill elsewhere.", "")), false));
+        WorkflowView oneTestRound = new WorkflowView(this.memory, JsonFixtures.codec(),
+                new RunLimits(25, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 1, 2));
+
+        WorkflowView.Workflow workflow = oneTestRound.of(this.work).orElseThrow();
+
+        assertThat(rounds(workflow, "architecture.design-review"))
+                .extracting(WorkflowView.ReviewRound::round, WorkflowView.ReviewRound::last, WorkflowView.ReviewRound::sentTo)
+                .containsExactly(tuple(1, false, "design.task-plan"), tuple(2, true, ""));
+        assertThat(rounds(workflow, "architecture.review")).as("the limits leave no second round, though it was not marked final")
+                .extracting(WorkflowView.ReviewRound::round, WorkflowView.ReviewRound::last, WorkflowView.ReviewRound::sentTo)
+                .containsExactly(tuple(1, true, ""));
+    }
+
+    @Test
     void checkpointsAreCountedAndTheListNamesEverySession() {
         new SessionIndex(this.memory).bind("CL:01", this.work);
         post();
@@ -311,6 +372,14 @@ class WorkflowViewTest {
         return workflow.nodes().stream().filter(item -> item.id().equals(node)).findFirst().orElseThrow().state();
     }
 
+    private List<WorkflowView.ReviewRound> rounds(WorkflowView.Workflow workflow, String node) {
+        return workflow.nodes().stream().filter(item -> item.id().equals(node)).findFirst().orElseThrow().rounds();
+    }
+
+    private void reviewed(AgentId review, int round, Object output) {
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(review, round)), review, output);
+    }
+
     private void post() {
         this.board.appendAtHead(Producer.source("requirements-fetcher"),
                 List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", STORY)));
@@ -337,6 +406,8 @@ class WorkflowViewTest {
                 AgentId.DESIGN_TASK_PLAN, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill"))));
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TRACEABILITY, 1)), AgentId.TRACEABILITY,
                 new TraceabilityReport(List.of("AC-1")));
+        this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1)),
+                AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReview(DesignReview.APPROVED, List.of(), false));
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.DESIGN_TECHNICAL, 1)),
                 AgentId.DESIGN_TECHNICAL, new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Charge",
                         "As a service, I want the charge recorded, so that the ledger matches.", "a charge is accepted",

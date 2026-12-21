@@ -35,6 +35,7 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.ContextEntry;
@@ -162,12 +163,13 @@ class RunDriverTest {
         RunResult result = driver(RunLimits.defaults()).run(RunRequest.of(WORK, new ContextId("product:billing")));
 
         assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
-        assertThat(result.stepsRun()).as("no checkout was opened, so the test setup has no unit to test").isEqualTo(9);
+        assertThat(result.stepsRun()).as("no checkout was opened, so the test setup has no unit to test").isEqualTo(10);
         assertThat(board().attempts()).extracting(recorded -> recorded.attempt().step() + ":" + recorded.attempt().result())
                 .containsExactly("architecture.survey#1:SUCCEEDED", "readiness#1:SUCCEEDED",
                         "requirements.catalog#1:SUCCEEDED", "design.components#1:SUCCEEDED",
                         "design.risks#1:SUCCEEDED", "design.task-plan#1:SUCCEEDED", "traceability#1:SUCCEEDED",
-                        "design.technical#1:SUCCEEDED", "tests.setup#1:SUCCEEDED");
+                        "architecture.design-review#1:SUCCEEDED", "design.technical#1:SUCCEEDED",
+                        "tests.setup#1:SUCCEEDED");
         assertThat(this.heard).as("the pass wraps its steps, and each step its attempts").containsExactly(
                 "pass REQ-1", "running",
                 "step architecture.survey", "architecture.survey/succeeded", "step ended architecture.survey",
@@ -177,12 +179,14 @@ class RunDriverTest {
                 "step design.risks", "design.risks/succeeded", "step ended design.risks",
                 "step design.task-plan", "design.task-plan/succeeded", "step ended design.task-plan",
                 "step traceability", "traceability/succeeded", "step ended traceability",
+                "step architecture.design-review", "architecture.design-review/succeeded",
+                "step ended architecture.design-review",
                 "step design.technical", "design.technical/succeeded", "step ended design.technical",
                 "step tests.setup", "tests.setup/succeeded", "step ended tests.setup",
                 "completed", "pass ended completed");
         assertThat(this.memoryCalls).containsExactly("started [product:billing]", "completed [product:billing]");
         assertThat(this.compacted).as("once the contexts are copied in, then after each step").containsExactly(WORK,
-                WORK, WORK, WORK, WORK, WORK, WORK, WORK, WORK, WORK);
+                WORK, WORK, WORK, WORK, WORK, WORK, WORK, WORK, WORK, WORK);
         assertThat(board().state().orElseThrow().contexts()).containsExactly("product:billing");
     }
 
@@ -913,7 +917,7 @@ class RunDriverTest {
         agents.put(AgentId.DESIGN_COMPONENTS, scripted(AgentId.DESIGN_COMPONENTS, ComponentDraft.class, this.design));
         agents.put(AgentId.DESIGN_RISKS, constant(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
                 new RiskList(List.of("scope"))));
-        agents.put(AgentId.DESIGN_TASK_PLAN, constant(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class,
+        agents.put(AgentId.DESIGN_TASK_PLAN, constant(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class,
                 TaskPlan.class, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "do the work")))));
         agents.put(AgentId.TRACEABILITY, constant(AgentId.TRACEABILITY, RequirementsAndDraft.class,
                 TraceabilityReport.class, new TraceabilityReport(List.of("AC-1"))));
@@ -960,7 +964,7 @@ class RunDriverTest {
         };
     }
 
-    private <O> Agent<RequirementsDocument, O> scripted(AgentId id, Class<O> type,
+    private <O> Agent<Object, O> scripted(AgentId id, Class<O> type,
             Deque<Function<AgentSession, O>> script) {
         return new Agent<>() {
             @Override
@@ -969,8 +973,8 @@ class RunDriverTest {
             }
 
             @Override
-            public Class<RequirementsDocument> inputType() {
-                return RequirementsDocument.class;
+            public Class<Object> inputType() {
+                return Object.class;
             }
 
             @Override
@@ -979,7 +983,7 @@ class RunDriverTest {
             }
 
             @Override
-            public O run(RequirementsDocument input, AgentSession session) {
+            public O run(Object input, AgentSession session) {
                 RunDriverTest.this.calls.merge(id, 1, Integer::sum);
                 return script.removeFirst().apply(session);
             }

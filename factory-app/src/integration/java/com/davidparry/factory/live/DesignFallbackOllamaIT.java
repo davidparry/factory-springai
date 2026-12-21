@@ -21,8 +21,8 @@ import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
-import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.observability.AppMeters;
 import com.davidparry.factory.testsupport.LocalOllama;
 import com.davidparry.factory.testsupport.Sessions;
@@ -95,8 +95,8 @@ class DesignFallbackOllamaIT {
         long fallbackCallsBefore = modelCalls(FALLBACK_MODEL);
 
         ComponentDraft draft = this.catalog
-                .require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                .run(new RequirementsDocument(STORY), Sessions.fresh());
+                .require(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class)
+                .run(new ComponentBrief(STORY), Sessions.fresh());
 
         log.info("design.components fell back from {} to {}, which drafted {}", MISSING_MODEL, FALLBACK_MODEL,
                 draft.names());

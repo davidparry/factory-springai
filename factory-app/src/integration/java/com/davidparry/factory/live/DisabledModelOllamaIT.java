@@ -24,6 +24,7 @@ import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.StepFailureException;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
 import com.davidparry.factory.domain.readiness.RequirementsDocument;
@@ -136,8 +137,8 @@ class DisabledModelOllamaIT {
         double passedOverBefore = routed(AgentId.DESIGN_COMPONENTS, DESIGN_FALLBACK, "skipped-disabled");
 
         assertThatThrownBy(() -> this.catalog
-                .require(AgentId.DESIGN_COMPONENTS, RequirementsDocument.class, ComponentDraft.class)
-                .run(new RequirementsDocument(STORY), Sessions.fresh()))
+                .require(AgentId.DESIGN_COMPONENTS, ComponentBrief.class, ComponentDraft.class)
+                .run(new ComponentBrief(STORY), Sessions.fresh()))
                 .isInstanceOfSatisfying(StepFailureException.class,
                         exhausted -> assertThat(exhausted.failure().reason()).isEqualTo("no-model-available"));
         assertThat(routed(AgentId.DESIGN_COMPONENTS, CLAUDE, "failed-provider-unreachable") - unreachableBefore)

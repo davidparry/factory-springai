@@ -53,7 +53,8 @@ import com.davidparry.factory.domain.testing.TestingBrief;
  * this host cannot make, replaces the agent's success with one whose output carries the run; any
  * other is {@code tests-not-red}.</li>
  * <li>{@code architecture.review} reads what the round wrote against an outline of the code it
- * touches, which the factory fetches, and writes nothing.</li>
+ * touches, which the factory fetches, checks it keeps what the design review found, and writes
+ * nothing.</li>
  * </ul>
  *
  * <p>A round the review sent back first takes back what the rounds it replaces wrote, newest first,
@@ -234,10 +235,11 @@ final class TestingSteps {
 
     /**
      * Reviews the newest round's scenarios, tests, stubs and methods with an outline of the code they
-     * touch. Its findings quote the client's code and go into later prompts, so the screen reads them
-     * first. On the last round, a review that still asks for changes is marked final for a person to
-     * decide. One that approves after a send-back records in the technical design what the earlier
-     * rounds found.
+     * touch, told what the design review rounds found and whether the design was changed for it.
+     * Its findings quote the client's code and go into later prompts, so the screen reads them first.
+     * On the last round, a review that still asks for changes is marked final for a person to decide.
+     * One that approves records in the technical design what the design review rounds and its own
+     * earlier rounds found.
      */
     private @Nullable ArchitectureReview review(StepKey key, ReviewBrief brief, AttemptContext attempt) {
         SessionRepositories repositories = this.wiring.repositories();
@@ -248,9 +250,12 @@ final class TestingSteps {
             return succeeded(AgentId.ARCHITECTURE_REVIEW, attempt,
                     new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false));
         }
+        List<FactoryRoute.DesignFinding> design = FactoryRoute.designFindings(this.board);
+        List<String> told = new ArrayList<>(design.stream().map(FactoryRoute.DesignFinding::note).toList());
+        told.addAll(notes(key, AgentId.ARCHITECTURE_REVIEW));
         ArchitectureReview review = this.wiring.catalog().require(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class,
-                ArchitectureReview.class).run(brief.with(written, facts, outline(view, facts, brief.tests()),
-                        notes(key, AgentId.ARCHITECTURE_REVIEW)), session(attempt));
+                ArchitectureReview.class).run(brief.with(written, facts, outline(view, facts, brief.tests()), told),
+                        session(attempt));
         if (review == null) {
             return null;
         }
@@ -263,9 +268,9 @@ final class TestingSteps {
             throw failure;
         }
         if (review.approved()) {
-            List<String> resolved = new ArrayList<>();
+            List<String> resolved = new ArrayList<>(design.stream().map(FactoryRoute.DesignFinding::line).toList());
             for (int round = 1; round < key.round(); round++) {
-                String named = "Round " + round + ": ";
+                String named = "Test round " + round + ": ";
                 this.board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, round))
                         .ifPresent(found -> this.board.output(found, ArchitectureReview.class).findings()
                                 .forEach(finding -> resolved.add(named + finding.note())));

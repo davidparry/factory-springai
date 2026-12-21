@@ -1,6 +1,6 @@
 import { createContext, createElement, Fragment, useContext, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { Link, Route, Routes, useParams } from "react-router-dom";
-import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextEntry, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type MemoryScope, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type PropositionItem, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowAttempt, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
+import { deleteJson, getJson, postAnswer, postJson, postJsonBody, saveToken, token, type AgentDirectory, type AgentView, type ContextEntry, type ContextView, type HumanRequestView, type Improvement, type McpServerView, type MemoryAreas, type MemoryScope, type NewLink, type Overview, type PrometheusSeries, type PrometheusView, type PropositionItem, type RunDetail, type RunLink, type RunSummary, type SessionSummary, type SessionView, type TurnView, type Workflow, type WorkflowAttempt, type WorkflowEdge, type WorkflowListing, type WorkflowNode, type WorkflowNodeState, type WorkflowReviewRound, type WorkflowShape, type WorkView, type FactoryEvent } from "./api";
 import { agentHelp, backendHelp, changeHelp, componentHelp, deliveryHelp, eventHelp, fields, kindHelp, meterHelp, nodeHelp, nodeStateHelp, requestStatusHelp, stateHelp, statusHelp, verdictHelp } from "./explain";
 import { harnessPrompt } from "./harness";
 import { ChapterPage, Tip } from "./help";
@@ -1543,6 +1543,7 @@ function PersonPanel({ workflow, node, active }: { workflow: Workflow; node: Wor
           <RequestArticle key={request.id} work={workflow.work} request={request} onAnswered={reload} answerable>
             <h4><Tip help={fields.attempts}>{`What ${request.agent} tried`}</Tip></h4>
             <AttemptsTable attempts={workflow.nodes.find((item) => item.id === request.agent)?.attempts ?? []} />
+            <ReviewRounds rounds={workflow.nodes.find((item) => item.id === request.agent)?.rounds ?? []} level={4} />
             {earlier.length === 0 ? null : (
               <>
                 <h4><Tip help={fields.earlierAnswers}>Earlier answers on this step</Tip></h4>
@@ -1606,11 +1607,31 @@ const labelBand = 28;
 type Spot = { x: number; y: number };
 type Placed = { node: WorkflowNode; spot: Spot };
 
-/** Steps run left to right; a node a run can stop on sits under the node that routes to it. */
-function placeNodes(shape: WorkflowShape): Placed[] {
+/** The start, the steps and the complete node, by their column on the step row. */
+function stepRow(shape: WorkflowShape): Map<string, number> {
   const main = shape.nodes.filter((node) => node.id === "start" || node.kind === "step" || node.id === "complete");
-  const column = new Map<string, number>();
-  main.forEach((node, index) => column.set(node.id, index));
+  return new Map(main.map((node, index) => [node.id, index]));
+}
+
+/** How many columns a route along the step row spans when it skips a node, or 0 for any other route. */
+function skipped(row: Map<string, number>, edge: WorkflowEdge): number {
+  const from = row.get(edge.from);
+  const to = row.get(edge.to);
+  if (from === undefined || to === undefined) {
+    return 0;
+  }
+  const span = Math.abs(to - from);
+  return span < 2 ? 0 : span;
+}
+
+/** How high above the step row an arc over `span` columns reaches; a wider arc clears the label of one nested in it. */
+function arcRise(span: number): number {
+  return 20 * span;
+}
+
+/** Steps run left to right; a node a run can stop on sits under the node that routes to it. */
+function placeNodes(shape: WorkflowShape, row: Map<string, number>, band: number): Placed[] {
+  const column = new Map(row);
   const below = new Set<number>();
   for (const node of shape.nodes) {
     if (column.has(node.id)) {
@@ -1626,12 +1647,12 @@ function placeNodes(shape: WorkflowShape): Placed[] {
   }
   return shape.nodes.map((node) => {
     const index = column.get(node.id) ?? 0;
-    const second = !main.some((item) => item.id === node.id);
+    const second = !row.has(node.id);
     return {
       node,
       spot: {
         x: graphPad + index * (nodeWidth + columnGap) + nodeWidth / 2,
-        y: labelBand + (second ? rowGap : 0) + nodeHeight / 2,
+        y: band + (second ? rowGap : 0) + nodeHeight / 2,
       },
     };
   });
@@ -1671,10 +1692,12 @@ function WorkflowGraph({ shape, states, active, selected, onPick }: {
   selected?: string;
   onPick?: (id: string) => void;
 }) {
-  const placed = placeNodes(shape);
+  const row = stepRow(shape);
+  const band = Math.max(labelBand, ...shape.edges.map((edge) => arcRise(skipped(row, edge)) + 16));
+  const placed = placeNodes(shape, row, band);
   const spots = new Map(placed.map((item) => [item.node.id, item.spot]));
   const columns = Math.max(...placed.map((item) => item.spot.x)) + nodeWidth / 2 + graphPad;
-  const rows = labelBand + rowGap + nodeHeight + graphPad;
+  const rows = band + rowGap + nodeHeight + graphPad;
   const leaving = shape.edges.filter((edge) => (spots.get(edge.from)?.y ?? 0) !== (spots.get(edge.to)?.y ?? 0));
   return (
     <svg className="workflow" viewBox={`0 0 ${columns} ${rows}`} role="group" aria-label="Workflow">
@@ -1684,9 +1707,25 @@ function WorkflowGraph({ shape, states, active, selected, onPick }: {
         if (from === undefined || to === undefined) {
           return null;
         }
+        const skips = skipped(row, edge);
+        if (skips > 0) {
+          const top = from.y - nodeHeight / 2;
+          const rise = arcRise(skips);
+          const middle = (from.x + to.x) / 2;
+          return (
+            <g className="edge arc" key={`${edge.from}-${edge.to}`}>
+              <path d={`M ${from.x} ${top} Q ${middle} ${top - 2 * rise} ${to.x} ${top - 4}`} fill="none" />
+              <circle cx={to.x} cy={top - 4} r="3" />
+              {edge.label === "" ? null : (
+                <text className="edge-label" x={middle} y={top - rise - 4} textAnchor="middle">{edge.label}</text>
+              )}
+            </g>
+          );
+        }
         const head = onBorder(to, from);
         const tail = onBorder(from, to);
-        const back = shape.edges.some((other) => other.from === edge.to && other.to === edge.from);
+        const back = shape.edges.some((other) => other.from === edge.to && other.to === edge.from
+          && skipped(row, other) === 0);
         const bow = back ? 18 : 0;
         const span = Math.hypot(tail.x - head.x, tail.y - head.y);
         const bend = {
@@ -1768,6 +1807,7 @@ function NodePanel({ node, active }: { node: WorkflowNodeState; active: boolean 
         {active ? " · the run is here" : ""}
       </h2>
       <AgentCard id={node.id} />
+      <ReviewRounds rounds={node.rounds ?? []} level={3} />
       <h3><Tip help={fields.attempts}>Attempts</Tip></h3>
       <AttemptsTable attempts={node.attempts} />
       {node.attempts.filter((attempt) => attempt.routing.length > 0).map((attempt) => (
@@ -1777,6 +1817,56 @@ function NodePanel({ node, active }: { node: WorkflowNodeState; active: boolean 
       ))}
     </section>
   );
+}
+
+/** Each round of a review, oldest first: its verdict, where it sent the run, and what it found. */
+function ReviewRounds({ rounds, level }: { rounds: WorkflowReviewRound[]; level: 3 | 4 }) {
+  if (rounds.length === 0) {
+    return null;
+  }
+  const heading = <Tip help={fields.reviewRounds}>Review rounds</Tip>;
+  return (
+    <section aria-label="Review rounds">
+      {level === 3 ? <h3>{heading}</h3> : <h4>{heading}</h4>}
+      {rounds.map((round) => (
+        <Fragment key={round.round}>
+          <p>{roundLine(round)}</p>
+          {round.findings.length === 0 ? null : (
+            <table aria-label={`Round ${round.round} findings`}>
+              <thead>
+                <tr>
+                  <th>Target</th>
+                  <th>Ref</th>
+                  <th>Requirement</th>
+                  <th>Kind</th>
+                  <th>Problem</th>
+                  <th>Change</th>
+                </tr>
+              </thead>
+              <tbody>
+                {round.findings.map((finding, index) => (
+                  <tr key={`${round.round}-${index}`}>
+                    <td>{finding.target}</td>
+                    <td>{finding.ref}</td>
+                    <td>{finding.requirementId}</td>
+                    <td>{finding.kind}</td>
+                    <td>{finding.problem}</td>
+                    <td>{finding.change}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </Fragment>
+      ))}
+    </section>
+  );
+}
+
+/** "Round 1 · revise · sent back to design.components", or "asked a person" on a last round. */
+function roundLine(round: WorkflowReviewRound): string {
+  const where = round.sentTo !== "" ? ` · sent back to ${round.sentTo}` : round.last ? " · asked a person" : "";
+  return `Round ${round.round} · ${round.verdict}${where}`;
 }
 
 /** Every attempt at a step, oldest first, with what a failed one said under its code. */

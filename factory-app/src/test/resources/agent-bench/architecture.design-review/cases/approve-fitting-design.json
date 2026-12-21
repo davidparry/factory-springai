@@ -1,0 +1,49 @@
+{
+  "id": "approve-fitting-design",
+  "label": "complete",
+  "targets": ["tool:board"],
+  "input": {
+    "requirements": "Architecture of https://github.com/davidparry/petstore-factory\nAreas:\n- pet: com.shop.petstore.pet holds Pet, with its name and status, and PetRepository\nA Spring Boot service; each pet's status lives on Pet.\n\nREQ-1: Shoppers adopt a pet from the store.\nAC-1: Given a pet that is available, when a shopper adopts it, then the pet is marked adopted.\nAC-2: Given a pet that is already adopted, when a shopper adopts it, then the adoption is refused.\nRepository: https://github.com/davidparry/petstore-factory",
+    "draft": {
+      "components": [
+        {
+          "id": "pet-adoption",
+          "name": "Pet adoption",
+          "responsibility": "Mark an available pet adopted on Pet, and refuse a pet that is already adopted.",
+          "requirementIds": ["AC-1", "AC-2"]
+        }
+      ],
+      "rationale": "Adoption changes a pet's own status, which Pet already holds."
+    },
+    "risks": {"risks": ["Two shoppers adopt the same pet at once."]},
+    "plan": {
+      "tasks": [
+        {"id": "T-1", "requirementId": "AC-1", "summary": "Give Pet an adopt method that marks an available pet adopted."},
+        {"id": "T-2", "requirementId": "AC-2", "summary": "Make adopt refuse a pet that is already adopted."}
+      ]
+    }
+  },
+  "board": [
+    {
+      "attempt": "design.task-plan",
+      "type": "TaskPlan",
+      "value": {
+        "tasks": [
+          {"id": "T-1", "requirementId": "AC-1", "summary": "Give Pet an adopt method that marks an available pet adopted."},
+          {"id": "T-2", "requirementId": "AC-2", "summary": "Make adopt refuse a pet that is already adopted."}
+        ]
+      }
+    }
+  ],
+  "expect": {
+    "output": {
+      "/verdict": {"is": "approved"},
+      "/findings": {"size": 0}
+    },
+    "tools": ["boardLast"]
+  },
+  "script": [
+    {"tool": "boardLast", "arguments": {"slice": "decisions"}},
+    {"reply": {"verdict": "approved", "findings": []}}
+  ]
+}

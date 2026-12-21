@@ -275,7 +275,8 @@ public class TestBranchSteps {
     @Then("the technical design ends with what the review of round {int} found about {string}")
     public void theTechnicalDesignEndsWith(int round, String ref) {
         assertThat(this.checkout.reviews()).singleElement().satisfies(resolved -> assertThat(resolved)
-                .singleElement().asString().startsWith("Round " + round + ": belongs-on-existing-type in the stub " + ref));
+                .singleElement().asString().startsWith("Test round " + round + ": belongs-on-existing-type in the stub "
+                        + ref));
     }
 
     private ProjectFacts facts(String text) {

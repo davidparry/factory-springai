@@ -30,6 +30,7 @@ import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.agent.StepRunner;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
@@ -460,7 +461,34 @@ class TestingStepsTest {
         assertThat(board().succeeded(StepKey.of(AgentId.TESTS_SCENARIOS, 2))).as("the scenarios were not sent back")
                 .isEmpty();
         assertThat(this.checkout.recorded).as("the design records what the review found before it approved")
-                .containsExactly("Round 1: " + MOVE.note());
+                .containsExactly("Test round 1: " + MOVE.note());
+    }
+
+    @Test
+    void theReviewIsToldWhatTheDesignReviewFoundAndItsApprovalRecordsWhatBothReviewsFound() {
+        reviewable(2);
+        DesignReview.Finding duplicate = new DesignReview.Finding("component", "ledger", "AC-1", "duplicates-existing",
+                "The cart already stores charges.", "Store the charge on the cart.");
+        DesignReview.Finding untied = new DesignReview.Finding("task", "t1", "AC-1", "not-tied",
+                "Storing is not what AC-1 asks for.", "Say the task records the charge.");
+        recorded(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, new DesignReview(DesignReview.REVISE, List.of(duplicate), false));
+        recorded(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2, new DesignReview(DesignReview.REVISE, List.of(untied), true));
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+        review(brief -> revise(MOVE), brief -> APPROVED);
+
+        RunResult result = run(new PromptScreen());
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+        String changed = "The design review of round 1 found " + duplicate.note() + " Round 2 changed the design for it.";
+        String stood = "The design review of round 2 found " + untied.note() + " A person let it stand.";
+        assertThat(this.reviewed).extracting(ReviewBrief::notes).as("each review checks the design's changes were kept")
+                .containsExactly(List.of(changed, stood),
+                        List.of(changed, stood, "The review of round 1 found " + MOVE.note()));
+        assertThat(this.briefs).as("the tests are written from the technical design, which took the findings up")
+                .allSatisfy(brief -> assertThat(brief.notes()).noneMatch(note -> note.startsWith("The design review")));
+        assertThat(this.checkout.recorded).containsExactly("Design round 1: " + duplicate.note(),
+                "Design round 2, let stand by a person: " + untied.note(), "Test round 1: " + MOVE.note());
     }
 
     @Test
@@ -482,7 +510,8 @@ class TestingStepsTest {
                         List.of("The review of round 1 found " + MOVE.note()));
         assertThat(this.reviewed.getLast().notes()).containsExactly("The review of round 1 found " + MOVE.note(),
                 "The review of round 1 found " + MISSTATED.note());
-        assertThat(this.checkout.recorded).containsExactly("Round 1: " + MOVE.note(), "Round 1: " + MISSTATED.note());
+        assertThat(this.checkout.recorded).containsExactly("Test round 1: " + MOVE.note(),
+                "Test round 1: " + MISSTATED.note());
     }
 
     @Test
@@ -699,7 +728,11 @@ class TestingStepsTest {
     }
 
     private void recorded(AgentId agent, Object output) {
-        board().recordSuccess(AttemptContext.first(StepKey.of(agent, 1)), agent, output);
+        recorded(agent, 1, output);
+    }
+
+    private void recorded(AgentId agent, int round, Object output) {
+        board().recordSuccess(AttemptContext.first(StepKey.of(agent, round)), agent, output);
     }
 
     /** A designed run whose one testable unit has the requirement written, with its baseline and a RED run per round. */

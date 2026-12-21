@@ -96,6 +96,20 @@ class RunBoardTest {
     }
 
     @Test
+    void aStepHasAttemptedSinceADecisionOnceAnAttemptIsRecordedAfterIt() {
+        this.board.recordSuccess(AttemptContext.first(READINESS), AgentId.READINESS, "READY");
+        assertThat(this.board.attemptedSince("request-1")).as("an undecided request").isFalse();
+
+        decide("request-1", READINESS, "approve", Producer.human());
+        assertThat(this.board.attemptedSince("request-1")).as("only an attempt before the decision").isFalse();
+
+        this.board.recordFailure(AttemptContext.first(DESIGN), AgentId.DESIGN_COMPONENTS,
+                new StepFailure.Fatal("step-deadline", "the deadline passed"));
+        assertThat(this.board.attemptedSince("request-1")).as("a failed attempt after it counts").isTrue();
+        assertThat(this.board.attemptedSince("request-2")).isFalse();
+    }
+
+    @Test
     void onlyNotesAPersonWroteAreTheirs() {
         decide("request-1", DESIGN, "needs-info", Producer.human());
         decide("request-2", READINESS, "reject", RunBoard.COORDINATOR);

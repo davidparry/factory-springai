@@ -32,6 +32,7 @@ import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -60,14 +61,15 @@ class FactoryApplicationTest {
     void contextLoadsWithATypedAgentPerTask() {
         Agent<RequirementsDocument, ReadinessVerdict> readiness = this.catalog.require(AgentId.READINESS,
                 RequirementsDocument.class, ReadinessVerdict.class);
-        Agent<RequirementsDocument, ComponentDraft> design = this.catalog.require(AgentId.DESIGN_COMPONENTS,
-                RequirementsDocument.class, ComponentDraft.class);
+        Agent<ComponentBrief, ComponentDraft> design = this.catalog.require(AgentId.DESIGN_COMPONENTS,
+                ComponentBrief.class, ComponentDraft.class);
 
         assertThat(readiness).isNotSameAs(design);
         assertThat(this.catalog.registered()).containsExactlyInAnyOrder(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
                 AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS,
-                AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP,
-                AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW, AgentId.MEMORY_SELECTOR);
+                AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.ARCHITECTURE_DESIGN_REVIEW,
+                AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
+                AgentId.ARCHITECTURE_REVIEW, AgentId.MEMORY_SELECTOR);
     }
 
     /**

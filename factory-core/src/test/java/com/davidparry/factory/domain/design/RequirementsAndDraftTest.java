@@ -29,6 +29,28 @@ class RequirementsAndDraftTest {
     }
 
     @Test
+    void notesFollowTheDraftAndNoNotesLeaveTheMessageAsItWas() {
+        String note = "The design review of round 1 found wrong-boundary in the component audit (AC-3): It"
+                + " writes refunds. Change: Only record them.";
+
+        assertThat(new RequirementsAndDraft("Must refund.", DRAFT, List.of(note)).render()).isEqualTo("""
+                Requirements:
+                Must refund.
+
+                Component draft (id | name | requirement ids):
+                - refunds | Refund Service | AC-1, AC-2
+                - audit | Audit Logger | AC-2, AC-3
+                - docs | Docs | none
+
+                Notes:
+                - %s
+                """.formatted(note));
+        assertThat(new RequirementsAndDraft("Must refund.", DRAFT, null))
+                .isEqualTo(new RequirementsAndDraft("Must refund.", DRAFT));
+        assertThat(new RequirementsAndDraft("Must refund.", DRAFT).notes()).isEmpty();
+    }
+
+    @Test
     void theRequirementsAndTheDraftAreRequired() {
         assertThatNullPointerException().isThrownBy(() -> new RequirementsAndDraft(null, DRAFT))
                 .withMessage("requirements");

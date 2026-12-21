@@ -13,10 +13,11 @@ Beans:
 - `AgentBinding<ArchitectureSurvey, ArchitectureBrief> architectureSurveyBinding()`
 - `AgentBinding<RequirementsDocument, ReadinessVerdict> readinessBinding(CheckoutSessions sessions)`
 - `AgentBinding<RequirementsDocument, CatalogDraft> requirementsCatalogBinding(CheckoutSessions sessions)`
-- `AgentBinding<RequirementsDocument, ComponentDraft> designComponentsBinding()`
+- `AgentBinding<ComponentBrief, ComponentDraft> designComponentsBinding()`
 - `AgentBinding<RequirementsDocument, RiskList> designRisksBinding(MemoryCodec codec)`
-- `AgentBinding<RequirementsAndDraft, TaskPlan> designTaskPlanBinding(MemoryCodec codec)`
+- `AgentBinding<TaskPlanBrief, TaskPlan> designTaskPlanBinding(MemoryCodec codec)`
 - `AgentBinding<RequirementsAndDraft, TraceabilityReport> traceabilityBinding(MemoryCodec codec)`
+- `AgentBinding<DesignReviewBrief, DesignReview> designReviewBinding(MemoryCodec codec)`
 - `AgentBinding<RequirementsAndDraft, TechnicalDesign> designTechnicalBinding(MemoryCodec codec)`
 - `AgentBinding<TestingBrief, TestSetupPlan> testsSetupBinding()`
 - `AgentBinding<TestingBrief, ScenarioDraft> testsScenariosBinding(SessionRepositories repositories)`
@@ -43,5 +44,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The Java side of each agent: its binding of typed input and output and any output guard, the `AgentCatalog` that joins every binding to its pack, and the board and memory-search tools a pack can ask for.
-2. `architectureSurveyBinding`, `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `designTechnicalBinding`, `testsSetupBinding`, `testsScenariosBinding`, `testsUnitBinding`, `architectureReviewBinding`, `memorySelectorBinding`, `agentCatalog`, `architectureAreaTool`, `boardTool`, `memorySearchTool`.
+2. `architectureSurveyBinding`, `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `designReviewBinding`, `designTechnicalBinding`, `testsSetupBinding`, `testsScenariosBinding`, `testsUnitBinding`, `architectureReviewBinding`, `memorySelectorBinding`, `agentCatalog`, `architectureAreaTool`, `boardTool`, `memorySearchTool`.
 3. `architectureAreaTool` takes `checkouts` (`CheckoutSessions`), `memory` (`MemoryStore`) and `codec` (`MemoryCodec`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java).

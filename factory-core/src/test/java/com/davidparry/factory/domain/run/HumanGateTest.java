@@ -43,6 +43,7 @@ import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.BoardView;
@@ -1021,6 +1022,7 @@ class HumanGateTest {
         assertThat(catalogs.confirmations).as("the person's approval is recorded once").isOne();
         assertThat(done.status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(this.calls).containsEntry(AgentId.DESIGN_COMPONENTS, 1);
+        assertThat(gate().approved(board(), attempt)).as("an approval the run went on from").isFalse();
     }
 
     @Test
@@ -1045,6 +1047,40 @@ class HumanGateTest {
         decide("approve", "");
         assertThat(confirming(catalogs).run(RunRequest.of(WORK)).status()).isEqualTo(RunStatus.COMPLETED);
         assertThat(catalogs.confirmations).isEqualTo(2);
+    }
+
+    @Test
+    void aRequirementTheTechnicalDesignWritesUnderAConfirmedAskAsksThePersonAgain() {
+        ready();
+        this.design.add(session -> ComponentDraft.named("one component", "ledger"));
+        ask(AgentId.REQUIREMENTS_CATALOG, rule(1, new AskCondition.Confirm()));
+        Catalogs catalogs = new Catalogs();
+        catalogs.holdsBack = true;
+        confirming(catalogs).run(RunRequest.of(WORK));
+        long attempt = board().humanRequests().getFirst().attempt();
+        decide("approve", "");
+
+        RunResult again = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(again.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(again.state().reason()).isEqualTo("awaiting-approval");
+        assertThat(again.state().step()).isEqualTo("requirements.catalog#1");
+        assertThat(this.calls).containsEntry(AgentId.DESIGN_TECHNICAL, 1);
+        assertThat(catalogs.confirmations).as("the approval before the technical design confirms nothing it wrote")
+                .isOne();
+        assertThat(board().humanRequests()).hasSize(2);
+        HumanRequest asked = board().humanRequests().getLast();
+        assertThat(asked.rule()).isEqualTo("confirm");
+        assertThat(asked.attempt()).as("about the same catalog").isEqualTo(attempt);
+        assertThat(asked.reason()).isEqualTo("petstore-factory:\npetstore-factory ASK-001 Refunds are audited.");
+
+        decide("approve", "");
+        RunResult done = confirming(catalogs).run(RunRequest.of(WORK));
+
+        assertThat(done.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(catalogs.confirmations).as("the person asked again confirms it").isEqualTo(2);
+        assertThat(this.calls).as("the technical design is not written again")
+                .containsEntry(AgentId.DESIGN_TECHNICAL, 1);
     }
 
     @Test
@@ -1211,7 +1247,7 @@ class HumanGateTest {
                 this.designNotes));
         agents.put(AgentId.DESIGN_RISKS, constant(AgentId.DESIGN_RISKS, RequirementsDocument.class, RiskList.class,
                 new RiskList(List.of("scope"))));
-        agents.put(AgentId.DESIGN_TASK_PLAN, constant(AgentId.DESIGN_TASK_PLAN, RequirementsAndDraft.class,
+        agents.put(AgentId.DESIGN_TASK_PLAN, constant(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class,
                 TaskPlan.class, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "do the work")))));
         agents.put(AgentId.TRACEABILITY, constant(AgentId.TRACEABILITY, RequirementsAndDraft.class,
                 TraceabilityReport.class, new TraceabilityReport(List.of("AC-1"))));
@@ -1256,7 +1292,7 @@ class HumanGateTest {
         };
     }
 
-    private <O> Agent<RequirementsDocument, O> scripted(AgentId id, Class<O> type,
+    private <O> Agent<Object, O> scripted(AgentId id, Class<O> type,
             Deque<Function<AgentSession, O>> script, List<String> notes) {
         return new Agent<>() {
             @Override
@@ -1265,8 +1301,8 @@ class HumanGateTest {
             }
 
             @Override
-            public Class<RequirementsDocument> inputType() {
-                return RequirementsDocument.class;
+            public Class<Object> inputType() {
+                return Object.class;
             }
 
             @Override
@@ -1275,7 +1311,7 @@ class HumanGateTest {
             }
 
             @Override
-            public O run(RequirementsDocument input, AgentSession session) {
+            public O run(Object input, AgentSession session) {
                 HumanGateTest.this.calls.merge(id, 1, Integer::sum);
                 if (notes != null) {
                     String note = session.attempt().retryNote();
@@ -1348,6 +1384,8 @@ class HumanGateTest {
     /**
      * Spec catalogs in which each catalog attempt records {@link #asks}, which wait for a person's
      * confirmation until {@link #confirm} finds them ready. The first {@link #refusals} writes are refused.
+     * With {@link #holdsBack}, the server holds back what the technical design writes, and the ask
+     * stands unconfirmed again.
      */
     private static final class Catalogs implements SessionRepositories {
 
@@ -1360,6 +1398,8 @@ class HumanGateTest {
         int refusals;
 
         int confirmations;
+
+        boolean holdsBack;
 
         private boolean confirmed;
 
@@ -1382,6 +1422,13 @@ class HumanGateTest {
             }
             this.confirmed = false;
             return List.copyOf(this.asks);
+        }
+
+        @Override
+        public void acceptDesign(BoardView board, String narrative, List<TechnicalRequirement> requirements) {
+            if (this.holdsBack) {
+                this.confirmed = false;
+            }
         }
 
         @Override

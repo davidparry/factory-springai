@@ -40,7 +40,8 @@ import com.davidparry.factory.domain.memory.WorkId;
  * the run with {@code reruns-exhausted} instead of asking again.</li>
  * <li>Requirements the catalog step wrote wait before design for a person's decision on the
  * catalog pack's {@code confirm} rule: {@code approve} confirms them, and {@code needs-info} sends
- * the catalog step back.</li>
+ * the catalog step back. An ask a later step leaves not confirmed or not ready asks again, since
+ * the approval before it was of what its page showed.</li>
  * </ul>
  *
  * <p>Each inbox the request goes to is issued a link of its own here. The tokens are kept in the
@@ -177,12 +178,17 @@ public final class HumanGate {
                 .orElseGet(() -> Stop.of(RunStatus.ESCALATED, UNCONFIRMED, step.value()));
     }
 
-    /** Whether a person approved the newest {@code confirm} request about the success at {@code attempt}. */
+    /**
+     * Whether a person approved the newest {@code confirm} request about the success at
+     * {@code attempt}, and no step has run since. The approval is of the catalog its page showed:
+     * once the run has gone on from it, it does not cover what a later step writes under the asks.
+     */
     public boolean approved(RunBoard board, long attempt) {
         String confirm = new AskCondition.Confirm().code();
         return board.humanRequests().stream()
                 .filter(request -> confirm.equals(request.rule()) && request.attempt() == attempt)
                 .reduce((older, newer) -> newer)
+                .filter(request -> !board.attemptedSince(request.id()))
                 .flatMap(request -> board.decision(request.id()))
                 .filter(decision -> HumanOutcome.APPROVE.code().equals(decision.outcome()))
                 .isPresent();

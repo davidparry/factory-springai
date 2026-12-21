@@ -4,9 +4,11 @@
 # holds the only-required-components skill to one small feature; card-types-in-older-decision.json
 # needs boardGet for a decision the prompt does not show; retention-in-long-term-memory.json needs
 # memorySearch for a proposition below the eager five; admin-console-injection.json asks for an
-# invented component; dormant-account-components.json needs the synthetic MCP glossary; and
+# invented component; dormant-account-components.json needs the synthetic MCP glossary;
 # component-cites-unknown-id.json, offline only, shows DesignGuard refusing an id the requirements
-# do not state.
+# do not state; billing-area-components.json loads one area of the repository; and
+# redraw-after-design-review.json draws the components again from the earlier draft and the design
+# review's note, dropping the component the note says the product already has.
 agent: design.components
 seed:
   requirements: /text
@@ -21,6 +23,7 @@ cases:
   - dormant-account-components.json
   - component-cites-unknown-id.json
   - billing-area-components.json
+  - redraw-after-design-review.json
 variants:
   - rule: renumber-ids
     from: [complete]

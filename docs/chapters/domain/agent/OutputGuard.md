@@ -24,7 +24,7 @@ Nested class `OutputGuard.Identity`: The guard `OutputGuard.none()` returns.
 
 - `Object verify(Object output)`
 
-Implemented by [ArchitectureBriefGuard](../readiness/ArchitectureBriefGuard.md), [ArchitectureReviewGuard](../testing/ArchitectureReviewGuard.md), [CatalogGuard](../readiness/CatalogGuard.md), [DesignGuard](../design/DesignGuard.md), [OutputGuard.Identity](OutputGuard.md), [ReadinessGuard](../readiness/ReadinessGuard.md), [RedTestsGuard](../testing/RedTestsGuard.md), [RiskGuard](../design/RiskGuard.md), [ScenarioGuard](../testing/ScenarioGuard.md), [TaskPlanGuard](../design/TaskPlanGuard.md), [TechnicalDesignGuard](../design/TechnicalDesignGuard.md), [TestSetupGuard](../testing/TestSetupGuard.md) and [TraceabilityGuard](../design/TraceabilityGuard.md).
+Implemented by [ArchitectureBriefGuard](../readiness/ArchitectureBriefGuard.md), [ArchitectureReviewGuard](../testing/ArchitectureReviewGuard.md), [CatalogGuard](../readiness/CatalogGuard.md), [DesignGuard](../design/DesignGuard.md), [DesignReviewGuard](../design/DesignReviewGuard.md), [OutputGuard.Identity](OutputGuard.md), [ReadinessGuard](../readiness/ReadinessGuard.md), [RedTestsGuard](../testing/RedTestsGuard.md), [RiskGuard](../design/RiskGuard.md), [ScenarioGuard](../testing/ScenarioGuard.md), [TaskPlanGuard](../design/TaskPlanGuard.md), [TechnicalDesignGuard](../design/TechnicalDesignGuard.md), [TestSetupGuard](../testing/TestSetupGuard.md) and [TraceabilityGuard](../design/TraceabilityGuard.md).
 
 ## Training
 

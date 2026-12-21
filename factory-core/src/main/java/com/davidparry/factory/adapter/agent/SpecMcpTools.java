@@ -11,12 +11,13 @@ import com.davidparry.factory.domain.agent.AgentId;
  * after: they read and write the requirements and the specs of the project the server is rooted at,
  * across every requirements file that project holds and the files they include, and they keep that
  * structure and how the requirements connect. The catalog and design agents, which work from the
- * requirements, are given them for reading and for writing. The testing agents and the architecture
- * review are given the requirement reads, {@link #SPEC_READS}, and the project reads,
+ * requirements, are given them for reading and for writing. The testing agents and the two
+ * architecture reviews are given the requirement reads, {@link #SPEC_READS}, and the project reads,
  * {@link #PROJECT_READS}, and never a write: the factory writes the setup, scenarios, tests, stubs
  * and methods, and runs the tests, itself, so no agent can fake a red run and every write can be
- * taken back. The unit step, which places the stubs and methods its tests call among the code that
- * is there, and the review, which judges where they went, are also given the source reads,
+ * taken back, and a review only judges what the steps before it wrote. The unit step, which places
+ * the stubs and methods its tests call among the code that is there, and the reviews, which judge
+ * where the components, the tasks and the code went, are also given the source reads,
  * {@link #SOURCE_READS}. Nothing makes an agent call them. An
  * agent given them is not given the session command tool, {@link #COMMAND}, whose commands could
  * write the catalog around the server; the survey and the judge keep it. Every call an agent makes
@@ -80,7 +81,7 @@ final class SpecMcpTools {
     /**
      * The spec server's tools that read how the project builds and tests: its root, its units and their
      * test setup, the steps no step definition matches, and the phase its test runs left. Only the
-     * agents in {@link #TESTING} are given them.
+     * agents in {@link #READERS} are given them.
      */
     static final Set<String> PROJECT_READS = Set.of(
             "project_root",
@@ -97,17 +98,19 @@ final class SpecMcpTools {
             "source_read");
 
     /**
-     * The agents that write a project's tests, and the review that reads them, which read the
-     * requirements and the project and write neither.
+     * The agents that write a project's tests, the review that reads them, and the review that reads the
+     * design before it is written, which read the requirements and the project and write neither.
      */
-    static final Set<AgentId> TESTING = Set.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
-            AgentId.ARCHITECTURE_REVIEW);
+    static final Set<AgentId> READERS = Set.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
+            AgentId.ARCHITECTURE_REVIEW, AgentId.ARCHITECTURE_DESIGN_REVIEW);
 
     /**
      * The agents given {@link #SOURCE_READS}: the unit step, which decides where new code goes among the
-     * code there, and the review, which judges where it went.
+     * code there, the review, which judges where it went, and the design review, which judges where the
+     * components and the tasks go before any code is written.
      */
-    static final Set<AgentId> SOURCE_READERS = Set.of(AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW);
+    static final Set<AgentId> SOURCE_READERS = Set.of(AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW,
+            AgentId.ARCHITECTURE_DESIGN_REVIEW);
 
     /**
      * The spec tools that change the catalog's files, the project's tests or its build, or run its
@@ -165,10 +168,10 @@ final class SpecMcpTools {
             return specAgent(agent);
         }
         if (SPEC_WRITES.contains(tool)) {
-            return specAgent(agent) && !TESTING.contains(agent);
+            return specAgent(agent) && !READERS.contains(agent);
         }
         if (PROJECT_READS.contains(tool)) {
-            return TESTING.contains(agent);
+            return READERS.contains(agent);
         }
         if (SOURCE_READS.contains(tool)) {
             return SOURCE_READERS.contains(agent);

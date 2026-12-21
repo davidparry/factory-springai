@@ -32,6 +32,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
@@ -62,10 +63,11 @@ import tools.jackson.databind.json.JsonMapper;
  * answers interrupts the task with the readiness verdict's questions, and the reply is appended as
  * prior-qa before the next pass. A run waiting for a person interrupts it with the request's kind,
  * step and expiry; a reply then only drives another pass, since the person decides on the request's
- * link page. A completed run answers with an artifact for each design output, then for each testing
- * step's newest round: the recipes the setup applied, the scenarios, the tests and stubs with the run
- * the factory made of them, and the architecture review, with any findings a person let stand. Any
- * other end fails the task.
+ * link page. A completed run answers with an artifact for each design step's newest round, the design
+ * review's among them, with any findings a person let stand, then for each testing step's newest
+ * round: the recipes the setup applied, the scenarios, the tests and stubs with the run the factory
+ * made of them, and the architecture review, with any findings a person let stand. Any other end
+ * fails the task.
  *
  * <p>A message's text is the requirements, or the answers. A data part may name the {@code owner},
  * the {@code riskTier}, the memory {@code contexts}, the {@code application} locator and the
@@ -288,6 +290,7 @@ final class WorkAgent {
         outputs.put(AgentId.DESIGN_RISKS, RiskList.class);
         outputs.put(AgentId.DESIGN_TASK_PLAN, TaskPlan.class);
         outputs.put(AgentId.TRACEABILITY, TraceabilityReport.class);
+        outputs.put(AgentId.ARCHITECTURE_DESIGN_REVIEW, DesignReview.class);
         outputs.put(AgentId.DESIGN_TECHNICAL, TechnicalDesign.class);
         outputs.put(AgentId.TESTS_SETUP, TestSetupPlan.class);
         outputs.put(AgentId.TESTS_SCENARIOS, ScenarioDraft.class);

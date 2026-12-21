@@ -23,7 +23,7 @@ class ProfileConfigTest {
         this.runner.withPropertyValues(ProfileConfig.PROFILES + "=true").run(context -> {
             CompiledProfile profile = context.getBean(CompiledProfile.class);
 
-            assertThat(profile.rules()).hasSize(12);
+            assertThat(profile.rules()).hasSize(13);
             assertThat(profile.instructionsFor(AgentId.DESIGN_TECHNICAL)).isEmpty();
         });
     }

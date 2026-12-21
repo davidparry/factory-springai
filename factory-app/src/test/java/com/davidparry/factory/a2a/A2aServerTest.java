@@ -153,7 +153,7 @@ class A2aServerTest {
         assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
         assertThat(ids(done.get("artifacts"))).as("with no checkout, the setup finds nothing to test")
             .containsExactly("design.components", "design.risks", "design.task-plan", "traceability",
-                    "design.technical", "tests.setup");
+                    "architecture.design-review", "design.technical", "tests.setup");
         assertThat(done.get("artifacts").get(1).get("parts").get(0).get("data").get("risks").get(0).asString())
             .isEqualTo("scope");
         assertThat(this.checkpoints.getLatestSnapshot(new RunIdentification("REQ-1", task))).isNull();
@@ -168,7 +168,7 @@ class A2aServerTest {
 
         JsonNode got = call(mvc, "GetTask", "{\"id\":\"" + task + "\"}").get("result");
         assertThat(state(got)).isEqualTo("TASK_STATE_COMPLETED");
-        assertThat(ids(got.get("artifacts"))).hasSize(6);
+        assertThat(ids(got.get("artifacts"))).hasSize(7);
     }
 
     @Test
@@ -321,11 +321,11 @@ class A2aServerTest {
         JsonNode done = task(call(mvc, "SendMessage", send("REQ-14", task, text("Approved on the page."))));
 
         assertThat(state(done)).isEqualTo("TASK_STATE_COMPLETED");
-        assertThat(ids(done.get("artifacts"))).hasSize(6);
+        assertThat(ids(done.get("artifacts"))).hasSize(7);
         List<String> answered = answers("REQ-14");
         JsonNode later = task(call(mvc, "SendMessage", send("REQ-14", null, text("Is there anything new?"))));
         assertThat(state(later)).isEqualTo("TASK_STATE_COMPLETED");
-        assertThat(ids(later.get("artifacts"))).hasSize(6);
+        assertThat(ids(later.get("artifacts"))).hasSize(7);
         assertThat(answers("REQ-14")).as("a message to finished work is no answer").isEqualTo(answered);
     }
 
@@ -351,7 +351,7 @@ class A2aServerTest {
 
         call(mvc, "SendMessage", send("REQ-10", task, text("EUR is required.")));
         JsonNode done = await(mvc, task, "TASK_STATE_COMPLETED");
-        assertThat(ids(done.get("artifacts"))).hasSize(6);
+        assertThat(ids(done.get("artifacts"))).hasSize(7);
         assertThat(answers("REQ-10")).containsExactly("EUR is required.");
     }
 

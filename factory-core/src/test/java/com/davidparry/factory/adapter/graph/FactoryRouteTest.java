@@ -10,10 +10,14 @@ import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
+import com.davidparry.factory.domain.design.DesignReview;
+import com.davidparry.factory.domain.design.DesignReviewBrief;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
+import com.davidparry.factory.domain.design.TaskPlanBrief;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -71,6 +75,23 @@ class FactoryRouteTest {
     private static final ArchitectureReview.Finding SCENARIO = new ArchitectureReview.Finding("scenario",
             "src/test/resources/features/charge.feature#A charge is recorded", "REQ-1", "misstated-rule",
             "The requirement records only accepted charges.", "Say the charge is accepted first.", "");
+
+    private static final ComponentDraft DRAFTED = ComponentDraft.named("one", "Billing");
+
+    private static final ComponentDraft REDRAFTED = ComponentDraft.named("two", "Ledger");
+
+    private static final RiskList RISKS = new RiskList(List.of("scope"));
+
+    private static final TaskPlan PLAN = new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill")));
+
+    private static final TaskPlan REPLANNED = new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1",
+            "record the charge in the ledger")));
+
+    private static final DesignReview.Finding DUPLICATE = new DesignReview.Finding("component", "billing", "AC-1",
+            "duplicates-existing", "The ledger already records charges.", "Record the charge in the ledger.");
+
+    private static final DesignReview.Finding UNTIED = new DesignReview.Finding("task", "t1", "AC-1", "not-tied",
+            "Billing is not what AC-1 asks for.", "Say the task records the charge.");
 
     private final RunBoard board = new RunBoard(new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
             new WorkId("REQ-7"));
@@ -170,7 +191,7 @@ class FactoryRouteTest {
                         - billing"""), RequirementsDocument.class, CatalogDraft.class).route());
         recorded(AgentId.REQUIREMENTS_CATALOG, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
         assertThat(next().step().input()).as("design is still handed the requirements after the picture")
-                .isEqualTo(new RequirementsDocument("""
+                .isEqualTo(new ComponentBrief("""
                         A modular monolith. Areas:
                         - billing
 
@@ -196,25 +217,33 @@ class FactoryRouteTest {
 
         recorded(AgentId.REQUIREMENTS_CATALOG, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
         assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_COMPONENTS, 1),
-                AgentId.DESIGN_COMPONENTS, new RequirementsDocument(STORY), RequirementsDocument.class,
-                ComponentDraft.class).route());
+                AgentId.DESIGN_COMPONENTS, new ComponentBrief(STORY), ComponentBrief.class, ComponentDraft.class)
+                .route());
 
-        recorded(AgentId.DESIGN_COMPONENTS, ComponentDraft.named("one", "Billing"));
-        assertThat(next().node()).isEqualTo("design.risks");
+        recorded(AgentId.DESIGN_COMPONENTS, DRAFTED);
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_RISKS, 1),
+                AgentId.DESIGN_RISKS, new RequirementsDocument(STORY), RequirementsDocument.class, RiskList.class)
+                .route());
 
-        RequirementsAndDraft drafted = new RequirementsAndDraft(STORY, ComponentDraft.named("one", "Billing"));
-        recorded(AgentId.DESIGN_RISKS, new RiskList(List.of("scope")));
+        recorded(AgentId.DESIGN_RISKS, RISKS);
         assertThat(next()).as("the task plan is shown the draft its tasks are checked against")
                 .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TASK_PLAN, 1), AgentId.DESIGN_TASK_PLAN,
-                        drafted, RequirementsAndDraft.class, TaskPlan.class).route());
+                        new TaskPlanBrief(STORY, DRAFTED), TaskPlanBrief.class, TaskPlan.class).route());
 
-        recorded(AgentId.DESIGN_TASK_PLAN, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill"))));
+        recorded(AgentId.DESIGN_TASK_PLAN, PLAN);
+        RequirementsAndDraft drafted = new RequirementsAndDraft(STORY, DRAFTED);
         assertThat(next()).as("traceability is shown the draft its report is checked against")
                 .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TRACEABILITY, 1), AgentId.TRACEABILITY,
                         drafted, RequirementsAndDraft.class, TraceabilityReport.class).route());
 
         recorded(AgentId.TRACEABILITY, new TraceabilityReport(List.of("AC-1")));
-        assertThat(next()).as("the technical design follows traceability")
+        assertThat(next()).as("the design review follows traceability, shown the draft, the risks and the plan")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1),
+                        AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReviewBrief(STORY, DRAFTED, RISKS, PLAN, List.of()),
+                        DesignReviewBrief.class, DesignReview.class).route());
+
+        recorded(AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReview(DesignReview.APPROVED, List.of(), false));
+        assertThat(next()).as("the technical design follows the design review's approval")
                 .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TECHNICAL, 1), AgentId.DESIGN_TECHNICAL,
                         drafted, RequirementsAndDraft.class, TechnicalDesign.class).route());
 
@@ -227,6 +256,119 @@ class FactoryRouteTest {
         recorded(AgentId.TESTS_SETUP, TestSetupPlan.none());
         assertThat(next()).as("with no unit the factory tests, the run is done after the setup")
                 .isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+    }
+
+    @Test
+    void aComponentFindingSendsTheComponentsBackWithTheirDraftThenThePlanWithItsOwnAndTheTechnicalDesignIsToldBoth() {
+        designedOnce();
+        recordedOn(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, revise(DUPLICATE, UNTIED));
+        String duplicate = "The design review of round 1 found " + DUPLICATE.note();
+        String untied = "The design review of round 1 found " + UNTIED.note();
+
+        assertThat(next()).as("the components are given their own draft and the findings about it")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_COMPONENTS, 2), AgentId.DESIGN_COMPONENTS,
+                        new ComponentBrief(STORY, DRAFTED, List.of(duplicate)), ComponentBrief.class,
+                        ComponentDraft.class).route());
+
+        recordedOn(AgentId.DESIGN_COMPONENTS, 2, REDRAFTED);
+        assertThat(next()).as("the risks read only the requirements, so the plan follows the new draft")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TASK_PLAN, 2), AgentId.DESIGN_TASK_PLAN,
+                        new TaskPlanBrief(STORY, REDRAFTED, PLAN, List.of(untied)), TaskPlanBrief.class, TaskPlan.class)
+                        .route());
+
+        recordedOn(AgentId.DESIGN_TASK_PLAN, 2, REPLANNED);
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TRACEABILITY, 2),
+                AgentId.TRACEABILITY, new RequirementsAndDraft(STORY, REDRAFTED), RequirementsAndDraft.class,
+                TraceabilityReport.class).route());
+
+        recordedOn(AgentId.TRACEABILITY, 2, new TraceabilityReport(List.of("AC-1")));
+        assertThat(next()).as("the next review checks every finding was taken up")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2),
+                        AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReviewBrief(STORY, REDRAFTED, RISKS, REPLANNED,
+                                List.of(duplicate, untied)), DesignReviewBrief.class, DesignReview.class).route());
+
+        recordedOn(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2, new DesignReview(DesignReview.APPROVED, List.of(), false));
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TECHNICAL, 1),
+                AgentId.DESIGN_TECHNICAL, new RequirementsAndDraft(STORY, REDRAFTED,
+                        List.of(duplicate + " Round 2 changed the design for it.",
+                                untied + " Round 2 changed the design for it.")),
+                RequirementsAndDraft.class, TechnicalDesign.class).route());
+        assertThat(FactoryRoute.designFindings(this.board)).extracting(FactoryRoute.DesignFinding::line)
+                .containsExactly("Design round 1: " + DUPLICATE.note(), "Design round 1: " + UNTIED.note());
+    }
+
+    @Test
+    void taskFindingsAloneSendTheTaskPlanBackOnTheDraftTheRoundReviewed() {
+        designedOnce();
+        recordedOn(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, revise(UNTIED));
+
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TASK_PLAN, 2),
+                AgentId.DESIGN_TASK_PLAN, new TaskPlanBrief(STORY, DRAFTED, PLAN,
+                        List.of("The design review of round 1 found " + UNTIED.note())), TaskPlanBrief.class,
+                TaskPlan.class).route());
+
+        recordedOn(AgentId.DESIGN_TASK_PLAN, 2, REPLANNED);
+        recordedOn(AgentId.TRACEABILITY, 2, new TraceabilityReport(List.of("AC-1")));
+        assertThat(next().step()).as("the review reads round 1's draft with round 2's plan")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2),
+                        AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReviewBrief(STORY, DRAFTED, RISKS, REPLANNED,
+                                List.of("The design review of round 1 found " + UNTIED.note())),
+                        DesignReviewBrief.class, DesignReview.class));
+        assertThat(this.board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 2))).isEmpty();
+    }
+
+    @Test
+    void theLastDesignRoundGoesOnToTheTechnicalDesignOnlyOnceAPersonApprovesItsReview() {
+        designedOnce();
+        recordedOn(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, revise(DUPLICATE));
+        recordedOn(AgentId.DESIGN_COMPONENTS, 2, REDRAFTED);
+        recordedOn(AgentId.DESIGN_TASK_PLAN, 2, REPLANNED);
+        recordedOn(AgentId.TRACEABILITY, 2, new TraceabilityReport(List.of("AC-1")));
+        recordedOn(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2, revise(UNTIED).marked(true));
+        long reviewed = this.board.succeeded(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, 2)).orElseThrow().entry()
+                .sequence();
+        FactoryRoute.Route spent = FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED,
+                FactoryRoute.DESIGN_REVIEW_ROUNDS);
+
+        assertThat(next()).as("no person was asked").isEqualTo(spent);
+        asked("request-rejected", reviewed);
+        decided("request-rejected", "reject");
+        assertThat(next()).isEqualTo(spent);
+        asked("request-approved", reviewed);
+        decided("request-approved", "approve");
+        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_TECHNICAL, 1),
+                AgentId.DESIGN_TECHNICAL, new RequirementsAndDraft(STORY, REDRAFTED, List.of(
+                        "The design review of round 1 found " + DUPLICATE.note() + " Round 2 changed the design for it.",
+                        "The design review of round 2 found " + UNTIED.note() + " A person let it stand.")),
+                RequirementsAndDraft.class, TechnicalDesign.class).route());
+        assertThat(FactoryRoute.designFindings(this.board)).extracting(FactoryRoute.DesignFinding::line)
+                .containsExactly("Design round 1: " + DUPLICATE.note(),
+                        "Design round 2, let stand by a person: " + UNTIED.note());
+    }
+
+    @Test
+    void aDesignReviewOnTheLastRoundTheLimitsNowSetHasSpentTheRoundsThoughItWasNotMarkedFinal() {
+        designedOnce();
+        recordedOn(AgentId.ARCHITECTURE_DESIGN_REVIEW, 1, revise(UNTIED));
+
+        assertThat(FactoryRoute.next(this.board, new RunLimits(25, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 2,
+                1), NO_PROJECTS)).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, "design-review-rounds"));
+    }
+
+    @Test
+    void aTechnicalDesignAlreadyWrittenEndsTheDesignThoughNoDesignReviewRan() {
+        designedOnce();
+        recorded(AgentId.DESIGN_TECHNICAL, DESIGN);
+
+        assertThat(next().node()).isEqualTo(AgentId.TESTS_SETUP.value());
+    }
+
+    @Test
+    void eachReviewNamesTheStepItSendsTheRunBackTo() {
+        assertThat(FactoryRoute.designSentTo(revise(UNTIED, DUPLICATE))).isEqualTo(AgentId.DESIGN_COMPONENTS);
+        assertThat(FactoryRoute.designSentTo(revise(UNTIED))).isEqualTo(AgentId.DESIGN_TASK_PLAN);
+        assertThat(FactoryRoute.testSentTo(revise(CODE, SCENARIO))).isEqualTo(AgentId.TESTS_SCENARIOS);
+        assertThat(FactoryRoute.testSentTo(revise(CODE))).isEqualTo(AgentId.TESTS_UNIT);
     }
 
     @Test
@@ -406,15 +548,21 @@ class FactoryRouteTest {
         this.board.recordSuccess(AttemptContext.first(StepKey.of(agent, round)), agent, output);
     }
 
-    /** A ready run through the design and the setup, whose facts name a unit the factory tests. */
-    private void designedAndSetUp() {
+    /** A ready run through the first round of the design, up to its review. */
+    private void designedOnce() {
         post(STORY);
         judged(1, ReadinessStatus.READY);
         recorded(AgentId.REQUIREMENTS_CATALOG, new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "X happens"))));
-        recorded(AgentId.DESIGN_COMPONENTS, ComponentDraft.named("one", "Billing"));
-        recorded(AgentId.DESIGN_RISKS, new RiskList(List.of("scope")));
-        recorded(AgentId.DESIGN_TASK_PLAN, new TaskPlan(List.of(new TaskPlan.Task("t1", "AC-1", "bill"))));
+        recorded(AgentId.DESIGN_COMPONENTS, DRAFTED);
+        recorded(AgentId.DESIGN_RISKS, RISKS);
+        recorded(AgentId.DESIGN_TASK_PLAN, PLAN);
         recorded(AgentId.TRACEABILITY, new TraceabilityReport(List.of("AC-1")));
+    }
+
+    /** A ready run through the design and the setup, whose facts name a unit the factory tests. */
+    private void designedAndSetUp() {
+        designedOnce();
+        recorded(AgentId.ARCHITECTURE_DESIGN_REVIEW, new DesignReview(DesignReview.APPROVED, List.of(), false));
         recorded(AgentId.DESIGN_TECHNICAL, DESIGN);
         recorded(AgentId.TESTS_SETUP, TestSetupPlan.none());
         this.board.recordProject(new ProjectFacts(List.of(new ProjectFacts.Checkout("shop", "", "f1",
@@ -442,6 +590,10 @@ class FactoryRouteTest {
 
     private static ArchitectureReview revise(ArchitectureReview.Finding... findings) {
         return new ArchitectureReview(ArchitectureReview.REVISE, List.of(findings), false);
+    }
+
+    private static DesignReview revise(DesignReview.Finding... findings) {
+        return new DesignReview(DesignReview.REVISE, List.of(findings), false);
     }
 
     /** The brief a testing step gets from the route, which leaves what the checkouts hold to the step. */
