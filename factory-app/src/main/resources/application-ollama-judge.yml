@@ -27,3 +27,7 @@ factory:
       # catalog's window rather than a third size, since each new size makes Ollama reload the model.
       "[tests.setup]":
         num-ctx: 20480
+      # The delivery judge reads the observed diff, reviewed tests and the approved design together.
+      # Give that evidence the same larger window without changing the readiness judge's settings.
+      "[development.validate]":
+        num-ctx: 20480

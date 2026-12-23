@@ -32,8 +32,10 @@ import com.davidparry.factory.domain.agent.AgentId;
  * build or run its tests, and the Rust tool's that run or generate code or read a diff, stay off
  * every agent. The local Git MCP server's tools, named in {@link #GIT}, stay off every
  * agent. The factory calls {@code clone_repository} itself. {@link #CLIENT} is
- * {@code repositories_for_client}, and only the readiness judge is given it. A tool from any other
- * MCP server is left as it is.
+ * {@code repositories_for_client}, and only the readiness judge is given it. Delivery is stricter:
+ * the developer and final architecture reviewer receive only scoped spec, project and source
+ * reads; the validator judges the applied diff and the reviewed tests without tools.
+ * A tool from any other MCP server is left as it is for agents outside delivery.
  */
 final class SpecMcpTools {
 
@@ -81,7 +83,7 @@ final class SpecMcpTools {
     /**
      * The spec server's tools that read how the project builds and tests: its root, its units and their
      * test setup, the steps no step definition matches, and the phase its test runs left. Only the
-     * agents in {@link #READERS} are given them.
+     * agents in {@link #READERS} and the delivery agents that can read source are given them.
      */
     static final Set<String> PROJECT_READS = Set.of(
             "project_root",
@@ -155,6 +157,12 @@ final class SpecMcpTools {
 
     /** Whether {@code agent} should be given the MCP tool named {@code tool}. */
     static boolean attach(AgentId agent, String tool) {
+        if (AgentId.DEVELOPMENT_IMPLEMENT.equals(agent) || AgentId.ARCHITECTURE_DELIVERY_REVIEW.equals(agent)) {
+            return SPEC_READS.contains(tool) || PROJECT_READS.contains(tool) || SOURCE_READS.contains(tool);
+        }
+        if (AgentId.DEVELOPMENT_VALIDATE.equals(agent) || AgentId.BUILD_CHECK.equals(agent)) {
+            return false;
+        }
         if (GIT.contains(tool)) {
             return false;
         }
@@ -182,8 +190,8 @@ final class SpecMcpTools {
         return true;
     }
 
-    /** Whether {@code agent} is given the spec tools at all: not the survey, and not the judge. */
-    static boolean specAgent(AgentId agent) {
+    /** Whether a pre-delivery agent is given the spec tools: not the survey, and not readiness. */
+    private static boolean specAgent(AgentId agent) {
         return !AgentId.ARCHITECTURE_SURVEY.equals(agent) && !AgentId.READINESS.equals(agent);
     }
 

@@ -312,7 +312,7 @@ code {
 .conveyor {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
   margin: 40px 0 0;
   padding: 0 0 34px;
@@ -363,7 +363,7 @@ code {
   box-shadow: 0 10px 24px rgb(28 25 23 / 0.12);
 }
 
-.conveyor a::after {
+.conveyor li:nth-last-child(-n + 3) a::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -539,12 +539,11 @@ pre code {
 
 @media (max-width: 1040px) {
   .conveyor {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     padding-bottom: 0;
   }
 
   .conveyor::after,
-  .conveyor a::after {
+  .conveyor li:nth-last-child(-n + 3) a::after {
     display: none;
   }
 

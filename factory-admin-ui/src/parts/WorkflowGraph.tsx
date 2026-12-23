@@ -161,7 +161,7 @@ function GraphDrawing({ shape, states, active, selected, onPick }: GraphProps) {
           const rise = arcRise(skips);
           const middle = (from.x + to.x) / 2;
           return (
-            <g className="edge arc" key={`${edge.from}-${edge.to}`}>
+            <g className="edge arc" key={`${edge.from}-${edge.to}`} data-from={edge.from} data-to={edge.to}>
               <path d={`M ${from.x} ${top} Q ${middle} ${top - 2 * rise} ${to.x} ${top - 4}`} fill="none" />
               <circle cx={to.x} cy={top - 4} r="3" />
               {edge.label === "" ? null : (
@@ -186,7 +186,7 @@ function GraphDrawing({ shape, states, active, selected, onPick }: GraphProps) {
           : along(head, bend, tail, labelAt[off % labelAt.length]);
         const side = !back ? "middle" : bend.x >= (head.x + tail.x) / 2 ? "start" : "end";
         return (
-          <g className="edge" key={`${edge.from}-${edge.to}`}>
+          <g className="edge" key={`${edge.from}-${edge.to}`} data-from={edge.from} data-to={edge.to}>
             <path d={`M ${head.x} ${head.y} Q ${bend.x} ${bend.y} ${tail.x} ${tail.y}`} fill="none" />
             <circle cx={tail.x} cy={tail.y} r="3" />
             {edge.label === "" ? null : (
@@ -207,6 +207,7 @@ function GraphDrawing({ shape, states, active, selected, onPick }: GraphProps) {
             tabIndex={onPick === undefined ? undefined : 0}
             aria-current={node.id === selected ? "true" : undefined}
             aria-label={`${node.id} ${state}`}
+            aria-description={node.title !== node.id ? node.title : undefined}
             onClick={onPick === undefined ? undefined : () => onPick(node.id)}
             onKeyDown={onPick === undefined ? undefined : (event) => {
               if (event.key === "Enter" || event.key === " ") {

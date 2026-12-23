@@ -20,4 +20,4 @@ Public surface:
 
 1. A requirement this run wrote into a checkout's spec catalog, under the ask the catalog step recorded or as one of the technical design's: the checkout, its id, its title and its acceptance criteria in order.
 2. `SpecRequirement(String repository, String id, String title, List<String> criteria)`
-3. [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [ProjectSessions](ProjectSessions.md), [RedTestsGuard](RedTestsGuard.md), [ReviewBrief](ReviewBrief.md), [ScenarioGuard](ScenarioGuard.md), [TestTargets](TestTargets.md), [TestingBrief](TestingBrief.md) and 1 more.
+3. [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliveryBrief](../delivery/DeliveryBrief.md), [DeliveryChecks](../delivery/DeliveryChecks.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md), [ProjectSessions](ProjectSessions.md), [RedTestsGuard](RedTestsGuard.md), [ReviewBrief](ReviewBrief.md) and 5 more.

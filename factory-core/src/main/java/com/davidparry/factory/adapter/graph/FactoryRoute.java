@@ -10,6 +10,8 @@ import org.jspecify.annotations.Nullable;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DeliveryBrief;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignReview;
@@ -108,7 +110,9 @@ final class FactoryRoute {
             AgentId.REQUIREMENTS_CATALOG.value(), AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(),
             AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.ARCHITECTURE_DESIGN_REVIEW.value(),
             AgentId.DESIGN_TECHNICAL.value(), AgentId.TESTS_SETUP.value(), AgentId.TESTS_SCENARIOS.value(),
-            AgentId.TESTS_UNIT.value(), AgentId.ARCHITECTURE_REVIEW.value());
+            AgentId.TESTS_UNIT.value(), AgentId.ARCHITECTURE_REVIEW.value(), AgentId.DEVELOPMENT_IMPLEMENT.value(),
+            AgentId.DEVELOPMENT_VALIDATE.value(), AgentId.BUILD_CHECK.value(),
+            AgentId.ARCHITECTURE_DELIVERY_REVIEW.value());
 
     private FactoryRoute() {
     }
@@ -237,7 +241,9 @@ final class FactoryRoute {
      * is done.
      */
     private static Route designChain(RunBoard board, RunLimits limits, String requirements) {
-        String story = withArchitecture(board, requirements);
+        StringBuilder current = new StringBuilder(withArchitecture(board, requirements));
+        board.requirementRevisions().forEach(revision -> current.append("\n\n").append(revision.instruction()));
+        String story = current.toString();
         if (board.succeeded(StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1)).isEmpty()) {
             return step(AgentId.REQUIREMENTS_CATALOG, catalogTask(board, requirements), RequirementsDocument.class,
                     CatalogDraft.class);
@@ -362,9 +368,9 @@ final class FactoryRoute {
      * The testing steps, on the requirements, and after the setup step, which chooses recipes from the
      * facts alone, on the technical design too, in rounds the architecture review closes. Round r
      * writes the scenarios, writes the unit tests on the newest draft and reviews them. An approved
-     * review completes the run. One that asks for changes sends the next round back to the scenarios
+     * review opens delivery if there is work. A test finding sends the next round back to the scenarios
      * when a finding is about one, and to the unit tests otherwise, until the last round, whose review
-     * a person decides: once they approve, the run completes, and without a person to ask, the rounds
+     * a person decides: once they approve, delivery opens, and without a person to ask, the rounds
      * are spent. The pass adds the newest facts and its notes to each brief, and to the later steps'
      * the requirements this run wrote.
      */
@@ -377,18 +383,38 @@ final class FactoryRoute {
             return Route.to(COMPLETE, "");
         }
         int round = 1;
-        ArchitectureReview sentBack = null;
+        AgentId sentBack = AgentId.TESTS_SCENARIOS;
         for (Optional<RecordedAttempt> review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, round));
                 review.isPresent(); review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, ++round))) {
-            sentBack = board.output(review.get(), ArchitectureReview.class);
-            if (sentBack.approved()) {
-                return Route.to(COMPLETE, "");
+            ArchitectureReview checked = board.output(review.get(), ArchitectureReview.class);
+            if (checked.approved() || approved(board, review.get())) {
+                ScenarioDraft scenarios = board.output(newest(board, AgentId.TESTS_SCENARIOS, round).orElseThrow(),
+                        ScenarioDraft.class);
+                RedTests tests = board.output(board.succeeded(StepKey.of(AgentId.TESTS_UNIT, round)).orElseThrow(),
+                        RedTests.class);
+                if (scenarios.features().isEmpty() && tests.files().isEmpty()) {
+                    return Route.to(COMPLETE, "");
+                }
+                DeliveryRoute.Next next = DeliveryRoute.next(board, limits, review.get().entry().sequence(),
+                        new DeliveryBrief(requirements, design, scenarios, tests, List.of(),
+                                ProjectFacts.newest(board.view()), List.of(), checked.redFingerprint(), null, null));
+                if (next.route() != null) {
+                    return next.route();
+                }
+                if (round >= limits.maxReviewRounds()) {
+                    return Route.to(ROUNDS_EXHAUSTED, REVIEW_ROUNDS);
+                }
+                sentBack = next.testBlocker().target() == DevelopmentDraft.Target.SCENARIO
+                        ? AgentId.TESTS_SCENARIOS : AgentId.TESTS_UNIT;
             }
-            if (sentBack.last() || round >= limits.maxReviewRounds()) {
-                return approved(board, review.get()) ? Route.to(COMPLETE, "") : Route.to(ROUNDS_EXHAUSTED, REVIEW_ROUNDS);
+            else {
+                if (checked.last() || round >= limits.maxReviewRounds()) {
+                    return Route.to(ROUNDS_EXHAUSTED, REVIEW_ROUNDS);
+                }
+                sentBack = testSentTo(checked);
             }
         }
-        if ((sentBack == null || AgentId.TESTS_SCENARIOS.equals(testSentTo(sentBack)))
+        if (AgentId.TESTS_SCENARIOS.equals(sentBack)
                 && board.succeeded(StepKey.of(AgentId.TESTS_SCENARIOS, round)).isEmpty()) {
             return step(AgentId.TESTS_SCENARIOS, round, new TestingBrief(requirements, List.of(), design,
                     ProjectFacts.none(), new ScenarioDraft(List.of()), List.of()), TestingBrief.class,

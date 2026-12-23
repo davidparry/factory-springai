@@ -293,7 +293,7 @@ class ProjectInspectorTest {
                 new Layout(List.of("src"), List.of("test"), List.of(), "features", List.of(), null),
                 List.of(new Framework("toyunit", "unit", List.of("toyunit"), null, null, null,
                         List.of(new Runner(List.of("toyrunner"), null, null)), null, null, null, null, null)),
-                new Run(List.of("{launcher}"), null, null, null), List.of("nope"));
+                new Run(List.of("{launcher}"), null, null, null, null, null), List.of("nope"));
         Disk disk = new Disk(this.dir).file("toy.build", "dep toyunit\n").file("src/main.toy", "main");
         Inspection inspection = new ProjectInspector(disk.root, new Signatures(List.of(toy)), this.settings,
                 ProjectTree.Limits.DEFAULT).inspect();

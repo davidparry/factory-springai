@@ -1,10 +1,12 @@
 package com.davidparry.factory.specmcp.project.runner;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
@@ -46,6 +48,12 @@ final class Reports {
 
     private final List<String> details = new ArrayList<>();
 
+    private final List<String> failedTests = new ArrayList<>();
+
+    private final List<String> passedTests = new ArrayList<>();
+
+    private final Set<String> unpassedTests = new HashSet<>();
+
     private int tests;
 
     private int failures;
@@ -86,7 +94,14 @@ final class Reports {
             outcome = PASSED;
         }
         this.tests++;
+        if (PASSED.equals(outcome)) {
+            this.passedTests.add(test);
+        }
+        else {
+            this.unpassedTests.add(test);
+        }
         Optional<Element> problem = failure.or(() -> error);
+        problem.ifPresent(found -> this.failedTests.add(test));
         Optional<String> message = problem.map(Reports::message);
         message.filter(found -> this.details.size() < DETAILS).ifPresent(found -> this.details.add(test + ": " + found));
         List<Map<String, Object>> kept = PASSED.equals(outcome) ? this.passed : this.unpassed;
@@ -132,6 +147,16 @@ final class Reports {
 
     int skipped() {
         return this.skipped;
+    }
+
+    /** Every failure or error, including those left out of the diagnostics. */
+    List<String> failedTests() {
+        return this.failedTests.stream().sorted().toList();
+    }
+
+    /** All passing occurrences, except names that also had an unsuccessful occurrence. */
+    List<String> passedTests() {
+        return this.passedTests.stream().filter(test -> !this.unpassedTests.contains(test)).sorted().toList();
     }
 
     /** The outcomes, those that did not pass first, so a large run still shows every failure it can. */

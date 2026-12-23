@@ -20,6 +20,9 @@ import com.davidparry.factory.adapter.readiness.SpecCalls;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DeliveryBuild;
+import com.davidparry.factory.domain.delivery.DeliveryEvidence;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.Producer;
@@ -44,11 +47,12 @@ import static org.assertj.core.api.Assertions.tuple;
  * tests, which {@link RedCheck} finds RED for the missing production code. The stub's constructor
  * throws, so Cucumber cannot create the step definitions and reports its own exception, which wraps
  * the stub's. Then the round an architecture review would send back: the first round is taken back,
- * the second adds a method to the Pet record that is there and fails RED on it, the outline the
- * review reads shows the method on Pet, and taking that round back leaves Pet as it was. Each step's
- * output is the one its agent's scripted model gives in the factory's own tests. FakeSpecServer
- * answers these calls everywhere else, so a recipe whose build does not run, or a report the factory
- * cannot read, fails here and nowhere else.
+ * the second adds a method to the Pet record that is there and fails RED on it, and the outline the
+ * review reads shows the method on Pet. Delivery makes those same tests pass, but verification
+ * still rejects a failing build gate. Once verification passes, delivery marks the requirement
+ * implemented; taking back delivery and then the second round leaves Pet as it was.
+ * FakeSpecServer answers these calls everywhere else, so a recipe whose build does not run, or a
+ * report the factory cannot read, fails here and nowhere else.
  */
 @Timeout(value = 8, unit = TimeUnit.MINUTES)
 class TestChainIT {
@@ -74,6 +78,8 @@ class TestChainIT {
     private static final String PET_PATH = "src/main/java/com/shop/petstore/pet/Pet.java";
 
     private static final String PET_TEST_PATH = "src/test/java/com/shop/petstore/pet/PetTest.java";
+
+    private static final String CATALOG = "requirements/requirements.json";
 
     private static final String POM = """
             <?xml version="1.0" encoding="UTF-8"?>
@@ -109,6 +115,30 @@ class TestChainIT {
             </project>
             """;
 
+    private static final String VERIFY_GATE = """
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.6.3</version>
+                <executions>
+                    <execution>
+                        <id>fixture-delivery-gate</id>
+                        <phase>verify</phase>
+                        <goals><goal>enforce</goal></goals>
+                        <configuration>
+                            <rules>
+                                <requireProperty>
+                                    <property>project.artifactId</property>
+                                    <regex>not-the-fixture-artifact</regex>
+                                    <regexMessage>The fixture delivery gate rejected this build.</regexMessage>
+                                </requireProperty>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            """;
+
     private static final String PETSTORE = """
             package com.shop.petstore;
 
@@ -123,6 +153,17 @@ class TestChainIT {
             package com.shop.petstore.pet;
 
             public record Pet(String name, boolean adopted) {
+            }
+            """;
+
+    private static final String ADOPTABLE_PET = """
+            package com.shop.petstore.pet;
+
+            public record Pet(String name, boolean adopted) {
+
+                public Pet adopt() {
+                    return this.adopted ? this : new Pet(this.name, true);
+                }
             }
             """;
 
@@ -229,7 +270,7 @@ class TestChainIT {
     Path sandbox;
 
     @Test
-    void aMavenProjectWithoutTestsIsSetUpAndTheTestsWrittenForItFailForTheMissingCode() throws IOException {
+    void aBareMavenProjectProvesRedThenDeliversTheSameTestsGreen() throws IOException {
         Path checkout = project();
         MemoryCodec codec = JsonFixtures.codec();
         InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
@@ -328,6 +369,7 @@ class TestChainIT {
             sessions.takeBack(board.view(), StepKey.of(AgentId.TESTS_UNIT, 1));
             assertThat(stub).as("the attempt's stub is taken back").doesNotExist();
             assertThat(checkout.resolve(TEST)).as("and its test").doesNotExist();
+            assertThat(checkout.resolve(STEPS)).as("and its step definitions").doesNotExist();
             assertThat(checkout.resolve(FEATURE)).as("a feature an earlier attempt wrote stays").exists();
 
             RedTests members = new RedTests(List.of(
@@ -341,8 +383,13 @@ class TestChainIT {
             assertThat(Files.readString(pet)).contains("public Pet adopt()")
                     .contains(RedCheck.NOT_IMPLEMENTED + "Pet.adopt");
             assertThat(sessions.undefinedSteps(board.view(), draft)).isEmpty();
+            // A replaced scenario can be gone from source but still present on Surefire's classpath.
+            Path retired = checkout.resolve("target/test-classes/features/retired.feature");
+            write(retired, Files.readString(checkout.resolve(FEATURE))
+                    .replace("An available pet is adopted", "A retired scenario still runs"));
             TestRun again = sessions.runTests(board.view(), target, TestRun.RED);
 
+            assertThat(retired).as("the fresh RED run clears copied features from previous drafts").doesNotExist();
             assertThat(again.compiled()).as(again.output()).isTrue();
             assertThat(again.status()).isEqualTo(TestRun.FAILED);
             assertThat(again.newFailures(setup)).extracting(TestRun.Outcome::name, TestRun.Outcome::type)
@@ -351,6 +398,7 @@ class TestChainIT {
             RedCheck.Verdict added = RedCheck.judge(setup, again, RedCheck.expected(after, target, members, draft));
             assertThat(added.problems()).isEmpty();
             assertThat(added.red()).isTrue();
+            board.recordTestRun(again);
 
             JsonNode outline = JsonMapper.builder().build()
                     .readTree(sessions.outline(board.view(), target, List.of(), List.of(PET_TYPE)));
@@ -366,10 +414,89 @@ class TestChainIT {
             assertThat(sessions.typeExists(board.view(), target, PET_TYPE)).isTrue();
             assertThat(sessions.typeExists(board.view(), target, STUB)).as("the first round's stub is gone").isFalse();
 
+            deliverAndTakeBack(checkout, sessions, board, target, adopt, again);
+
             sessions.takeBack(board.view(), StepKey.of(AgentId.TESTS_UNIT, 2));
             assertThat(Files.readString(pet)).as("the method added to Pet is taken back").isEqualTo(PET);
             assertThat(checkout.resolve(PET_TEST_PATH)).as("and the test that called it").doesNotExist();
+            assertThat(checkout.resolve(STEPS)).as("and its step definitions").doesNotExist();
+            assertThat(checkout.resolve(FEATURE)).as("the feature belongs to the earlier scenario step").exists();
         }
+    }
+
+    private static void deliverAndTakeBack(Path checkout, CheckoutSessions sessions, RunBoard board,
+            ProjectFacts.Target target, String adopt, TestRun red) throws IOException {
+        String redFingerprint = sessions.deliveryFingerprint(board.view());
+        String stub = Files.readString(checkout.resolve(PET_PATH));
+        Path catalog = checkout.resolve(CATALOG);
+        String pending = Files.readString(catalog);
+        List<String> reviewedTests = testInputs(checkout);
+        StepKey implementation = StepKey.of(AgentId.DEVELOPMENT_IMPLEMENT, 1);
+        sessions.beginTests(board.view(), implementation);
+        DeliveryEvidence applied = sessions.applyDelivery(board.view(), new DevelopmentDraft(List.of(
+                new DevelopmentDraft.Edit(REPOSITORY, UNIT, PET_PATH, ADOPTABLE_PET, List.of(adopt))), null, null));
+        assertThat(applied.changes()).containsExactly(
+                new DeliveryEvidence.Change(REPOSITORY, UNIT, PET_PATH, stub, ADOPTABLE_PET, List.of(adopt)));
+        assertThat(applied.fingerprint()).isNotBlank().isNotEqualTo(redFingerprint)
+                .isEqualTo(sessions.deliveryFingerprint(board.view()));
+
+        rejectFailingVerifyGate(checkout, sessions, board, target, red);
+        assertThat(sessions.deliveryFingerprint(board.view())).isEqualTo(applied.fingerprint());
+        TestRun green = sessions.verifyDelivery(board.view(), target);
+        DeliveryBuild build = DeliveryBuild.check(applied.fingerprint(), List.of(red), List.of(green));
+        assertThat(build.problems()).isEmpty();
+        assertThat(build.status()).isEqualTo(DeliveryBuild.Status.GREEN);
+        assertThat(green.kind()).isEqualTo(TestRun.BUILD);
+        assertThat(green.tests()).isEqualTo(2);
+        assertThat(green.skipped()).isZero();
+        assertThat(green.outcomes()).allMatch(TestRun.Outcome::passed).extracting(TestRun.Outcome::test)
+                .containsExactlyInAnyOrderElementsOf(red.outcomes().stream().filter(TestRun.Outcome::failed)
+                        .map(TestRun.Outcome::test).toList());
+        assertThat(testInputs(checkout)).as("unit test, step definitions and feature are unchanged")
+                .isEqualTo(reviewedTests);
+
+        StepKey delivery = StepKey.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 1);
+        sessions.beginTests(board.view(), delivery);
+        assertThat(sessions.deliveryFingerprint(board.view())).isEqualTo(build.fingerprint());
+        sessions.markDelivered(board.view(), sessions.written(board.view()));
+        JsonNode delivered = JsonMapper.builder().build().readTree(Files.readString(catalog));
+        assertThat(delivered.path("requirements")).filteredOn(entry -> entry.path("id").asString().equals(adopt))
+                .singleElement().satisfies(entry -> {
+                    assertThat(entry.path("status").asString()).isEqualTo("implemented");
+                    assertThat(entry.path("featureFile").asString()).isEqualTo(FEATURE);
+                });
+        assertThat(sessions.deliveryFingerprint(board.view())).isNotEqualTo(build.fingerprint());
+
+        sessions.takeBack(board.view(), delivery);
+        assertThat(Files.readString(catalog)).as("rolling back the catalog mark").isEqualTo(pending);
+        assertThat(sessions.deliveryFingerprint(board.view())).isEqualTo(build.fingerprint());
+        sessions.takeBack(board.view(), implementation);
+        assertThat(Files.readString(checkout.resolve(PET_PATH))).as("rolling back only production").isEqualTo(stub);
+        assertThat(sessions.deliveryFingerprint(board.view())).isEqualTo(redFingerprint);
+    }
+
+    private static void rejectFailingVerifyGate(Path checkout, CheckoutSessions sessions, RunBoard board,
+            ProjectFacts.Target target, TestRun red) throws IOException {
+        Path pom = checkout.resolve("pom.xml");
+        String original = Files.readString(pom);
+        Files.writeString(pom, original.replace("</plugins>", VERIFY_GATE + "</plugins>"));
+        try {
+            String fingerprint = sessions.deliveryFingerprint(board.view());
+            TestRun rejected = sessions.verifyDelivery(board.view(), target);
+            assertThat(rejected.status()).as(rejected.output()).isEqualTo(TestRun.BROKEN);
+            assertThat(rejected.output()).contains("The fixture delivery gate rejected this build.");
+            assertThat(rejected.outcomes()).hasSize(2).allMatch(TestRun.Outcome::passed);
+            assertThat(DeliveryBuild.check(fingerprint, List.of(red), List.of(rejected)).status())
+                    .isEqualTo(DeliveryBuild.Status.REVISE);
+        }
+        finally {
+            Files.writeString(pom, original);
+        }
+    }
+
+    private static List<String> testInputs(Path checkout) throws IOException {
+        return List.of(Files.readString(checkout.resolve(PET_TEST_PATH)), Files.readString(checkout.resolve(STEPS)),
+                Files.readString(checkout.resolve(FEATURE)));
     }
 
     /** The petstore checkout: a Maven build with two production types, no tests, and an empty catalog. */
@@ -378,7 +505,7 @@ class TestChainIT {
         write(checkout.resolve("pom.xml"), POM);
         write(checkout.resolve("src/main/java/com/shop/petstore/Petstore.java"), PETSTORE);
         write(checkout.resolve("src/main/java/com/shop/petstore/pet/Pet.java"), PET);
-        write(checkout.resolve("requirements/requirements.json"), "{\"project\":\"petstore\",\"requirements\":[]}");
+        write(checkout.resolve(CATALOG), "{\"project\":\"petstore\",\"requirements\":[]}");
         return checkout;
     }
 

@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +40,9 @@ import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DeliveryEvidence;
+import com.davidparry.factory.domain.delivery.RequirementRevision;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.BoardView;
@@ -561,6 +565,39 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         return reasons.isEmpty() ? Optional.empty() : Optional.of(String.join("\n", reasons));
     }
 
+    @Override
+    public void reviseRequirement(BoardView board, RequirementRevision revision) {
+        deliveryWrite(board, () -> {
+            Path root = deliveryRoot(board, revision.repository());
+            DeliveryCheckout.checkedFile(root, Path.of("requirements/requirements.json"));
+            SpecRequirement previous = written(board).stream()
+                    .filter(item -> item.repository().equals(revision.repository())
+                            && item.id().equals(revision.requirementId()))
+                    .findFirst().orElseThrow(() -> DeliveryCheckout.invalid("the requirement is not part of this run"));
+            if (previous.criteria().equals(revision.criteria())) {
+                throw DeliveryCheckout.invalid("the correction does not change the requirement's criteria");
+            }
+            CheckoutJournal journal = journal(board, root);
+            for (String file : document(root).files()) {
+                journal.noteDelivery(DeliveryCheckout.relative("requirements/" + file));
+            }
+            Path checkout = checkout(board, revision.repository());
+            AgentId step = AgentId.DEVELOPMENT_IMPLEMENT;
+            write(board, checkout, server -> {
+                SpecCalls.reword(server, revision.requirementId(), revision.criteria(), step, this.observer);
+                String issues = invalid(server, step);
+                if (issues != null) {
+                    throw refused(checkout, issues);
+                }
+                return Boolean.TRUE;
+            });
+            if (unconfirmed(board).isEmpty()) {
+                throw DeliveryCheckout.invalid("the revised catalog did not reopen its confirmation");
+            }
+            return null;
+        });
+    }
+
     /**
      * Each ask the catalog step recorded on {@code board} that its checkout's catalog holds, and does
      * not hold both confirmed and ready.
@@ -756,20 +793,34 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     /** Restores the journal {@code step} keeps for each checkout the run's facts name, then removes its folder. */
     @Override
     public void takeBack(BoardView board, StepKey step) {
-        Path folder = journals(board, step);
+        Path folder = journalDirectory(board, journals(board, step));
+        RuntimeException failure = null;
         for (ProjectFacts.Checkout checkout : ProjectFacts.newest(board).checkouts()) {
-            Path kept = folder.resolve(checkout.repository());
-            this.journals.remove(kept);
-            if (Files.isDirectory(kept)) {
-                CheckoutJournal.open(checkout(board, checkout.repository()), kept).undo();
+            try {
+                Path kept = journalDirectory(board, folder.resolve(DeliveryCheckout.segment(checkout.repository())));
+                this.journals.remove(kept);
+                if (Files.isDirectory(kept)) {
+                    CheckoutJournal.open(checkout(board, checkout.repository()), kept).undo();
+                }
             }
+            catch (RuntimeException ex) {
+                if (failure == null) {
+                    failure = ex;
+                }
+                else {
+                    failure.addSuppressed(ex);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
         }
         CheckoutJournal.drop(folder);
     }
 
     @Override
     public void endTests(BoardView board) {
-        Path folder = journals(board);
+        Path folder = journalDirectory(board, journals(board));
         this.steps.remove(board.work().value());
         this.journals.keySet().removeIf(kept -> kept.startsWith(folder));
         CheckoutJournal.drop(folder);
@@ -902,6 +953,207 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
                 server -> ProjectCalls.run(server, target.repository(), target.unit().id(), kind, step, this.observer));
     }
 
+    @Override
+    public DeliveryEvidence applyDelivery(BoardView board, DevelopmentDraft draft) {
+        return deliveryWrite(board, () -> {
+            ProjectFacts facts = ProjectFacts.newest(board);
+            Map<String, Path> roots = deliveryRoots(board, facts);
+            List<PreparedEdit> prepared = prepareEdits(draft, facts, roots, TestRun.recorded(board));
+            for (PreparedEdit edit : prepared) {
+                if (!Objects.equals(edit.before(), DeliveryCheckout.content(edit.root(), edit.path()))) {
+                    throw DeliveryCheckout.invalid("a delivery file no longer has its original content");
+                }
+                journal(board, edit.root()).noteDelivery(edit.path());
+                DeliveryCheckout.replace(edit.root(), edit.path(), edit.draft().content());
+            }
+            List<DeliveryEvidence.Change> changes = new ArrayList<>();
+            for (PreparedEdit edit : prepared) {
+                String after = DeliveryCheckout.content(edit.root(), edit.path());
+                if (!edit.draft().content().equals(after)) {
+                    throw DeliveryCheckout.invalid("a delivery file does not contain its proposed replacement");
+                }
+                changes.add(new DeliveryEvidence.Change(edit.draft().repository(), edit.draft().unit(),
+                        edit.path().toString(), edit.before(), after, edit.draft().requirementIds()));
+            }
+            return new DeliveryEvidence(DeliveryCheckout.fingerprint(roots, facts), changes);
+        });
+    }
+
+    private static List<PreparedEdit> prepareEdits(DevelopmentDraft draft, ProjectFacts facts, Map<String, Path> roots,
+            List<TestRun> runs) throws IOException {
+        if (draft.blocker() != null) {
+            throw DeliveryCheckout.invalid("a blocked delivery cannot apply production edits");
+        }
+        if (draft.edits().isEmpty()) {
+            throw DeliveryCheckout.invalid("delivery did not propose a production edit");
+        }
+        Set<Path> paths = new HashSet<>();
+        List<PreparedEdit> edits = new ArrayList<>();
+        for (DevelopmentDraft.Edit edit : draft.edits()) {
+            ProjectFacts.Target target = deliveryTarget(facts, edit.repository(), edit.unit());
+            if (runs.stream().noneMatch(run -> TestRun.RED.equals(run.kind()) && TestRun.FAILED.equals(run.status())
+                    && run.compiled() && run.repository().equals(target.repository())
+                    && run.unit().equals(target.unit().id()))) {
+                throw DeliveryCheckout.invalid("the named delivery unit has no observed RED run");
+            }
+            ProjectFacts.Checkout checkout = facts.checkouts().stream()
+                    .filter(found -> found.repository().equals(target.repository())).findFirst().orElseThrow();
+            Path root = roots.get(target.repository());
+            Path path = DeliveryCheckout.production(checkout, target, edit.path());
+            if (!paths.add(root.resolve(path)) || edit.content() == null) {
+                throw DeliveryCheckout.invalid("a delivery file is duplicated or lacks replacement content");
+            }
+            String before = DeliveryCheckout.content(root, path);
+            if (edit.content().equals(before)) {
+                throw DeliveryCheckout.invalid("a delivery edit does not change the file");
+            }
+            edits.add(new PreparedEdit(edit, root, path, before));
+        }
+        return edits;
+    }
+
+    @Override
+    public String deliveryFingerprint(BoardView board) {
+        ProjectFacts facts = ProjectFacts.newest(board);
+        try {
+            return DeliveryCheckout.fingerprint(deliveryRoots(board, facts), facts);
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException("Could not fingerprint the delivery checkouts", ex);
+        }
+    }
+
+    @Override
+    public TestRun verifyDelivery(BoardView board, ProjectFacts.Target target) {
+        ProjectFacts.Target known = deliveryTarget(ProjectFacts.newest(board), target.repository(), target.unit().id());
+        Path checkout = checkout(board, known.repository());
+        // Check the working root before starting a process in it.
+        try {
+            deliveryRoot(board, known.repository());
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException("Could not open the checkout for delivery verification", ex);
+        }
+        Optional<McpSyncClient> server = this.spec.client(checkout);
+        if (server.isEmpty()) {
+            return TestRun.unverified(known.repository(), known.unit().id(), TestRun.BUILD,
+                    List.of(this.spec.require(checkout).orElse(NO_SERVER)));
+        }
+        try {
+            return ProjectCalls.run(server.get(), known.repository(), known.unit().id(), TestRun.BUILD,
+                    AgentId.BUILD_CHECK, this.observer);
+        }
+        catch (SpecCalls.Refused ex) {
+            throw refused(checkout, ex.getMessage());
+        }
+    }
+
+    @Override
+    public void markDelivered(BoardView board, List<SpecRequirement> requirements) {
+        deliveryWrite(board, () -> {
+            Map<String, Path> roots = deliveryRoots(board, ProjectFacts.newest(board));
+            Map<String, Set<String>> marks = new LinkedHashMap<>();
+            for (SpecRequirement requirement : requirements) {
+                if (!roots.containsKey(requirement.repository())) {
+                    throw DeliveryCheckout.invalid("no inspected checkout has the requirement to deliver");
+                }
+                marks.computeIfAbsent(requirement.repository(), unused -> new LinkedHashSet<>()).add(requirement.id());
+            }
+            // Snapshot every catalog, including files without requirements, before the first server writes.
+            for (Map.Entry<String, Set<String>> entry : marks.entrySet()) {
+                Path root = roots.get(entry.getKey());
+                DeliveryCheckout.checkedFile(root, Path.of("requirements/requirements.json"));
+                SpecDocument catalog = document(root);
+                Set<String> actionable = catalog.entries().stream().filter(found -> !found.ask())
+                        .map(SpecDocument.Entry::id).collect(Collectors.toSet());
+                if (!actionable.containsAll(entry.getValue())) {
+                    throw DeliveryCheckout.invalid("the catalog does not have an actionable requirement to deliver");
+                }
+                CheckoutJournal journal = journal(board, root);
+                for (String file : catalog.files()) {
+                    journal.noteDelivery(DeliveryCheckout.relative("requirements/" + file));
+                }
+            }
+            for (Map.Entry<String, Set<String>> entry : marks.entrySet()) {
+                // Use the ordinary spec-session key; a relative sandbox path may already have a live server.
+                Path checkout = checkout(board, entry.getKey());
+                markDelivered(checkout, entry.getValue());
+            }
+            return null;
+        });
+    }
+
+    private void markDelivered(Path checkout, Set<String> requirements) {
+        AgentId step = AgentId.ARCHITECTURE_DELIVERY_REVIEW;
+        Optional<McpSyncClient> server = this.spec.client(checkout);
+        if (server.isEmpty()) {
+            throw refused(checkout, this.spec.require(checkout).orElse(NO_SERVER));
+        }
+        try {
+            requirements.forEach(id -> ProjectCalls.markImplemented(server.get(), id, step, this.observer));
+            String refusal = invalid(server.get(), step);
+            if (refusal != null) {
+                throw refused(checkout, refusal);
+            }
+        }
+        catch (SpecCalls.Refused ex) {
+            throw refused(checkout, ex.getMessage());
+        }
+    }
+
+    private Map<String, Path> deliveryRoots(BoardView board, ProjectFacts facts) throws IOException {
+        Map<String, Path> roots = new HashMap<>();
+        Set<Path> seenRoots = new HashSet<>();
+        for (ProjectFacts.Checkout checkout : facts.checkouts()) {
+            Path root = deliveryRoot(board, checkout.repository());
+            if (roots.putIfAbsent(checkout.repository(), root) != null || !seenRoots.add(root)) {
+                throw DeliveryCheckout.invalid("the delivery facts name the same checkout more than once");
+            }
+        }
+        return roots;
+    }
+
+    private Path deliveryRoot(BoardView board, String repository) throws IOException {
+        return DeliveryCheckout.root(Path.of(this.sandbox), board.work().value(), repository);
+    }
+
+    private static ProjectFacts.Target deliveryTarget(ProjectFacts facts, String repository, String unit) {
+        return facts.target(repository, unit)
+                .filter(known -> known.repository().equals(repository) && known.unit().id().equals(unit))
+                .orElseThrow(() -> DeliveryCheckout.invalid("no inspected checkout has the unit the delivery names"));
+    }
+
+    private <T> T deliveryWrite(BoardView board, DeliveryWrite<T> action) {
+        activeStep(board);
+        try {
+            return action.run();
+        }
+        catch (IOException ex) {
+            throw undoDelivery(board, new UncheckedIOException("Could not write the delivery checkouts", ex));
+        }
+        catch (RuntimeException ex) {
+            throw undoDelivery(board, ex);
+        }
+    }
+
+    private RuntimeException undoDelivery(BoardView board, RuntimeException failure) {
+        try {
+            takeBack(board);
+        }
+        catch (RuntimeException rollback) {
+            failure.addSuppressed(rollback);
+        }
+        return failure;
+    }
+
+    private record PreparedEdit(DevelopmentDraft.Edit draft, Path root, Path path, @Nullable String before) {
+    }
+
+    @FunctionalInterface
+    private interface DeliveryWrite<T> {
+        T run() throws IOException;
+    }
+
     /** Whether the type's Java source is under one of the unit's production roots, in its checkout as it is now. */
     @Override
     public boolean typeExists(BoardView board, ProjectFacts.Target target, String type) {
@@ -985,23 +1237,39 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     /** The journal of {@code checkout} for the testing step whose writes are noted now. */
     private CheckoutJournal journal(BoardView board, Path checkout) {
+        StepKey step = activeStep(board);
+        Path kept = journalDirectory(board, journals(board, step).resolve(checkout.getFileName().toString()));
+        return this.journals.computeIfAbsent(kept, folder -> CheckoutJournal.open(checkout, folder));
+    }
+
+    private StepKey activeStep(BoardView board) {
         StepKey step = this.steps.get(board.work().value());
         if (step == null) {
             throw new IllegalStateException("No testing step began on " + board.work().value()
                     + ", so a write there could not be noted.");
         }
-        return this.journals.computeIfAbsent(journals(board, step).resolve(checkout.getFileName().toString()),
-                kept -> CheckoutJournal.open(checkout, kept));
+        return step;
     }
 
     /** Where the testing steps of the work on {@code board} keep their journals, beside its checkouts. */
     private Path journals(BoardView board) {
-        return Path.of(this.sandbox).resolve(board.work().value()).resolve(JOURNALS);
+        return Path.of(this.sandbox).resolve(DeliveryCheckout.segment(board.work().value())).resolve(JOURNALS);
     }
 
     /** Where {@code step} keeps a journal for each checkout it writes in. */
     private Path journals(BoardView board, StepKey step) {
         return journals(board).resolve(step.value().replaceAll("[^A-Za-z0-9._-]", "_"));
+    }
+
+    private Path journalDirectory(BoardView board, Path folder) {
+        Path work = journals(board).toAbsolutePath().normalize().getParent();
+        try {
+            DeliveryCheckout.checkParents(work, folder.toAbsolutePath().normalize().resolve(CheckoutJournal.INDEX));
+            return folder;
+        }
+        catch (IOException ex) {
+            throw new UncheckedIOException("Could not access the checkout journal", ex);
+        }
     }
 
     private Path checkout(BoardView board, String repository) {

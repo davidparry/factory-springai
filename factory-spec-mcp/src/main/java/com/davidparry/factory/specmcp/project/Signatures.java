@@ -126,17 +126,20 @@ public record Signatures(List<Ecosystem> ecosystems) {
     }
 
     /**
-     * How the tests run: the command, run at the build root, {@code {launcher}} standing for the wrapper or
-     * the tool and {@code {module}} for the {@code module} arguments that pick a unit below the root, with
+     * How the tests and verification run: the commands at the build root, with {@code {launcher}} for the
+     * wrapper or tool and {@code {module}} for the arguments that pick a unit below the root, with
      * {@code {module}} in those standing for the unit's directory; where the JUnit XML reports land, relative
-     * to the unit; and the output that says the build did not compile.
+     * to the unit (including additional verification suites); and the output that says the build did not compile.
      */
-    public record Run(List<String> test, List<String> module, List<String> reports, List<String> compileFailures) {
+    public record Run(List<String> test, List<String> verify, List<String> module, List<String> reports,
+            List<String> verifyReports, List<String> compileFailures) {
 
         public Run {
             test = Lists.of(test);
+            verify = Lists.of(verify);
             module = Lists.of(module);
             reports = Lists.of(reports);
+            verifyReports = Lists.of(verifyReports);
             compileFailures = Lists.of(compileFailures);
         }
     }

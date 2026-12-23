@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.definition.ToolDefinition;
@@ -152,6 +154,19 @@ class PackAgentTest {
         assertThat(written.type()).isEqualTo("Answer");
         assertThat(this.codec.decode(written, Answer.class)).as("the board holds what the guard let through")
                 .isEqualTo(answer);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"development.implement", "development.validate", "architecture.delivery-review",
+            "tests.unit", "architecture.review"})
+    void evidenceGatedAgentsReturnTheirCandidateWithoutPublishingMemories(String id) {
+        AgentSpec<String, Answer> spec = AgentSpec.of(new AgentId(id), String.class, Answer.class)
+                .modelRole(ModelRole.DECISION).systemPrompt("Judge.").userMessage(input -> input)
+                .writeMemories(MemoryId.DECISIONS).build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+
+        assertThat(agent(spec, model).run("Candidate evidence", new AgentSession(WORK))).isEqualTo(new Answer("READY"));
+        assertThat(this.memory.latest(WORK, MemoryId.DECISIONS)).isEmpty();
     }
 
     @Test

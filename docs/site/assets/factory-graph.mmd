@@ -116,8 +116,8 @@ the notice asks up to 5 questions`"]
 at 3 verdicts, escalated:
 clarification-rounds; when the design
 review's rounds are spent, escalated:
-design-review-rounds; when the review's
-rounds are spent, escalated: review-rounds`"]
+design-review-rounds; test and delivery
+send-backs are also bounded`"]
     catalog["`**requirements.catalog**
 decision model, the spec server's tools
 CatalogGuard, then validate_spec
@@ -174,6 +174,24 @@ ArchitectureReviewGuard: each finding points at
 what this run wrote, and a home is a type the unit has;
 then the screen on the findings, and a send-back
 takes the rounds it replaces back, newest first`"]
+    implement["`**development.implement**
+proposes production Java edits or a blocker
+factory applies journaled edits in source roots
+and records the diff against the RED baseline`"]
+    validateDelivery["`**development.validate**
+read-only decision judge, in-JVM by default
+cites diff, confirmed criteria and reviewed tests`"]
+    buildCheck["`**build.check**
+fixed Maven verify or Gradle check, no model
+fresh results and configured coverage gates
+every previously RED test ran and passed`"]
+    deliveryReview["`**architecture.delivery-review**
+read-only architecture review of the same candidate`"]
+    verified["`**Verified**
+mark this run's verified requirements
+implemented through spec MCP`"]
+    unavailable["`**escalate**
+delivery-unverified: no completion`"]
     completeNode(["`**complete**
 adds the run to its memory contexts`"])
   end
@@ -205,10 +223,26 @@ adds the run to its memory contexts`"])
   testsSetup -->|"a unit to test"| testsScenarios
   testsScenarios --> testsUnit
   testsUnit --> review
-  review -->|approved| completeNode
+  review -->|"no requirement to implement"| completeNode
   review -->|"a scenario finding"| testsScenarios
   review -->|"code findings"| testsUnit
   review -->|"rounds spent, and no person approved"| roundsExhausted
+  review -->|"approved RED tests"| implement
+  review -->|"RED evidence unavailable"| unavailable
+  implement --> validateDelivery
+  validateDelivery -->|accepted| buildCheck
+  buildCheck -->|"fresh GREEN"| deliveryReview
+  deliveryReview -->|"approved for the same candidate"| verified --> completeNode
+  implement -->|"scenario defect; fresh RED required"| testsScenarios
+  implement -->|"unit test defect; fresh RED required"| testsUnit
+  validateDelivery -->|"code rework"| implement
+  buildCheck -->|"build or test failure"| implement
+  deliveryReview -->|"architecture rework"| implement
+  buildCheck -->|"verification unavailable"| unavailable
+  implement -->|"no round left"| roundsExhausted
+  validateDelivery --> roundsExhausted
+  buildCheck --> roundsExhausted
+  deliveryReview -->|"delivery rounds spent"| roundsExhausted
 
   subgraph around ["Around every node: PassInterceptors, outermost first"]
     killNode{"`**KillSwitch**
@@ -238,7 +272,7 @@ and the first edge reads the route again`"]
     stepRunner["`**StepRunner.run**
 with the pack's tries rules and
 a person's needs-info note`"]
-    attemptNode["`**One attempt, through PackAgent**
+    attemptNode["`**One model attempt, through PackAgent**
 ModelFailover, ContextPlanner, CallGuardAdvisor,
 tool caps and the screen on each tool result,
 ReplyParser, mcp-unverified, the output guard,
@@ -284,7 +318,11 @@ design.technical: failed, an open choice
 tests.setup: failed
 tests.unit: failed, a run this host could not make
 architecture.review: failed, and a final
-review that still asks for changes`"]
+review that still asks for changes
+development.implement: requirement blocker`"]
+    requirementFeedback["`**Requirement needs a decision**
+pause with the criterion and
+actionable feedback`"]
     rerunsCheck{{"`The step was sent back
 max-reruns times, 2 by default?`"}}
     rerunsStop["escalated: reruns-exhausted"]
@@ -309,6 +347,7 @@ with the note for needs-info`"]
   rules --> rerunsCheck
   failedRule -->|yes| rerunsCheck
   stepOutcome -->|Paused| rerunsCheck
+  implement -->|"requirement blocker"| requirementFeedback --> rerunsCheck
   confirmGate -->|"no: the confirm rule"| rerunsCheck
   startNode -.->|"after a success, HumanGate.hold finds a review owed"| rerunsCheck
   rerunsCheck -->|yes| rerunsStop
@@ -319,6 +358,7 @@ with the note for needs-info`"]
   decision -->|approve| approveNode
   decision -->|"proceed, needs-info"| rerunNode
   decision -->|reject| rejectNode
+  rerunNode -.->|"revised requirements return to confirmation"| confirmGate
 
   subgraph finishing ["How a pass ends: at complete, or at any waiting, failed, escalated or terminated stop above"]
     finish["`**RunPass.finish** records the state
@@ -337,9 +377,9 @@ next pass resumes inside the wait`"]
   isFinal -->|no| keepCheckpoint
 
   subgraph limits ["Limits: factory.runs and the packs"]
-    limitList["`25 steps, 600,000 tokens, 30 minutes less a person's wait
+    limitList["`40 steps, 600,000 tokens, 30 minutes less a person's wait
 3 clarification rounds, 5 questions a round,
-2 design review rounds, 2 review rounds
+2 design review rounds, 2 test and delivery review rounds
 a 5-minute step deadline, and retries 2, 2 and 1
 3 failures in a row, 72-hour requests, 2 reruns of a step
 5 calls of each tool and 20 in all, 1,000-token tool results

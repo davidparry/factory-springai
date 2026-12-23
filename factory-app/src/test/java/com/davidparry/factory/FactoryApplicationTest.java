@@ -32,6 +32,10 @@ import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.agent.HumanRulebook;
+import com.davidparry.factory.domain.delivery.DeliveryBrief;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -41,6 +45,7 @@ import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.LongTermRunMemory;
 import com.davidparry.factory.domain.run.RunMemory;
 import com.davidparry.factory.intake.IntakeController;
+import com.davidparry.factory.testsupport.FixtureHumanRules;
 import com.mongodb.client.MongoClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -69,7 +74,32 @@ class FactoryApplicationTest {
                 AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS,
                 AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.ARCHITECTURE_DESIGN_REVIEW,
                 AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
-                AgentId.ARCHITECTURE_REVIEW, AgentId.MEMORY_SELECTOR);
+                AgentId.ARCHITECTURE_REVIEW, AgentId.DEVELOPMENT_IMPLEMENT, AgentId.DEVELOPMENT_VALIDATE,
+                AgentId.ARCHITECTURE_DELIVERY_REVIEW, AgentId.MEMORY_SELECTOR);
+    }
+
+    @Test
+    void deliveryHasThreeTypedAgentsAndAnUnboundBuildStep() {
+        Agent<DeliveryBrief, DevelopmentDraft> development = this.catalog.require(AgentId.DEVELOPMENT_IMPLEMENT,
+                DeliveryBrief.class, DevelopmentDraft.class);
+        Agent<DeliveryBrief, DeliveryReview> validator = this.catalog.require(AgentId.DEVELOPMENT_VALIDATE,
+                DeliveryBrief.class, DeliveryReview.class);
+        Agent<DeliveryBrief, DeliveryReview> architect = this.catalog.require(AgentId.ARCHITECTURE_DELIVERY_REVIEW,
+                DeliveryBrief.class, DeliveryReview.class);
+
+        assertThat(development.id()).isEqualTo(AgentId.DEVELOPMENT_IMPLEMENT);
+        assertThat(validator).isNotSameAs(architect);
+        assertThat(this.catalog.registered()).doesNotContain(AgentId.BUILD_CHECK);
+    }
+
+    @Test
+    void theAlternativeHitlPacksStayIsolatedFromTheShippedDeliveryRule() {
+        FixtureHumanRules fixtures = new FixtureHumanRules();
+        fixtures.ask(AgentId.ARCHITECTURE_DESIGN_REVIEW);
+
+        assertThat(fixtures.rules(AgentId.ARCHITECTURE_DESIGN_REVIEW).review()).hasSize(1);
+        assertThat(fixtures.rules(AgentId.DEVELOPMENT_IMPLEMENT).isEmpty()).isTrue();
+        assertThat(this.context.getBean(HumanRulebook.class).rules(AgentId.DEVELOPMENT_IMPLEMENT).review()).hasSize(1);
     }
 
     /**

@@ -62,11 +62,19 @@ public final class TestRunner {
 
     /** Run the tests of {@code unit}, and log the phase the outcome leaves. */
     public Map<String, Object> run(Unit unit) {
+        return run(unit, false);
+    }
+
+    /** Run the tests or the clean verification lifecycle of {@code unit}. */
+    public Map<String, Object> run(Unit unit, boolean verify) {
         if (!unit.testable()) {
             throw new SpecException("Unit " + unit.id() + " is not one the factory runs tests for.");
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("unit", unit.id());
+        if (verify) {
+            body.put("verify", true);
+        }
         if (!unit.build().runnable()) {
             body.put("status", UNAVAILABLE);
             body.put("missing", unit.build().missing());
@@ -75,12 +83,18 @@ public final class TestRunner {
             return body;
         }
         Run run = unit.ecosystem().run();
-        List<String> shown = command(unit, run, unit.build().launcher());
-        Map<Path, FileTime> left = reports(unit, run);
+        if (verify && run.verify().isEmpty()) {
+            throw new SpecException("Unit " + unit.id() + " has no verification command.");
+        }
+        List<String> shown = command(unit, run, unit.build().launcher(), verify);
+        Map<Path, FileTime> left = reports(unit, run.reports());
+        if (verify) {
+            left.putAll(reports(unit, run.verifyReports()));
+        }
         Instant started = this.clock.instant();
         Process process;
         try {
-            process = this.processes.start(command(unit, run, unit.build().executable()),
+            process = this.processes.start(command(unit, run, unit.build().executable(), verify),
                     this.root.resolve(unit.build().root()).normalize(), this.settings.environment());
         }
         catch (IOException ex) {
@@ -102,10 +116,20 @@ public final class TestRunner {
         }
         output.await(DRAIN);
         Reports reports = new Reports();
+        List<String> passedTests = List.of();
         if (finished) {
-            read(reports(unit, run), left, started.minus(CLOCK_SKEW), reports);
+            Instant since = started.minus(CLOCK_SKEW);
+            Map<Path, FileTime> primary = reports(unit, run.reports());
+            read(primary, left, since, reports);
+            if (verify) {
+                // Only the suites the ordinary run reads can prove that its RED tests passed.
+                passedTests = reports.passedTests();
+                Map<Path, FileTime> extra = reports(unit, run.verifyReports());
+                extra.keySet().removeAll(primary.keySet());
+                read(extra, left, since, reports);
+            }
         }
-        String status = status(finished, output.compiled(), reports, finished ? process.exitValue() : 0);
+        String status = status(finished, output.compiled(), reports, finished ? process.exitValue() : 0, verify);
         String phase = TddLog.record(this.root, reports.run(), status, this.clock.instant());
         body.put("status", status);
         body.put("runner", unit.build().launcher());
@@ -117,15 +141,19 @@ public final class TestRunner {
         body.put("errors", reports.errors());
         body.put("skipped", reports.skipped());
         body.put("outcomes", reports.outcomes());
+        body.put("failedTests", reports.failedTests());
+        if (verify) {
+            body.put("passedTests", passedTests);
+        }
         body.put("phase", phase);
         if (TddLog.BROKEN.equals(status) || TIMEOUT.equals(status)) {
             body.put("output", output.tail());
         }
-        body.put("nextStep", nextStep(status));
+        body.put("nextStep", nextStep(status, verify));
         return body;
     }
 
-    private static String status(boolean finished, boolean compiled, Reports reports, int exitCode) {
+    private static String status(boolean finished, boolean compiled, Reports reports, int exitCode, boolean verify) {
         if (!finished) {
             return TIMEOUT;
         }
@@ -138,27 +166,29 @@ public final class TestRunner {
         if (exitCode != 0) {
             return TddLog.BROKEN;
         }
-        return reports.tests() == 0 ? NO_TESTS : TddLog.PASSED;
+        int executed = reports.tests() - (verify ? reports.skipped() : 0);
+        return executed == 0 ? NO_TESTS : TddLog.PASSED;
     }
 
-    private String nextStep(String status) {
+    private String nextStep(String status, boolean verify) {
         return switch (status) {
             case TddLog.PASSED -> "Every test passed: the bar is GREEN.";
             case TddLog.FAILED -> "Tests failed: the bar is RED. Each failure should be the missing production code "
                     + "- a stub's UnsupportedOperationException or a failed assertion - never a mistake in the test.";
-            case TddLog.BROKEN -> "The build broke before its tests finished: read output, fix the test sources or "
-                    + "the setup, and run the tests again.";
+            case TddLog.BROKEN -> verify ? "Build verification failed: read output for the build or gate failure."
+                    : "The build broke before its tests finished: read output, fix the test sources or "
+                            + "the setup, and run the tests again.";
             case TIMEOUT -> "The run passed the " + this.settings.timeout().toSeconds() + "-second limit and was "
                     + "stopped with every process it started.";
             default -> "The build ran no test: call project_inspect to see whether the test runner is wired.";
         };
     }
 
-    static List<String> command(Unit unit, Run run, String launcher) {
+    static List<String> command(Unit unit, Run run, String launcher, boolean verify) {
         String module = Path.of(unit.build().root()).normalize().relativize(Path.of(unit.dir()).normalize())
             .toString();
         List<String> command = new ArrayList<>();
-        for (String part : run.test()) {
+        for (String part : verify ? run.verify() : run.test()) {
             if ("{launcher}".equals(part)) {
                 command.add(launcher);
             }
@@ -172,22 +202,43 @@ public final class TestRunner {
         return command;
     }
 
-    /** Each report the run's patterns match in {@code unit} now, with the time it was last written. */
-    private Map<Path, FileTime> reports(Unit unit, Run run) {
+    /** Each report the patterns match in {@code unit} now, with the time it was last written. */
+    private Map<Path, FileTime> reports(Unit unit, List<String> patterns) {
         Map<Path, FileTime> found = new LinkedHashMap<>();
-        for (String glob : run.reports()) {
+        for (String glob : patterns) {
             Path pattern = this.root.resolve(unit.dir()).resolve(glob).normalize();
-            try (DirectoryStream<Path> files = Files.newDirectoryStream(pattern.getParent(),
-                    pattern.getFileName().toString())) {
-                for (Path report : files) {
-                    found.put(report, Files.getLastModifiedTime(report));
-                }
+            Path directory = pattern.getParent();
+            String name = pattern.getFileName().toString();
+            if ("*".equals(directory.getFileName().toString())) {
+                collectSuites(directory.getParent(), name, found);
             }
-            catch (IOException ex) {
-                // No report directory adds no report.
+            else {
+                collect(directory, name, found);
             }
         }
         return found;
+    }
+
+    private static void collectSuites(Path directory, String glob, Map<Path, FileTime> found) {
+        try (DirectoryStream<Path> suites = Files.newDirectoryStream(directory, Files::isDirectory)) {
+            for (Path suite : suites) {
+                collect(suite, glob, found);
+            }
+        }
+        catch (IOException ex) {
+            // No suites directory adds no report.
+        }
+    }
+
+    private static void collect(Path directory, String glob, Map<Path, FileTime> found) {
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, glob)) {
+            for (Path report : files) {
+                found.put(report, Files.getLastModifiedTime(report));
+            }
+        }
+        catch (IOException ex) {
+            // No report directory adds no report.
+        }
     }
 
     /** Reads each report written since {@code since} that is not one of {@code left} as it was before the run. */

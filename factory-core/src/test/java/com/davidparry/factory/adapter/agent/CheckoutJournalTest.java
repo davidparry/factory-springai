@@ -177,6 +177,31 @@ class CheckoutJournalTest {
     }
 
     @Test
+    void deliveryJournalRejectsEscapingPathsAndRestoresOtherFilesAfterRollbackFailures(@TempDir Path outside)
+            throws IOException {
+        Path victim = Files.writeString(outside.resolve("file"), "external");
+        CheckoutJournal journal = CheckoutJournal.open(this.checkout, folder());
+        assertThatThrownBy(() -> journal.noteDelivery(victim)).isInstanceOf(IOException.class)
+                .hasMessage("path escapes the checkout");
+        write("kept", "before");
+        journal.noteDelivery(Path.of("kept"));
+        write("kept", "changed");
+        for (String location : new String[] { "one", "two" }) {
+            write(location + "/file", "before");
+            journal.noteDelivery(Path.of(location, "file"));
+            Path parent = this.checkout.resolve(location);
+            Files.move(parent, parent.resolveSibling(location + "-moved"));
+            Files.createSymbolicLink(parent, outside);
+        }
+
+        assertThatThrownBy(journal::undo).isInstanceOf(UncheckedIOException.class)
+                .satisfies(failure -> assertThat(failure.getSuppressed()).hasSize(1));
+        assertThat(read("kept")).isEqualTo("before");
+        assertThat(Files.readString(victim)).isEqualTo("external");
+        assertThat(folder()).isDirectory();
+    }
+
+    @Test
     void aJournalThatCannotBeKeptFailsNamingItsFolder() throws IOException {
         Files.writeString(this.journals.resolve("tests.unit_1"), "a file where the step's folder goes");
 

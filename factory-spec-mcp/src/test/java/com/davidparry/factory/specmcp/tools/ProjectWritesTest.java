@@ -111,6 +111,11 @@ class ProjectWritesTest {
         assertThat(project.ok("run_tests", Map.of())).containsEntry("status", "passed").containsEntry("tests", 1)
             .containsEntry("phase", "GREEN");
         assertThat(project.ok("get_tdd_state", Map.of())).containsEntry("phase", "GREEN");
+
+        assertThat(project.ok("run_tests", Map.of("unit", ".", "verify", true)))
+            .containsEntry("command", "mvnw -B -fae clean verify").containsEntry("verify", true)
+            .containsEntry("status", "passed").containsEntry("tests", 1)
+            .containsEntry("passedTests", List.of("CartTest > adds"));
     }
 
     private static void executable(Path file, String content) throws IOException {

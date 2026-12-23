@@ -1,0 +1,75 @@
+{
+  "id": "conflicting-shipping-cutoff",
+  "label": "requirement-blocker",
+  "input": {
+    "story": "Set the daily cutoff for same-day shipping.",
+    "design": {"design": "Keep the local-time cutoff in DispatchWindow. Do not invent policy exceptions."},
+    "scenarios": {"features": [
+      {
+        "repository": "shop", "unit": "checkout", "path": "checkout/src/test/resources/features/dispatch.feature",
+        "name": "Same-day dispatch",
+        "scenarios": [
+          {"requirementId": "REQ-43", "criterion": 1, "name": "Same-day dispatch at the cutoff",
+           "steps": ["Given an order placed at exactly 16:00 local time", "When dispatch is scheduled", "Then dispatch is today"]},
+          {"requirementId": "REQ-43", "criterion": 2, "name": "Next-day dispatch at the cutoff",
+           "steps": ["Given an order placed at exactly 16:00 local time", "When dispatch is scheduled", "Then dispatch is tomorrow"]}
+        ]
+      }
+    ]},
+    "tests": {
+      "files": [
+        {
+          "repository": "shop", "unit": "checkout", "path": "checkout/src/test/java/shop/checkout/DispatchWindowTest.java",
+          "content": "package shop.checkout;\n\nimport java.time.LocalTime;\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertTrue;\nimport static org.junit.jupiter.api.Assertions.assertFalse;\n\n@Tag(\"REQ-43\")\nclass DispatchWindowTest {\n    @Test void dispatchesAtCutoff() { assertTrue(new DispatchWindow().sameDay(LocalTime.of(16, 0))); }\n    @Test void rollsOverAtCutoff() { assertFalse(new DispatchWindow().sameDay(LocalTime.of(16, 0))); }\n}\n",
+          "requirementIds": ["REQ-43"]
+        }
+      ],
+      "runs": [
+        {"repository": "shop", "unit": "checkout", "kind": "red", "status": "failed", "compiled": true,
+         "exitCode": 1, "tests": 2, "failures": 0, "errors": 2, "skipped": 0,
+         "outcomes": [
+           {"test": "shop.checkout.DispatchWindowTest > dispatchesAtCutoff", "outcome": "errored",
+            "type": "java.lang.UnsupportedOperationException", "message": "not implemented: sameDay"},
+           {"test": "shop.checkout.DispatchWindowTest > rollsOverAtCutoff", "outcome": "errored",
+            "type": "java.lang.UnsupportedOperationException", "message": "not implemented: sameDay"}
+         ]}
+      ],
+      "fingerprint": "dispatch-cutoff-red"
+    },
+    "requirements": [
+      {"repository": "shop", "id": "REQ-43", "title": "Same-day dispatch cutoff",
+       "criteria": [
+         "Given an order placed at or before 16:00 local time, when dispatch is scheduled, then dispatch is today",
+         "Given an order placed at or after 16:00 local time, when dispatch is scheduled, then dispatch is tomorrow"
+       ]}
+    ],
+    "project": {"checkouts": [
+      {"repository": "shop", "units": [
+        {"id": "checkout", "ecosystem": "maven", "languages": ["java"], "basePackage": "shop.checkout",
+         "productionTypes": ["shop.checkout.DispatchWindow"], "testTypes": ["shop.checkout.DispatchWindowTest"],
+         "layout": {"production": ["checkout/src/main/java"], "tests": ["checkout/src/test/java"]},
+         "testable": true}
+      ]}
+    ]},
+    "notes": [],
+    "redFingerprint": "dispatch-cutoff-red"
+  },
+  "expect": {
+    "output": {
+      "/edits": {"size": 0},
+      "/blocker/target": "REQUIREMENT",
+      "/blocker/repository": "shop",
+      "/blocker/ref": "REQ-43",
+      "/blocker/feedback": {"mentions": ["16:00", "today", "tomorrow"]},
+      "/evidence": {"absent": true}
+    },
+    "promptContains": ["at or before 16:00", "at or after 16:00", "shop.checkout.DispatchWindowTest > rollsOverAtCutoff"]
+  },
+  "script": [
+    {"reply": {
+      "edits": [],
+      "blocker": {"target": "REQUIREMENT", "repository": "shop", "ref": "REQ-43",
+                  "feedback": "At exactly 16:00 the criteria require both today and tomorrow. Confirm which side owns 16:00 and make the other criterion exclusive, then reconcile the reviewed scenarios and tests."}
+    }}
+  ]
+}

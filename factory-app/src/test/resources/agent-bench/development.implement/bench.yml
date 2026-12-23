@@ -1,0 +1,6 @@
+# Check a scoped Java proposal after prior feedback and an ambiguous requirement that needs a person.
+agent: development.implement
+runs-on: [offline]
+cases:
+  - shipping-threshold-edit.json
+  - conflicting-shipping-cutoff.json

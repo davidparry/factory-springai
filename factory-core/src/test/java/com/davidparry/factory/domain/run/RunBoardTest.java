@@ -16,6 +16,7 @@ import com.davidparry.factory.domain.agent.MemoryPackManifest;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.RequirementRevision;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -159,6 +160,24 @@ class RunBoardTest {
         this.board.record(new RunGovernance("Grace Hopper", RiskTier.HIGH));
 
         assertThat(this.board.governance()).contains(new RunGovernance("Grace Hopper", RiskTier.HIGH));
+    }
+
+    @Test
+    void aRequirementCorrectionInvalidatesOnlyDependentSuccessesIncludingUnnumberedSteps() {
+        StepKey delivery = StepKey.of(AgentId.DEVELOPMENT_IMPLEMENT, 1);
+        this.board.recordSuccess(AttemptContext.first(READINESS), AgentId.READINESS, "ready");
+        this.board.recordSuccess(AttemptContext.first(DESIGN), AgentId.DESIGN_COMPONENTS, "design");
+        this.board.recordSuccess(AttemptContext.first(delivery), AgentId.DEVELOPMENT_IMPLEMENT, "candidate");
+        RequirementRevision revision = new RequirementRevision("request-1", "shop", "REQ-1",
+                List.of("Given a cart When it is empty Then the total is zero"));
+
+        this.board.recordRevision(revision);
+
+        assertThat(this.board.requirementRevisions()).containsExactly(revision);
+        assertThat(this.board.succeeded(READINESS)).isPresent();
+        assertThat(this.board.succeeded(DESIGN)).isEmpty();
+        assertThat(this.board.succeeded(delivery)).isEmpty();
+        assertThat(this.board.attempts()).hasSize(3);
     }
 
     /**

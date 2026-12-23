@@ -61,6 +61,12 @@ public final class SpecCalls {
         return call(client, "requirement_create", arguments, step, observer).path("id").asString("");
     }
 
+    /** Changes a requirement's criteria without claiming that the new wording has been confirmed. */
+    public static void reword(McpSyncClient client, String id, List<String> criteria, AgentId step,
+            AgentObserver observer) {
+        call(client, "requirement_reword", Map.of("id", id, "acceptance_criteria", criteria), step, observer);
+    }
+
     /**
      * Removes {@code id}. An ask goes together with every requirement derived from it; a derived
      * requirement leaves its proposal on the ask pending.

@@ -64,8 +64,12 @@ class WorkflowControllerTest {
 
         JsonNode listing = body(this.mvc.perform(get("/api/admin/workflows")).andExpect(status().isOk()));
 
-        assertThat(listing.get("shape").get("nodes").get(0).get("id").asString()).isEqualTo("start");
-        assertThat(listing.get("shape").get("nodes").get(1).get("kind").asString()).isEqualTo("step");
+        JsonNode nodes = listing.get("shape").get("nodes");
+        assertThat(nodes.get(0).get("id").asString()).isEqualTo("start");
+        assertThat(nodes.get(1).get("kind").asString()).isEqualTo("step");
+        assertThat(List.of(nodes.get(14).get("id").asString(), nodes.get(15).get("id").asString(),
+                nodes.get(16).get("id").asString(), nodes.get(17).get("id").asString())).containsExactly(
+                        "development.implement", "development.validate", "build.check", "architecture.delivery-review");
         assertThat(listing.get("shape").get("edges").get(0).get("label").asString()).isEqualTo("requirements posted");
         JsonNode session = listing.get("workflows").get(0);
         assertThat(session.get("work").asString()).isEqualTo("REQ-7");
@@ -73,7 +77,7 @@ class WorkflowControllerTest {
         assertThat(session.get("active").asString()).isEqualTo("architecture.survey");
         assertThat(session.get("activeState").asString()).isEqualTo("active");
         assertThat(session.get("done").asInt()).isZero();
-        assertThat(session.get("steps").asInt()).isEqualTo(13);
+        assertThat(session.get("steps").asInt()).isEqualTo(17);
     }
 
     @Test

@@ -74,6 +74,11 @@ public interface ProjectSessions {
         return TestRun.unverified(target.repository(), target.unit().id(), kind, List.of("no spec server runs tests"));
     }
 
+    /** Fingerprints the working inputs, or returns blank when the checkout adapter cannot attest to them. */
+    default String deliveryFingerprint(BoardView board) {
+        return "";
+    }
+
     /**
      * The conventions of {@code target}'s languages and frameworks and an outline of its code in
      * {@code packages} and of {@code types}, as its spec server reads them, or why it could not.

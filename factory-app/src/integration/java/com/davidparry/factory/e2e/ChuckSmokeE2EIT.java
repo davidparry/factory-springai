@@ -47,6 +47,9 @@ import com.davidparry.factory.admin.WorkflowController;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.StepAttempt;
+import com.davidparry.factory.domain.delivery.DeliveryBuild;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RiskList;
@@ -100,10 +103,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * build: the run is RED, its new tests failing on a stub's {@code UnsupportedOperationException}.
  * The architecture review reads them against the requirements, the design and the code they touch,
  * and may send the scenarios or the tests back for another round; a final review that still asks
- * for changes waits for a person, and Chuck approves that unread too. The run completes with every
- * step of the graph done, and {@code validate_spec} passes on the catalog, asked of a spec server
- * the test starts from the jar the factory carries. It checks shapes and words, not coverage: a
- * behavior of the request that no requirement holds does not fail it. It is skipped when Ollama or
+ * for changes waits for a person, and Chuck approves that unread too. After development the same
+ * approved tests must pass verification, the judge and final architecture review must agree, and
+ * the catalog must mark the requirements implemented. The test asks its own spec server to validate
+ * that catalog. It is skipped when Ollama or
  * the git and client MCP jars are absent, so the stack suite can still run without them. Each run
  * gets an application and a sandbox of its own: the factory remembers the catalog it wrote for
  * petstore-factory, so a run again in the same application would find that catalog drifted.
@@ -136,7 +139,9 @@ class ChuckSmokeE2EIT {
     private static final List<String> STEPS = Stream.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
             AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
             AgentId.TRACEABILITY, AgentId.ARCHITECTURE_DESIGN_REVIEW, AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP,
-            AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW).map(AgentId::value).toList();
+            AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW, AgentId.DEVELOPMENT_IMPLEMENT,
+            AgentId.DEVELOPMENT_VALIDATE, AgentId.BUILD_CHECK, AgentId.ARCHITECTURE_DELIVERY_REVIEW)
+            .map(AgentId::value).toList();
 
     private static final List<String> ENDED = List.of("completed", "failed", "escalated", "terminated");
 
@@ -274,6 +279,7 @@ class ChuckSmokeE2EIT {
         for (JsonNode requirement : derived(catalog, ask, false)) {
             assertThat(by(requirement)).as("%s, which the person confirmed", requirement.path("id").asString())
                     .isEqualTo("user");
+            assertThat(requirement.path("status").asString()).isEqualTo("implemented");
             assertThat(requirement.path("story").asString().toLowerCase(Locale.ROOT)).contains("as a")
                     .contains("so that");
             String lines = scenario(requirement);
@@ -296,9 +302,10 @@ class ChuckSmokeE2EIT {
                     + " the run asked again", id).isIn(confirmedBy);
             assertThat(scenario(requirement)).contains("given").contains("when").contains("then");
             assertThat(written).contains("## " + id);
+            assertThat(requirement.path("status").asString()).isEqualTo("implemented");
         }
         theDesignReviewLetTheDesignStand(work, design);
-        theNewTestsFailForTheMissingCode(work, checkout);
+        theTestsProvedRedBeforeTheCandidatePassed(work, checkout);
         theReviewLetTheTestsStand(work, design);
 
         try (SpecSessions own = SpecSessions.start(new SpecJar(SpecJar.BUNDLED), Duration.ofMinutes(1))) {
@@ -406,7 +413,7 @@ class ChuckSmokeE2EIT {
      * methods they call, and a RED run whose new failures include a stub's
      * {@code UnsupportedOperationException}.
      */
-    private void theNewTestsFailForTheMissingCode(String work, Path checkout) throws Exception {
+    private void theTestsProvedRedBeforeTheCandidatePassed(String work, Path checkout) throws Exception {
         RunBoard board = board(work);
         ProjectFacts.Target target = ProjectFacts.newest(board.view()).testable().stream()
                 .filter(found -> found.repository().equals("petstore-factory")).findFirst()
@@ -421,12 +428,7 @@ class ChuckSmokeE2EIT {
         RedTests tests = output(board, AgentId.TESTS_UNIT, RedTests.class);
         assertThat(tests.files()).as("the unit tests").anySatisfy(file -> assertThat(file.tagged()).isNotEmpty())
                 .allSatisfy(file -> assertThat(unit.resolve(file.path())).isRegularFile());
-        Path production = unit.resolve(target.unit().layout().production().getFirst());
         assertThat(tests.stubs().size() + tests.members().size()).as("the stubs and the methods").isPositive();
-        assertThat(tests.stubs()).allSatisfy(stub -> assertThat(Files.readString(
-                production.resolve(stub.type().replace('.', '/') + ".java"))).contains(RedCheck.NOT_IMPLEMENTED));
-        assertThat(tests.members()).allSatisfy(members -> assertThat(Files.readString(
-                production.resolve(members.type().replace('.', '/') + ".java"))).contains(RedCheck.NOT_IMPLEMENTED));
         TestRun red = TestRun.recorded(board.view()).stream().filter(run -> TestRun.RED.equals(run.kind()))
                 .reduce((older, newer) -> newer).orElseThrow(() -> new AssertionError("no RED run was recorded"));
         assertThat(red.status()).as(red.summary()).isEqualTo(TestRun.FAILED);
@@ -435,6 +437,16 @@ class ChuckSmokeE2EIT {
                     assertThat(failure.type()).isEqualTo("java.lang.UnsupportedOperationException");
                     assertThat(failure.message()).startsWith(RedCheck.NOT_IMPLEMENTED);
                 });
+        var development = output(board, AgentId.DEVELOPMENT_IMPLEMENT, DevelopmentDraft.class);
+        var build = output(board, AgentId.BUILD_CHECK, DeliveryBuild.class);
+        assertThat(development.evidence()).isNotNull();
+        assertThat(development.evidence().changes()).isNotEmpty().allSatisfy(change ->
+                assertThat(Files.readString(checkout.resolve(change.path()))).isEqualTo(change.after()));
+        assertThat(build.fingerprint()).isEqualTo(development.evidence().fingerprint());
+        assertThat(DeliveryBuild.check(build.fingerprint(), tests.runs(), build.runs()).status())
+                .isEqualTo(DeliveryBuild.Status.GREEN);
+        assertThat(output(board, AgentId.DEVELOPMENT_VALIDATE, DeliveryReview.class).approved()).isTrue();
+        assertThat(output(board, AgentId.ARCHITECTURE_DELIVERY_REVIEW, DeliveryReview.class).approved()).isTrue();
     }
 
     /** Every attempt of {@code work} that did not succeed: its step, failure kind, reason and detail. */

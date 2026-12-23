@@ -69,9 +69,11 @@
         }
       ],
       "run": {
-        "test": ["{launcher}", "-B", "-fae", "-Dmaven.test.failure.ignore=true", "{module}", "test"],
+        "test": ["{launcher}", "-B", "-fae", "-Dmaven.test.failure.ignore=true", "{module}", "clean", "test"],
+        "verify": ["{launcher}", "-B", "-fae", "{module}", "clean", "verify"],
         "module": ["-pl", "{module}", "-am"],
         "reports": ["target/surefire-reports/TEST-*.xml"],
+        "verifyReports": ["target/failsafe-reports/TEST-*.xml"],
         "compileFailures": ["COMPILATION ERROR", "Compilation failure"]
       },
       "recipes": ["maven-junit-jupiter", "maven-cucumber"]
@@ -148,9 +150,11 @@
         }
       ],
       "run": {
-        "test": ["{launcher}", "{module}", "cleanTest", "test", "--continue", "--console=plain", "--no-daemon"],
+        "test": ["{launcher}", "{module}", "clean", "test", "--continue", "--console=plain", "--no-daemon", "--no-build-cache"],
+        "verify": ["{launcher}", "{module}", "clean", "check", "--console=plain", "--no-daemon", "--no-build-cache"],
         "module": ["-p", "{module}"],
         "reports": ["build/test-results/test/TEST-*.xml"],
+        "verifyReports": ["build/test-results/*/TEST-*.xml"],
         "compileFailures": ["Compilation failed", "compileJava FAILED", "compileTestJava FAILED", "compileKotlin FAILED", "compileTestKotlin FAILED"]
       },
       "recipes": ["gradle-junit-jupiter", "gradle-cucumber"]

@@ -33,4 +33,4 @@ Nested record `ScenarioDraft.Placed`: A scenario and the feature it is in.
 
 1. Structured output of the `tests.scenarios` agent: the feature files to write, each in a unit's features directory, and in each the scenarios that cover the acceptance criteria of the requirements this run wrote.
 2. `scenarios`.
-3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ProjectCalls](../../adapter/readiness/ProjectCalls.md), [ProjectSessions](ProjectSessions.md), [RedCheck](RedCheck.md), [ReviewBrief](ReviewBrief.md) and 4 more.
+3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliveryBrief](../delivery/DeliveryBrief.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ProjectCalls](../../adapter/readiness/ProjectCalls.md), [ProjectSessions](ProjectSessions.md), [RedCheck](RedCheck.md) and 5 more.

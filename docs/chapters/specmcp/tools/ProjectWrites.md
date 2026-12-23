@@ -16,7 +16,7 @@ Package-private and protected members:
 - `Map<String, Object> sourceWrite(Arguments arguments)`: Write a test source or a feature file.
 - `Map<String, Object> stubWrite(Arguments arguments)`: Write a production stub.
 - `Map<String, Object> stubMethodsAdd(Arguments arguments)`: Add stub methods to a production type that exists.
-- `Map<String, Object> runTests(Arguments arguments)`: Run a unit's tests.
+- `Map<String, Object> runTests(Arguments arguments)`: Run a unit's tests or its clean verification lifecycle.
 
 ## Training
 

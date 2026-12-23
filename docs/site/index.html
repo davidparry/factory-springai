@@ -164,9 +164,11 @@
           <li><a href="docs/#/docs/asdlc-screen-and-governance"><span class="step">2</span><strong>Screen</strong><span>The screen reads the text before any agent does, and the kill switch can stop the pass.</span></a></li>
           <li><a href="docs/#/docs/asdlc-readiness"><span class="step">3</span><strong>Readiness</strong><span>The judge decides whether the requirements are ready to design, or asks a question.</span></a></li>
           <li><a href="docs/#/docs/asdlc-design"><span class="step">4</span><strong>Design</strong><span>Agents draft the components, the task plan and the traceability report.</span></a></li>
-          <li><a href="docs/#/docs/asdlc-memory"><span class="step">5</span><strong>Memory</strong><span>The next pass sees what its context kept, on the store you chose.</span></a></li>
-          <li><a href="docs/#/docs/asdlc-improvement"><span class="step">6</span><strong>Improvement</strong><span>A stopped pass is judged on another thread, and a change may follow.</span></a></li>
-          <li><a href="docs/#/docs/asdlc-operate"><span class="step">7</span><strong>Operate</strong><span>The admin UI and Prometheus show each decision and what changes it.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-tests"><span class="step">5</span><strong>RED tests</strong><span>The factory runs new tests and reviews that they fail for the missing behavior.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-delivery"><span class="step">6</span><strong>Verified delivery</strong><span>A scoped production change must pass independent validation, the build, and the final design review.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-memory"><span class="step">7</span><strong>Memory</strong><span>The next pass sees what its context kept, on the store you chose.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-improvement"><span class="step">8</span><strong>Improvement</strong><span>A stopped pass is judged on another thread, and a change may follow.</span></a></li>
+          <li><a href="docs/#/docs/asdlc-operate"><span class="step">9</span><strong>Operate</strong><span>The admin UI and Prometheus show each decision and what changes it.</span></a></li>
         </ol>
       </div>
     </section>
@@ -181,7 +183,7 @@
           </li>
           <li>
             <h3><a href="docs/#/?id=the-judge-inside-the-jvm">The judge inside the JVM</a></h3>
-            <p>Qwen3 8B decides whether requirements are ready to design. ModelJars runs it on the CPU through the JDK's Vector API, so it needs neither Ollama nor an API key.</p>
+            <p>By default, the readiness and implementation judges use the decision model inside the JVM. The implementation judge checks the applied change; the build verifies test execution separately.</p>
           </li>
           <li>
             <h3><a href="docs/#/?id=choosing-a-backend-per-component">Memory on your stores</a></h3>

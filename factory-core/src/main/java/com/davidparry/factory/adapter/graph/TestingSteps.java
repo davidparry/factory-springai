@@ -198,6 +198,8 @@ final class TestingSteps {
         }
         ScenarioDraft draft = brief.scenarios();
         TestRun shown = null;
+        List<TestRun> runs = new ArrayList<>();
+        String fingerprint;
         try {
             repositories.writeTests(view, tests);
             List<String> undefined = repositories.undefinedSteps(view, draft);
@@ -205,7 +207,7 @@ final class TestingSteps {
                 throw failed(ReasonCode.TESTS_NOT_RED, "no step definition matches these steps, so their scenarios "
                         + "would not run: " + String.join("; ", undefined));
             }
-            List<TestRun> runs = new ArrayList<>();
+            fingerprint = repositories.deliveryFingerprint(view);
             List<String> problems = new ArrayList<>();
             for (ProjectFacts.Target target : targets(facts, tests, draft)) {
                 TestRun run = screened(repositories.runTests(view, target, TestRun.RED));
@@ -223,12 +225,15 @@ final class TestingSteps {
             if (!problems.isEmpty()) {
                 throw failed(ReasonCode.TESTS_NOT_RED, String.join("\n", problems));
             }
+            if (!fingerprint.equals(repositories.deliveryFingerprint(view))) {
+                throw failed(ReasonCode.TESTS_NOT_RED, "The test run modified the reviewed checkout inputs");
+            }
             runs.forEach(this.board::recordTestRun);
         }
         catch (RuntimeException failure) {
             throw takenBack(attempt, failure);
         }
-        RedTests ran = tests.withRun(shown);
+        RedTests ran = tests.withRuns(shown, runs, fingerprint);
         this.board.replaceSuccess(attempt, AgentId.TESTS_UNIT, ran);
         return ran;
     }
@@ -253,6 +258,10 @@ final class TestingSteps {
         List<FactoryRoute.DesignFinding> design = FactoryRoute.designFindings(this.board);
         List<String> told = new ArrayList<>(design.stream().map(FactoryRoute.DesignFinding::note).toList());
         told.addAll(notes(key, AgentId.ARCHITECTURE_REVIEW));
+        if (!brief.tests().fingerprint().isBlank()
+                && !brief.tests().fingerprint().equals(repositories.deliveryFingerprint(view))) {
+            throw failed(ReasonCode.TESTS_NOT_RED, "The checkout no longer matches the observed RED");
+        }
         ArchitectureReview review = this.wiring.catalog().require(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class,
                 ArchitectureReview.class).run(brief.with(written, facts, outline(view, facts, brief.tests()), told),
                         session(attempt));
@@ -278,14 +287,17 @@ final class TestingSteps {
             if (!resolved.isEmpty()) {
                 repositories.recordReview(view, resolved);
             }
-            return review;
         }
-        if (key.round() < this.wiring.limits().maxReviewRounds()) {
-            return review;
+        boolean last = !review.approved() && key.round() >= this.wiring.limits().maxReviewRounds();
+        try {
+            ArchitectureReview checked = review.reviewed(last, repositories.deliveryFingerprint(view));
+            this.board.replaceSuccess(attempt, AgentId.ARCHITECTURE_REVIEW, checked);
+            return checked;
         }
-        ArchitectureReview last = review.marked(true);
-        this.board.replaceSuccess(attempt, AgentId.ARCHITECTURE_REVIEW, last);
-        return last;
+        catch (RuntimeException failure) {
+            this.board.takeBackSuccess(attempt);
+            throw failure;
+        }
     }
 
     /**
@@ -452,12 +464,16 @@ final class TestingSteps {
         }
         boolean all = AgentId.ARCHITECTURE_REVIEW.equals(agent);
         boolean scenarios = AgentId.TESTS_SCENARIOS.equals(agent);
-        return this.board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, round))
+        List<String> findings = this.board.succeeded(StepKey.of(AgentId.ARCHITECTURE_REVIEW, round))
                 .map(found -> this.board.output(found, ArchitectureReview.class).findings().stream()
                         .filter(finding -> all || ArchitectureReview.SCENARIO.equals(finding.target()) == scenarios)
                         .map(finding -> "The review of round " + round + " found " + finding.note())
                         .toList())
                 .orElse(List.of());
+        List<String> notes = new ArrayList<>(findings);
+        DeliveryRoute.testFeedback(this.board, round).ifPresent(blocker -> notes.add(
+                "Development sent back " + blocker.repository() + " " + blocker.ref() + ": " + blocker.feedback()));
+        return notes;
     }
 
     private TestRun screened(TestRun run) {

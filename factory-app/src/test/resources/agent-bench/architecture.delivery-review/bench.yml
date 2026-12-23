@@ -1,0 +1,6 @@
+# Use the same reviewed shipping test to distinguish a GREEN design fit from a GREEN boundary violation.
+agent: architecture.delivery-review
+runs-on: [offline]
+cases:
+  - green-shipping-policy.json
+  - green-controller-bypasses-policy.json

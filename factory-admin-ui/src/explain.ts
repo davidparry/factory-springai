@@ -249,11 +249,11 @@ export const fields = {
     chapter: humanRequests,
   },
   workflow: {
-    text: "The workflow every run walks: readiness judges the requirements and the catalog agent writes them up. The design steps draft the components, the risks and the tasks, which the design review sends back until it approves them. Then come the technical design, the test setup, the scenarios and the unit tests, which the final review sends back until it approves them. Each run is shown on the node it is on.",
+    text: "The factory checks readiness, confirms requirements, reviews the design, and reviews the scenarios and failing tests. When there is work to implement, it then proposes and validates the change, runs the affected builds and tests, and reviews delivery. A rejected change returns for rework; unavailable verification cannot complete delivery.",
     chapter: route,
   },
   reviewRounds: {
-    text: "Each round of this review, oldest first: its verdict, the step it sent the run back to, and what it found. That step is told each finding as a note, and the next round checks that it acted on them. A last round that still asks for changes asks a person, who approves it so the run goes on, or rejects it.",
+    text: "Each recorded review round, oldest first: its verdict, where it sent the work, and what it found. A last design or test review can ask a person. If delivery still needs changes when its rounds run out, the run stops without verified delivery.",
     chapter: route,
   },
   workflowGraph: {
@@ -552,9 +552,13 @@ const agents: Record<string, Help> = {
   "architecture.design-review": { text: "Reviews the component draft and the task plan against the code the run's checkout already has, before the technical design is written. It sends the components or the tasks back for a bounded number of rounds, and a last round that still asks for changes goes to a person.", chapter: "agents/architecture.design-review" },
   "design.technical": { text: "Writes the technical design from the components as the design review left them, keeping every change its findings made.", chapter: "agents/design.technical" },
   "tests.setup": { text: "Finds each checked-out unit's test build and baseline, and adds what the tests need. With no unit to test, the run completes here.", chapter: "agents/tests.setup" },
-  "tests.scenarios": { text: "Writes the Gherkin scenarios for the requirements this run wrote. When the final review sends a scenario back, it writes them again as the findings say.", chapter: "agents/tests.scenarios" },
-  "tests.unit": { text: "Writes the failing unit tests and the stubs they need, so every test is red for the right reason. When the final review sends them back, it writes them again as the findings say.", chapter: "agents/tests.unit" },
-  "architecture.review": { text: "Reviews the scenarios, stubs and tests against the existing code and checks that the design review's findings were carried through. It sends the tests back for a bounded number of rounds, and a last round that still asks for changes goes to a person.", chapter: "agents/architecture.review" },
+  "tests.scenarios": { text: "Writes the Gherkin scenarios for the requirements this run wrote. Test review or development can send a defective scenario back here.", chapter: "agents/tests.scenarios" },
+  "tests.unit": { text: "Writes the failing unit tests and the stubs they need, so every test is red for the right reason. Test review or development can send a defective test back here.", chapter: "agents/tests.unit" },
+  "architecture.review": { text: "Reviews the scenarios, stubs and failing tests against the existing code and the design review. Accepted tests are the baseline for implementation. A final request for test changes can go to a person.", chapter: "agents/architecture.review" },
+  "development.implement": { text: "Proposes production changes for the confirmed requirements and reviewed failing tests. A defective scenario or unit test goes back for correction. A blocked requirement needs a person's decision, and revised wording returns to catalog confirmation.", chapter: route },
+  "development.validate": { text: "Independently checks the applied change against the requirements and reviewed tests. It can send the code back for rework; it cannot attest that a build or test ran.", chapter: route },
+  "build.check": { text: "Runs the affected builds and confirms that the previously failing tests now run and pass. A failed build can send the code back; unavailable verification stops delivery.", chapter: route },
+  "architecture.delivery-review": { text: "Reviews the verified change against the accepted design, with findings tied to the repository, requirement, changed path and test. It can send the code back for rework; approval is needed to finish delivery.", chapter: route },
   "memory-selector": { text: "Chooses which board slices go into an agent's context. Its turns nest under the agent that asked.", chapter: "agents/memory-selector" },
   "improvement.triage": { text: "Names the agent that failed and whether the fix is a pack, code, configuration, or nothing. It is not a factory workflow step.", chapter: "agents/improvement.triage" },
   "improvement.draft": { text: "Writes the allowlisted file for the agent triage named. It is not a factory workflow step.", chapter: "agents/improvement.draft" },
@@ -623,10 +627,10 @@ export function agentHelp(value: string): Help {
 const controls: Record<string, Help> = {
   start: { text: "Where a run picks up. The requirements already on the board decide whether readiness runs or the run escalates.", chapter: route },
   "await-answers": { text: "The readiness judge asked the client something. The run waits here until an answer is posted, then readiness runs again.", chapter: route },
-  "await-person": { text: "A step asked a person: to review its output, to decide on its failure, or to confirm the catalog. The run waits here until they decide or the request expires, then goes on from the board.", chapter: humanRequest },
-  "rounds-exhausted": { text: "The run used every round its limits allow: the judge still finds the story not ready, or the design review or the final review still asks for changes on its last round and no person approved it. The run stops for a person.", chapter: "domain/run/RunLimits" },
-  escalate: { text: "The run stopped for a person: no requirements were posted, the judge gave no verdict, the rounds ran out, or a person's request was rejected or expired.", chapter: status },
-  complete: { text: "The final review approved the tests, or the test setup found no unit to test, so the workflow is finished and the run's checkpoints are dropped.", chapter: status },
+  "await-person": { text: "The run needs a person to review an output, decide how a step should proceed, or confirm requirements. If a blocked requirement changes, the revised wording needs catalog confirmation.", chapter: humanRequest },
+  "rounds-exhausted": { text: "The run has no rounds left to clarify the requirements, finish a design or test review, or rework delivery. Delivery does not complete when its rounds run out.", chapter: "domain/run/RunLimits" },
+  escalate: { text: "The run cannot go on alone. For example, requirements or a readiness verdict may be missing, a person's request may be rejected or expired, or the affected builds cannot be verified.", chapter: status },
+  complete: { text: "Delivery finished after the build and final review passed, or the run ended without delivery because there was no requirement to implement or no testable unit. Earlier runs may also have ended at test review.", chapter: status },
 };
 
 /** A node of the workflow graph, whether it runs an agent or only routes. */

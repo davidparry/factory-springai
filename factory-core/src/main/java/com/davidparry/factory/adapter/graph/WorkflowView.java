@@ -1,7 +1,9 @@
 package com.davidparry.factory.adapter.graph;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
@@ -9,6 +11,7 @@ import java.util.function.Function;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
 import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -20,6 +23,7 @@ import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.RunState;
+import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.SessionIndex;
 import com.davidparry.factory.domain.testing.ArchitectureReview;
 
@@ -36,7 +40,7 @@ import com.davidparry.factory.domain.testing.ArchitectureReview;
  * completed, and {@code failed} when it stopped there. Every step behind it is {@code done} when it
  * succeeded and {@code failed} when it only ever failed; every node ahead of it is {@code pending}.
  *
- * <p>The two review nodes also carry their rounds: each round's verdict and findings, and the step
+ * <p>The review nodes also carry their rounds: each round's verdict and findings, and the step
  * it sent the run back to, which the route's own helpers name.
  */
 public final class WorkflowView {
@@ -60,6 +64,12 @@ public final class WorkflowView {
      */
     private static final ProjectCatalog NO_PROJECTS = board -> List.of();
 
+    private static final Map<String, String> DELIVERY_TITLES = Map.of(
+            AgentId.DEVELOPMENT_IMPLEMENT.value(), "Implement change",
+            AgentId.DEVELOPMENT_VALIDATE.value(), "Validate change",
+            AgentId.BUILD_CHECK.value(), "Check build",
+            AgentId.ARCHITECTURE_DELIVERY_REVIEW.value(), "Delivery review");
+
     private final MemoryStore memory;
 
     private final MemoryCodec codec;
@@ -73,17 +83,18 @@ public final class WorkflowView {
     }
 
     /**
-     * The graph every run walks: the start, one node per agent in {@link FactoryRoute#STEPS}, and
+     * The graph every run walks: the start, one node per step in {@link FactoryRoute#STEPS}, and
      * the five nodes a run can stop on. The edges are the routes {@link FactoryRoute} and the
      * {@link com.davidparry.factory.domain.run.HumanGate} take, including the design review's back to
      * the components and the task plan, a later round's from the components past the risks, and the
-     * review's back to the scenarios and the unit tests; any step's pack may ask a person, so every
-     * step has a route to the person's wait and back.
+     * test review's back to the scenarios and the unit tests, and delivery's back to the tests or
+     * implementation. Any step's pack may ask a person, so every step has a route to the person's
+     * wait and back.
      */
     public static Shape shape() {
         List<Node> nodes = new ArrayList<>();
         nodes.add(new Node(START, "control", "Start"));
-        FactoryRoute.STEPS.forEach(step -> nodes.add(new Node(step, "step", step)));
+        FactoryRoute.STEPS.forEach(step -> nodes.add(new Node(step, "step", DELIVERY_TITLES.getOrDefault(step, step))));
         nodes.add(new Node(FactoryRoute.AWAIT_ANSWERS, "control", "Waiting for answers"));
         nodes.add(new Node(FactoryRoute.AWAIT_PERSON, "control", "Waiting for a person"));
         nodes.add(new Node(FactoryRoute.ROUNDS_EXHAUSTED, "control", "Rounds spent"));
@@ -100,29 +111,53 @@ public final class WorkflowView {
         edges.add(new Edge(readiness, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
         edges.add(new Edge(readiness, FactoryRoute.ESCALATE, "no verdict"));
         edges.add(new Edge(readiness, AgentId.REQUIREMENTS_CATALOG.value(), "ready"));
-        int catalog = FactoryRoute.STEPS.indexOf(AgentId.REQUIREMENTS_CATALOG.value());
-        for (int index = catalog; index < FactoryRoute.STEPS.size() - 1; index++) {
+        String catalog = AgentId.REQUIREMENTS_CATALOG.value();
+        String review = AgentId.ARCHITECTURE_REVIEW.value();
+        for (int index = FactoryRoute.STEPS.indexOf(catalog); index < FactoryRoute.STEPS.indexOf(review); index++) {
             edges.add(new Edge(FactoryRoute.STEPS.get(index), FactoryRoute.STEPS.get(index + 1), ""));
         }
-        edges.add(new Edge(FactoryRoute.STEPS.getLast(), FactoryRoute.COMPLETE, "approved"));
         edges.add(new Edge(AgentId.TESTS_SETUP.value(), FactoryRoute.COMPLETE, "no unit to test"));
         String designReview = AgentId.ARCHITECTURE_DESIGN_REVIEW.value();
         edges.add(new Edge(AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_TASK_PLAN.value(), "later rounds"));
         edges.add(new Edge(designReview, AgentId.DESIGN_COMPONENTS.value(), "a component finding"));
         edges.add(new Edge(designReview, AgentId.DESIGN_TASK_PLAN.value(), "task findings only"));
         edges.add(new Edge(designReview, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
-        String review = AgentId.ARCHITECTURE_REVIEW.value();
         edges.add(new Edge(review, AgentId.TESTS_SCENARIOS.value(), "a scenario finding"));
         edges.add(new Edge(review, AgentId.TESTS_UNIT.value(), "code findings"));
         edges.add(new Edge(review, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
-        String catalogStep = AgentId.REQUIREMENTS_CATALOG.value();
+        deliveryEdges(edges, review);
         for (String step : FactoryRoute.STEPS) {
-            boolean labelled = step.equals(catalogStep);
-            edges.add(new Edge(step, FactoryRoute.AWAIT_PERSON, labelled ? "asks a person" : ""));
-            edges.add(new Edge(FactoryRoute.AWAIT_PERSON, step, labelled ? "decided" : ""));
+            String ask = step.equals(catalog) ? "asks a person"
+                    : step.equals(AgentId.DEVELOPMENT_IMPLEMENT.value()) ? "requirement needs a decision" : "";
+            edges.add(new Edge(step, FactoryRoute.AWAIT_PERSON, ask));
+            edges.add(new Edge(FactoryRoute.AWAIT_PERSON, step, step.equals(catalog) ? "decision or revised spec" : ""));
         }
         edges.add(new Edge(FactoryRoute.AWAIT_PERSON, FactoryRoute.ESCALATE, "rejected or expired"));
         return new Shape(List.copyOf(nodes), List.copyOf(edges));
+    }
+
+    private static void deliveryEdges(List<Edge> edges, String testReview) {
+        String implement = AgentId.DEVELOPMENT_IMPLEMENT.value();
+        String validate = AgentId.DEVELOPMENT_VALIDATE.value();
+        String build = AgentId.BUILD_CHECK.value();
+        String review = AgentId.ARCHITECTURE_DELIVERY_REVIEW.value();
+        edges.add(new Edge(testReview, implement, "tests approved"));
+        edges.add(new Edge(implement, validate, ""));
+        edges.add(new Edge(validate, build, ""));
+        edges.add(new Edge(build, review, "tests passed"));
+        edges.add(new Edge(review, FactoryRoute.COMPLETE, "delivery approved"));
+        edges.add(new Edge(testReview, FactoryRoute.COMPLETE, "no requirement to implement"));
+        edges.add(new Edge(testReview, FactoryRoute.ESCALATE, "failing tests not verified"));
+        edges.add(new Edge(implement, AgentId.TESTS_SCENARIOS.value(), "scenario defect"));
+        edges.add(new Edge(implement, AgentId.TESTS_UNIT.value(), "unit test defect"));
+        edges.add(new Edge(validate, implement, "validation requests rework"));
+        edges.add(new Edge(build, implement, "build or tests failed"));
+        edges.add(new Edge(review, implement, "delivery review requests rework"));
+        edges.add(new Edge(build, FactoryRoute.ESCALATE, "verification unavailable"));
+        for (String step : List.of(implement, validate, build, review)) {
+            edges.add(new Edge(step, FactoryRoute.ROUNDS_EXHAUSTED,
+                    step.equals(review) ? "delivery rounds spent" : ""));
+        }
     }
 
     /** Every requirements session on this server, oldest first, with the node each one is on. */
@@ -147,17 +182,18 @@ public final class WorkflowView {
         RunBoard board = new RunBoard(this.memory, this.codec, work);
         Optional<RunState> state = board.state();
         List<RecordedAttempt> attempts = board.attempts();
-        FactoryRoute.Route route = waitingForPerson(board)
-                .orElseGet(() -> FactoryRoute.next(board, this.limits, NO_PROJECTS));
+        FactoryRoute.Route route = state.flatMap(WorkflowView::finishedAt)
+                .orElseGet(() -> waitingForPerson(board)
+                        .orElseGet(() -> FactoryRoute.next(board, this.limits, NO_PROJECTS)));
         String activeState = state.map(WorkflowView::nodeState).orElse(ACTIVE);
         List<NodeState> nodes = new ArrayList<>();
         for (Node node : shape().nodes()) {
-            List<Attempt> made = attempts.stream()
-                    .filter(recorded -> recorded.attempt().agent().equals(node.id()))
-                    .map(WorkflowView::attempt)
+            List<RecordedAttempt> recorded = attempts.stream()
+                    .filter(item -> item.attempt().agent().equals(node.id()))
                     .toList();
+            List<Attempt> made = recorded.stream().map(WorkflowView::attempt).toList();
             nodes.add(new NodeState(node.id(), node.id().equals(route.node()) ? activeState : reached(made), made,
-                    rounds(board, node.id())));
+                    rounds(board, node.id(), recorded)));
         }
         return Optional.of(new Workflow(work.value(), board.clientId().orElse(null),
                 state.map(item -> item.status().code()).orElse(null), state.map(RunState::reason).orElse(null),
@@ -165,6 +201,19 @@ public final class WorkflowView {
                 state.map(RunState::updatedAtMillis).orElse(0L), board.tokensSpent(), board.stepsStarted(),
                 this.memory.visible(work, MemoryId.CHECKPOINTS).size(),
                 state.map(RunState::contexts).orElse(List.of()), List.copyOf(nodes)));
+    }
+
+    /**
+     * A completed run does not enter delivery when it is read under newer routing rules. A failed
+     * delivery can likewise stop at a recorded step even if its successful attempts would route on.
+     */
+    private static Optional<FactoryRoute.Route> finishedAt(RunState state) {
+        return switch (state.status()) {
+            case COMPLETED -> Optional.of(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+            case FAILED, TERMINATED -> Optional.ofNullable(state.step()).map(step -> step.split("#", 2)[0])
+                    .filter(FactoryRoute.STEPS::contains).map(node -> FactoryRoute.Route.to(node, ""));
+            default -> Optional.empty();
+        };
     }
 
     /** A run whose newest request nobody decided is on the person's wait, wherever its steps would go next. */
@@ -196,44 +245,59 @@ public final class WorkflowView {
     }
 
     /** The rounds of a review's node, oldest first; every other node has none. */
-    private List<ReviewRound> rounds(RunBoard board, String node) {
+    private List<ReviewRound> rounds(RunBoard board, String node, List<RecordedAttempt> attempts) {
         if (node.equals(AgentId.ARCHITECTURE_DESIGN_REVIEW.value())) {
-            return rounds(board, AgentId.ARCHITECTURE_DESIGN_REVIEW, this.limits.maxDesignReviewRounds(), recorded -> {
+            return rounds(board, attempts, this.limits.maxDesignReviewRounds(), recorded -> {
                 DesignReview review = board.output(recorded, DesignReview.class);
                 return new Verdict(review.verdict(), review.approved(), review.last(), FactoryRoute.designSentTo(review),
                         review.findings().stream().map(finding -> new ReviewFinding(finding.target(), finding.ref(),
-                                finding.requirementId(), finding.kind(), finding.problem(), finding.change())).toList());
+                                finding.requirementId(), finding.kind(), finding.problem(), finding.change())).toList(),
+                        List.of());
             });
         }
         if (node.equals(AgentId.ARCHITECTURE_REVIEW.value())) {
-            return rounds(board, AgentId.ARCHITECTURE_REVIEW, this.limits.maxReviewRounds(), recorded -> {
+            return rounds(board, attempts, this.limits.maxReviewRounds(), recorded -> {
                 ArchitectureReview review = board.output(recorded, ArchitectureReview.class);
                 return new Verdict(review.verdict(), review.approved(), review.last(), FactoryRoute.testSentTo(review),
                         review.findings().stream().map(finding -> new ReviewFinding(finding.target(), finding.ref(),
-                                finding.requirementId(), finding.kind(), finding.problem(), finding.change())).toList());
+                                finding.requirementId(), finding.kind(), finding.problem(), finding.change())).toList(),
+                        List.of());
+            });
+        }
+        if (node.equals(AgentId.ARCHITECTURE_DELIVERY_REVIEW.value())
+                || node.equals(AgentId.DEVELOPMENT_VALIDATE.value())) {
+            return rounds(board, attempts, this.limits.maxReviewRounds(), recorded -> {
+                DeliveryReview review = board.output(recorded, DeliveryReview.class);
+                return new Verdict(review.approved() ? "approved" : "revise", review.approved(), false,
+                        AgentId.DEVELOPMENT_IMPLEMENT, List.of(), review.findings());
             });
         }
         return List.of();
     }
 
     /**
-     * Each round's newest success, until a round has none. A round that asks for changes on the last
-     * round the review is given, or that the factory marked final, sends the run nowhere: a person
-     * decides it, as the route does.
+     * Each round with an accepted success, including ones after a gap: code can be sent back before
+     * delivery reaches its final review. A last round does not send the work back again.
      */
-    private static List<ReviewRound> rounds(RunBoard board, AgentId review, int limit,
+    private static List<ReviewRound> rounds(RunBoard board, List<RecordedAttempt> attempts, int limit,
             Function<RecordedAttempt, Verdict> read) {
         List<ReviewRound> rounds = new ArrayList<>();
-        for (int round = 1;; round++) {
-            Optional<RecordedAttempt> success = board.succeeded(StepKey.of(review, round));
+        List<StepKey> keys = attempts.stream().filter(recorded -> recorded.attempt().succeeded())
+                .map(recorded -> new StepKey(recorded.attempt().step())).distinct()
+                .sorted(Comparator.comparingInt(StepKey::round)).toList();
+        for (StepKey key : keys) {
+            Optional<RecordedAttempt> success = board.succeeded(key);
             if (success.isEmpty()) {
-                return List.copyOf(rounds);
+                continue;
             }
+            int round = key.round();
             Verdict verdict = read.apply(success.get());
             boolean last = !verdict.approved() && (verdict.last() || round >= limit);
             rounds.add(new ReviewRound(round, verdict.verdict(), last,
-                    verdict.approved() || last ? "" : verdict.sentTo().value(), verdict.findings()));
+                    verdict.approved() || last ? "" : verdict.sentTo().value(), verdict.findings(),
+                    verdict.deliveryFindings()));
         }
+        return List.copyOf(rounds);
     }
 
     private static Attempt attempt(RecordedAttempt recorded) {
@@ -244,14 +308,15 @@ public final class WorkflowView {
     }
 
     private static int done(Workflow workflow) {
-        return (int) workflow.nodes().stream().filter(node -> node.state().equals(DONE)).count();
+        return (int) workflow.nodes().stream()
+                .filter(node -> node.state().equals(DONE) && FactoryRoute.STEPS.contains(node.id())).count();
     }
 
     /** The graph a run walks, the same for every run. */
     public record Shape(List<Node> nodes, List<Edge> edges) {
     }
 
-    /** One node. {@code kind} is {@code step} for an agent's node and {@code control} for the rest. */
+    /** One node. {@code kind} is {@code step} for work the factory performs and {@code control} for the rest. */
     public record Node(String id, String kind, String title) {
     }
 
@@ -288,10 +353,16 @@ public final class WorkflowView {
      * One round of a review, read from the round's newest success.
      *
      * @param verdict {@code approved} or {@code revise}
-     * @param last whether the round asked for changes when no further round was left, so a person decides it
+     * @param last whether the round asked for changes when no further round was left
      * @param sentTo the step the round sent the run back to; empty on an approval and on a last round
      */
-    public record ReviewRound(int round, String verdict, boolean last, String sentTo, List<ReviewFinding> findings) {
+    public record ReviewRound(int round, String verdict, boolean last, String sentTo, List<ReviewFinding> findings,
+            List<DeliveryReview.Finding> deliveryFindings) {
+
+        /** A design or test review round. */
+        public ReviewRound(int round, String verdict, boolean last, String sentTo, List<ReviewFinding> findings) {
+            this(round, verdict, last, sentTo, findings, List.of());
+        }
     }
 
     /** One finding of a review round, in the shape the design review and the review of the tests share. */
@@ -299,9 +370,9 @@ public final class WorkflowView {
             String change) {
     }
 
-    /** What a round of either review decided, before the view works out where it sent the run. */
+    /** What a review round decided, before the view works out where it sent the run. */
     private record Verdict(String verdict, boolean approved, boolean last, AgentId sentTo,
-            List<ReviewFinding> findings) {
+            List<ReviewFinding> findings, List<DeliveryReview.Finding> deliveryFindings) {
     }
 
     /** One attempt at a step, as the board recorded it. */

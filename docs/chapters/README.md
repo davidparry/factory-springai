@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 18. Project types: 755. Agent packs: 17. Project files, suites and build tools: 90.
+Modules: 18. Project types: 766. Agent packs: 20. Project files, suites and build tools: 91.
 
 ## Modules
 
@@ -228,6 +228,19 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [TestingBrief](domain/testing/TestingBrief.md)
 - [package-info](domain/testing/package-info.md)
 
+## Domain: delivery
+
+`com.davidparry.factory.domain.delivery` in `factory-core`
+
+- [DeliveryBrief](domain/delivery/DeliveryBrief.md)
+- [DeliveryBuild](domain/delivery/DeliveryBuild.md)
+- [DeliveryChecks](domain/delivery/DeliveryChecks.md)
+- [DeliveryEvidence](domain/delivery/DeliveryEvidence.md)
+- [DeliveryReview](domain/delivery/DeliveryReview.md)
+- [DevelopmentDraft](domain/delivery/DevelopmentDraft.md)
+- [RequirementRevision](domain/delivery/RequirementRevision.md)
+- [package-info](domain/delivery/package-info.md)
+
 ## Domain: readiness
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
@@ -398,6 +411,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ContextSettings](adapter/agent/ContextSettings.md)
 - [CountedToolCallback](adapter/agent/CountedToolCallback.md)
 - [DefaultAgentCatalog](adapter/agent/DefaultAgentCatalog.md)
+- [DeliveryCheckout](adapter/agent/DeliveryCheckout.md)
 - [FactoryMcpMetaConverter](adapter/agent/FactoryMcpMetaConverter.md)
 - [FrontMatter](adapter/agent/FrontMatter.md)
 - [GoldenSet](adapter/agent/GoldenSet.md)
@@ -443,6 +457,8 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.adapter.graph` in `factory-core`
 
 - [BoardCheckpointStore](adapter/graph/BoardCheckpointStore.md)
+- [DeliveryRoute](adapter/graph/DeliveryRoute.md)
+- [DeliverySteps](adapter/graph/DeliverySteps.md)
 - [DesignReviewStep](adapter/graph/DesignReviewStep.md)
 - [EmptyReplyAdvisor](adapter/graph/EmptyReplyAdvisor.md)
 - [FactoryGraph](adapter/graph/FactoryGraph.md)
@@ -1053,6 +1069,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 Prompt text owned by this repository.
 
+- [architecture.delivery-review](agents/architecture.delivery-review.md)
 - [architecture.design-review](agents/architecture.design-review.md)
 - [architecture.review](agents/architecture.review.md)
 - [architecture.survey](agents/architecture.survey.md)
@@ -1060,6 +1077,8 @@ Prompt text owned by this repository.
 - [design.risks](agents/design.risks.md)
 - [design.task-plan](agents/design.task-plan.md)
 - [design.technical](agents/design.technical.md)
+- [development.implement](agents/development.implement.md)
+- [development.validate](agents/development.validate.md)
 - [improvement.draft](agents/improvement.draft.md)
 - [improvement.review](agents/improvement.review.md)
 - [improvement.triage](agents/improvement.triage.md)
@@ -1130,6 +1149,7 @@ The E2E and live suites: the application against real backends, real models and 
 - [A2aServerIT](files/suites/A2aServerIT.md)
 - [BackendBootIT](files/suites/BackendBootIT.md)
 - [ChuckSmokeE2EIT](files/suites/ChuckSmokeE2EIT.md)
+- [DeliveryJudgeModelJarsIT](files/suites/DeliveryJudgeModelJarsIT.md)
 - [DesignAnthropicIT](files/suites/DesignAnthropicIT.md)
 - [DesignFallbackOllamaIT](files/suites/DesignFallbackOllamaIT.md)
 - [DisabledModelOllamaIT](files/suites/DisabledModelOllamaIT.md)

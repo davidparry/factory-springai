@@ -16,8 +16,8 @@ import java.util.Objects;
  * @param maxClarificationRounds readiness rounds before a run that still needs answers escalates
  * @param maxQuestions questions the notice of a run waiting for answers asks in one round
  * @param promoteSlices board slices copied into the run's memory contexts when it completes
- * @param maxReviewRounds architecture review rounds; a review on the last one that still asks for
- *     changes goes to a person instead of sending the tests back again
+ * @param maxReviewRounds separate caps on test review rounds and on delivery attempts; a final test
+ *     review can ask a person, but delivery cannot waive a failed decision, build or architecture review
  * @param maxDesignReviewRounds design review rounds; a review on the last one that still asks for
  *     changes goes to a person instead of sending the components or the task plan back again
  */
@@ -56,12 +56,12 @@ public record RunLimits(int maxSteps, long maxTokens, Duration maxDuration, int 
     }
 
     /**
-     * The limits any {@code factory.runs} setting left out falls back to: 25 steps, 600_000 tokens,
+     * The limits any {@code factory.runs} setting left out falls back to: 40 steps, 600_000 tokens,
      * 30 minutes, 3 clarification rounds, 5 questions a round, {@code prior-qa} promoted to the run's
      * contexts, 2 architecture review rounds and 2 design review rounds.
      */
     public static RunLimits defaults() {
-        return new RunLimits(25, 600_000, Duration.ofMinutes(30), 3, 5, List.of("prior-qa"), REVIEW_ROUNDS,
+        return new RunLimits(40, 600_000, Duration.ofMinutes(30), 3, 5, List.of("prior-qa"), REVIEW_ROUNDS,
                 DESIGN_REVIEW_ROUNDS);
     }
 }

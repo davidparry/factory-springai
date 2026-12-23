@@ -9,8 +9,10 @@ import org.junit.jupiter.api.Test;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignReview;
 import com.davidparry.factory.domain.design.RiskList;
@@ -33,17 +35,22 @@ import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.run.SessionIndex;
 import com.davidparry.factory.domain.testing.ArchitectureReview;
+import com.davidparry.factory.domain.testing.ProjectFacts;
 import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.ScenarioDraft;
 import com.davidparry.factory.domain.testing.TestSetupPlan;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
+import static com.davidparry.factory.adapter.graph.DeliveryFixtures.rerun;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 class WorkflowViewTest {
 
     private static final String STORY = "Must do X. AC-1: X happens.";
+
+    private static final List<String> DELIVERY = List.of("development.implement", "development.validate",
+            "build.check", "architecture.delivery-review");
 
     private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
 
@@ -61,6 +68,7 @@ class WorkflowViewTest {
                 .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
                         "design.risks", "design.task-plan", "traceability", "architecture.design-review",
                         "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review",
+                        "development.implement", "development.validate", "build.check", "architecture.delivery-review",
                         "await-answers", "await-person", "rounds-exhausted", "escalate", "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
@@ -83,12 +91,12 @@ class WorkflowViewTest {
                         tuple("tests.setup", "complete", "no unit to test"),
                         tuple("tests.scenarios", "tests.unit", ""),
                         tuple("tests.unit", "architecture.review", ""),
-                        tuple("architecture.review", "complete", "approved"),
+                        tuple("architecture.review", "complete", "no requirement to implement"),
                         tuple("architecture.review", "tests.scenarios", "a scenario finding"),
                         tuple("architecture.review", "tests.unit", "code findings"),
                         tuple("architecture.review", "rounds-exhausted", "rounds spent"),
                         tuple("requirements.catalog", "await-person", "asks a person"),
-                        tuple("await-person", "requirements.catalog", "decided"),
+                        tuple("await-person", "requirements.catalog", "decision or revised spec"),
                         tuple("await-person", "escalate", "rejected or expired"));
         assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to)
                 .as("the design is reviewed before the technical design is written")
@@ -101,6 +109,32 @@ class WorkflowViewTest {
         assertThat(shape.edges()).as("every route names nodes the shape draws")
                 .allSatisfy(edge -> assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
                         .contains(edge.from(), edge.to()));
+    }
+
+    @Test
+    void deliveryShowsVerificationAndEverySendBack() {
+        WorkflowView.Shape shape = WorkflowView.shape();
+
+        assertThat(shape.nodes()).filteredOn(node -> DELIVERY.contains(node.id())).extracting(WorkflowView.Node::title)
+                .containsExactly("Implement change", "Validate change", "Check build", "Delivery review");
+        assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to, WorkflowView.Edge::label)
+                .contains(tuple("architecture.review", "development.implement", "tests approved"),
+                        tuple("development.implement", "development.validate", ""),
+                        tuple("development.validate", "build.check", ""),
+                        tuple("build.check", "architecture.delivery-review", "tests passed"),
+                        tuple("architecture.delivery-review", "complete", "delivery approved"),
+                        tuple("architecture.review", "escalate", "failing tests not verified"),
+                        tuple("development.implement", "tests.scenarios", "scenario defect"),
+                        tuple("development.implement", "tests.unit", "unit test defect"),
+                        tuple("development.implement", "await-person", "requirement needs a decision"),
+                        tuple("development.validate", "development.implement", "validation requests rework"),
+                        tuple("build.check", "development.implement", "build or tests failed"),
+                        tuple("architecture.delivery-review", "development.implement", "delivery review requests rework"),
+                        tuple("build.check", "escalate", "verification unavailable"),
+                        tuple("architecture.delivery-review", "rounds-exhausted", "delivery rounds spent"));
+        assertThat(DELIVERY).allSatisfy(step -> assertThat(shape.edges())
+                .extracting(WorkflowView.Edge::from, WorkflowView.Edge::to)
+                .contains(tuple(step, "rounds-exhausted")));
     }
 
     @Test
@@ -265,6 +299,46 @@ class WorkflowViewTest {
         assertThat(workflow.active()).isEqualTo("complete");
         assertThat(workflow.activeState()).isEqualTo("done");
         assertThat(states(workflow, "traceability")).isEqualTo("done");
+        assertThat(DELIVERY).allSatisfy(step -> assertThat(states(workflow, step)).isEqualTo("pending"));
+    }
+
+    @Test
+    void recordedCompletionWinsWhenTheCurrentRouterWouldNotComplete() {
+        ScenarioDraft scenarios = new ScenarioDraft(List.of(new ScenarioDraft.Feature("shop", ".",
+                "src/test/resources/charge.feature", "Charges", List.of())));
+        complete(scenarios);
+        testableProject();
+        this.board.record(new RunState(RunStatus.COMPLETED, "complete", null, List.of(), 10L, 20L, 900L, 5));
+
+        assertThat(FactoryRoute.next(this.board, RunLimits.defaults(), ignored -> List.of()).node()).isEqualTo("escalate");
+        WorkflowView.Workflow historical = this.view.of(this.work).orElseThrow();
+
+        assertThat(historical.active()).isEqualTo("complete");
+        assertThat(historical.activeState()).isEqualTo("done");
+        assertThat(DELIVERY).allSatisfy(step -> assertThat(states(historical, step)).isEqualTo("pending"));
+    }
+
+    @Test
+    void theTestReviewCanStillCompleteWithNoRequirementToImplement() {
+        complete();
+        testableProject();
+
+        assertThat(this.view.of(this.work).orElseThrow().active()).isEqualTo("complete");
+    }
+
+    @Test
+    void aFailedDeliveryStaysOnTheRecordedNodeEvenAfterItsReviewApproved() {
+        complete();
+        reviewed(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 1, new DeliveryReview(true, List.of()));
+        this.board.record(new RunState(RunStatus.FAILED, "spec-refused", "architecture.delivery-review", List.of(),
+                10L, 20L, 900L, 5));
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.active()).isEqualTo("architecture.delivery-review");
+        assertThat(workflow.activeState()).isEqualTo("failed");
+        assertThat(states(workflow, "complete")).isEqualTo("pending");
+        assertThat(rounds(workflow, workflow.active()).getFirst().verdict()).isEqualTo("approved");
     }
 
     @Test
@@ -342,6 +416,49 @@ class WorkflowViewTest {
     }
 
     @Test
+    void deliveryReviewShowsFindingsEvenWhenEarlierRoundsDidNotReachIt() {
+        DeliveryReview.Finding missed = new DeliveryReview.Finding("shop", "REQ-7", "src/main/java/Billing.java",
+                "BillingTest#acceptCharge", "The production code drops an accepted charge.");
+        DeliveryReview.Finding verified = new DeliveryReview.Finding("shop", "REQ-7", "src/main/java/Billing.java",
+                "BillingTest#acceptCharge", "Accepted charges are stored.");
+        reviewed(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 3, new DeliveryReview(true, List.of(verified)));
+        reviewed(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 2, new DeliveryReview(false, List.of(missed)));
+        reviewed(AgentId.DEVELOPMENT_VALIDATE, 1, new DeliveryReview(false, List.of(missed)));
+
+        WorkflowView threeDeliveryRounds = new WorkflowView(this.memory, JsonFixtures.codec(),
+                new RunLimits(25, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 3, 2));
+        WorkflowView.Workflow workflow = threeDeliveryRounds.of(this.work).orElseThrow();
+
+        assertThat(rounds(workflow, "architecture.delivery-review")).containsExactly(
+                new WorkflowView.ReviewRound(2, "revise", false, "development.implement", List.of(), List.of(missed)),
+                new WorkflowView.ReviewRound(3, "approved", false, "", List.of(), List.of(verified)));
+        assertThat(rounds(workflow, "development.validate")).containsExactly(
+                new WorkflowView.ReviewRound(1, "revise", false, "development.implement", List.of(), List.of(missed)));
+        assertThat(rounds(this.view.of(this.work).orElseThrow(), "architecture.delivery-review").getFirst())
+                .isEqualTo(new WorkflowView.ReviewRound(2, "revise", true, "", List.of(), List.of(missed)));
+    }
+
+    @Test
+    void aReopenedDeliveryReviewRemainsInTheAttemptHistoryButNotInTheReviewRounds() {
+        AgentId reviewer = AgentId.ARCHITECTURE_DELIVERY_REVIEW;
+        var superseded = DeliveryFixtures.review(false, "The ledger drops an accepted charge.");
+        var current = DeliveryFixtures.review(true, "Accepted charges are stored.");
+        reviewed(reviewer, 1, superseded);
+        rerun(this.board, StepKey.of(reviewer, 1), HumanOutcome.PROCEED, "Review the ledger again.");
+        reviewed(reviewer, 2, current);
+
+        WorkflowView.Workflow workflow = this.view.of(this.work).orElseThrow();
+
+        assertThat(workflow.nodes()).filteredOn(node -> node.id().equals(reviewer.value()))
+                .singleElement().satisfies(node -> {
+                    assertThat(node.attempts()).extracting(WorkflowView.Attempt::step)
+                            .containsExactly("architecture.delivery-review#1", "architecture.delivery-review#2");
+                    assertThat(node.rounds()).containsExactly(new WorkflowView.ReviewRound(2, "approved", false, "",
+                            List.of(), current.findings()));
+                });
+    }
+
+    @Test
     void checkpointsAreCountedAndTheListNamesEverySession() {
         new SessionIndex(this.memory).bind("CL:01", this.work);
         post();
@@ -364,8 +481,11 @@ class WorkflowViewTest {
         new SessionIndex(this.memory).bind("CL:01", this.work);
         complete();
 
-        assertThat(this.view.list()).singleElement()
-                .satisfies(summary -> assertThat(summary.done()).isEqualTo(FactoryRoute.STEPS.size()));
+        this.board.record(new RunState(RunStatus.COMPLETED, "complete", null, List.of(), 10L, 20L, 900L, 5));
+        assertThat(this.view.list()).singleElement().satisfies(summary -> {
+            assertThat(summary.done()).isEqualTo(FactoryRoute.STEPS.size() - DELIVERY.size());
+            assertThat(summary.steps()).isEqualTo(FactoryRoute.STEPS.size());
+        });
     }
 
     private String states(WorkflowView.Workflow workflow, String node) {
@@ -391,6 +511,16 @@ class WorkflowViewTest {
     }
 
     private void complete() {
+        complete(new ScenarioDraft(List.of()));
+    }
+
+    private void testableProject() {
+        this.board.recordProject(new ProjectFacts(List.of(new ProjectFacts.Checkout("shop", "", "f1",
+                List.of(new ProjectFacts.Unit(".", "maven", List.of("java"), null, "com.shop", null, null, null, null,
+                        null, null, true)), ""))));
+    }
+
+    private void complete(ScenarioDraft scenarios) {
         post();
         surveyed();
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, 1)), AgentId.READINESS,
@@ -415,7 +545,7 @@ class WorkflowViewTest {
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TESTS_SETUP, 1)), AgentId.TESTS_SETUP,
                 TestSetupPlan.none());
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TESTS_SCENARIOS, 1)),
-                AgentId.TESTS_SCENARIOS, new ScenarioDraft(List.of()));
+                AgentId.TESTS_SCENARIOS, scenarios);
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.TESTS_UNIT, 1)), AgentId.TESTS_UNIT,
                 new RedTests(List.of(), List.of(), null));
         this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.ARCHITECTURE_REVIEW, 1)),

@@ -4,7 +4,7 @@ Cucumber feature in `factory-app`. Source: [factory-app/src/test/resources/featu
 
 ## The file
 
-After the technical design, the factory sets up unit tests and Cucumber where a checkout's unit lacks them, has a Cucumber scenario written for each acceptance criterion of the requirements the run wrote, then unit tests and production stubs, and runs them: every new test has to fail for the missing production code. An architecture review then reads the scenarios against the requirements, and the tests, stubs and methods against the scenarios, the design and the code already there; what it finds sends the step that wrote it back. A run with no checkout has nothing to test, so the branch ends without asking a model.
+After the technical design, the factory sets up unit tests and Cucumber where a checkout's unit lacks them, has a Cucumber scenario written for each acceptance criterion of the requirements the run wrote, then unit tests and production stubs, and runs them: every new test has to fail for the missing production code. An architecture review then reads the scenarios against the requirements, and the tests, stubs and methods against the scenarios, the design and the code already there; what it finds sends the step that wrote it back. A test approval only opens delivery when it carries checkout-backed RED evidence. A run with no checkout has nothing to test.
 
 Tags: `@phase5`.
 

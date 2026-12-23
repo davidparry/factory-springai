@@ -15,7 +15,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * agent put there is replaced.
  */
 public record ArchitectureReview(String verdict, List<Finding> findings,
-        @JsonProperty(value = "final", required = false) Boolean last) {
+        @JsonProperty(value = "final", required = false) Boolean last,
+        @JsonProperty(required = false) String redFingerprint) {
+
+    public ArchitectureReview(String verdict, List<Finding> findings, Boolean last) {
+        this(verdict, findings, last, "");
+    }
 
     /** The tests stand as they are. */
     public static final String APPROVED = "approved";
@@ -43,6 +48,7 @@ public record ArchitectureReview(String verdict, List<Finding> findings,
         verdict = verdict == null ? "" : verdict.strip();
         findings = findings == null ? List.of() : List.copyOf(findings);
         last = Boolean.TRUE.equals(last);
+        redFingerprint = redFingerprint == null ? "" : redFingerprint;
     }
 
     /** Whether the review lets the tests stand. */
@@ -57,7 +63,12 @@ public record ArchitectureReview(String verdict, List<Finding> findings,
 
     /** The same verdict and findings, marked final, or not, by the factory. */
     public ArchitectureReview marked(boolean closing) {
-        return new ArchitectureReview(this.verdict, this.findings, closing);
+        return reviewed(closing, this.redFingerprint);
+    }
+
+    /** Pins the accepted RED checkout, independently of any fingerprint in the model's output. */
+    public ArchitectureReview reviewed(boolean closing, String fingerprint) {
+        return new ArchitectureReview(this.verdict, this.findings, closing, fingerprint);
     }
 
     /**

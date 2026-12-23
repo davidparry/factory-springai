@@ -8,9 +8,11 @@ Structured output of the `tests.unit` agent: the test sources to write, each nam
 
 Public surface:
 
+- `RedTests(List<TestFile> files, List<Stub> stubs, List<Members> members, TestRun run, List<TestRun> runs, String fingerprint)`
 - `RedTests(List<TestFile> files, List<Stub> stubs, List<Members> members, TestRun run)`
 - `RedTests(List<TestFile> files, List<Stub> stubs, TestRun run)`: Test files and stubs that add no method to a type that exists.
 - `RedTests withRun(TestRun made)`: The same files, stubs and methods, with the run the factory made of them, or with none.
+- `RedTests withRuns(TestRun shown, List<TestRun> observed, String snapshot)`: The observed runs of this round, with one summary for existing readers.
 
 Nested record `RedTests.TestFile`: A test source: a unit test or a step definition class, under one of the unit's test roots.
 
@@ -47,10 +49,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `RedTests` responsible for?
 2. Which methods does `RedTests` expose?
-3. Which project types use `RedTests`?
+3. What does the test `nullConstructorArgumentsNormalizeToEmptyCollectionsAndNoFingerprint` cover?
 
 ### Answers
 
 1. Structured output of the `tests.unit` agent: the test sources to write, each naming the requirements its tests cover, the production stubs the tests call, each a new type whose every member throws `UnsupportedOperationException("not implemented: ...")`, and the methods the tests call on types that exist, each added so it throws the same way.
-2. `withRun`.
-3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ProjectCalls](../../adapter/readiness/ProjectCalls.md), [ProjectSessions](ProjectSessions.md), [RedCheck](RedCheck.md), [RedTestsGuard](RedTestsGuard.md) and 3 more.
+2. `withRun`, `withRuns`.
+3. `nullConstructorArgumentsNormalizeToEmptyCollectionsAndNoFingerprint` in [factory-core/src/test/java/com/davidparry/factory/domain/testing/RedTestsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/testing/RedTestsTest.java) is the first test of `RedTests`. It exercises the behavior named by that method: null constructor arguments normalize to empty collections and no fingerprint. Other tests in that file: `olderOutputsWithoutObservedEvidenceStillDecode`.

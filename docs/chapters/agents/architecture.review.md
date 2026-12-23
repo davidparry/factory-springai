@@ -59,7 +59,7 @@ human:
 
         {{output}}
 
-        Approve to let the scenarios, tests, stubs and methods stand as they are; the run completes with these findings in its review. Choose needs-info to have the review read them again with your note, for instance to say why a finding does not apply. Reject ends the run.
+        Approve to let the scenarios, tests, stubs and methods stand as they are and let implementation begin with these findings on record. This approves only the reviewed test round, not an implementation or a verified build. Choose needs-info to have the review read them again with your note, for instance to say why a finding does not apply. Reject ends the run.
 ```
 
 System prompt, first line:

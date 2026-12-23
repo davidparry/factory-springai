@@ -47,6 +47,21 @@ class AnswerReaderTest {
     }
 
     @Test
+    void aRequirementBlockerNeedsReplacementCriteriaWhileADevelopmentFailureAcceptsAClarification() {
+        HumanRequest blocker = developmentRequest("review", "output");
+        String note = "{\"outcome\":\"needs-info\",\"comment\":\"Please clarify which currency applies.\"}";
+
+        assertThat(problems(this.reader.read(blocker, note))).containsExactly("/comment criteria");
+        assertThat(this.reader.read(developmentRequest("failure", "failed"), note))
+                .isInstanceOf(AnswerReader.Read.Valid.class);
+        assertThat(this.reader.read(blocker, "{\"outcome\":\"reject\",\"comment\":\"Not ready\"}"))
+                .isInstanceOf(AnswerReader.Read.Valid.class);
+        assertThat(this.reader.read(blocker, """
+                {"outcome":"needs-info","comment":"Given a EUR charge, when accepted, then store it.\\n\\nGiven a USD charge, when refused, then omit it."}
+                """)).isInstanceOf(AnswerReader.Read.Valid.class);
+    }
+
+    @Test
     void anAnswerOutsideTheFormIsInvalidWithPointersToTheFields() {
         HumanRequest request = request(AnswerForm.of(REVIEW, null, null, null));
 
@@ -179,5 +194,12 @@ class AnswerReaderTest {
                 .path("enum").valueStream().map(JsonNode::asString).toList();
         return new HumanRequest("request-1", "design.components", "design.components#1", "review", "always", 1, "",
                 0, 4, "Review", "<p>Page</p>", form.schema(), form.ui(), outcomes, List.of("team"), 1_000, 2_000);
+    }
+
+    private static HumanRequest developmentRequest(String kind, String rule) {
+        List<String> options = List.of("needs-info", "reject");
+        AnswerForm form = AnswerForm.of(options, null, null, null);
+        return new HumanRequest("request-2", "development.implement", "development.implement#1", kind, rule, 1, "",
+                0, 4, "Review", "<p>Page</p>", form.schema(), form.ui(), options, List.of(), 1_000, 2_000);
     }
 }

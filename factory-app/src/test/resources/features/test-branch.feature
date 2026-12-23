@@ -5,8 +5,8 @@ Feature: Test branch
   run wrote, then unit tests and production stubs, and runs them: every new test has to fail for the
   missing production code. An architecture review then reads the scenarios against the requirements,
   and the tests, stubs and methods against the scenarios, the design and the code already there; what
-  it finds sends the step that wrote it back. A run with no checkout has nothing to test, so the
-  branch ends without asking a model.
+  it finds sends the step that wrote it back. A test approval only opens delivery when it carries
+  checkout-backed RED evidence. A run with no checkout has nothing to test.
 
   Scenario: a run with no checkout records an empty setup and ends the branch
     Given a READY verdict for "TST-1" citing "AC-1"
@@ -24,7 +24,7 @@ Feature: Test branch
     And its new tests fail with "not implemented: Adoptions.adopt"
     And the testing agents choose both recipes, cover "REQ-002" with a scenario and write a test for it, and the review approves them
     When the design branch runs
-    Then the run is "completed"
+    Then the run is "escalated" for "delivery-unverified"
     And the recipes "maven-junit-jupiter, maven-cucumber" were applied
     And a scenario for each criterion of "REQ-002" was written, then its test and a stub
     And the checkout's tests ran for "baseline, setup, red"
@@ -39,7 +39,7 @@ Feature: Test branch
     And its new tests fail with "not implemented: Pet.adopt"
     And the review sends the stub "com.shop.petstore.adoption.Adoptions" home to "com.shop.petstore.pet.Pet" once, then approves the tests that add "adopt" to it
     When the design branch runs
-    Then the run is "completed"
+    Then the run is "escalated" for "delivery-unverified"
     And step "tests.unit" was attempted 2 times
     And step "architecture.review" was attempted 2 times
     And the factory took back "tests.unit#1" before the second round added "adopt" to "com.shop.petstore.pet.Pet"

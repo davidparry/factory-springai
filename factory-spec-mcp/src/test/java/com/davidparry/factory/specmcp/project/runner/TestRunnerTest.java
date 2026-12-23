@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ import com.davidparry.factory.specmcp.project.Unit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.LIST;
 
 class TestRunnerTest {
 
@@ -39,7 +41,9 @@ class TestRunnerTest {
 
     private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
 
-    private static final String MAVEN = "mvnw -B -fae -Dmaven.test.failure.ignore=true test";
+    private static final String MAVEN = "mvnw -B -fae -Dmaven.test.failure.ignore=true clean test";
+
+    private static final String PASSED = "<testsuite><testcase classname=\"CartTest\" name=\"adds\"/></testsuite>";
 
     @TempDir
     Path dir;
@@ -78,14 +82,15 @@ class TestRunnerTest {
         Map<String, Object> run = runner(process).run(unit());
 
         assertThat(this.started).containsExactly(List.of(this.root + "/mvnw", "-B", "-fae",
-                "-Dmaven.test.failure.ignore=true", "test"), this.root, this.settings.environment());
+                "-Dmaven.test.failure.ignore=true", "clean", "test"), this.root, this.settings.environment());
         assertThat(run).containsEntry("unit", ".").containsEntry("status", "failed").containsEntry("runner", "mvnw")
             .containsEntry("command", MAVEN).containsEntry("compiled", true).containsEntry("exitCode", 0)
             .containsEntry("tests", 2).containsEntry("failures", 1).containsEntry("errors", 0).containsEntry("skipped", 0)
             .containsEntry("outcomes", List.of(Map.of("test", "com.shop.CartTest > pays", "outcome", "failed",
                     "message", "not implemented: Cart.pay"), Map.of("test", "com.shop.CartTest > adds", "outcome",
                             "passed")))
-            .containsEntry("phase", "RED").doesNotContainKey("output")
+            .containsEntry("failedTests", List.of("com.shop.CartTest > pays"))
+            .containsEntry("phase", "RED").doesNotContainKeys("output", "verify", "passedTests")
             .containsEntry("nextStep", "Tests failed: the bar is RED. Each failure should be the missing production "
                     + "code - a stub's UnsupportedOperationException or a failed assertion - never a mistake in the test.");
         assertThat(Files.readString(this.root.resolve(".spec/state.json")))
@@ -206,10 +211,127 @@ class TestRunnerTest {
                 "services/lib/build.gradle", "services", "gradlew", "/opt/gradlew", List.of()), root.code(),
                 root.frameworks(), root.paths(), root.gaps(), root.recipes(), true);
 
-        assertThat(TestRunner.command(maven, maven.ecosystem().run(), "mvn")).containsExactly("mvn", "-B", "-fae",
-                "-Dmaven.test.failure.ignore=true", "-pl", "app", "-am", "test");
-        assertThat(TestRunner.command(gradle, gradle.ecosystem().run(), "gradlew")).containsExactly("gradlew", "-p", "lib",
-                "cleanTest", "test", "--continue", "--console=plain", "--no-daemon");
+        assertThat(TestRunner.command(maven, maven.ecosystem().run(), "mvn", false)).containsExactly("mvn", "-B", "-fae",
+                "-Dmaven.test.failure.ignore=true", "-pl", "app", "-am", "clean", "test");
+        assertThat(TestRunner.command(maven, maven.ecosystem().run(), "mvn", true)).containsExactly("mvn", "-B", "-fae",
+                "-pl", "app", "-am", "clean", "verify");
+        assertThat(TestRunner.command(gradle, gradle.ecosystem().run(), "gradlew", false)).containsExactly("gradlew",
+                "-p", "lib", "clean", "test", "--continue", "--console=plain", "--no-daemon", "--no-build-cache");
+        assertThat(TestRunner.command(gradle, gradle.ecosystem().run(), "gradlew", true)).containsExactly("gradlew",
+                "-p", "lib", "clean", "check", "--console=plain", "--no-daemon", "--no-build-cache");
+    }
+
+    @Test
+    void verificationReturnsUncappedEvidenceOfTheEarlierFailuresAndLogsGreen() {
+        List<String> names = IntStream.rangeClosed(0, Reports.OUTCOMES)
+            .mapToObj(index -> "test" + index).toList();
+        report("TEST-CartTest.xml", cases(names, "<error message=\"not implemented\"/>"), NOW.minusSeconds(1));
+        Map<String, Object> red = runner(new FakeProcess("BUILD SUCCESS\n", 0, true)).run(unit());
+        assertThat(red).containsEntry("status", "failed").containsEntry("errors", names.size());
+        assertThat(red.get("failedTests")).asInstanceOf(LIST).containsExactlyInAnyOrderElementsOf(names);
+        assertThat(red.get("outcomes")).asInstanceOf(LIST).hasSize(Reports.OUTCOMES);
+
+        this.writes.clear();
+        this.started.clear();
+        report("TEST-CartTest.xml", cases(names, ""), NOW);
+        Map<String, Object> green = runner(new FakeProcess("BUILD SUCCESS\n", 0, true)).run(unit(), true);
+
+        assertThat(this.started).containsExactly(List.of(this.root + "/mvnw", "-B", "-fae", "clean", "verify"),
+                this.root, this.settings.environment());
+        assertThat(green).containsEntry("unit", ".").containsEntry("verify", true)
+            .containsEntry("command", "mvnw -B -fae clean verify").containsEntry("status", "passed")
+            .containsEntry("tests", names.size()).containsEntry("failedTests", List.of())
+            .containsEntry("phase", "GREEN");
+        assertThat(green.get("outcomes")).asInstanceOf(LIST).hasSize(Reports.OUTCOMES);
+        assertThat(green.get("passedTests")).isEqualTo(red.get("failedTests"));
+        assertThat(TddLog.report(this.root)).containsEntry("phase", "GREEN");
+    }
+
+    @Test
+    void verificationTreatsAConfiguredGateFailureAsBrokenEvenWithFreshPassingTests() {
+        report("TEST-CartTest.xml", PASSED, NOW);
+        String output = "[ERROR] Failed to execute goal jacoco:check: Coverage checks have not been met.\n";
+        Map<String, Object> run = runner(new FakeProcess(output, 1, true)).run(unit(), true);
+
+        assertThat(run).containsEntry("status", "broken").containsEntry("tests", 1).containsEntry("exitCode", 1)
+            .containsEntry("output", output).containsEntry("phase", "RED")
+            .containsEntry("nextStep", "Build verification failed: read output for the build or gate failure.");
+        assertThat(TddLog.report(this.root)).containsEntry("phase", "RED");
+    }
+
+    @Test
+    void verificationReadsFreshFailsafeFailuresAndRejectsStaleSurefireAndFailsafeReports() throws IOException {
+        left("TEST-stale.xml", PASSED, NOW.minusSeconds(1));
+        String failsafe = "target/failsafe-reports/TEST-CartIT.xml";
+        write(failsafe, PASSED);
+        Files.setLastModifiedTime(this.root.resolve(failsafe), FileTime.from(NOW.minusSeconds(1)));
+        assertThat(runner(new FakeProcess("BUILD SUCCESS\n", 0, true)).run(unit(), true))
+            .containsEntry("status", "no-tests").containsEntry("passedTests", List.of());
+
+        this.writes.add(() -> {
+            write(failsafe, cases(List.of("refund"), "<failure message=\"refund failed\"/>"));
+            Files.setLastModifiedTime(this.root.resolve(failsafe), FileTime.from(NOW));
+        });
+        Map<String, Object> run = runner(new FakeProcess("BUILD FAILURE\n", 1, true)).run(unit(), true);
+        assertThat(run).containsEntry("status", "failed").containsEntry("tests", 1).containsEntry("phase", "RED")
+            .containsEntry("failedTests", List.of("refund")).containsEntry("passedTests", List.of());
+    }
+
+    @Test
+    void onlyVerificationTreatsAnAllSkippedSuiteAsHavingRunNoTests() {
+        List<String> skipped = List.of("refund");
+        report("TEST-CartTest.xml", cases(skipped, "<skipped/>"), NOW.minusSeconds(1));
+        Map<String, Object> verify = runner(new FakeProcess("BUILD SUCCESS\n", 0, true)).run(unit(), true);
+        assertThat(verify).containsEntry("status", "no-tests").containsEntry("phase", "START")
+            .containsEntry("tests", 1).containsEntry("skipped", 1).containsEntry("passedTests", List.of());
+
+        this.writes.clear();
+        report("TEST-CartTest.xml", cases(skipped, "<skipped/>"), NOW);
+        assertThat(runner(new FakeProcess("BUILD SUCCESS\n", 0, true)).run(unit(), false))
+            .containsEntry("status", "passed").containsEntry("skipped", 1).doesNotContainKey("passedTests");
+    }
+
+    @Test
+    void targetedGradleVerificationReadsOnlyThatUnitsReportsIncludingAdditionalTestTasks() throws IOException {
+        write("services/settings.gradle", "include('web', 'lib')\n");
+        write("services/lib/build.gradle", "plugins { id 'java' }\n");
+        write("services/web/build.gradle", "plugins { id 'java' }\n");
+        executable(this.root.resolve("services/gradlew"), "#!/bin/sh\n");
+        Unit lib = new ProjectInspector(this.root, this.settings).inspect().unit("services/lib");
+        String suites = "services/lib/build/test-results/";
+        assertThat(runner(new FakeProcess("", 0, true)).run(lib, true)).containsEntry("status", "no-tests");
+        this.started.clear();
+        this.writes.add(() -> {
+            fresh(suites + "test/TEST-CartTest.xml", PASSED);
+            fresh(suites + "functionalTest/TEST-CartTest.xml", cases(List.of("CartTest > adds", "other"), ""));
+            fresh(suites + "stray-file", PASSED);
+            fresh("services/web/build/test-results/test/TEST-CartTest.xml", cases(List.of("web"),
+                    "<failure message=\"wrong unit\"/>"));
+        });
+
+        Map<String, Object> run = runner(new FakeProcess("BUILD SUCCESSFUL\n", 0, true)).run(lib, true);
+
+        assertThat(this.started).containsExactly(List.of(this.root + "/services/gradlew", "-p", "lib", "clean",
+                "check", "--console=plain", "--no-daemon", "--no-build-cache"), this.root.resolve("services"),
+                this.settings.environment());
+        assertThat(run).containsEntry("unit", "services/lib").containsEntry("status", "passed")
+            .containsEntry("tests", 3).containsEntry("passedTests", List.of("CartTest > adds"));
+    }
+
+    @Test
+    void aTestableDefinitionWithoutVerificationCannotRunIt() {
+        Unit source = unit();
+        Signatures.Ecosystem e = source.ecosystem();
+        Signatures.Run run = e.run();
+        Signatures.Ecosystem testOnly = new Signatures.Ecosystem(e.id(), e.languages(), e.extensions(), e.markers(),
+                e.wrapper(), e.tool(), e.requires(), e.manifest(), e.modules(), e.languageVersion(), e.layout(),
+                e.frameworks(), new Signatures.Run(run.test(), null, run.module(), run.reports(), null,
+                        run.compileFailures()), e.recipes());
+        Unit unit = new Unit(source.id(), source.dir(), testOnly, source.build(), source.code(), source.frameworks(),
+                source.paths(), source.gaps(), source.recipes(), true);
+        assertThatThrownBy(() -> runner(new FakeProcess("", 0, true)).run(unit, true))
+            .hasMessage("Unit . has no verification command.");
+        assertThat(this.started).isEmpty();
     }
 
     @Test
@@ -270,6 +392,16 @@ class TestRunnerTest {
 
     private Unit unit() {
         return new ProjectInspector(this.root, this.settings).inspect().unit(".");
+    }
+
+    private static String cases(List<String> names, String outcome) {
+        return "<testsuite>" + String.join("", names.stream()
+            .map(name -> "<testcase name=\"" + name + "\">" + outcome + "</testcase>").toList()) + "</testsuite>";
+    }
+
+    private void fresh(String path, String content) throws IOException {
+        write(path, content);
+        Files.setLastModifiedTime(this.root.resolve(path), FileTime.from(NOW));
     }
 
     /** A report the run's build writes when it starts, last modified at {@code modified}. */

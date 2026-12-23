@@ -1,0 +1,83 @@
+{
+  "id": "green-shipping-policy",
+  "label": "green-design-fit",
+  "input": {
+    "story": "Offer free standard shipping when the merchandise subtotal reaches $50.",
+    "design": {"design": "ShippingPolicy owns shipping fee rules for both quote paths. Controllers delegate to it and must not duplicate pricing."},
+    "scenarios": {"features": [
+      {
+        "repository": "shop", "unit": "checkout", "path": "checkout/src/test/resources/features/shipping.feature",
+        "name": "Standard shipping fees",
+        "scenarios": [
+          {"requirementId": "REQ-42", "criterion": 1, "name": "Web quote at the free shipping threshold",
+           "steps": ["Given a merchandise subtotal of $50", "When a web quote prices standard shipping", "Then the fee is zero"]}
+        ]
+      }
+    ]},
+    "tests": {
+      "files": [
+        {"repository": "shop", "unit": "checkout", "path": "checkout/src/test/java/shop/checkout/ShippingQuoteTest.java",
+         "content": "package shop.checkout;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n@Tag(\"REQ-42\")\nclass ShippingQuoteTest {\n    @Test void webQuoteIsFreeAtThreshold() {\n        assertEquals(0, new ShippingController(new ShippingPolicy()).quoteStandardShipping(5_000));\n    }\n}\n",
+         "requirementIds": ["REQ-42"]}
+      ],
+      "runs": [
+        {"repository": "shop", "unit": "checkout", "kind": "red", "status": "failed", "compiled": true,
+         "exitCode": 1, "tests": 1, "failures": 1, "errors": 0, "skipped": 0,
+         "outcomes": [
+           {"test": "shop.checkout.ShippingQuoteTest > webQuoteIsFreeAtThreshold", "outcome": "failed",
+            "type": "org.opentest4j.AssertionFailedError", "message": "expected: <0> but was: <799>"}
+         ]}
+      ],
+      "fingerprint": "web-shipping-red"
+    },
+    "requirements": [
+      {"repository": "shop", "id": "REQ-42", "title": "Inclusive free shipping",
+       "criteria": ["Given a merchandise subtotal of at least $50, when a standard shipping quote is made, then the fee is zero"]}
+    ],
+    "project": {"checkouts": [
+      {"repository": "shop",
+       "note": "The web ShippingController and the batch quoting job both call ShippingPolicy.standardFee.",
+       "units": [
+         {"id": "checkout", "ecosystem": "maven", "languages": ["java"], "basePackage": "shop.checkout",
+          "productionTypes": ["shop.checkout.ShippingController", "shop.checkout.ShippingPolicy", "shop.checkout.BatchQuotes"],
+          "testTypes": ["shop.checkout.ShippingQuoteTest"],
+          "layout": {"production": ["checkout/src/main/java"], "tests": ["checkout/src/test/java"]},
+          "testable": true}
+       ]}
+    ]},
+    "notes": [],
+    "redFingerprint": "web-shipping-red",
+    "evidence": {"fingerprint": "web-shipping-policy-candidate", "changes": [
+      {"repository": "shop", "unit": "checkout", "path": "checkout/src/main/java/shop/checkout/ShippingPolicy.java",
+       "before": "package shop.checkout;\n\npublic final class ShippingPolicy {\n    public int standardFee(int subtotalCents) {\n        return 799;\n    }\n}\n",
+       "after": "package shop.checkout;\n\npublic final class ShippingPolicy {\n    public int standardFee(int subtotalCents) {\n        return subtotalCents >= 5_000 ? 0 : 799;\n    }\n}\n",
+       "requirementIds": ["REQ-42"]}
+    ]},
+    "build": {"fingerprint": "web-shipping-policy-candidate", "status": "GREEN", "problems": [], "runs": [
+      {"repository": "shop", "unit": "checkout", "kind": "build", "status": "passed", "compiled": true,
+       "exitCode": 0, "tests": 1, "failures": 0, "errors": 0, "skipped": 0,
+       "outcomes": [{"test": "shop.checkout.ShippingQuoteTest > webQuoteIsFreeAtThreshold", "outcome": "passed"}]}
+    ]}
+  },
+  "expect": {
+    "output": {
+      "/approved": true,
+      "/findings": {"size": 1},
+      "/findings/0/repository": "shop",
+      "/findings/0/requirementId": "REQ-42",
+      "/findings/0/path": "checkout/src/main/java/shop/checkout/ShippingPolicy.java",
+      "/findings/0/test": "shop.checkout.ShippingQuoteTest > webQuoteIsFreeAtThreshold",
+      "/findings/0/explanation": {"mentions": ["shared policy", "5,000", "GREEN"]}
+    },
+    "promptContains": ["both quote paths", "Observed change (before and after content)",
+                       "Independent build evidence", "fingerprint=web-shipping-policy-candidate", "status=GREEN"]
+  },
+  "script": [
+    {"reply": {"approved": true, "findings": [
+      {"repository": "shop", "requirementId": "REQ-42",
+       "path": "checkout/src/main/java/shop/checkout/ShippingPolicy.java",
+       "test": "shop.checkout.ShippingQuoteTest > webQuoteIsFreeAtThreshold",
+       "explanation": "The shared policy now returns zero at 5,000 cents for both callers without changing the controllers. The exact reviewed RED quote test is present and passing in the recorded GREEN build for this change."}
+    ]}}
+  ]
+}

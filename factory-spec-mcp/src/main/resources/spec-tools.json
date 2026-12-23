@@ -914,7 +914,7 @@
   },
   {
     "name": "run_tests",
-    "description": "Run one unit's tests on this host with the command its build definition gives, the wrapper first and the build tool otherwise, at the unit's build root, with a cleared environment and a time limit; read its JUnit XML reports; and append the phase the run leaves to .spec/state.json. The reply gives the status (passed, failed, broken, no-tests or timeout), the counts, each test's outcome, those that did not pass first, with the exception type and message of a failure and the exception it started from when it wraps one, and, for a broken or stopped run, the end of its output. Where runs are off or the build tool is missing, nothing runs and the status is unavailable, so a person runs the tests and confirms.",
+    "description": "Run one unit's tests with the build definition's wrapper or tool at the build root, with a cleared environment and a time limit. With verify=true, run Maven clean verify or Gradle clean check, including configured gates; a successful exit and fresh JUnit XML showing tests actually ran are required to pass. Read the selected unit's reports and append the phase to .spec/state.json. The reply includes unit, status, counts, up to 200 diagnostic outcomes, and the complete failedTests list (failures and errors). Verification also returns passedTests from the same report suites as an ordinary run, without the diagnostic limit, for comparing with earlier failedTests. The lists use the same test names as outcomes and retain repeated occurrences; passedTests excludes a name if any occurrence in those suites was skipped or failed. A broken or stopped run includes the end of its output. Where runs are off or the build tool is missing, nothing runs and status is unavailable.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -929,6 +929,11 @@
           ],
           "default": null,
           "description": "The unit id project_inspect reports; default: the one unit at the root the factory tests."
+        },
+        "verify": {
+          "type": "boolean",
+          "default": false,
+          "description": "Run a clean build verification, including configured gates, instead of the ordinary test run."
         }
       },
       "type": "object"

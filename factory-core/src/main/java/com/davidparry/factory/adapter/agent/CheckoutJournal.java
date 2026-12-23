@@ -18,6 +18,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -112,6 +114,11 @@ final class CheckoutJournal {
         resolve(path).ifPresent(this::copy);
     }
 
+    /** Keeps a delivery backup only for a safe checkout path, failing closed rather than skipping it. */
+    void noteDelivery(Path path) throws IOException {
+        copy(DeliveryCheckout.checkedFile(this.root, path));
+    }
+
     /** Keeps a copy of every file under {@code directory}, relative to the checkout. */
     void noteTree(String directory) {
         Optional<Path> dir = resolve(directory).filter(Files::isDirectory);
@@ -136,32 +143,50 @@ final class CheckoutJournal {
     /** Restores each copy, newest first, removes each file that was not there, and then the journal's folder. */
     void undo() {
         List<Map.Entry<Path, Optional<Integer>>> noted = new ArrayList<>(this.copies.entrySet());
+        UncheckedIOException failure = null;
         for (Map.Entry<Path, Optional<Integer>> entry : noted.reversed()) {
-            Path file = entry.getKey();
-            Optional<Integer> copy = entry.getValue();
-            io("Could not take back the write of " + file, () -> {
-                if (copy.isPresent()) {
-                    Files.createDirectories(file.getParent());
-                    Files.copy(this.folder.resolve(COPIES).resolve(copy.get().toString()), file,
-                            StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+            try {
+                restore(entry.getKey(), entry.getValue());
+            }
+            catch (UncheckedIOException ex) {
+                if (failure == null) {
+                    failure = ex;
                 }
-                else if (!Files.isDirectory(file)) {
-                    Files.deleteIfExists(file);
+                else {
+                    failure.addSuppressed(ex);
                 }
-                return file;
-            });
+            }
+        }
+        if (failure != null) {
+            throw failure;
         }
         this.copies.clear();
         drop(this.folder);
     }
 
+    private void restore(Path file, Optional<Integer> copy) {
+        io("Could not take back the write of " + file, () -> {
+            DeliveryCheckout.checkParents(this.root, file);
+            if (copy.isPresent()) {
+                Files.createDirectories(file.getParent());
+                Files.copy(this.folder.resolve(COPIES).resolve(copy.get().toString()), file,
+                        StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES);
+            }
+            else if (!Files.isDirectory(file, NOFOLLOW_LINKS)) {
+                Files.deleteIfExists(file);
+            }
+            return file;
+        });
+    }
+
     private void copy(Path file) {
         if (!this.copies.containsKey(file)) {
             Optional<Integer> copy = Optional.empty();
-            if (Files.isRegularFile(file)) {
+            if (Files.isRegularFile(file, NOFOLLOW_LINKS)) {
                 int number = this.copies.size();
                 io("Could not read " + file, () -> Files.copy(file, this.folder.resolve(COPIES).resolve(
-                        Integer.toString(number)), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES));
+                        Integer.toString(number)), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.COPY_ATTRIBUTES,
+                        NOFOLLOW_LINKS));
                 copy = Optional.of(number);
             }
             this.copies.put(file, copy);

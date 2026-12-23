@@ -37,9 +37,9 @@ Nested record `Signatures.Runner`: What makes a framework run in the build: each
 
 - `Runner(List<String> dependencies, List<String> sources, List<String> build)`
 
-Nested record `Signatures.Run`: How the tests run: the command, run at the build root, `{launcher}` standing for the wrapper or the tool and `{module}` for the `module` arguments that pick a unit below the root, with `{module}` in those standing for the unit's directory; where the JUnit XML reports land, relative to the unit; and the output that says the build did not compile.
+Nested record `Signatures.Run`: How the tests and verification run: the commands at the build root, with `{launcher}` for the wrapper or tool and `{module}` for the arguments that pick a unit below the root, with `{module}` in those standing for the unit's directory; where the JUnit XML reports land, relative to the unit (including additional verification suites); and the output that says the build did not compile.
 
-- `Run(List<String> test, List<String> module, List<String> reports, List<String> compileFailures)`
+- `Run(List<String> test, List<String> verify, List<String> module, List<String> reports, List<String> verifyReports, List<String> compileFailures)`
 
 ## Training
 

@@ -8,6 +8,7 @@ Structured output of the `architecture.review` agent: whether the scenarios, the
 
 Public surface:
 
+- `ArchitectureReview(String verdict, List<Finding> findings, Boolean last, String redFingerprint)`
 - `ArchitectureReview(String verdict, List<Finding> findings, Boolean last)`
 - `String APPROVED = "approved"`: The tests stand as they are.
 - `String REVISE = "revise"`: The findings say what to change.
@@ -19,6 +20,7 @@ Public surface:
 - `boolean approved()`: Whether the review lets the tests stand.
 - `boolean scenarios()`: Whether a finding is about a scenario, so the scenarios are written again before the unit tests.
 - `ArchitectureReview marked(boolean closing)`: The same verdict and findings, marked final, or not, by the factory.
+- `ArchitectureReview reviewed(boolean closing, String fingerprint)`: Pins the accepted RED checkout, independently of any fingerprint in the model's output.
 
 Nested record `ArchitectureReview.Finding`: One thing to change.
 
@@ -40,5 +42,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. Structured output of the `architecture.review` agent: whether the scenarios, the unit tests, the stubs and the methods the testing steps wrote carry the requirements and the design into the code as it is laid out, and for a verdict of `revise` the findings that say what is wrong and the change that fixes it.
-2. `approved`, `scenarios`, `marked`.
+2. `approved`, `scenarios`, `marked`, `reviewed`.
 3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureReviewGuard](ArchitectureReviewGuard.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [TestingSteps](../../adapter/graph/TestingSteps.md), [WorkAgent](../../a2a/WorkAgent.md) and [WorkflowView](../../adapter/graph/WorkflowView.md).

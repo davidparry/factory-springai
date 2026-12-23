@@ -508,16 +508,12 @@ factory:
     # Bearer token for /api/runs, /api/intake and /a2a. Empty leaves them open, as an empty admin
     # token does.
     token: ""
-    # Distinct steps one run may start; readiness rounds, each round of the design steps and each
-    # round of the testing steps count separately. The longest route is 22 steps: the survey, 3
-    # readiness rounds, the catalog, components, risks, then 2 rounds of the design, the first with
-    # the task plan, traceability and the design review, the second with the components too, then
-    # the technical design, the test setup, then 2 rounds each of the scenarios, the failing unit
-    # tests and the architecture review. Each further design round adds 4. 25 leaves room to spare.
-    max-steps: 25
+    # Distinct steps one run may start; each round counts separately. Allow 22 steps for the
+    # survey through the initial RED review, 4 for delivery, and room for two further delivery
+    # rounds (4 each) with scenario, unit-test and RED-review rework (3 each).
+    max-steps: 40
     # Prompt and completion tokens over every attempt of every step, including the pessimistic
-    # estimate on the call in progress. 600000 was sized for implement, review and fix steps the
-    # route does not run yet, at about 400000 tokens with one semantic retry.
+    # estimate on the call in progress. 600000 includes room for implementation, review and rework.
     max-tokens: 600000
     # Wall time from a run's first start, waiting for answers included.
     max-duration: 30m
@@ -526,9 +522,8 @@ factory:
     # Questions the notice of a run waiting for answers asks in one round: the verdict's missing
     # items that no earlier round asked, in the verdict's order.
     max-questions: 5
-    # Architecture review rounds. A review that asks for changes sends the scenarios or the unit
-    # tests back for another round; on the last round it asks a person instead. 2 allows one
-    # send-back.
+    # Review-round limit for RED tests and delivery. A RED review may send scenarios or unit tests
+    # back, and delivery may send implementation or tests back. 2 allows one send-back.
     max-review-rounds: 2
     # Design review rounds, before the technical design. A design review that asks for changes
     # sends the components, or the task plan alone, back for another round; on the last round it

@@ -31,6 +31,9 @@ public record TestRun(String repository, String unit, String kind, String status
     /** The run of the unit step's tests, which has to be RED for the missing production code. */
     public static final String RED = "red";
 
+    /** The build/check on the applied production candidate. */
+    public static final String BUILD = "build";
+
     public static final String PASSED = "passed";
 
     public static final String FAILED = "failed";

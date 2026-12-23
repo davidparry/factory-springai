@@ -1,6 +1,6 @@
 import { Fragment, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import type { HumanRequestView, Workflow, WorkflowAttempt, WorkflowListing, WorkflowNodeState, WorkflowReviewRound, WorkView } from "../api";
+import type { HumanRequestView, Workflow, WorkflowAttempt, WorkflowDeliveryFinding, WorkflowListing, WorkflowNodeState, WorkflowReviewRound, WorkView } from "../api";
 import { fields, nodeHelp, nodeStateHelp, statusHelp } from "../explain";
 import { Tip } from "../help";
 import { useLoad, livePollMs } from "../load";
@@ -21,6 +21,8 @@ const tabs: Tab[] = [
   { id: "requests", label: "Requests for a person" },
   { id: "memory", label: "Memory" },
 ];
+
+const deliveryReviews = new Set(["development.validate", "architecture.delivery-review"]);
 
 export function WorkflowPage() {
   const work = useParams()["*"] ?? "";
@@ -113,7 +115,7 @@ function PersonPanel({ workflow, node, active }: { workflow: Workflow; node: Wor
             <RequestArticle key={request.id} work={workflow.work} request={request} onAnswered={reload} answerable>
               <h4>{`What ${request.agent} tried`}<Tip help={fields.attempts} /></h4>
               <AttemptsTable attempts={step?.attempts ?? []} />
-              <ReviewRounds rounds={step?.rounds ?? []} level={4} />
+              <ReviewRounds rounds={step?.rounds ?? []} level={4} delivery={deliveryReviews.has(request.agent)} />
               {earlier.length === 0 ? null : (
                 <>
                   <h4>Earlier answers on this step<Tip help={fields.earlierAnswers} /></h4>
@@ -198,8 +200,10 @@ function NodePanel({ node, active }: { node: WorkflowNodeState; active: boolean 
         <NodeTitle node={node} active={active} />
       </div>
       <div className="card-body">
-        <AgentCard id={node.id} />
-        <ReviewRounds rounds={node.rounds ?? []} level={3} />
+        {node.id === "build.check"
+          ? <p>{nodeHelp(node.id).text} No model runs on this step.</p>
+          : <AgentCard id={node.id} />}
+        <ReviewRounds rounds={node.rounds ?? []} level={3} delivery={deliveryReviews.has(node.id)} />
         <h3>Attempts<Tip help={fields.attempts} /></h3>
         <AttemptsTable attempts={node.attempts} />
         {node.attempts.filter((attempt) => attempt.routing.length > 0).map((attempt) => (
@@ -213,7 +217,7 @@ function NodePanel({ node, active }: { node: WorkflowNodeState; active: boolean 
 }
 
 /** Each round of a review, oldest first: its verdict, where it sent the run, and what it found. */
-function ReviewRounds({ rounds, level }: { rounds: WorkflowReviewRound[]; level: 3 | 4 }) {
+function ReviewRounds({ rounds, level, delivery }: { rounds: WorkflowReviewRound[]; level: 3 | 4; delivery: boolean }) {
   if (rounds.length === 0) {
     return null;
   }
@@ -223,8 +227,9 @@ function ReviewRounds({ rounds, level }: { rounds: WorkflowReviewRound[]; level:
       {level === 3 ? <h3>{heading}</h3> : <h4>{heading}</h4>}
       {rounds.map((round) => (
         <Fragment key={round.round}>
-          <p className="round-line">{roundLine(round)}</p>
-          {round.findings.length === 0 ? null : (
+          <p className="round-line">{roundLine(round, delivery)}</p>
+          {delivery ? <DeliveryFindings round={round.round} findings={round.deliveryFindings ?? []} />
+            : round.findings.length === 0 ? null : (
             <TableWrap>
               <table aria-label={`Round ${round.round} findings`}>
                 <thead>
@@ -258,9 +263,41 @@ function ReviewRounds({ rounds, level }: { rounds: WorkflowReviewRound[]; level:
   );
 }
 
-/** "Round 1 · revise · sent back to design.components", or "asked a person" on a last round. */
-function roundLine(round: WorkflowReviewRound): string {
-  const where = round.sentTo !== "" ? ` · sent back to ${round.sentTo}` : round.last ? " · asked a person" : "";
+function DeliveryFindings({ round, findings }: { round: number; findings: WorkflowDeliveryFinding[] }) {
+  if (findings.length === 0) {
+    return null;
+  }
+  return (
+    <TableWrap>
+      <table aria-label={`Round ${round} findings`}>
+        <thead>
+          <tr>
+            <th>Repository</th>
+            <th>Requirement</th>
+            <th>Changed path</th>
+            <th>Test</th>
+            <th>Explanation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {findings.map((finding, index) => (
+            <tr key={index}>
+              <td>{finding.repository}</td>
+              <td className="mono">{finding.requirementId}</td>
+              <td className="mono">{finding.path}</td>
+              <td className="mono">{finding.test}</td>
+              <td>{finding.explanation}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </TableWrap>
+  );
+}
+
+function roundLine(round: WorkflowReviewRound, delivery: boolean): string {
+  const where = round.sentTo !== "" ? ` · sent back to ${round.sentTo}`
+    : round.last ? (delivery ? " · delivery rounds spent" : " · asked a person") : "";
   return `Round ${round.round} · ${round.verdict}${where}`;
 }
 

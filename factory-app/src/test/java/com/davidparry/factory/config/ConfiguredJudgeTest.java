@@ -9,11 +9,14 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import com.davidparry.factory.FactoryApplication;
+import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
 import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
 import com.davidparry.factory.adapter.llm.ModelProvider;
 import com.davidparry.factory.adapter.llm.ResolvedModel;
 import com.davidparry.factory.adapter.modeljars.ModelJarsScreenModel;
 import com.davidparry.factory.adapter.modeljars.ModelJarsScreenProperties;
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.ModelRole;
 import com.davidparry.factory.domain.run.ScreenModel;
 
@@ -41,6 +44,22 @@ class ConfiguredJudgeTest {
             assertThat(judge.think()).as("without its thinking it judged two of the three golden cases wrong")
                 .isTrue();
             assertThat(judge.temperature()).isZero();
+            AgentPack validator = context.getBean(ClasspathAgentPackLoader.class).load().stream()
+                .filter(pack -> pack.id().equals(AgentId.DEVELOPMENT_VALIDATE)).findFirst().orElseThrow();
+            assertThat(validator.modelRole()).isEqualTo(ModelRole.DECISION);
+            assertThat(validator.llm().isEmpty()).as("the validator inherits the environment's decision model").isTrue();
+        }
+    }
+
+    @Test
+    void theOllamaDeliveryJudgeHasRoomForTheDiffAndReviewedTestsWithoutChangingReadiness() {
+        try (ConfigurableApplicationContext context = shipped("--spring.profiles.active=local,ollama-judge")) {
+            assertThat(context.getBean(GuardedChatClientFactory.class).resolve(ModelRole.DECISION).provider())
+                    .isEqualTo(ModelProvider.OLLAMA);
+            ModelsProperties models = context.getBean(ModelsProperties.class);
+            assertThat(models.agent(AgentId.DEVELOPMENT_VALIDATE).orElseThrow().settings().numCtx())
+                    .isEqualTo(20480);
+            assertThat(models.agent(AgentId.READINESS)).isEmpty();
         }
     }
 

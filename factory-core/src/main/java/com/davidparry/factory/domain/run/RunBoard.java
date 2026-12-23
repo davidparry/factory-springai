@@ -16,6 +16,7 @@ import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepHistory;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.RequirementRevision;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.ContextEntry;
 import com.davidparry.factory.domain.memory.ContextId;
@@ -43,6 +44,12 @@ public final class RunBoard {
     static final int APPEND_TRIES = 5;
 
     public static final Producer COORDINATOR = Producer.source("run-coordinator");
+
+    private static final Set<String> REQUIREMENT_DEPENDENTS = Set.of(AgentId.DESIGN_COMPONENTS.value(),
+            AgentId.DESIGN_RISKS.value(), AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(),
+            AgentId.ARCHITECTURE_DESIGN_REVIEW.value(), AgentId.DESIGN_TECHNICAL.value(), AgentId.TESTS_SCENARIOS.value(),
+            AgentId.TESTS_UNIT.value(), AgentId.ARCHITECTURE_REVIEW.value(), AgentId.DEVELOPMENT_IMPLEMENT.value(),
+            AgentId.DEVELOPMENT_VALIDATE.value(), AgentId.BUILD_CHECK.value(), AgentId.ARCHITECTURE_DELIVERY_REVIEW.value());
 
     private final MemoryStore memory;
 
@@ -123,7 +130,7 @@ public final class RunBoard {
 
     /** The step's success, unless a person sent the step back after it. */
     public Optional<RecordedAttempt> succeeded(StepKey step) {
-        long marker = rerunMarker(step.value(), decisions());
+        long marker = marker(step, decisions(), revisionSequence());
         return attempts(step).stream()
                 .filter(recorded -> recorded.entry().sequence() > marker && recorded.attempt().succeeded())
                 .findFirst();
@@ -132,7 +139,7 @@ public final class RunBoard {
     /** The step's counts since a person last sent it back, numbered on from every attempt it made. */
     public StepHistory history(StepKey step) {
         List<RecordedAttempt> all = attempts(step);
-        long marker = rerunMarker(step.value(), decisions());
+        long marker = marker(step, decisions(), revisionSequence());
         List<StepAttempt> since = all.stream().filter(recorded -> recorded.entry().sequence() > marker)
                 .map(RecordedAttempt::attempt).toList();
         return StepHistory.since(since, all.size() - since.size());
@@ -141,10 +148,36 @@ public final class RunBoard {
     /** The newest success on the board that no person sent back, if any step has succeeded. */
     public Optional<RecordedAttempt> newestSuccess() {
         List<RecordedDecision> decisions = decisions();
+        long revision = revisionSequence();
         return attempts().reversed().stream()
                 .filter(recorded -> recorded.attempt().succeeded()
-                        && recorded.entry().sequence() > rerunMarker(recorded.attempt().step(), decisions))
+                        && recorded.entry().sequence() > marker(new StepKey(recorded.attempt().step()),
+                                decisions, revision))
                 .findFirst();
+    }
+
+    /** The human corrections in the order the catalog received them. */
+    public List<RequirementRevision> requirementRevisions() {
+        return this.view.all(MemoryId.GOVERNANCE, RequirementRevision.class);
+    }
+
+    /** This invalidates only downstream evidence; the old attempts and their costs remain visible. */
+    public void recordRevision(RequirementRevision revision) {
+        appendAtHead(COORDINATOR, List.of(this.codec.entry(MemoryId.GOVERNANCE, revision)));
+    }
+
+    private long revisionSequence() {
+        String type = this.codec.typeOf(RequirementRevision.class);
+        return this.memory.visible(this.work, MemoryId.GOVERNANCE).reversed().stream()
+                .filter(entry -> entry.type().equals(type)).mapToLong(MemoryEntry::sequence).findFirst().orElse(0);
+    }
+
+    private static long marker(StepKey step, List<RecordedDecision> decisions, long revision) {
+        String key = step.value();
+        int separator = key.lastIndexOf('#');
+        long rerun = rerunMarker(key, decisions);
+        return REQUIREMENT_DEPENDENTS.contains(separator < 0 ? key : key.substring(0, separator))
+                ? Math.max(rerun, revision) : rerun;
     }
 
     /** Every request the run asked a person, oldest first. */

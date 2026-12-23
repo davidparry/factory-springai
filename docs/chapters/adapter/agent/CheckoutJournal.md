@@ -14,6 +14,7 @@ Package-private and protected members:
 - `static CheckoutJournal open(Path checkout, Path folder)`: The journal kept in `folder` for the checkout at `checkout`: the one a step began there, or a new one that lists the files the checkout has now.
 - `static void drop(Path folder)`: Removes the journal kept in `folder`, leaving every file as the writes left it.
 - `void note(String path)`: Keeps a copy of `path`, relative to the checkout, before a write that may change or create it.
+- `void noteDelivery(Path path)`: Keeps a delivery backup only for a safe checkout path, failing closed rather than skipping it.
 - `void noteTree(String directory)`: Keeps a copy of every file under `directory`, relative to the checkout.
 - `void changed(String path)`: A write reported changing `path`: one with no copy is new, unless the checkout had it.
 - `void undo()`: Restores each copy, newest first, removes each file that was not there, and then the journal's folder.
@@ -33,5 +34,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. What one testing step's writes in one checkout replaced, so the step can be taken back.
-2. `open`, `drop`, `note`, `noteTree`, `changed`, `undo`.
-3. `aChangedFileIsRestoredFromItsFirstCopyAndANewOneIsRemoved` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutJournalTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutJournalTest.java) is the first test of `CheckoutJournal`. It exercises the behavior named by that method: a changed file is restored from its first copy and a new one is removed. Other tests in that file: `aJournalOpenedAgainFromItsFolderTakesBackWhatTheFirstOneNoted`, `droppingAJournalKeepsWhatTheWritesLeft`, `everyFileUnderADirectoryIsCopiedAndAReportedFileIsNewOnlyWhenTheCheckoutLackedIt`, `aPathOutsideTheCheckoutABlankOneOrADirectoryIsLeftAlone`, `aCheckoutThatIsNotThereListsNothingAndOneNamedLikeBuildOutputIsStillListed`, `aWriteThatCannotBeTakenBackFailsNamingTheFileAndKeepsTheJournal`, `aJournalThatCannotBeKeptFailsNamingItsFolder`.
+2. `open`, `drop`, `note`, `noteDelivery`, `noteTree`, `changed`, `undo`.
+3. `aChangedFileIsRestoredFromItsFirstCopyAndANewOneIsRemoved` in [factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutJournalTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/agent/CheckoutJournalTest.java) is the first test of `CheckoutJournal`. It exercises the behavior named by that method: a changed file is restored from its first copy and a new one is removed. Other tests in that file: `aJournalOpenedAgainFromItsFolderTakesBackWhatTheFirstOneNoted`, `droppingAJournalKeepsWhatTheWritesLeft`, `everyFileUnderADirectoryIsCopiedAndAReportedFileIsNewOnlyWhenTheCheckoutLackedIt`, `aPathOutsideTheCheckoutABlankOneOrADirectoryIsLeftAlone`, `aCheckoutThatIsNotThereListsNothingAndOneNamedLikeBuildOutputIsStillListed`, `aWriteThatCannotBeTakenBackFailsNamingTheFileAndKeepsTheJournal`, `deliveryJournalRejectsEscapingPathsAndRestoresOtherFilesAfterRollbackFailures`, `aJournalThatCannotBeKeptFailsNamingItsFolder`.

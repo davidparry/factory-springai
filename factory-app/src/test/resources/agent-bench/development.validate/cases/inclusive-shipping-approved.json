@@ -1,0 +1,76 @@
+{
+  "id": "inclusive-shipping-approved",
+  "label": "semantic-approval",
+  "input": {
+    "story": "Offer free standard shipping when the merchandise subtotal reaches $50.",
+    "design": {"design": "Keep one fee decision in ShippingPolicy. Work in integer cents and preserve the $7.99 rate below the threshold."},
+    "scenarios": {"features": [
+      {
+        "repository": "shop", "unit": "checkout", "path": "checkout/src/test/resources/features/shipping.feature",
+        "name": "Standard shipping fees",
+        "scenarios": [
+          {"requirementId": "REQ-42", "criterion": 1, "name": "Inclusive free shipping threshold",
+           "steps": ["Given a merchandise subtotal of $50", "When standard shipping is priced", "Then the fee is zero"]}
+        ]
+      }
+    ]},
+    "tests": {
+      "files": [
+        {"repository": "shop", "unit": "checkout", "path": "checkout/src/test/java/shop/checkout/ShippingPolicyTest.java",
+         "content": "package shop.checkout;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n@Tag(\"REQ-42\")\nclass ShippingPolicyTest {\n    @Test void freeAtThreshold() { assertEquals(0, new ShippingPolicy().standardFee(5_000)); }\n    @Test void chargesBelowThreshold() { assertEquals(799, new ShippingPolicy().standardFee(4_999)); }\n}\n",
+         "requirementIds": ["REQ-42"]}
+      ],
+      "runs": [
+        {"repository": "shop", "unit": "checkout", "kind": "red", "status": "failed", "compiled": true,
+         "exitCode": 1, "tests": 2, "failures": 1, "errors": 0, "skipped": 0,
+         "outcomes": [
+           {"test": "shop.checkout.ShippingPolicyTest > freeAtThreshold", "outcome": "failed",
+            "type": "org.opentest4j.AssertionFailedError", "message": "expected: <0> but was: <799>"},
+           {"test": "shop.checkout.ShippingPolicyTest > chargesBelowThreshold", "outcome": "passed"}
+         ]}
+      ],
+      "fingerprint": "shipping-threshold-red"
+    },
+    "requirements": [
+      {"repository": "shop", "id": "REQ-42", "title": "Inclusive free shipping",
+       "criteria": ["Given a merchandise subtotal of at least $50, when standard shipping is priced, then the fee is zero and lower subtotals retain the $7.99 rate"]}
+    ],
+    "project": {"checkouts": [
+      {"repository": "shop", "units": [
+        {"id": "checkout", "ecosystem": "maven", "languages": ["java"], "basePackage": "shop.checkout",
+         "productionTypes": ["shop.checkout.ShippingPolicy"], "testTypes": ["shop.checkout.ShippingPolicyTest"],
+         "layout": {"production": ["checkout/src/main/java"], "tests": ["checkout/src/test/java"]},
+         "testable": true}
+      ]}
+    ]},
+    "notes": [],
+    "redFingerprint": "shipping-threshold-red",
+    "evidence": {"fingerprint": "shipping-threshold-candidate", "changes": [
+      {"repository": "shop", "unit": "checkout", "path": "checkout/src/main/java/shop/checkout/ShippingPolicy.java",
+       "before": "package shop.checkout;\n\npublic final class ShippingPolicy {\n    public int standardFee(int subtotalCents) {\n        return 799;\n    }\n}\n",
+       "after": "package shop.checkout;\n\npublic final class ShippingPolicy {\n    public int standardFee(int subtotalCents) {\n        return subtotalCents >= 5_000 ? 0 : 799;\n    }\n}\n",
+       "requirementIds": ["REQ-42"]}
+    ]}
+  },
+  "expect": {
+    "output": {
+      "/approved": true,
+      "/findings": {"size": 1},
+      "/findings/0/repository": "shop",
+      "/findings/0/requirementId": "REQ-42",
+      "/findings/0/path": "checkout/src/main/java/shop/checkout/ShippingPolicy.java",
+      "/findings/0/test": "shop.checkout.ShippingPolicyTest > freeAtThreshold",
+      "/findings/0/explanation": {"mentions": ["5,000", "799"], "notMentions": ["tests passed", "build passed"]}
+    },
+    "promptContains": ["Observed change (before and after content)", "subtotalCents >= 5_000",
+                       "shop.checkout.ShippingPolicyTest > freeAtThreshold", "Inclusive free shipping threshold"]
+  },
+  "script": [
+    {"reply": {"approved": true, "findings": [
+      {"repository": "shop", "requirementId": "REQ-42",
+       "path": "checkout/src/main/java/shop/checkout/ShippingPolicy.java",
+       "test": "shop.checkout.ShippingPolicyTest > freeAtThreshold",
+       "explanation": "ShippingPolicy includes exactly 5,000 cents in its zero-fee branch, addressing the reviewed test's 799-cent result, and keeps 799 cents below that boundary."}
+    ]}}
+  ]
+}

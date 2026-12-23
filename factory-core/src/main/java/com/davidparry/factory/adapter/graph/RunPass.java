@@ -418,11 +418,19 @@ final class RunPass {
     }
 
     /**
-     * Drops the journals the testing steps kept, since nothing sends them back now, and adds the run to
-     * the memory contexts it publishes to. The run is recorded completed once the graph ends.
+     * Commits verified delivery to the catalog and adds the run to its memory contexts. The journals
+     * remain until the final state is recorded, so a resumed pass can repeat a partial catalog mark.
      */
     String complete(String work) {
-        this.wiring.repositories().endTests(this.board.view());
+        if (DeliveryRoute.VERIFIED.equals(route().reason())) {
+            try {
+                new DeliverySteps(this.wiring, this.board, this.contexts).deliver();
+            }
+            catch (RuntimeException failure) {
+                throw new RunStop(stopped(RunStatus.FAILED, ReasonCode.SPEC_REFUSED.code(),
+                        AgentId.ARCHITECTURE_DELIVERY_REVIEW.value()));
+            }
+        }
         this.wiring.runMemory().completed(this.board, this.targets);
         return work;
     }
@@ -455,9 +463,16 @@ final class RunPass {
      */
     void finish(HumanGate.Stop stop) {
         RunStatus status = stop.status();
+        if (status.isFinal() && status != RunStatus.COMPLETED && (DeliverySteps.STEPS.stream()
+                .anyMatch(id -> stop.step() != null && stop.step().startsWith(id.value()))
+                || this.board.attempts().stream().anyMatch(attempt -> AgentId.DEVELOPMENT_IMPLEMENT.value()
+                        .equals(attempt.attempt().agent())))) {
+            new DeliverySteps(this.wiring, this.board, this.contexts).rollbackCandidates();
+        }
         String reason = stop.reason().isEmpty() ? null : stop.reason();
         RunState state = status.isFinal() ? recordEnd(status, reason, stop.step()) : record(status, reason, stop.step());
         if (status == RunStatus.COMPLETED) {
+            this.wiring.repositories().endTests(this.board.view());
             this.wiring.archive().store(this.board.work(), this.board.snapshot());
         }
         if (status == RunStatus.WAITING || status == RunStatus.COMPLETED || status == RunStatus.ESCALATED) {
@@ -570,6 +585,14 @@ final class RunPass {
                     .run(step.key(), this.board.history(step.key()), attempt -> testing.attempt(step, attempt), listener,
                             options));
             return tested;
+        }
+        if (DeliverySteps.STEPS.contains(id)) {
+            DeliverySteps delivery = new DeliverySteps(this.wiring, this.board, this.contexts);
+            @SuppressWarnings("unchecked")
+            StepOutcome<O> delivered = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
+                    .run(step.key(), this.board.history(step.key()), attempt -> delivery.attempt(step, attempt), listener,
+                            options));
+            return delivered;
         }
         Agent<I, O> agent = this.wiring.catalog().require(id, step.inputType(), step.outputType());
         return observer.observeStep(id, () -> this.wiring.runner().run(step.key(), this.board.history(step.key()),

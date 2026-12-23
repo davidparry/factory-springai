@@ -6,6 +6,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.HumanOutcome;
+import com.davidparry.factory.domain.delivery.RequirementRevision;
 import com.davidparry.factory.domain.memory.TextDigest;
 import com.davidparry.factory.domain.run.HumanRequest;
 import com.networknt.schema.Schema;
@@ -45,9 +48,16 @@ public final class AnswerReader {
         if (!problems.isEmpty()) {
             return new Read.Invalid(problems);
         }
+        String outcome = answer.path(AnswerForm.OUTCOME).asString();
+        String note = note(answer, request);
+        if (HumanOutcome.NEEDS_INFO.code().equals(outcome)
+                && AgentId.DEVELOPMENT_IMPLEMENT.value().equals(request.agent()) && "output".equals(request.rule())
+                && RequirementRevision.replacementCriteria(note).isEmpty()) {
+            return new Read.Invalid(List.of(new AnswerProblem("/comment", "criteria",
+                    RequirementRevision.CRITERIA_REQUIRED)));
+        }
         String canonical = SORTED.writeValueAsString(answer);
-        return new Read.Valid(answer.path(AnswerForm.OUTCOME).asString(), note(answer, request), canonical,
-                TextDigest.sha256(canonical));
+        return new Read.Valid(outcome, note, canonical, TextDigest.sha256(canonical));
     }
 
     private static Read invalid(String keyword, String message) {

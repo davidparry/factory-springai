@@ -1,6 +1,6 @@
 # Designing from a ready verdict
 
-Readiness for `REQ-1` has stored `READY`, and the criteria list cites `AC-1`. The factory now has one sequence left, and it will not skip ahead inside it. You are going to walk that sequence until either the run completes or a guard stops a step.
+Readiness for `REQ-1` has stored `READY`, and the criteria list cites `AC-1`. The next part of the factory pass turns a confirmed catalog into a technical design. You are going to walk that sequence and see what can stop it.
 
 [FactoryRoute](chapters/adapter/graph/FactoryRoute.md) runs the catalog step and then five design agents, with the design review between traceability and the technical design, and the first design agent waits until a person has confirmed the requirements the catalog step wrote. Each step runs at attempt 1 in the first round. A design review that asks for changes sends the components or the task plan back for another round, as [Design review rounds](#design-review-rounds) describes. Every design agent reads the requirements on the board. The task plan, traceability, the design review and the technical design also read the component draft their answers are checked against. The design packs write no memory slice. The runtime records each structured output as the succeeded step, and the next guard reads that record. [Design branch](chapters/files/features/design-branch-feature.md) is the specification.
 
@@ -25,7 +25,7 @@ A review that asks for changes, with a round left under `factory.runs.max-design
 
 The review of the last round that still asks for changes is marked `final`, and the shipped pack asks a person about it. Approve lets the components and the task plan stand, and the technical design follows with those findings among its notes. Needs-info has the review read the design again with the person's note, and reject ends the run. Without that rule, the run is `escalated` with `design-review-rounds`. The technical design is told every finding of every round, each marked as changed by the round after it or let stand by a person. At the end of the test branch, the [architecture review](asdlc-tests.md#the-architecture-review) is given them too, to check that they were carried through.
 
-When the technical design has succeeded, the design is done, and the route goes on to the test branch: [Writing failing tests](asdlc-tests.md). A run with no checkout has nothing to test, so that branch ends at its first step. When it ends, the run is `completed`, the board is archived, a status notice is published, and the completed run may propose what it learned into its contexts. That proposal is in [What the next pass is allowed to remember](asdlc-memory.md).
+When the technical design succeeds, the route goes on to [Writing failing tests](asdlc-tests.md). A run with no checkout has nothing to test and can complete without delivering an implementation. For a testable checkout, the test review hands an accepted RED round to [Delivering a verified change](asdlc-delivery.md). If delivery finds a requirement defect, the run pauses with the finding; any changed requirements must be confirmed again before dependent design, tests, and delivery rerun.
 
 ## What the guards do not check
 
@@ -35,7 +35,7 @@ In a live ChuckSmoke run on 14 Dec 2026, the request asked for a clear error whe
 
 ## What you see
 
-The run page shows one succeeded step per agent, in the order above, and the metrics line names the status and the reason. A failure on the task-plan step shows reason `traceability` on that step, with no traceability step beside it. A failure on the traceability step shows the same reason and a guardrail count. On a `completed` run, all five outputs are on the board, and the test branch has run or found nothing to test. That does not mean the outputs cover everything the person asked for.
+The run page shows one succeeded step per agent, in the order above, and the metrics line names the status and the reason. A failure on the task-plan step shows reason `traceability` on that step, with no traceability step beside it. A failure on the traceability step shows the same reason and a guardrail count. On a `completed` run, the design outputs are on the board. To distinguish verified delivery from a run that had nothing to test, look for the candidate's delivery evidence. Neither outcome proves that the catalog captured everything the person asked for.
 
 ## Exercise
 

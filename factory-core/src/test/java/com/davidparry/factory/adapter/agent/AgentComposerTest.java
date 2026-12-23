@@ -23,6 +23,9 @@ import com.davidparry.factory.domain.agent.ProfileCompiler;
 import com.davidparry.factory.domain.agent.ProfileRule;
 import com.davidparry.factory.domain.agent.ProfileSource;
 import com.davidparry.factory.domain.agent.RuleKind;
+import com.davidparry.factory.domain.delivery.DeliveryBrief;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
@@ -180,6 +183,12 @@ class AgentComposerTest {
                 AgentBinding.of(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class, ArchitectureReview.class,
                         ReviewBrief::render, new ArchitectureReviewGuard(new ProjectSessions() {
                         })),
+                AgentBinding.of(AgentId.DEVELOPMENT_IMPLEMENT, DeliveryBrief.class, DevelopmentDraft.class,
+                        DeliveryBrief::render),
+                AgentBinding.of(AgentId.DEVELOPMENT_VALIDATE, DeliveryBrief.class, DeliveryReview.class,
+                        DeliveryBrief::render),
+                AgentBinding.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, DeliveryBrief.class, DeliveryReview.class,
+                        DeliveryBrief::render),
                 AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
                         MemorySelectionRequest::render));
     }

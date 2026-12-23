@@ -113,7 +113,9 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                         .ifPresent(rule -> this.observer.guardrailViolated(this.spec.id(), answer.model(), rule));
                 throw refused;
             }
-            this.board.write(checked.output(), work, head, session.attempt());
+            if (!factoryRecords(this.spec.id())) {
+                this.board.write(checked.output(), work, head, session.attempt());
+            }
             checked.corrections().forEach(rule -> this.observer.outputCorrected(this.spec.id(), answer.model(), rule));
             this.observer.outputVerified(this.spec.id(), answer.model(), checked.output());
             return checked.output();
@@ -121,6 +123,13 @@ public final class PackAgent<I, O> implements Agent<I, O> {
         finally {
             Replay.unnest(nested);
         }
+    }
+
+    /** These replies do not become successful attempts until the factory has checked the checkout evidence. */
+    private static boolean factoryRecords(AgentId id) {
+        return AgentId.DEVELOPMENT_IMPLEMENT.equals(id) || AgentId.DEVELOPMENT_VALIDATE.equals(id)
+                || AgentId.ARCHITECTURE_DELIVERY_REVIEW.equals(id) || AgentId.TESTS_UNIT.equals(id)
+                || AgentId.ARCHITECTURE_REVIEW.equals(id);
     }
 
     /**

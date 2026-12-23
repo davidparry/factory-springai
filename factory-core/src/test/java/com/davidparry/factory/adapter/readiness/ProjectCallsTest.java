@@ -197,6 +197,23 @@ class ProjectCallsTest {
                 .hasMessage("Unit web is not one the factory runs tests for.");
     }
 
+    @Test
+    void markingDeliveryRequiresTheNamedRequirementItsImplementedStatusAndAWrite() {
+        answers(
+                "{\"id\":\"REQ-WRONG\",\"status\":\"implemented\",\"written\":true}",
+                "{\"id\":\"REQ-1\",\"status\":\"approved\",\"written\":true}",
+                "{\"id\":\"REQ-1\",\"status\":\"implemented\",\"written\":false}",
+                "{\"id\":\"REQ-1\",\"status\":\"implemented\",\"written\":true}");
+
+        for (int attempt = 0; attempt < 3; attempt++) {
+            assertThatThrownBy(() -> ProjectCalls.markImplemented(this.client, "REQ-1", STEP, this.observer))
+                    .isInstanceOf(SpecCalls.Refused.class);
+        }
+        ProjectCalls.markImplemented(this.client, "REQ-1", STEP, this.observer);
+        assertThat(requests()).hasSize(4).extracting(CallToolRequest::name)
+                .containsOnly("requirement_mark_implemented");
+    }
+
     private void answers(String... replies) {
         CallToolResult[] results = Arrays.stream(replies)
                 .map(reply -> new CallToolResult(List.of(new TextContent(reply)), false, null, Map.of()))

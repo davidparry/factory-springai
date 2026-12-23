@@ -298,9 +298,17 @@ export type WorkflowReviewFinding = {
   change: string;
 };
 
+export type WorkflowDeliveryFinding = {
+  repository: string;
+  requirementId: string;
+  path: string;
+  test: string;
+  explanation: string;
+};
+
 /**
  * One round of a review. `sentTo` names the step the round sent the run back to; it is empty on an
- * approval, and on a last round, which a person decides.
+ * approval and on a last round.
  */
 export type WorkflowReviewRound = {
   round: number;
@@ -308,6 +316,7 @@ export type WorkflowReviewRound = {
   last: boolean;
   sentTo: string;
   findings: WorkflowReviewFinding[];
+  deliveryFindings?: WorkflowDeliveryFinding[];
 };
 
 export type WorkflowNodeState = {

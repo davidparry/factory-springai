@@ -37,4 +37,4 @@ Nested record `TechnicalDesign.Requirement`: One technical requirement: the stor
 
 1. Structured output of the design-technical agent.
 2. `TechnicalDesign(Application application, List<Change> changes, List<Decision> openDecisions, List<Requirement> requirements, String design)`
-3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ReviewBrief](../testing/ReviewBrief.md), [RunPass](../../adapter/graph/RunPass.md), [TechnicalDesignGuard](TechnicalDesignGuard.md), [TestingBrief](../testing/TestingBrief.md) and [WorkAgent](../../a2a/WorkAgent.md).
+3. [AgentConfig](../../config/AgentConfig.md), [DeliveryBrief](../delivery/DeliveryBrief.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ReviewBrief](../testing/ReviewBrief.md), [RunPass](../../adapter/graph/RunPass.md), [TechnicalDesignGuard](TechnicalDesignGuard.md), [TestingBrief](../testing/TestingBrief.md) and [WorkAgent](../../a2a/WorkAgent.md).

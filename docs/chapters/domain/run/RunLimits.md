@@ -13,7 +13,7 @@ Public surface:
 - `int DESIGN_REVIEW_ROUNDS = 2`: The design review rounds a run gets when its limits leave them out: one send-back.
 - `RunLimits(int maxSteps, long maxTokens, Duration maxDuration, int maxClarificationRounds, int maxQuestions, List<String> promoteSlices, int maxReviewRounds)`: The same limits with design review rounds.
 - `RunLimits(int maxSteps, long maxTokens, Duration maxDuration, int maxClarificationRounds, int maxQuestions, List<String> promoteSlices)`: The same limits with architecture review and design review rounds.
-- `static RunLimits defaults()`: The limits any `factory.runs` setting left out falls back to: 25 steps, 600_000 tokens, 30 minutes, 3 clarification rounds, 5 questions a round, `prior-qa` promoted to the run's contexts, 2 architecture review rounds and 2 design review rounds.
+- `static RunLimits defaults()`: The limits any `factory.runs` setting left out falls back to: 40 steps, 600_000 tokens, 30 minutes, 3 clarification rounds, 5 questions a round, `prior-qa` promoted to the run's contexts, 2 architecture review rounds and 2 design review rounds.
 
 ## Training
 
@@ -25,4 +25,4 @@ Public surface:
 
 1. What a run may use before it is stopped: distinct steps, tokens over every attempt, wall time from its first start, readiness rounds before it escalates, and design review and architecture review rounds before a person decides.
 2. `defaults`.
-3. `aRunIsAllowedAtLeastOneStepTokenRoundAndQuestion` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunLimitsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunLimitsTest.java) is the first test of `RunLimits`. It exercises the behavior named by that method: a run is allowed at least one step token round and question. Other tests in that file: `aRunNeedsTimeToRun`, `noSlicesToPromoteMeansNone`, `aWaitingRunAsksFiveQuestionsARoundByDefault`, `aRunGetsTwoReviewRoundsUnlessItsLimitsSayOtherwise`, `aRunGetsTwoDesignReviewRoundsUnlessItsLimitsSayOtherwise`, `theDefaultStepsCoverTheLongestRouteWithRoomToSpare`.
+3. `aRunIsAllowedAtLeastOneStepTokenRoundAndQuestion` in [factory-core/src/test/java/com/davidparry/factory/domain/run/RunLimitsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/run/RunLimitsTest.java) is the first test of `RunLimits`. It exercises the behavior named by that method: a run is allowed at least one step token round and question. Other tests in that file: `aRunNeedsTimeToRun`, `noSlicesToPromoteMeansNone`, `aWaitingRunAsksFiveQuestionsARoundByDefault`, `aRunGetsTwoReviewRoundsUnlessItsLimitsSayOtherwise`, `aRunGetsTwoDesignReviewRoundsUnlessItsLimitsSayOtherwise`, `theDefaultStepsLeaveRoomForDeliveryAndTestRework`.

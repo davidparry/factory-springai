@@ -5,11 +5,14 @@ import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignReview;
@@ -391,7 +394,7 @@ class FactoryRouteTest {
                         .route());
 
         recorded(AgentId.ARCHITECTURE_REVIEW, new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false));
-        assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+        assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ESCALATE, DeliveryRoute.UNVERIFIED));
     }
 
     @Test
@@ -442,7 +445,7 @@ class FactoryRouteTest {
     }
 
     @Test
-    void theLastRoundsReviewCompletesTheRunOnlyOnceAPersonApprovesIt() {
+    void theLastRoundsReviewLetsTheTestsStandOnceAPersonApprovesButDoesNotVerifyDelivery() {
         testedOnce();
         recordedOn(AgentId.ARCHITECTURE_REVIEW, 1, revise(CODE));
         recordedOn(AgentId.TESTS_UNIT, 2, MOVED);
@@ -461,7 +464,7 @@ class FactoryRouteTest {
         asked("request-approved", reviewed);
         assertThat(next()).as("the newest request is not decided yet").isEqualTo(spent);
         decided("request-approved", "approve");
-        assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE, ""));
+        assertThat(next()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ESCALATE, DeliveryRoute.UNVERIFIED));
     }
 
     @Test
@@ -471,6 +474,29 @@ class FactoryRouteTest {
 
         assertThat(FactoryRoute.next(this.board, new RunLimits(20, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 1),
                 NO_PROJECTS)).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, "review-rounds"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = DevelopmentDraft.Target.class, names = {"SCENARIO", "TEST"})
+    void aDeliveryTestBlockerReturnsToTheRelevantStepButCannotRunAfterTheLastReviewRound(
+            DevelopmentDraft.Target target) {
+        designedAndSetUp();
+        var delivery = DeliveryFixtures.brief(DeliveryFixtures.RED_TREE, List.of(DeliveryFixtures.RED));
+        recorded(AgentId.TESTS_SCENARIOS, DRAFT);
+        recorded(AgentId.TESTS_UNIT, delivery.tests());
+        recorded(AgentId.ARCHITECTURE_REVIEW,
+                new ArchitectureReview(ArchitectureReview.APPROVED, List.of(), false, delivery.redFingerprint()));
+        boolean scenario = target == DevelopmentDraft.Target.SCENARIO;
+        var blocker = new DevelopmentDraft.Blocker(target, DeliveryFixtures.REPO,
+                scenario ? DRAFT.features().getFirst().path() : DeliveryFixtures.TEST_PATH,
+                "Check the amount instead of the charge count.");
+        recorded(AgentId.DEVELOPMENT_IMPLEMENT, new DevelopmentDraft(List.of(), blocker, null));
+
+        assertThat(next().step().key()).isEqualTo(StepKey.of(
+                scenario ? AgentId.TESTS_SCENARIOS : AgentId.TESTS_UNIT, 2));
+        RunLimits oneRound = new RunLimits(20, 600_000, Duration.ofMinutes(30), 3, 5, List.of(), 1);
+        assertThat(FactoryRoute.next(this.board, oneRound, NO_PROJECTS))
+                .isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED, FactoryRoute.REVIEW_ROUNDS));
     }
 
     @Test

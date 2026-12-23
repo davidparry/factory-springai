@@ -37,6 +37,9 @@ import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.delivery.DeliveryBuild;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
@@ -66,8 +69,9 @@ import tools.jackson.databind.json.JsonMapper;
  * link page. A completed run answers with an artifact for each design step's newest round, the design
  * review's among them, with any findings a person let stand, then for each testing step's newest
  * round: the recipes the setup applied, the scenarios, the tests and stubs with the run the factory
- * made of them, and the architecture review, with any findings a person let stand. Any other end
- * fails the task.
+ * made of them, and the architecture review, with any findings a person let stand. A newly verified
+ * delivery also returns the observed production edits, independent judgment, build evidence and
+ * final architecture review. Any other end fails the task.
  *
  * <p>A message's text is the requirements, or the answers. A data part may name the {@code owner},
  * the {@code riskTier}, the memory {@code contexts}, the {@code application} locator and the
@@ -296,6 +300,10 @@ final class WorkAgent {
         outputs.put(AgentId.TESTS_SCENARIOS, ScenarioDraft.class);
         outputs.put(AgentId.TESTS_UNIT, RedTests.class);
         outputs.put(AgentId.ARCHITECTURE_REVIEW, ArchitectureReview.class);
+        outputs.put(AgentId.DEVELOPMENT_IMPLEMENT, DevelopmentDraft.class);
+        outputs.put(AgentId.DEVELOPMENT_VALIDATE, DeliveryReview.class);
+        outputs.put(AgentId.BUILD_CHECK, DeliveryBuild.class);
+        outputs.put(AgentId.ARCHITECTURE_DELIVERY_REVIEW, DeliveryReview.class);
         return outputs;
     }
 

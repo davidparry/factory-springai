@@ -91,7 +91,9 @@ class SignaturesTest {
                 null);
         assertThat(bare.languages()).isEmpty();
         assertThat(bare.testable()).isFalse();
-        Signatures.Run run = new Signatures.Run(List.of("{launcher}"), null, null, null);
+        Signatures.Run run = new Signatures.Run(List.of("{launcher}"), null, null, null, null, null);
+        assertThat(run.verify()).isEmpty();
+        assertThat(run.verifyReports()).isEmpty();
         assertThat(new Ecosystem("x", null, null, null, null, null, null, null, null, null, null, null, run, null)
             .testable()).isFalse();
         assertThat(new Ecosystem("x", null, null, null, null, null, null, null, null, null, null, null, run,

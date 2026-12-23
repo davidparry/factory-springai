@@ -1,6 +1,7 @@
 package com.davidparry.factory.adapter.agent;
 
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
@@ -125,5 +126,23 @@ class SpecMcpToolsTest {
     @Test
     void aToolFromAnyOtherServerIsLeftAsItIs() {
         assertThat(SpecMcpTools.attach(new AgentId("design.components"), "lookup")).isTrue();
+    }
+
+    @Test
+    void deliveryAllowsOnlyScopedReadsAndTheDecisionAndBuildGetNoTools() {
+        List<String> reads = Stream.of(SpecMcpTools.SPEC_READS, SpecMcpTools.PROJECT_READS, SpecMcpTools.SOURCE_READS)
+                .flatMap(Set::stream).toList();
+        List<String> refused = Stream.of(SpecMcpTools.SPEC_WRITES, SpecMcpTools.GIT, SpecMcpTools.CLIENT,
+                Set.of(SpecMcpTools.COMMAND, "command_run", "run_tests", "git_diff", "scenario_update",
+                        "test_source_write", "unknown_tool"))
+                .flatMap(Set::stream).toList();
+        for (AgentId reader : List.of(AgentId.DEVELOPMENT_IMPLEMENT, AgentId.ARCHITECTURE_DELIVERY_REVIEW)) {
+            assertThat(reads).allMatch(tool -> SpecMcpTools.attach(reader, tool));
+            assertThat(refused).noneMatch(tool -> SpecMcpTools.attach(reader, tool));
+        }
+        for (AgentId agent : List.of(AgentId.DEVELOPMENT_VALIDATE, AgentId.BUILD_CHECK)) {
+            assertThat(reads).noneMatch(tool -> SpecMcpTools.attach(agent, tool));
+            assertThat(refused).noneMatch(tool -> SpecMcpTools.attach(agent, tool));
+        }
     }
 }

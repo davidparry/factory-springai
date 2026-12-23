@@ -174,6 +174,7 @@ public class Chapters {
             "domain.run", "Domain: runs",
             "domain.design", "Domain: design",
             "domain.testing", "Domain: testing",
+            "domain.delivery", "Domain: delivery",
             "domain.readiness", "Domain: readiness",
             "domain.memory", "Domain: board",
             "domain.model", "Domain: models",

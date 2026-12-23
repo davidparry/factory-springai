@@ -17,7 +17,7 @@ flowchart LR
 
 | File | What it does |
 | --- | --- |
-| [application-cloudfoundry.yml](../factory-app/src/main/resources/application-cloudfoundry.yml) | The `cloudfoundry` profile: connections from the bindings, spend on Redis, messages on Kafka, health groups, port, shutdown and JSON logs, and no test runs, since an instance has no JDK or build tool to make them, so a person runs the tests the unit step writes |
+| [application-cloudfoundry.yml](../factory-app/src/main/resources/application-cloudfoundry.yml) | The `cloudfoundry` profile: connections from the bindings, spend on Redis, messages on Kafka, health groups, port, shutdown and JSON logs. Client build execution stays off, so this profile cannot complete [verified delivery](asdlc-delivery.md) for a testable checkout with work to implement. |
 | [manifest.yml](../ops/cloudfoundry/manifest.yml) | The app: buildpack, JRE, internal route, health checks, profiles and the six services it binds |
 | [hitl/manifest.yml](../ops/cloudfoundry/hitl/manifest.yml), [nginx.conf](../ops/cloudfoundry/hitl/nginx.conf) and [page.conf](../ops/cloudfoundry/hitl/page.conf) | The request page: `factory-hitl-ui`'s build behind nginx, which forwards only the page's two calls to the factory |
 | [vars-staging.yml](../ops/cloudfoundry/vars-staging.yml) and [vars-production.yml](../ops/cloudfoundry/vars-production.yml) | Each space's name, instances and memory |

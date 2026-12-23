@@ -19,6 +19,7 @@ Public surface:
 - `default void writeTests(BoardView board, RedTests tests)`: Writes the stubs of `tests`, then the methods it adds to types that exist, then its test sources.
 - `default List<String> undefinedSteps(BoardView board, ScenarioDraft draft)`: Each step of `draft`'s feature files that no step definition matches, or that could not be read.
 - `default TestRun runTests(BoardView board, ProjectFacts.Target target, String kind)`: Runs the tests of `target`, recorded as a run of `kind`.
+- `default String deliveryFingerprint(BoardView board)`: Fingerprints the working inputs, or returns blank when the checkout adapter cannot attest to them.
 - `default String outline(BoardView board, ProjectFacts.Target target, List<String> packages, List<String> types)`: The conventions of `target`'s languages and frameworks and an outline of its code in `packages` and of `types`, as its spec server reads them, or why it could not.
 - `default boolean typeExists(BoardView board, ProjectFacts.Target target, String type)`: Whether the source of the Java type `type` is in one of the production roots of `target`'s unit.
 - `default void recordReview(BoardView board, List<String> resolved)`: Ends each checkout's `design/technical-design.md` with an `## Architecture review` section listing `resolved`, the findings that sent the design or the tests back before a review approved them, and those a person let stand, in place of the section an earlier call wrote.
@@ -34,5 +35,5 @@ Implemented by [SessionRepositories](../readiness/SessionRepositories.md).
 ### Answers
 
 1. The run's checkouts as the testing steps work in them, each through its own spec server.
-2. `inspect`, `rememberFacts`, `written`, `beginTests`, `takeBack`, `endTests`, `applySetup`, `writeScenarios`, `writeTests`, `undefinedSteps`, `runTests`, `outline`, `typeExists`, `recordReview`.
+2. `inspect`, `rememberFacts`, `written`, `beginTests`, `takeBack`, `endTests`, `applySetup`, `writeScenarios`, `writeTests`, `undefinedSteps`, `runTests`, `deliveryFingerprint`, `outline`, `typeExists`, `recordReview`.
 3. `withoutCheckoutsNothingIsInspectedOrWrittenAndARunIsUnverified` in [factory-core/src/test/java/com/davidparry/factory/domain/testing/ProjectSessionsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/testing/ProjectSessionsTest.java) is the first test of `ProjectSessions`. It exercises the behavior named by that method: without checkouts nothing is inspected or written and a run is unverified.

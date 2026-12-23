@@ -96,11 +96,11 @@ final class ProjectWrites {
                 arguments.texts("imports"), methods(arguments));
     }
 
-    /** Run a unit's tests. */
+    /** Run a unit's tests or its clean verification lifecycle. */
     Map<String, Object> runTests(Arguments arguments) {
         Inspection inspection = this.inspector.inspect();
         String id = arguments.text("unit");
-        return this.runner.run(id == null ? testableUnit(inspection) : inspection.unit(id));
+        return this.runner.run(id == null ? testableUnit(inspection) : inspection.unit(id), arguments.flag("verify"));
     }
 
     private Unit unit(String id) {

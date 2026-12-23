@@ -117,4 +117,23 @@ class ReportsTest {
         assertThat(reports.outcomes().getFirst()).isEqualTo(Map.of("test", "late", "outcome", "failed", "message", "no"));
         assertThat(reports.outcomes().getLast()).containsEntry("test", "p" + (Reports.OUTCOMES - 2));
     }
+
+    @Test
+    void evidenceKeepsOccurrencesButDoesNotProveAPartiallySkippedOrFailingName() {
+        Reports reports = new Reports();
+        reports.add("""
+                <testsuite>
+                  <testcase name="passing"/>
+                  <testcase name="passing"/>
+                  <testcase name="skipped"/>
+                  <testcase name="skipped"><skipped/></testcase>
+                  <testcase name="failed"/>
+                  <testcase name="failed"><failure/></testcase>
+                  <testcase name="failed"><error/></testcase>
+                </testsuite>
+                """);
+
+        assertThat(reports.failedTests()).containsExactly("failed", "failed");
+        assertThat(reports.passedTests()).containsExactly("passing", "passing");
+    }
 }

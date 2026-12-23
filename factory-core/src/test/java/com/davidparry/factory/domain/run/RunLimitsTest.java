@@ -60,7 +60,8 @@ class RunLimitsTest {
     }
 
     @Test
-    void theDefaultStepsCoverTheLongestRouteWithRoomToSpare() {
-        assertThat(RunLimits.defaults().maxSteps()).as("22 steps on the longest route").isEqualTo(25);
+    void theDefaultStepsLeaveRoomForDeliveryAndTestRework() {
+        assertThat(RunLimits.defaults().maxSteps()).as("22 through RED review, 3 delivery rounds and 2 rounds of rework")
+                .isEqualTo(40);
     }
 }

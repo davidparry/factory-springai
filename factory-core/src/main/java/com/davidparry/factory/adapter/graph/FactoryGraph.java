@@ -13,7 +13,7 @@ import org.springframework.ai.graph.Node;
 
 /**
  * The graph a run's pass walks. It has a step node for each agent, from {@code architecture.survey}
- * to {@code architecture.review}, and nodes that wait for answers, wait for a person, handle a run
+ * to {@code architecture.delivery-review}, and nodes that wait for answers, wait for a person, handle a run
  * running out of clarification, design review or review rounds, escalate, and complete the run. The
  * design review's and the review's rounds are moves back to an earlier step node, which
  * {@link FactoryRoute} reads from the board like any other. The start, each step node,

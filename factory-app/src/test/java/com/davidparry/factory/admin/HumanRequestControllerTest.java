@@ -40,6 +40,7 @@ import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotice;
 import com.davidparry.factory.domain.run.HumanNotifier;
+import com.davidparry.factory.domain.run.HumanRequest;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunObserver;
@@ -193,6 +194,34 @@ class HumanRequestControllerTest {
         assertThat(this.resumed).isEmpty();
         mvc("").perform(post(answer).header("Idempotency-Key", "k".repeat(255)).contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void aFreeFormNoteLeavesTheRequirementBlockerOpenForAReplacement() throws Exception {
+        var board = new RunBoard(this.memory, this.codec, WORK);
+        var outcomes = List.of("needs-info", "reject");
+        var form = AnswerForm.of(outcomes, null, null, null);
+        long now = this.clock.millis();
+        var request = new HumanRequest("blocked", "development.implement", "development.implement#1", "review",
+                "output", 1, "", 0, 1, "Requirement blocked", "<p>Replace the criteria.</p>", form.schema(),
+                form.ui(), outcomes, List.of(), now, now + 60_000);
+        board.record(request, List.of());
+        board.record(new RunState(RunStatus.WAITING, request.waitingReason(), request.step(), List.of(), now, now, 0, 0));
+        String path = "/api/admin/works/REQ-1/human-requests/blocked/answer";
+
+        JsonNode refused = body(mvc("").perform(post(path).header("Idempotency-Key", "replacement-1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"outcome\":\"needs-info\",\"comment\":\"Which currency is accepted?\"}"))
+                .andExpect(status().isUnprocessableContent()));
+        assertThat(refused.path("detail").asString()).contains("replacement Given/When/Then criteria");
+        assertThat(board.decision(request.id())).isEmpty();
+        assertThat(this.resumed).isEmpty();
+
+        mvc("").perform(post(path).header("Idempotency-Key", "replacement-1").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"outcome\":\"needs-info\",\"comment\":\"Given a EUR charge, when accepted, then store it.\"}"))
+                .andExpect(status().isAccepted());
+        assertThat(this.resumed).hasSize(1);
+        assertThat(board.decision(request.id())).isPresent();
     }
 
     @Test

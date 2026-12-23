@@ -175,7 +175,8 @@ class ArchitectureTest {
      */
     private static final List<String> RUN_STEPS = List.of("architecture.survey", "readiness", "requirements.catalog",
             "design.components", "design.risks", "design.task-plan", "traceability", "architecture.design-review",
-            "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review");
+            "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review",
+            "development.implement", "development.validate", "build.check", "architecture.delivery-review");
 
     @ArchTest
     static final ArchRule theRepositoryPictureLivesWithReadiness = classes()

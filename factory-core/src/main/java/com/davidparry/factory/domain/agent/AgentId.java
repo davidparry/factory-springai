@@ -4,10 +4,9 @@ package com.davidparry.factory.domain.agent;
  * Stable name of one task-specific agent.
  *
  * <p>The constants below are the factory workflow's known agents, plus the improvement workflow's
- * agents, which judge a finished pass and are not steps of the factory workflow. Each but
- * {@link #CLARIFICATION} has a pack under {@code agents/}; an id with no pack is missing from the
- * catalog. An improvement pack is loaded for the improvement worker and is not registered in the
- * factory catalog.
+ * agents, which judge a finished pass and are not steps of the factory workflow.
+ * {@link #CLARIFICATION} and {@link #BUILD_CHECK} are workflow steps without a model pack. An
+ * improvement pack is loaded for the improvement worker and is not registered in the factory catalog.
  */
 public record AgentId(String value) {
 
@@ -63,9 +62,21 @@ public record AgentId(String value) {
     /**
      * Reads the scenarios, the unit tests, the stubs and the methods against the requirements, the
      * technical design and the code that is there, and sends the scenarios or the unit tests back with
-     * what to change. It is the last step of a run.
+     * what to change. Its approval opens implementation, not completion.
      */
     public static final AgentId ARCHITECTURE_REVIEW = new AgentId("architecture.review");
+
+    /** Proposes scoped production changes or identifies the artifact blocking implementation. */
+    public static final AgentId DEVELOPMENT_IMPLEMENT = new AgentId("development.implement");
+
+    /** Independently judges the applied change against the confirmed requirements and RED tests. */
+    public static final AgentId DEVELOPMENT_VALIDATE = new AgentId("development.validate");
+
+    /** Runs the fixed build and verifies that the reviewed RED tests now pass. No model is used. */
+    public static final AgentId BUILD_CHECK = new AgentId("build.check");
+
+    /** Reviews the applied change and its build evidence against the approved design. */
+    public static final AgentId ARCHITECTURE_DELIVERY_REVIEW = new AgentId("architecture.delivery-review");
 
     /** Chooses which overflowing memory goes into another agent's prompt. */
     public static final AgentId MEMORY_SELECTOR = new AgentId("memory-selector");

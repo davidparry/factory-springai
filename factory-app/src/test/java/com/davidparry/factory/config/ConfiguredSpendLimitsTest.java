@@ -52,19 +52,18 @@ class ConfiguredSpendLimitsTest {
 
     /**
      * {@code factory.runs} in {@code application.yml}, bound to {@link RunProperties}, gives a run
-     * 25 steps, 600000 tokens, 2 architecture review rounds and 2 design review rounds, the same
+     * 40 steps, 600000 tokens, 2 RED/delivery review rounds and 2 design review rounds, the same
      * limits as {@code RunLimits.defaults()}.
      */
     @Test
     void aRunCanFinishItsLongestRoute() {
         RunLimits limits = yaml.bind("factory.runs", RunProperties.class).get().toLimits();
 
-        assertThat(limits.maxSteps()).as("the survey, 3 readiness rounds, the catalog, the components, the risks,"
-                + " 2 design rounds of 3 and 4 steps, the technical design, the setup, and 2 rounds each of"
-                + " scenarios, unit tests and review is 22").isEqualTo(25);
+        assertThat(limits.maxSteps()).as("22 through RED review, 3 delivery rounds and 2 rounds of test rework")
+                .isEqualTo(22 + 3 * 4 + 2 * 3);
         assertThat(limits.maxTokens()).as("that loop with one semantic retry is about 400000 tokens")
                 .isEqualTo(600_000);
-        assertThat(limits.maxReviewRounds()).as("one send-back before a person decides").isEqualTo(2);
+        assertThat(limits.maxReviewRounds()).as("one send-back at the review-round limit").isEqualTo(2);
         assertThat(limits.maxDesignReviewRounds()).as("one design send-back before a person decides").isEqualTo(2);
         assertThat(limits).isEqualTo(RunLimits.defaults());
     }

@@ -17,6 +17,9 @@ import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.agent.MemorySelectionRequest;
+import com.davidparry.factory.domain.delivery.DeliveryBrief;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
@@ -141,6 +144,24 @@ public class AgentConfig {
     AgentBinding<ReviewBrief, ArchitectureReview> architectureReviewBinding(SessionRepositories repositories) {
         return AgentBinding.of(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class, ArchitectureReview.class,
                 ReviewBrief::render, new ArchitectureReviewGuard(repositories));
+    }
+
+    @Bean
+    AgentBinding<DeliveryBrief, DevelopmentDraft> developmentImplementBinding() {
+        return AgentBinding.of(AgentId.DEVELOPMENT_IMPLEMENT, DeliveryBrief.class, DevelopmentDraft.class,
+                DeliveryBrief::render);
+    }
+
+    @Bean
+    AgentBinding<DeliveryBrief, DeliveryReview> developmentValidateBinding() {
+        return AgentBinding.of(AgentId.DEVELOPMENT_VALIDATE, DeliveryBrief.class, DeliveryReview.class,
+                DeliveryBrief::render);
+    }
+
+    @Bean
+    AgentBinding<DeliveryBrief, DeliveryReview> architectureDeliveryReviewBinding() {
+        return AgentBinding.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, DeliveryBrief.class, DeliveryReview.class,
+                DeliveryBrief::render);
     }
 
     @Bean

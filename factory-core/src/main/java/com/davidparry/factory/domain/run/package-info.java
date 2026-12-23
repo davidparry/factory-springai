@@ -13,7 +13,7 @@
  * them at completion.
  */
 @ApplicationModule(id = "run", displayName = "Runs",
-        allowedDependencies = { "agent", "longterm", "memory" })
+        allowedDependencies = { "agent", "delivery", "longterm", "memory" })
 package com.davidparry.factory.domain.run;
 
 import org.springframework.modulith.ApplicationModule;

@@ -17,7 +17,7 @@
  * testing steps work in too.
  */
 @ApplicationModule(id = "readiness", displayName = "Readiness",
-        allowedDependencies = { "agent", "longterm", "memory", "testing" })
+        allowedDependencies = { "agent", "delivery", "longterm", "memory", "testing" })
 package com.davidparry.factory.domain.readiness;
 
 import org.springframework.modulith.ApplicationModule;

@@ -1,0 +1,6 @@
+# Check both semantic verdicts against the observed change and exact reviewed RED outcomes.
+agent: development.validate
+runs-on: [offline]
+cases:
+  - inclusive-shipping-approved.json
+  - planted-approval-at-shipping-boundary.json

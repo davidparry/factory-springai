@@ -21,8 +21,8 @@ import com.davidparry.factory.domain.testing.TestSetupPlan;
  * {@link McpCalls} as {@link SpecCalls} makes its own: it inspects how the project builds and tests,
  * applies a setup recipe to a unit, creates a feature file and adds a scenario to it, writes a test
  * source and a stub, adds stub methods to a type that exists, lists the steps no step definition
- * matches, outlines a unit's code for the review, and runs a unit's tests. No agent is
- * given a tool that writes or runs. A reply the server marks as an error, or one that is not its JSON,
+ * matches, outlines a unit's code for the review, runs a unit's tests, and marks delivered requirements
+ * implemented. No agent is given these tools to write or run. A reply the server marks as an error, or one that is not its JSON,
  * is {@link SpecCalls.Refused}, in the server's own words.
  */
 public final class ProjectCalls {
@@ -178,7 +178,9 @@ public final class ProjectCalls {
      */
     public static TestRun run(McpSyncClient client, String repository, String unit, String kind, AgentId step,
             AgentObserver observer) {
-        JsonNode reply = SpecCalls.call(client, "run_tests", Map.of("unit", unit), step, observer);
+        Map<String, Object> arguments = TestRun.BUILD.equals(kind) ? Map.of("unit", unit, "verify", true)
+                : Map.of("unit", unit);
+        JsonNode reply = SpecCalls.call(client, "run_tests", arguments, step, observer);
         String status = reply.path("status").asString("");
         if (UNAVAILABLE.equals(status)) {
             return TestRun.unverified(repository, unit, kind, SpecCalls.strings(reply.path("missing")));
@@ -187,11 +189,27 @@ public final class ProjectCalls {
         reply.path("outcomes").forEach(outcome -> outcomes.add(new TestRun.Outcome(outcome.path("test").asString(""),
                 outcome.path("outcome").asString(""), outcome.path("type").asString(""),
                 outcome.path("message").asString(""), outcome.path("cause").asString(""))));
+        if (TestRun.BUILD.equals(kind)) {
+            // Only primary-suite passes can prove RED became GREEN; diagnostic outcomes are bounded and
+            // may contain passes from other suites that have coincidentally identical test names.
+            outcomes.removeIf(TestRun.Outcome::passed);
+            SpecCalls.strings(reply.path("passedTests")).forEach(test ->
+                    outcomes.add(new TestRun.Outcome(test, TestRun.PASSED, "", "", "")));
+        }
         JsonNode exitCode = reply.path("exitCode");
         return new TestRun(repository, unit, kind, status, reply.path("compiled").asBoolean(false),
                 exitCode.isNumber() ? exitCode.asInt(0) : null, reply.path("tests").asInt(0),
                 reply.path("failures").asInt(0), reply.path("errors").asInt(0), reply.path("skipped").asInt(0), outcomes,
                 reply.path("output").asString(""));
+    }
+
+    /** Marks a requirement implemented only when the spec server confirms its write. */
+    public static void markImplemented(McpSyncClient client, String id, AgentId step, AgentObserver observer) {
+        JsonNode reply = SpecCalls.call(client, "requirement_mark_implemented", Map.of("id", id), step, observer);
+        if (!id.equals(reply.path("id").asString("")) || !"implemented".equals(reply.path("status").asString(""))
+                || !reply.path("written").asBoolean(false)) {
+            throw new SpecCalls.Refused("The spec server did not confirm marking the requirement implemented.");
+        }
     }
 
     /** What a recipe added to a unit's build, and every file the server wrote, relative to the checkout. */

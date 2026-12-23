@@ -10,9 +10,12 @@ import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
+import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.TestRun;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SessionRepositoriesTest {
 
@@ -37,6 +40,19 @@ class SessionRepositoriesTest {
                 new CatalogDraft(List.of(new CatalogDraft.Criterion("AC-1", "Given a, when b, then c"))))).isEmpty();
         assertThat(SessionRepositories.NONE.unconfirmed(this.board)).isEmpty();
         assertThat(SessionRepositories.NONE.confirm(this.board)).as("nothing is held back").isEmpty();
+    }
+
+    @Test
+    void aHostWithoutCheckoutSupportCannotEditOrVerifyDelivery() {
+        var unit = new ProjectFacts.Unit(".", "maven", null, null, null, null, null, null, null, null, null, false);
+        assertThat(SessionRepositories.NONE.verifyDelivery(this.board, new ProjectFacts.Target("shop", unit)))
+                .isEqualTo(TestRun.unverified("shop", ".", TestRun.BUILD, List.of("no spec server verifies delivery")));
+        assertThatThrownBy(() -> SessionRepositories.NONE.applyDelivery(this.board, null))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> SessionRepositories.NONE.reviseRequirement(this.board, null))
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> SessionRepositories.NONE.markDelivered(this.board, List.of()))
+                .isInstanceOf(UnsupportedOperationException.class);
     }
 
     @Test

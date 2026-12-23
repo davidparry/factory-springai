@@ -15,12 +15,19 @@ import org.jspecify.annotations.Nullable;
  * optional too, as most tests add none.
  */
 public record RedTests(List<TestFile> files, List<Stub> stubs, @JsonProperty(required = false) List<Members> members,
-        @Nullable TestRun run) {
+        @Nullable TestRun run, @JsonProperty(required = false) List<TestRun> runs,
+        @JsonProperty(required = false) String fingerprint) {
 
     public RedTests {
         files = files == null ? List.of() : List.copyOf(files);
         stubs = stubs == null ? List.of() : List.copyOf(stubs);
         members = members == null ? List.of() : List.copyOf(members);
+        runs = runs == null ? List.of() : List.copyOf(runs);
+        fingerprint = fingerprint == null ? "" : fingerprint;
+    }
+
+    public RedTests(List<TestFile> files, List<Stub> stubs, List<Members> members, @Nullable TestRun run) {
+        this(files, stubs, members, run, List.of(), "");
     }
 
     /** Test files and stubs that add no method to a type that exists. */
@@ -30,7 +37,12 @@ public record RedTests(List<TestFile> files, List<Stub> stubs, @JsonProperty(req
 
     /** The same files, stubs and methods, with the run the factory made of them, or with none. */
     public RedTests withRun(@Nullable TestRun made) {
-        return new RedTests(this.files, this.stubs, this.members, made);
+        return withRuns(made, List.of(), "");
+    }
+
+    /** The observed runs of this round, with one summary for existing readers. */
+    public RedTests withRuns(@Nullable TestRun shown, List<TestRun> observed, String snapshot) {
+        return new RedTests(this.files, this.stubs, this.members, shown, observed, snapshot);
     }
 
     /**

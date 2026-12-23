@@ -12,6 +12,7 @@ Public surface:
 - `String BASELINE = "baseline"`: The run before the setup step changed anything.
 - `String SETUP = "setup"`: The run after the setup step's recipes, which has to compile and keep every test that passed.
 - `String RED = "red"`: The run of the unit step's tests, which has to be RED for the missing production code.
+- `String BUILD = "build"`: The build/check on the applied production candidate.
 - `String PASSED = "passed"`
 - `String FAILED = "failed"`
 - `String BROKEN = "broken"`: The build broke before its tests finished, by not compiling for instance.

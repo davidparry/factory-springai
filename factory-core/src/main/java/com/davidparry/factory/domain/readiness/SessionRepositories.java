@@ -3,8 +3,14 @@ package com.davidparry.factory.domain.readiness;
 import java.util.List;
 import java.util.Optional;
 
+import com.davidparry.factory.domain.delivery.DeliveryEvidence;
+import com.davidparry.factory.domain.delivery.DevelopmentDraft;
+import com.davidparry.factory.domain.delivery.RequirementRevision;
 import com.davidparry.factory.domain.memory.BoardView;
+import com.davidparry.factory.domain.testing.ProjectFacts;
 import com.davidparry.factory.domain.testing.ProjectSessions;
+import com.davidparry.factory.domain.testing.SpecRequirement;
+import com.davidparry.factory.domain.testing.TestRun;
 
 /**
  * Checks the repositories named on a board out under that work's session folder. {@link #open}
@@ -95,6 +101,27 @@ public interface SessionRepositories extends ProjectCatalog, ProjectSessions {
      */
     default Optional<String> confirm(BoardView board) {
         return Optional.empty();
+    }
+
+    /** Rewords one of this run's requirements with criteria supplied by a person, reopening its confirmation. */
+    default void reviseRequirement(BoardView board, RequirementRevision revision) {
+        throw new UnsupportedOperationException("No spec server can revise the requirement");
+    }
+
+    /** Applies a production draft in the active journal and returns the observed changes and snapshot. */
+    default DeliveryEvidence applyDelivery(BoardView board, DevelopmentDraft draft) {
+        throw new UnsupportedOperationException("no checkout applies delivery");
+    }
+
+    /** Runs the unit's full verification build, not only its unit-test task. */
+    default TestRun verifyDelivery(BoardView board, ProjectFacts.Target target) {
+        return TestRun.unverified(target.repository(), target.unit().id(), TestRun.BUILD,
+                List.of("no spec server verifies delivery"));
+    }
+
+    /** Marks the supplied requirements implemented through their servers in the active journal. */
+    default void markDelivered(BoardView board, List<SpecRequirement> requirements) {
+        throw new UnsupportedOperationException("no checkout marks requirements delivered");
     }
 
     /**

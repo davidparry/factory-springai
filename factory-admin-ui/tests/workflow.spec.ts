@@ -1,19 +1,27 @@
 import { expect, test, type Page } from "@playwright/test";
+import type { WorkflowDeliveryFinding, WorkflowNodeState, WorkflowReviewFinding, WorkflowReviewRound } from "../src/api";
 
 const work = "82c6fd03-477d-4c99-ab84-98407adbfab5";
+
+const deliveryTitles: Record<string, string> = {
+  "development.implement": "Implement change",
+  "development.validate": "Validate change",
+  "build.check": "Check build",
+  "architecture.delivery-review": "Delivery review",
+};
 
 /** The steps of FactoryRoute.STEPS, in the order a run takes them. */
 const steps = [
   "architecture.survey", "readiness", "requirements.catalog", "design.components", "design.risks", "design.task-plan",
   "traceability", "architecture.design-review", "design.technical", "tests.setup", "tests.scenarios", "tests.unit",
-  "architecture.review",
+  "architecture.review", ...Object.keys(deliveryTitles),
 ];
 
 /** WorkflowView.shape(): the start, the steps, the nodes a run stops on, and every route between them. */
 const shape = {
   nodes: [
     { id: "start", kind: "control", title: "Start" },
-    ...steps.map((id) => ({ id, kind: "step", title: id })),
+    ...steps.map((id) => ({ id, kind: "step", title: deliveryTitles[id] ?? id })),
     { id: "await-answers", kind: "control", title: "Waiting for answers" },
     { id: "await-person", kind: "control", title: "Waiting for a person" },
     { id: "rounds-exhausted", kind: "control", title: "Rounds spent" },
@@ -29,8 +37,7 @@ const shape = {
     { from: "readiness", to: "rounds-exhausted", label: "rounds spent" },
     { from: "readiness", to: "escalate", label: "no verdict" },
     { from: "readiness", to: "requirements.catalog", label: "ready" },
-    ...steps.slice(2, -1).map((step, index) => ({ from: step, to: steps[index + 3], label: "" })),
-    { from: "architecture.review", to: "complete", label: "approved" },
+    ...steps.slice(2, steps.indexOf("architecture.review")).map((step, index) => ({ from: step, to: steps[index + 3], label: "" })),
     { from: "tests.setup", to: "complete", label: "no unit to test" },
     { from: "design.components", to: "design.task-plan", label: "later rounds" },
     { from: "architecture.design-review", to: "design.components", label: "a component finding" },
@@ -39,9 +46,28 @@ const shape = {
     { from: "architecture.review", to: "tests.scenarios", label: "a scenario finding" },
     { from: "architecture.review", to: "tests.unit", label: "code findings" },
     { from: "architecture.review", to: "rounds-exhausted", label: "rounds spent" },
+    { from: "architecture.review", to: "development.implement", label: "tests approved" },
+    { from: "development.implement", to: "development.validate", label: "" },
+    { from: "development.validate", to: "build.check", label: "" },
+    { from: "build.check", to: "architecture.delivery-review", label: "tests passed" },
+    { from: "architecture.delivery-review", to: "complete", label: "delivery approved" },
+    { from: "architecture.review", to: "complete", label: "no requirement to implement" },
+    { from: "architecture.review", to: "escalate", label: "failing tests not verified" },
+    { from: "development.implement", to: "tests.scenarios", label: "scenario defect" },
+    { from: "development.implement", to: "tests.unit", label: "unit test defect" },
+    { from: "development.validate", to: "development.implement", label: "validation requests rework" },
+    { from: "build.check", to: "development.implement", label: "build or tests failed" },
+    { from: "architecture.delivery-review", to: "development.implement", label: "delivery review requests rework" },
+    { from: "build.check", to: "escalate", label: "verification unavailable" },
+    ...Object.keys(deliveryTitles).map((from) => ({
+      from, to: "rounds-exhausted", label: from === "architecture.delivery-review" ? "delivery rounds spent" : "",
+    })),
     ...steps.flatMap((step) => [
-      { from: step, to: "await-person", label: step === "requirements.catalog" ? "asks a person" : "" },
-      { from: "await-person", to: step, label: step === "requirements.catalog" ? "decided" : "" },
+      {
+        from: step, to: "await-person", label: step === "requirements.catalog" ? "asks a person"
+          : step === "development.implement" ? "requirement needs a decision" : "",
+      },
+      { from: "await-person", to: step, label: step === "requirements.catalog" ? "decision or revised spec" : "" },
     ]),
     { from: "await-person", to: "escalate", label: "rejected or expired" },
   ],
@@ -95,13 +121,9 @@ const refused: Attempt = {
   routing: [],
 };
 
-type Finding = { target: string; ref: string; requirementId: string; kind: string; problem: string; change: string };
-
-type Round = { round: number; verdict: string; last: boolean; sentTo: string; findings: Finding[] };
-
 /** One run's nodes: the steps behind the node it is on are done, everything after is pending. */
 function nodes(active: string, state: string, made: Record<string, Attempt[]> = {},
-  rounds: Record<string, Round[]> = {}): unknown[] {
+  rounds: Record<string, WorkflowReviewRound[]> = {}): WorkflowNodeState[] {
   const reached = shape.nodes.findIndex((node) => node.id === active);
   return shape.nodes.map((node, index) => ({
     id: node.id,
@@ -176,7 +198,7 @@ const waitingForPerson = {
   nodes: nodes("await-person", "waiting", { readiness: [judged], "requirements.catalog": [catalogRefused] }),
 };
 
-const duplicate: Finding = {
+const duplicate: WorkflowReviewFinding = {
   target: "component",
   ref: "billing",
   requirementId: "AC-1",
@@ -185,7 +207,7 @@ const duplicate: Finding = {
   change: "Bill on the ledger.",
 };
 
-const untied: Finding = {
+const untied: WorkflowReviewFinding = {
   target: "task",
   ref: "t1",
   requirementId: "AC-1",
@@ -216,6 +238,19 @@ const designAsked = {
       { round: 2, verdict: "revise", last: true, sentTo: "", findings: [untied] },
     ],
   }),
+};
+
+const deliveryFinding: WorkflowDeliveryFinding = {
+  repository: "pets",
+  requirementId: "REQ-004",
+  path: "src/main/java/shop/Adoption.java",
+  test: "AdoptionTest#recordsAcceptedAdoption",
+  explanation: "Accepted adoptions must be recorded before notifying the owner.",
+};
+
+const reworkedDelivery: WorkflowReviewRound = {
+  round: 2, verdict: "revise", last: false, sentTo: "development.implement", findings: [],
+  deliveryFindings: [deliveryFinding],
 };
 
 /** The catalog's duplicate review, answered with a note that sent the step back. */
@@ -290,7 +325,7 @@ const summary = {
   active: "design.components",
   activeState: "active",
   done: 1,
-  steps: 13,
+  steps: steps.length,
 };
 
 const judge = {
@@ -454,7 +489,7 @@ test("the workflow tab draws the graph, the agents and every connected MCP serve
   await expect(page.locator("svg.workflow .edge-label").filter({ hasText: "needs clarification" })).toBeVisible();
   await expect(page.getByText("requirements.", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: work })).toBeVisible();
-  await expect(page.getByRole("row", { name: /CL:Rattt/ })).toContainText("1 of 13");
+  await expect(page.getByRole("row", { name: /CL:Rattt/ })).toContainText(`1 of ${steps.length}`);
 
   await page.getByRole("link", { name: "MCP servers" }).click();
   await expect(page.getByText("factory-client-mcp")).toBeVisible();
@@ -659,9 +694,9 @@ test("the design review sits between traceability and the technical design, its 
   const graph = page.locator("svg.workflow");
   await expect(graph.locator(".node[aria-label='architecture.design-review pending']")).toBeVisible();
   const arcs = graph.locator(".edge.arc .edge-label");
-  await expect(arcs, "every route that skips a step is an arc over the row").toHaveText([
-    "no unit to test", "later rounds", "a component finding", "task findings only", "a scenario finding",
-  ]);
+  for (const label of ["no unit to test", "later rounds", "a component finding", "task findings only", "a scenario finding"]) {
+    await expect(arcs.getByText(label, { exact: true }), "a route that skips a step is an arc over the row").toBeVisible();
+  }
   await expect(graph.locator(".edge:not(.arc) .edge-label").filter({ hasText: "code findings" }),
     "a route back to the step next to it stays on the row").toBeVisible();
 
@@ -671,6 +706,87 @@ test("the design review sits between traceability and the technical design, its 
   expect(narrow, "the arc's label is above the step row").toBeLessThan(row);
   expect(wide, "the loop to the components spans the loop to the task plan, so its label sits higher")
     .toBeLessThan(narrow - 9);
+});
+
+test("the graph draws delivery, its rework loops and its stop paths", async ({ page }) => {
+  await api(page);
+
+  await page.goto("/workflow");
+  const graph = page.locator("svg.workflow");
+  const edge = (from: string, to: string) => graph.locator(`.edge[data-from="${from}"][data-to="${to}"]`);
+  await expect(graph.locator('[data-node="development.implement"]')).toHaveText("Implementchange");
+  await expect(graph.locator('[data-node="development.validate"]')).toHaveText("Validatechange");
+  await expect(graph.locator('[data-node="build.check"]')).toHaveText("Check build");
+  await expect(graph.locator('[data-node="architecture.delivery-review"]')).toHaveText("Deliveryreview");
+  await expect(edge("architecture.review", "development.implement")).toHaveText("tests approved");
+  await expect(edge("development.implement", "development.validate")).toBeVisible();
+  await expect(edge("development.validate", "build.check")).toBeVisible();
+  await expect(edge("build.check", "architecture.delivery-review")).toHaveText("tests passed");
+  await expect(edge("architecture.delivery-review", "complete")).toHaveText("delivery approved");
+  await expect(edge("architecture.review", "complete")).toHaveText("no requirement to implement");
+  await expect(edge("architecture.review", "escalate")).toHaveText("failing tests not verified");
+  await expect(edge("development.implement", "tests.scenarios")).toHaveClass(/arc/);
+  await expect(edge("development.implement", "tests.unit")).toHaveText("unit test defect");
+  await expect(edge("development.implement", "await-person")).toHaveText("requirement needs a decision");
+  await expect(edge("await-person", "requirements.catalog")).toHaveText("decision or revised spec");
+  await expect(edge("development.validate", "development.implement")).toHaveText("validation requests rework");
+  await expect(edge("build.check", "development.implement")).toHaveClass(/arc/);
+  await expect(edge("architecture.delivery-review", "development.implement")).toHaveClass(/arc/);
+  await expect(edge("build.check", "escalate")).toHaveText("verification unavailable");
+  await expect(edge("architecture.delivery-review", "rounds-exhausted")).toHaveText("delivery rounds spent");
+});
+
+test("a delivery review shows sparse rounds and cites the actual change and test", async ({ page }) => {
+  await api(page, answers({
+    [`/api/admin/workflows/${work}`]: {
+      ...running,
+      active: "architecture.delivery-review",
+      nodes: nodes("architecture.delivery-review", "active", {}, {
+        "development.validate": [{ ...reworkedDelivery, round: 1 }],
+        "architecture.delivery-review": [reworkedDelivery, {
+          ...reworkedDelivery, round: 3, last: true, sentTo: "",
+        }],
+      }),
+    },
+  }));
+
+  await page.goto(`/workflow/${work}`);
+  const rounds = page.getByLabel("Node architecture.delivery-review").getByRole("region", { name: "Review rounds" });
+  await expect(rounds.getByRole("paragraph")).toHaveText([
+    "Round 2 · revise · sent back to development.implement",
+    "Round 3 · revise · delivery rounds spent",
+  ]);
+  const findings = rounds.getByRole("table", { name: "Round 2 findings" });
+  await expect(findings.getByRole("columnheader")).toHaveText(["Repository", "Requirement", "Changed path", "Test", "Explanation"]);
+  await expect(findings.getByRole("cell")).toHaveText(Object.values(deliveryFinding));
+
+  await page.getByRole("button", { name: "development.validate done" }).click();
+  const validation = page.getByLabel("Node development.validate").getByRole("region", { name: "Review rounds" });
+  await expect(validation.getByRole("paragraph")).toHaveText("Round 1 · revise · sent back to development.implement");
+
+  await page.getByRole("button", { name: "build.check done" }).click();
+  await expect(page.getByLabel("Node build.check")).toContainText(
+    "Runs the affected builds and confirms that the previously failing tests now run and pass.",
+  );
+  await expect(page.getByLabel("Node build.check")).toContainText("No model runs on this step.");
+});
+
+test("a completed historical run stays complete with the delivery steps not reached", async ({ page }) => {
+  await api(page, answers({
+    [`/api/admin/workflows/${work}`]: {
+      ...running,
+      status: "completed",
+      active: "complete",
+      activeState: "done",
+      nodes: nodes("complete", "done").map((node) => Object.hasOwn(deliveryTitles, node.id) ? { ...node, state: "pending" } : node),
+    },
+  }));
+
+  await page.goto(`/workflow/${work}`);
+  await expect(page.getByRole("button", { name: "complete done" })).toHaveAttribute("aria-current", "true");
+  for (const step of Object.keys(deliveryTitles)) {
+    await expect(page.getByRole("button", { name: `${step} pending` })).toBeVisible();
+  }
 });
 
 test("a design review that sent the components back shows what each round found and where it sent the run", async ({ page }) => {
