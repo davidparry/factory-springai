@@ -12,7 +12,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * Whether the run of the tests the unit step wrote is RED for the right reason, from that run, the
  * baseline before it and the tests the step declared. It is RED when the build compiled, every test
- * the step wrote ran and failed for the missing production code, each requirement has such a test,
+ * the step wrote ran and failed for the missing production code without having run in the baseline,
+ * each requirement has such a test,
  * and every other test that fails failed in the baseline too. The missing code is a stub's
  * {@code UnsupportedOperationException("not implemented: ...")}, thrown or the exception a failure's
  * stack trace started from, as when step definitions cannot be created because a stub's constructor
@@ -124,6 +125,9 @@ public final class RedCheck {
                         : "this host cannot run the tests: " + run.output()));
             }
             case TestRun.FAILED -> {
+                if (!run.compiled()) {
+                    return notRed("the build did not compile");
+                }
             }
             case TestRun.PASSED -> problems.add("every test passed, so none waits on the missing production code");
             case TestRun.BROKEN -> {
@@ -145,6 +149,10 @@ public final class RedCheck {
         }
         Set<String> declared = new TreeSet<>();
         Set<String> covered = new LinkedHashSet<>();
+        Set<String> before = new LinkedHashSet<>();
+        if (baseline != null) {
+            baseline.outcomes().forEach(outcome -> before.add(outcome.test()));
+        }
         for (Expected test : expected) {
             declared.addAll(test.requirementIds());
             List<TestRun.Outcome> outcomes = run.outcomes().stream().filter(test::matches).toList();
@@ -157,6 +165,9 @@ public final class RedCheck {
                 }
                 else if (!outcome.failed()) {
                     problems.add(outcome.test() + " was " + outcome.outcome());
+                }
+                else if (before.contains(outcome.test())) {
+                    problems.add(outcome.test() + " already ran before the draft; it is not a new test");
                 }
                 else if (rightReason(outcome)) {
                     covered.addAll(test.requirementIds());

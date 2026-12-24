@@ -129,6 +129,9 @@ public class TestBranchSteps {
 
     private static final String APPROVED = "{\"verdict\":\"approved\",\"findings\":[]}";
 
+    private static final String EXPECTED_RED =
+            "{\"allFailuresExpectedRed\":true,\"explanation\":\"The adoption tests reach the unimplemented adoption method.\"}";
+
     private String requirement = "";
 
     @Autowired
@@ -187,6 +190,7 @@ public class TestBranchSteps {
         String tests = tests(requirement, STUB_TEST, List.of(stub(STUB, "adopt")), List.of());
         this.workflow.queueDesign(() -> {
             this.judge.respondsWith(PLAN);
+            this.judge.respondsWith(EXPECTED_RED);
             this.design.respondsWith(SCENARIOS.formatted(requirement));
             this.design.respondsWith(tests);
             this.design.respondsWith(APPROVED);
@@ -205,6 +209,8 @@ public class TestBranchSteps {
                         "returns", "void", "parameters", List.of(), "isStatic", false)))));
         this.workflow.queueDesign(() -> {
             this.judge.respondsWith(PLAN);
+            this.judge.respondsWith(EXPECTED_RED);
+            this.judge.respondsWith(EXPECTED_RED);
             this.design.respondsWith(SCENARIOS.formatted(this.requirement));
             this.design.respondsWith(first);
             this.design.respondsWith(revise);

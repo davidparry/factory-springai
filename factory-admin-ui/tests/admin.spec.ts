@@ -301,6 +301,53 @@ test("prometheus filters metrics and a missing store is called out", async ({ pa
   await expect(page.getByText("No alerts are firing or pending.")).toBeVisible();
 });
 
+test("prometheus separates runtime, threads, and service metrics without losing series", async ({ page }) => {
+  const jvmNames = ["jvm_memory_used_bytes", "jvm_gc_pause_seconds_sum", "application_ready_time_seconds", "application_started_time_seconds"];
+  const groups = [
+    { id: "factory", label: "Factory", names: ["app_ai_verdict_total", "factory_runs_total", "spring_ai_chat_client_seconds_count", "gen_ai_client_token_usage_total"] },
+    { id: "process", label: "Process", names: ["process_uptime_seconds", "system_cpu_usage", "disk_free_bytes"] },
+    { id: "threads", label: "Threads", names: ["jvm_threads_live_threads", "executor_pool_size_threads", "executor_queued_tasks", "tomcat_threads_current_threads"] },
+    { id: "jvm", label: "JVM", names: jvmNames },
+    { id: "http", label: "HTTP", names: ["http_server_requests_seconds_count", "tomcat_sessions_active_current_sessions", "okhttp_requests_seconds_count"] },
+    { id: "data", label: "Data & Messaging", names: ["hikaricp_connections_active", "jdbc_connections_idle", "kafka_consumer_records_consumed_total", "spring_kafka_template_seconds_count", "lettuce_seconds_count"] },
+    { id: "logging", label: "Logging", names: ["logback_events_total"] },
+    { id: "prometheus", label: "Prometheus", names: ["prometheus_tsdb_head_series", "go_goroutines", "promhttp_metric_handler_requests_total", "net_conntrack_dialer_conn_closed_total", "scrape_duration_seconds", "up", "ALERTS", "ALERTS_FOR_STATE"] },
+    { id: "other", label: "Other", names: ["custom_unclassified_total", "spring_custom_total", "upstream_custom_total"] },
+  ];
+  const names = groups.flatMap(({ names }) => names);
+  const points = [{ time: 1, value: 1 }];
+  const series = [
+    ...names.map((name) => ({ name, labels: {}, points })),
+    { name: "jvm_memory_used_bytes", labels: { area: "heap" }, points },
+  ];
+  await api(page, (path) => path.startsWith("/api/admin/prometheus")
+    ? { status: 200, json: { available: true, message: "", window: "15m", alerts: [], series } }
+    : { status: 404 });
+
+  await page.goto("/prometheus?group=jvm");
+  const nav = page.getByRole("navigation", { name: "Metric groups" });
+  const charts = page.locator(".metric h3");
+  await expect(nav.getByRole("link", { name: "JVM 4", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(charts).toHaveText(jvmNames);
+  await expect(page.getByText("area=heap 1", { exact: true })).toBeVisible();
+
+  const all = nav.getByRole("link", { name: `All ${names.length}`, exact: true });
+  await all.click();
+  await expect(charts).toHaveText(names);
+  for (const { id, label, names: expected } of groups) {
+    const tab = nav.getByRole("link", { name: `${label} ${expected.length}`, exact: true });
+    await tab.click();
+    await expect(page).toHaveURL(new RegExp(`/prometheus\\?group=${id}$`));
+    await expect(charts).toHaveText(expected);
+  }
+
+  await nav.getByRole("link", { name: "Threads 4", exact: true }).click();
+  await page.getByRole("searchbox", { name: "Filter metrics" }).fill("executor_");
+  await expect(nav.getByRole("link", { name: "Threads 2", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: "All 2", exact: true })).toBeVisible();
+  await expect(charts).toHaveText(["executor_pool_size_threads", "executor_queued_tasks"]);
+});
+
 test("a chapter opens from the book and a missing one is an error", async ({ page }) => {
   await page.goto("/chapters/admin/AdminController");
   await expect(page.getByRole("heading", { name: "AdminController" })).toBeVisible();

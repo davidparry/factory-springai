@@ -250,9 +250,18 @@ ops/cloudfoundry/local/run.sh down       # stop the containers, keeping their da
 ops/cloudfoundry/local/run.sh down -v    # stop the containers and delete their data
 ```
 
-It builds the jar every time, so the app is always the code checked out, then waits until the containers report healthy. With npm on the path it also builds the request page, which nginx serves on http://localhost:5174/r with the configuration Cloud Foundry uses, forwarding the page's calls to the app on port 8080. Mailpit takes the factory's mail on port 1025 and shows it on http://localhost:8025. Arguments go to the app, as in `run.sh --server.port=8081`, and Ctrl-C stops it. The containers use the ports 5432, 6379, 9092, 9090, 5174, 1025 and 8025, as do the ones [running-configurations.md](running-configurations.md) starts, so stop those first. The model keys and Ollama come from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `OLLAMA_BASE_URL`, as in every other configuration.
+It builds the jar every time, so the app is always the code checked out, then waits until the containers report healthy. With npm on the path it also builds the request page, which nginx serves on http://localhost:5174/r with the configuration Cloud Foundry uses, forwarding the page's calls to the app on port 8080. Arguments go to the app, as in `run.sh --server.port=8081`, and Ctrl-C stops it. The model keys and Ollama come from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `OLLAMA_BASE_URL`, as in every other configuration.
 
-Prometheus 3.15.1 on port 9090 is the store for the meters. It scrapes `/actuator/prometheus` on the host every 5 seconds, evaluates the alert rules in [ops/prometheus/rules](../ops/prometheus/rules), and keeps every sample for 15 days in its own volume. The admin UI's Prometheus tab reads that store through `factory.prometheus.url`. A cloud foundation does not run that store, so there the tab stays empty until `FACTORY_PROMETHEUS_URL` names a Prometheus that scrapes the app. The app still exposes `/actuator/prometheus` either way.
+Both laptop launchers default to separate host ports so they can coexist with projects using the usual ports:
+
+- Postgres: `15432` (`FACTORY_LOCAL_POSTGRES_PORT`).
+- Prometheus: `19090` (`FACTORY_LOCAL_PROMETHEUS_PORT`).
+- Mailpit SMTP: `11025` (`FACTORY_LOCAL_SMTP_PORT`).
+- Mailpit inbox: [localhost:18025](http://localhost:18025) (`FACTORY_LOCAL_MAILPIT_PORT`).
+
+The launchers use the published Postgres, Prometheus, and SMTP ports and print the Mailpit inbox URL. Explicit `FACTORY_PROMETHEUS_URL`, `SPRING_MAIL_HOST`, and `SPRING_MAIL_PORT` still override the app's endpoints. Redis (6379), Kafka (9092), and the request page (5174) still need their usual ports free.
+
+Prometheus 3.15.1 is the store for the meters. It scrapes `/actuator/prometheus` on the host every 5 seconds, evaluates the alert rules in [ops/prometheus/rules](../ops/prometheus/rules), and keeps every sample for 15 days in its own volume. The admin UI's Prometheus tab reads that store through `factory.prometheus.url`. A cloud foundation does not run that store, so there the tab stays empty until `FACTORY_PROMETHEUS_URL` names a Prometheus that scrapes the app. The app still exposes `/actuator/prometheus` either way.
 
 The `cloudfoundry` profile requires an admin token, which a foundation reads from `factory-admin`. The laptop binds no `factory-admin`, so `run.sh` makes a token for each run and prints it, unless `FACTORY_ADMIN_TOKEN` names one, and `/api/admin` answers only a request that sends it as `Authorization: Bearer <token>`.
 

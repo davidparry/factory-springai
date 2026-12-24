@@ -12,16 +12,16 @@
 # What it starts. Redis 8.6 holds the board, contexts, locks, long-term memory and spend, with
 # append-only on, from ops/local/compose.yaml. Kafka 4.2 carries run messages and board events.
 # Floci, the image TestImages pins, stands in for AWS on 127.0.0.1:4566 and checks SigV4, so the
-# archive and secrets never call Amazon. The jar uses the redis, aws and ollama-judge profiles,
-# with spend kept on Redis and design pointed at the local 8b model, so Claude is not called.
-# The factory process is started without ANTHROPIC_API_KEY. Those profiles are not the local
-# profile, so the factory requires an admin token. The script keeps one in
+# archive and secrets never call Amazon. The jar uses redis, aws and ollama-judge, plus the
+# client and git profiles for the pet-store checkout and the CLI MCP server for implementation.
+# Spend is kept on Redis and design uses the local coding model. The factory starts without
+# ANTHROPIC_API_KEY. These profiles require an admin token. The script keeps one in
 # target/live-stack/admin.token and does not print it. live-ui.sh reads that file. The admin UI
 # is the Vite server live-ui.sh starts on 127.0.0.1:5173, which proxies /api to the factory on
 # 8080. The script leaves Redis, Kafka, Floci and the factory running.
 #
-# What it runs after that. live-ui.sh types an incomplete requirements story, answers the
-# judge's qualifying questions, and passes only when a later round accepts them. Then
+# What it runs after that. live-ui.sh submits the pet-adoption requirement, accepts any
+# workflow approvals without a note, and waits for the workflow to complete. Then
 # mvn verify -Pollama runs the *OllamaIT classes. Those tests call the same Ollama and boot
 # their own Spring contexts. They do not use this script's Redis, Kafka or Floci.
 #
@@ -88,6 +88,13 @@ require_jar() {
   printf '%s\n' "${jars[0]}"
 }
 
+mcp_jar() {
+  local module=$1 version=$2
+  local jar="$root/$module/target/$module-$version.jar"
+  [[ -f "$jar" ]] || die "missing $jar; build with: mvn verify -Pall-modules"
+  printf '%s\n' "$jar"
+}
+
 backends_are_live() {
   python3 -c '
 import json, sys
@@ -130,6 +137,12 @@ start_engines() {
 
 start_factory() {
   local jar=$1
+  local version=${jar##*/factory-app-}
+  version=${version%.jar}
+  local git_jar client_jar cli_jar
+  git_jar=$(mcp_jar factory-git-mcp "$version")
+  client_jar=$(mcp_jar factory-client-mcp "$version")
+  cli_jar=$(mcp_jar factory-cli-mcp "$version")
   mkdir -p "$run_dir"
   if [[ -f "$pid_file" ]] && kill -0 "$(cat "$pid_file")" 2>/dev/null; then
     kill "$(cat "$pid_file")" 2>/dev/null || true
@@ -138,15 +151,24 @@ start_factory() {
   if curl -sf "http://127.0.0.1:8080/actuator/health" >/dev/null; then
     die "port 8080 is already in use. Stop that process, then retry."
   fi
-  mkdir -p "$run_dir"
+  # Maven rebuilds the reactor later; keep the running JVM's archives off those build paths.
+  local runtime="$run_dir/jars"
+  mkdir -p "$runtime"
+  cp "$jar" "$git_jar" "$client_jar" "$cli_jar" "$runtime/"
   if [[ ! -s "$run_dir/admin.token" ]]; then
     openssl rand -hex 24 >"$run_dir/admin.token"
   fi
   local admin_token
   admin_token=$(cat "$run_dir/admin.token")
   # nohup so the factory keeps listening after this script exits. The commit hook calls live-ui.sh on its own.
-  nohup env -u ANTHROPIC_API_KEY FACTORY_ADMIN_TOKEN="$admin_token" "$JAVA_HOME/bin/java" -jar "$jar" \
-    --spring.profiles.active=redis,aws,ollama-judge \
+  nohup env -u ANTHROPIC_API_KEY FACTORY_ADMIN_TOKEN="$admin_token" \
+    GIT_MCP_COMMAND="$JAVA_HOME/bin/java" GIT_MCP_JAR="$runtime/${git_jar##*/}" \
+    CLIENT_MCP_COMMAND="$JAVA_HOME/bin/java" CLIENT_MCP_JAR="$runtime/${client_jar##*/}" \
+    CLI_MCP_COMMAND="$JAVA_HOME/bin/java" CLI_MCP_JAR="$runtime/${cli_jar##*/}" \
+    "$JAVA_HOME/bin/java" -jar "$runtime/${jar##*/}" \
+    --spring.profiles.active=redis,aws,ollama-judge,git-mcp,client-mcp \
+    --factory.sandbox.root="$run_dir/checkouts" \
+    --factory.requirements.directory="$run_dir/requirements" \
     --factory.memory.backend=redis \
     --factory.spend.backend=redis \
     --factory.messages.backend=kafka \
@@ -157,12 +179,10 @@ start_factory() {
     --factory.aws.access-key=test \
     --factory.aws.secret-key=test \
     --factory.models.design.provider=ollama \
-    --factory.models.design.model="$decision_model" \
+    --factory.models.design.model="$design_model" \
     --factory.models.design.effort= \
-    --factory.models.design.max-tokens=1024 \
-    '--factory.models.design.fallbacks[0].provider=ollama' \
-    '--factory.models.design.fallbacks[0].model='"$decision_model" \
-    '--factory.models.design.fallbacks[0].max-tokens=1024' \
+    --factory.models.design.prompt-cache=off \
+    --factory.models.design.max-tokens=4096 \
     >"$app_log" 2>&1 &
   echo $! >"$pid_file"
   local attempt
@@ -198,7 +218,7 @@ jar=$(require_jar)
 start_engines
 start_factory "$jar"
 
-"$root/ops/local/live-ui.sh"
+FACTORY_ADMIN_TOKEN="$(<"$run_dir/admin.token")" "$root/ops/local/live-ui.sh"
 
 cd "$root"
 mvn verify -Pollama -Pall-modules -pl factory-app -am \

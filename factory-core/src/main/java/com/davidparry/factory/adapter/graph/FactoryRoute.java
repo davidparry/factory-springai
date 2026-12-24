@@ -233,9 +233,10 @@ final class FactoryRoute {
      * The design steps, in rounds the design review closes. Round 1 drafts the components, lists the
      * risks, plans the tasks, traces the draft and reviews it. An approved review goes on to the
      * technical design. One that asks for changes sends the next round back to the components when a
-     * finding is about one, and to the task plan otherwise; the risks read only the requirements, so
-     * they run once. Each step a round sends back is given its own output from the round it replaces
-     * and what the review found in it, and the task plan its earlier plan whenever it runs again. The
+     * finding is about one, and to the task plan otherwise; the risks run once and cite the
+     * requirements or the first component draft. Each step a round sends back is given its own
+     * output from the round it replaces and what the review found in it, and the task plan its
+     * earlier plan whenever it runs again. The
      * last round's review a person decides: once they approve, the technical design is written, and
      * without a person to ask, the rounds are spent. Once the technical design is written, the design
      * is done.
@@ -254,7 +255,8 @@ final class FactoryRoute {
         }
         Optional<RecordedAttempt> risks = board.succeeded(StepKey.of(AgentId.DESIGN_RISKS, 1));
         if (risks.isEmpty()) {
-            return step(AgentId.DESIGN_RISKS, new RequirementsDocument(story), RequirementsDocument.class,
+            String riskBrief = new RequirementsAndDraft(story, draft(board, 1)).render();
+            return step(AgentId.DESIGN_RISKS, new RequirementsDocument(riskBrief), RequirementsDocument.class,
                     RiskList.class);
         }
         Optional<RecordedAttempt> technical = board.succeeded(StepKey.of(AgentId.DESIGN_TECHNICAL, 1));

@@ -177,6 +177,7 @@ class ClasspathAgentPackLoaderTest {
         AgentPack setup = packs.get(AgentId.TESTS_SETUP);
         AgentPack scenarios = packs.get(AgentId.TESTS_SCENARIOS);
         AgentPack unit = packs.get(AgentId.TESTS_UNIT);
+        AgentPack redReview = packs.get(AgentId.TESTS_RED_REVIEW);
         LongTermReference staged = new LongTermReference("how this product builds and tests",
                 Set.of(KnowledgeType.SEMANTIC, KnowledgeType.PROCEDURAL), 0.5, PropositionQuery.Order.IMPORTANCE, 5,
                 false, true);
@@ -192,16 +193,22 @@ class ClasspathAgentPackLoaderTest {
             assertThat(pack.tools()).containsExactly(BoardTools.ID);
             assertThat(pack.writeMemories()).isEmpty();
             assertThat(pack.longTerm()).isEqualTo(staged);
-            assertThat(pack.systemPrompt()).contains("what was written is taken back")
-                    .doesNotContain("requirement_create").doesNotContain("run_tests");
+            assertThat(pack.systemPrompt()).doesNotContain("requirement_create", "run_tests");
         });
+        assertThat(List.of(setup, scenarios)).allSatisfy(pack -> assertThat(pack.systemPrompt())
+                .contains("what was written is taken back"));
+        assertThat(redReview.modelRole()).isEqualTo(ModelRole.DECISION);
+        assertThat(redReview.tools()).isEmpty();
+        assertThat(redReview.human().ask()).isEmpty();
+        assertThat(redReview.systemPrompt()).contains("pre-existing defect", "regression");
         assertThat(setup.reads()).as("a person's note reaches the agent, which chooses from the facts, not the design")
                 .containsExactly(requirements, project, runs, decisions);
         assertThat(scenarios.reads()).containsExactly(requirements, project, design);
         assertThat(unit.reads()).containsExactly(requirements, project, design, runs, decisions);
         assertThat(setup.systemPrompt()).contains("Choose only a recipe the facts list for that unit");
         assertThat(scenarios.systemPrompt()).contains("one Cucumber scenario for each acceptance criterion");
-        assertThat(unit.systemPrompt()).contains("@Tag(\"<id>\")").contains("not implemented: ...");
+        assertThat(unit.systemPrompt()).contains("@Tag(\"<id>\")", "not implemented: ...",
+                "Confirmed RED continues to architecture review without a retry.");
         assertThat(List.of(scenarios, unit)).as("a send-back's notes are acted on, and the round is written again")
                 .allSatisfy(pack -> assertThat(pack.systemPrompt()).contains("make every change a note names")
                         .contains("What that round wrote was taken back"));

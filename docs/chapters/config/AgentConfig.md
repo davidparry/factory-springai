@@ -22,6 +22,7 @@ Beans:
 - `AgentBinding<TestingBrief, TestSetupPlan> testsSetupBinding()`
 - `AgentBinding<TestingBrief, ScenarioDraft> testsScenariosBinding(SessionRepositories repositories)`
 - `AgentBinding<TestingBrief, RedTests> testsUnitBinding(SessionRepositories repositories)`
+- `AgentBinding<RedFailureReview, RedFailureReview.Judgment> redFailureReviewBinding()`
 - `AgentBinding<ReviewBrief, ArchitectureReview> architectureReviewBinding(SessionRepositories repositories)`
 - `AgentBinding<DeliveryBrief, DevelopmentDraft> developmentImplementBinding()`
 - `AgentBinding<DeliveryBrief, DeliveryReview> developmentValidateBinding()`
@@ -47,5 +48,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The Java side of each agent: its binding of typed input and output and any output guard, the `AgentCatalog` that joins every binding to its pack, and the board and memory-search tools a pack can ask for.
-2. `architectureSurveyBinding`, `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `designReviewBinding`, `designTechnicalBinding`, `testsSetupBinding`, `testsScenariosBinding`, `testsUnitBinding`, `architectureReviewBinding`, `developmentImplementBinding`, `developmentValidateBinding`, `architectureDeliveryReviewBinding`, `memorySelectorBinding`, `agentCatalog`, `architectureAreaTool`, `boardTool`, `memorySearchTool`.
+2. `architectureSurveyBinding`, `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `designReviewBinding`, `designTechnicalBinding`, `testsSetupBinding`, `testsScenariosBinding`, `testsUnitBinding`, `redFailureReviewBinding`, `architectureReviewBinding`, `developmentImplementBinding`, `developmentValidateBinding`, `architectureDeliveryReviewBinding`, `memorySelectorBinding`, `agentCatalog`, `architectureAreaTool`, `boardTool`, `memorySearchTool`.
 3. `architectureAreaTool` takes `checkouts` (`CheckoutSessions`), `memory` (`MemoryStore`) and `codec` (`MemoryCodec`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java).

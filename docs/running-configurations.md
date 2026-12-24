@@ -368,7 +368,7 @@ java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
   --factory.hitl.inboxes.mail.to=you@localhost --factory.hitl.default-inboxes=mail
 ```
 
-The message arrives on http://localhost:8025, with an "Open request" button. `ops/local/run.sh` starts the page behind nginx on port 5174 and Mailpit on 1025 and 8025 with the other containers, and sets `spring.mail` to that Mailpit. A run waiting for a person reports `waiting` with the reason `awaiting-approval` or `awaiting-decision`, and its notice on `factory-run-status` names the request. To reset Mailpit, run `docker rm -f factory-mailpit`.
+The standalone message arrives on http://localhost:8025, with an "Open request" button. `ops/local/run.sh` starts the page behind nginx on port 5174 and uses its own Mailpit on ports 11025 (SMTP) and 18025 (inbox) by default. It sets `spring.mail` and prints the inbox URL. See [On the laptop](cloud-foundry.md#on-the-laptop) for the launcher port overrides. A run waiting for a person reports `waiting` with the reason `awaiting-approval` or `awaiting-decision`, and its notice on `factory-run-status` names the request. To reset the standalone Mailpit container above, run `docker rm -f factory-mailpit`.
 
 ## Other backends and cloud profiles
 

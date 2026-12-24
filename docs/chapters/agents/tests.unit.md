@@ -41,7 +41,7 @@ human:
 
         {{reason}}
 
-        That step writes the unit tests, the step definitions, and production stubs and methods that throw until the code is written, then runs the unit's tests, and takes back what it wrote unless every new test fails for the missing production code and every test that passed before still passes. A needs-info note can say what the tests got wrong; the step reads your note on its next try. Choose proceed to try again without a note, once you have fixed what the reason names. Reject ends the run.
+        This step runs the new tests and compares them with the baseline. Failures confirmed by the decision model as expected TDD RED continue automatically. Regressions, existing failures and broken test setup must be addressed separately. A needs-info note can say what the tests got wrong; the step reads your note on its next try. Choose proceed to try again without a note once you have fixed what the reason names. Reject ends the run.
     - when:
         output:
           required: [run]
@@ -53,11 +53,11 @@ human:
                 status:
                   const: unverified
       page: |
-        **{{agent}}** wrote failing tests and production stubs on **{{work}}**, but this host could not run them: {{output/run/output}}
+        **{{agent}}** drafted tests and production stubs on **{{work}}**, but no test results were observed on this host: {{output/run/output}}
 
         {{output}}
 
-        Run the unit's tests where its build tool is installed, with the wrapper when the project has one: `./mvnw test` or `./gradlew test`. Approve when every new test fails with "not implemented" or a failed assertion, and every test that passed before still passes. Otherwise choose needs-info and say how they failed, and the step writes them again; reject ends the run.
+        Run the tests on a host with the project's build tool, using its wrapper when available. Compare with a baseline from before the draft. Approve only when the new failures are due to missing behavior and no prior test is failing. This review does not supply the recorded test results needed for delivery. Otherwise choose needs-info and explain what failed, or reject to end the run.
 ```
 
 System prompt, first line:

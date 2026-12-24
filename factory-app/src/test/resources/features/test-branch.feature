@@ -31,7 +31,7 @@ Feature: Test branch
     And the unit step's success carries the RED run, whose tests fail with "not implemented: Adoptions.adopt"
     And step "architecture.review" was attempted 1 time
     And the technical design gained no architecture review
-    And the judge was called 4 times
+    And the judge was called 5 times
 
   Scenario: the review sends the unit tests back once to put a stub's method on the type that holds its data
     Given a READY verdict for "TST-4" citing "AC-1"
@@ -45,7 +45,7 @@ Feature: Test branch
     And the factory took back "tests.unit#1" before the second round added "adopt" to "com.shop.petstore.pet.Pet"
     And the checkout's tests ran for "baseline, setup, red, red"
     And the technical design ends with what the review of round 1 found about "com.shop.petstore.adoption.Adoptions"
-    And the judge was called 4 times
+    And the judge was called 6 times
 
   Scenario: a test run whose output hides an instruction escalates the run before the setup model is asked
     Given a READY verdict for "TST-3" citing "AC-1"

@@ -64,7 +64,7 @@ npm run dev
 
 Open `http://localhost:5173`. The dev server proxies `/api` to `http://127.0.0.1:8080`. Run pages and proposition links show the GUIDs. Leave the token box empty while the `local` profile is active and every inbox is a `memory` one. Outside that profile, or once an inbox sends notices outside the process, set `factory.admin.token` and type the same value in the box. To have each answer, new link and screen override name its person, give each person a token of their own under `factory.admin.people.<name>` (`FACTORY_ADMIN_PEOPLE_<NAME>`) instead or as well: the decision then records `person:<name>`, the shared token `person:admin`, and an open API `person:local`.
 
-The Prometheus tab charts every series and alert in the store. The Cloud Foundry laptop stack runs Prometheus 3.15.1 on port 9090, scrapes `/actuator/prometheus` every 5 seconds, and keeps the samples for 15 days on its own volume. `factory.prometheus.url` is that server. On a cloud foundation the tab stays empty until `FACTORY_PROMETHEUS_URL` names a Prometheus that scrapes the app.
+The Prometheus tab charts every series and alert in the store. The Cloud Foundry laptop stack publishes Prometheus on host port 19090 by default, scrapes `/actuator/prometheus` every 5 seconds, and keeps the samples for 15 days on its own volume. The launcher points `factory.prometheus.url` at that server. On a cloud foundation the tab stays empty until `FACTORY_PROMETHEUS_URL` names a Prometheus that scrapes the app.
 
 **Long-term memory in MongoDB.** Build with `-Pall-modules` as above, leave the compose stack up, and select MongoDB for every memory part while Redis keeps the locks and Kafka keeps the messages:
 

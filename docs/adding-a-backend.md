@@ -36,7 +36,7 @@ Make `backends/factory-<name>/pom.xml` with `factory-backends` as its parent. Th
 <parent>
     <groupId>com.davidparry</groupId>
     <artifactId>factory-backends</artifactId>
-    <version>0.1.1</version>
+    <version>0.1.2</version>
 </parent>
 
 <artifactId>factory-kafka</artifactId>

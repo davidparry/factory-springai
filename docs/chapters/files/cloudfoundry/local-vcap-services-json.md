@@ -22,4 +22,4 @@ Bindings:
 
 1. The service bindings run.sh hands the app as VCAP\_SERVICES, in the shape Cloud Foundry gives a bound app: factory-db, factory-redis and factory-kafka, pointing at the Postgres, Redis and Kafka containers compose.yaml starts.
 2. `factory-db`, `factory-redis`, `factory-kafka`.
-3. [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java), [ServiceBindings](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/ServiceBindings.java), [local/compose.yaml](local-compose-yaml.md), [local/run.sh](local-run-sh.md) and [run.sh](../local/run-sh.md).
+3. [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java), [ServiceBindings](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/ServiceBindings.java), [local/run.sh](local-run-sh.md) and [run.sh](../local/run-sh.md).

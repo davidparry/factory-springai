@@ -28,6 +28,6 @@ factory:
       "[tests.setup]":
         num-ctx: 20480
       # The delivery judge reads the observed diff, reviewed tests and the approved design together.
-      # Give that evidence the same larger window without changing the readiness judge's settings.
+      # Use the model's full context window for this step without changing the readiness judge.
       "[development.validate]":
-        num-ctx: 20480
+        num-ctx: 40960

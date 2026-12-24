@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.AttemptReport;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.RunBudget;
 import com.davidparry.factory.domain.agent.StepFailure;
@@ -27,6 +28,7 @@ import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.testing.ArchitectureReview;
 import com.davidparry.factory.domain.testing.ProjectFacts;
 import com.davidparry.factory.domain.testing.RedCheck;
+import com.davidparry.factory.domain.testing.RedFailureReview;
 import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.ReviewBrief;
 import com.davidparry.factory.domain.testing.ScenarioDraft;
@@ -49,9 +51,9 @@ import com.davidparry.factory.domain.testing.TestingBrief;
  * <li>{@code tests.scenarios} writes the draft's feature files, and the spec server validates the
  * catalog.</li>
  * <li>{@code tests.unit} writes the stubs and the tests, has every step of the scenarios matched by a
- * step definition, runs each unit's tests and has {@link RedCheck} judge the run. A RED run, or one
- * this host cannot make, replaces the agent's success with one whose output carries the run; any
- * other is {@code tests-not-red}.</li>
+ * step definition and runs each unit's tests. {@link RedCheck} checks the observed run, and the
+ * decision model reviews whether the failures are due to missing new behavior. A confirmed RED run,
+ * or one this host cannot make, is carried in the output; any other is {@code tests-not-red}.</li>
  * <li>{@code architecture.review} reads what the round wrote against an outline of the code it
  * touches, which the factory fetches, checks it keeps what the design review found, and writes
  * nothing.</li>
@@ -199,6 +201,7 @@ final class TestingSteps {
         ScenarioDraft draft = brief.scenarios();
         TestRun shown = null;
         List<TestRun> runs = new ArrayList<>();
+        List<RedFailureReview> red = new ArrayList<>();
         String fingerprint;
         try {
             repositories.writeTests(view, tests);
@@ -212,11 +215,24 @@ final class TestingSteps {
             for (ProjectFacts.Target target : targets(facts, tests, draft)) {
                 TestRun run = screened(repositories.runTests(view, target, TestRun.RED));
                 runs.add(run);
-                RedCheck.Verdict verdict = RedCheck.judge(
-                        TestRun.baseline(view, target.repository(), target.unit().id()).orElse(null), run,
-                        RedCheck.expected(facts, target, tests, draft));
+                TestRun baseline = TestRun.baseline(view, target.repository(), target.unit().id()).orElse(null);
+                List<RedCheck.Expected> expected = RedCheck.expected(facts, target, tests, draft);
+                RedCheck.Verdict verdict = RedCheck.judge(baseline, run, expected);
                 if (verdict.status() == RedCheck.Status.NOT_RED) {
                     problems.add(name(target) + ": " + String.join("; ", verdict.problems()));
+                }
+                else if (verdict.red()) {
+                    if (baseline == null || !baseline.compiled() || TestRun.BROKEN.equals(baseline.status())
+                            || TestRun.TIMEOUT.equals(baseline.status()) || !reportsFailures(baseline)
+                            || !reportsFailures(run)) {
+                        problems.add(name(target) + ": a completed baseline and complete failure reports are required "
+                                + "to distinguish new tests from existing failures");
+                    }
+                    else {
+                        List<RedTests.TestFile> files = tests.files().stream().filter(file -> facts
+                                .target(file.repository(), file.unit()).filter(target::equals).isPresent()).toList();
+                        red.add(new RedFailureReview(written, baseline, run, expected, files));
+                    }
                 }
                 if (shown == null || !TestRun.UNVERIFIED.equals(shown.status())) {
                     shown = run;
@@ -228,6 +244,7 @@ final class TestingSteps {
             if (!fingerprint.equals(repositories.deliveryFingerprint(view))) {
                 throw failed(ReasonCode.TESTS_NOT_RED, "The test run modified the reviewed checkout inputs");
             }
+            red.forEach(review -> judgeRed(review, attempt));
             runs.forEach(this.board::recordTestRun);
         }
         catch (RuntimeException failure) {
@@ -236,6 +253,48 @@ final class TestingSteps {
         RedTests ran = tests.withRuns(shown, runs, fingerprint);
         this.board.replaceSuccess(attempt, AgentId.TESTS_UNIT, ran);
         return ran;
+    }
+
+    private static boolean reportsFailures(TestRun run) {
+        return run.outcomes().stream().filter(TestRun.Outcome::failed).count() == (long) run.failures() + run.errors();
+    }
+
+    private void judgeRed(RedFailureReview review, AttemptContext attempt) {
+        screen(review.render(), "the RED review evidence");
+        RedFailureReview.Judgment result = redJudgment(review, attempt);
+        String unit = review.run().repository() + " " + review.run().unit();
+        List<String> existing = review.preExistingFailures();
+        if (!existing.isEmpty()) {
+            throw failed(ReasonCode.TESTS_NOT_RED, unit + ": pre-existing tests still fail: " + named(existing)
+                    + ". Fix the baseline failures before retrying; do not rewrite them as new tests.");
+        }
+        if (result == null || result.explanation() == null || result.explanation().isBlank()) {
+            throw failed(ReasonCode.TESTS_NOT_RED, unit + ": the RED judge did not provide an evidence-based decision");
+        }
+        String explanation = result.explanation();
+        screen(explanation, "the RED judge's explanation");
+        if (!result.allFailuresExpectedRed()) {
+            throw failed(ReasonCode.TESTS_NOT_RED, unit + ": the RED judge rejected the failure: " + explanation);
+        }
+    }
+
+    private RedFailureReview.@Nullable Judgment redJudgment(RedFailureReview review, AttemptContext attempt) {
+        AttemptReport judge = new AttemptReport();
+        AttemptReport parent = attempt.report();
+        AttemptContext nested = new AttemptContext(attempt.step(), attempt.number(), null, null, null, judge);
+        RunBudget remaining = RunBudget.of(this.wiring.limits().maxTokens())
+                .spend(this.board.tokensSpent()).spend(parent.tokens());
+        try {
+            return this.wiring.catalog().require(AgentId.TESTS_RED_REVIEW, RedFailureReview.class,
+                    RedFailureReview.Judgment.class)
+                    .run(review, new AgentSession(this.board.work(), remaining, nested, this.contexts));
+        }
+        finally {
+            // Keep the draft's model and memory routing, but account for both calls under tests.unit.
+            parent.usage(parent.promptTokens() + judge.promptTokens(), parent.completionTokens() + judge.completionTokens(),
+                    parent.modelCalls() + judge.modelCalls(), parent.repairs() + judge.repairs(),
+                    parent.costMicros() + judge.costMicros());
+        }
     }
 
     /**

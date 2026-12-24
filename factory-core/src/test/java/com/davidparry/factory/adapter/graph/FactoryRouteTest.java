@@ -224,9 +224,11 @@ class FactoryRouteTest {
                 .route());
 
         recorded(AgentId.DESIGN_COMPONENTS, DRAFTED);
-        assertThat(next()).isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_RISKS, 1),
-                AgentId.DESIGN_RISKS, new RequirementsDocument(STORY), RequirementsDocument.class, RiskList.class)
-                .route());
+        RequirementsAndDraft drafted = new RequirementsAndDraft(STORY, DRAFTED);
+        assertThat(next()).as("risks see the component and requirement ids the guard accepts")
+                .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.DESIGN_RISKS, 1), AgentId.DESIGN_RISKS,
+                        new RequirementsDocument(drafted.render()), RequirementsDocument.class, RiskList.class)
+                        .route());
 
         recorded(AgentId.DESIGN_RISKS, RISKS);
         assertThat(next()).as("the task plan is shown the draft its tasks are checked against")
@@ -234,7 +236,6 @@ class FactoryRouteTest {
                         new TaskPlanBrief(STORY, DRAFTED), TaskPlanBrief.class, TaskPlan.class).route());
 
         recorded(AgentId.DESIGN_TASK_PLAN, PLAN);
-        RequirementsAndDraft drafted = new RequirementsAndDraft(STORY, DRAFTED);
         assertThat(next()).as("traceability is shown the draft its report is checked against")
                 .isEqualTo(new FactoryRoute.Step<>(StepKey.of(AgentId.TRACEABILITY, 1), AgentId.TRACEABILITY,
                         drafted, RequirementsAndDraft.class, TraceabilityReport.class).route());

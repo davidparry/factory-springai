@@ -43,6 +43,7 @@ import com.davidparry.factory.domain.design.TechnicalDesignGuard;
 import com.davidparry.factory.domain.testing.ArchitectureReview;
 import com.davidparry.factory.domain.testing.ArchitectureReviewGuard;
 import com.davidparry.factory.domain.testing.ProjectSessions;
+import com.davidparry.factory.domain.testing.RedFailureReview;
 import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.RedTestsGuard;
 import com.davidparry.factory.domain.testing.ReviewBrief;
@@ -180,6 +181,8 @@ class AgentComposerTest {
                         new ScenarioGuard(board -> List.of())),
                 AgentBinding.of(AgentId.TESTS_UNIT, TestingBrief.class, RedTests.class, TestingBrief::render,
                         new RedTestsGuard(board -> List.of())),
+                AgentBinding.of(AgentId.TESTS_RED_REVIEW, RedFailureReview.class, RedFailureReview.Judgment.class,
+                        RedFailureReview::render),
                 AgentBinding.of(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class, ArchitectureReview.class,
                         ReviewBrief::render, new ArchitectureReviewGuard(new ProjectSessions() {
                         })),

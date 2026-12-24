@@ -175,15 +175,12 @@ echo "Building the request page"
 (cd "$root/factory-hitl-ui" && { [[ -d node_modules ]] || npm ci --no-audit --no-fund; } && npm run build)
 
 echo "Starting Postgres, Redis, Kafka, Prometheus, the request page and Mailpit"
-export FACTORY_PROMETHEUS_URL="${FACTORY_PROMETHEUS_URL:-http://127.0.0.1:9090}"
-export SPRING_MAIL_HOST="${SPRING_MAIL_HOST:-localhost}"
-export SPRING_MAIL_PORT="${SPRING_MAIL_PORT:-1025}"
 "${compose[@]}" up -d --wait
+source "$cloud/services.sh"
+configure_local_services "$cloud/vcap-services.json" "${compose[@]}"
 
 mkdir -p "$run_dir"
 export VCAP_APPLICATION='{"application_name": "factory-springai", "space_name": "local"}'
-VCAP_SERVICES=$(cat "$cloud/vcap-services.json")
-export VCAP_SERVICES
 sandbox="${FACTORY_SANDBOX_ROOT:-/Users/davidparry/code/docker_mnt/agent-sandbox}"
 mkdir -p "$sandbox"
 export FACTORY_SANDBOX_ROOT="$sandbox"
@@ -210,6 +207,8 @@ if [[ ! -f $cli_jar ]]; then
 fi
 export CLI_MCP_JAR="$cli_jar"
 export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry,local,git-mcp,client-mcp
+# This launcher runs with a JDK and build tools; deployed Cloud Foundry still defaults to off.
+export FACTORY_TESTS_RUN_ENABLED="${FACTORY_TESTS_RUN_ENABLED:-true}"
 export FACTORY_GOVERNANCE_OWNER=local
 if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
   if [[ -s $run_dir/admin.token ]]; then
@@ -338,7 +337,7 @@ fi
 
 echo "Factory:  ${app_url}"
 echo "Admin UI: ${ui_url}"
-echo "Requests: http://127.0.0.1:5174/r, from a request's link; mail on http://127.0.0.1:8025"
+echo "Requests: http://127.0.0.1:5174/r, from a request's link; mail on ${mailpit_url}"
 print_admin_token
 echo "Logs:     ${run_dir}/app.log and ${run_dir}/ui.log"
 echo "Stop:     ops/local/run.sh down"

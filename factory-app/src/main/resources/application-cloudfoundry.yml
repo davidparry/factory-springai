@@ -85,6 +85,9 @@ factory:
         num-ctx: 20480
       "[tests.setup]":
         num-ctx: 20480
+      # The delivery judge reads the observed diff, reviewed tests and the approved design together.
+      "[development.validate]":
+        num-ctx: 32768
   # The screen looks only for phrases: its model runs in the module the deploy builds leave out.
   screen:
     backend: phrases

@@ -158,7 +158,7 @@ class PackAgentTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"development.implement", "development.validate", "architecture.delivery-review",
-            "tests.unit", "architecture.review"})
+            "tests.unit", "tests.red-review", "architecture.review"})
     void evidenceGatedAgentsReturnTheirCandidateWithoutPublishingMemories(String id) {
         AgentSpec<String, Answer> spec = AgentSpec.of(new AgentId(id), String.class, Answer.class)
                 .modelRole(ModelRole.DECISION).systemPrompt("Judge.").userMessage(input -> input)

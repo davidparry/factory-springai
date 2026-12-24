@@ -48,6 +48,7 @@ export default defineConfig({
           {
             name: "live",
             testMatch: /live\.spec\.ts/,
+            retries: 0, // A retry would submit a second real workflow.
             use: { ...devices["Desktop Chrome"], baseURL: "http://127.0.0.1:5173" },
           },
         ]

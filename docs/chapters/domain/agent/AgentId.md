@@ -22,6 +22,7 @@ Public surface:
 - `AgentId TESTS_SETUP = new AgentId("tests.setup")`: Chooses the recipe that adds JUnit or Cucumber to each unit of a checkout that lacks them.
 - `AgentId TESTS_SCENARIOS = new AgentId("tests.scenarios")`: Writes a Cucumber scenario for each acceptance criterion of the requirements this run wrote.
 - `AgentId TESTS_UNIT = new AgentId("tests.unit")`: Writes the step definitions, the unit tests, and the throwing production stubs and methods that make every scenario and test fail until the production code exists.
+- `AgentId TESTS_RED_REVIEW = new AgentId("tests.red-review")`: Judges observed RED evidence inside the unit step using the decision model.
 - `AgentId ARCHITECTURE_REVIEW = new AgentId("architecture.review")`: Reads the scenarios, the unit tests, the stubs and the methods against the requirements, the technical design and the code that is there, and sends the scenarios or the unit tests back with what to change.
 - `AgentId DEVELOPMENT_IMPLEMENT = new AgentId("development.implement")`: Proposes scoped production changes or identifies the artifact blocking implementation.
 - `AgentId DEVELOPMENT_VALIDATE = new AgentId("development.validate")`: Independently judges the applied change against the confirmed requirements and RED tests.

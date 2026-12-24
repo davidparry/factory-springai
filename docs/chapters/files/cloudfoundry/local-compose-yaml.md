@@ -4,7 +4,7 @@ YAML file in `ops/cloudfoundry/local`. Source: [ops/cloudfoundry/local/compose.y
 
 ## The file
 
-Postgres, Redis, Kafka and Prometheus for the laptop's Cloud Foundry run. Postgres, Redis and Kafka stand in for the Postgres, Redis, and Kafka create-services.sh binds on GCP, Azure, or AWS, on the ports vcap-services.json names. Prometheus is the store for every sample it scrapes; a cloud foundation does not provision one. The images are the ones the tests run on. The data lives in this project's own volumes, apart from the containers running-configurations.md starts, which use the same ports: stop those first. The request page's nginx and Mailpit, which catches every email an email inbox sends, come with them.
+Postgres, Redis, Kafka and Prometheus for the laptop's Cloud Foundry run. Postgres, Redis and Kafka stand in for the Postgres, Redis, and Kafka create-services.sh binds on GCP, Azure, or AWS, on the ports the local launchers put in the service bindings. Prometheus stores the samples it scrapes; a cloud foundation does not provision one. The data lives in this project's own volumes. The published Postgres, Prometheus and Mailpit ports differ from the usual ports so other projects can use those. The request page's nginx and Mailpit, which catches email notices, come with them.
 
 Keys:
 
@@ -17,7 +17,7 @@ Keys:
 - `services.prometheus`: Stores every scraped sample for 15 days and evaluates the factory's alert rules.
 - `services.prometheus.image` = `prom/prometheus:v3.15.1`: The image the tests pin.
 - `services.hitl`: The page a request link opens, on http://localhost:5174/r, the factory's link base by default: the build run.sh makes, behind the page.conf Cloud Foundry's nginx uses, forwarding the page's two calls to the app on the host's port 8080.
-- `services.mailpit`: SMTP on 1025, which run.sh points spring.mail at, and every message it took on http://localhost:8025.
+- `services.mailpit`: The launchers point spring.mail and the inbox URL at the published ports.
 - `volumes`
 - `volumes.postgres`
 - `volumes.redis`

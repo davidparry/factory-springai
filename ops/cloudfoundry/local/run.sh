@@ -13,8 +13,8 @@
 #
 # It builds the jar every time, so the app is always the code checked out here; the build and the
 # app use JAVA_HOME's JDK, which must be 25. It builds the request page too, which compose.yaml serves
-# on http://localhost:5174/r, when npm is installed, and points spring.mail at Mailpit, so an email
-# inbox's messages show on http://localhost:8025.
+# on http://localhost:5174/r, when npm is installed, and points spring.mail at Mailpit, printing the
+# inbox URL once the containers are up.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -45,15 +45,13 @@ mkdir -p "$page/dist"
 
 "${compose[@]}" up -d --wait
 
-export FACTORY_PROMETHEUS_URL="${FACTORY_PROMETHEUS_URL:-http://127.0.0.1:9090}"
-export SPRING_MAIL_HOST="${SPRING_MAIL_HOST:-localhost}"
-export SPRING_MAIL_PORT="${SPRING_MAIL_PORT:-1025}"
+source "$here/services.sh"
+configure_local_services "$here/vcap-services.json" "${compose[@]}"
+echo "Mailpit: ${mailpit_url}"
 
 # Cloud Foundry sets both. The app reads only the bindings; Spring Boot takes either as the sign
 # that it runs on Cloud Foundry.
 export VCAP_APPLICATION='{"application_name": "factory-springai", "space_name": "local"}'
-VCAP_SERVICES=$(cat "$here/vcap-services.json")
-export VCAP_SERVICES
 
 export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry
 

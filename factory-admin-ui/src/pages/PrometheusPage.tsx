@@ -6,12 +6,11 @@ import { Card } from "../ui/Card";
 import { PageHeader } from "../ui/PageHeader";
 import { Empty, ErrorState, Loading } from "../ui/States";
 import { SubNav, useTab, type Tab } from "../ui/SubNav";
+import { metricGroup, metricGroups, type MetricGroup } from "./prometheusGroups";
 
 const prometheusWindows = ["5m", "15m", "1h", "6h"];
 
 const seriesColors = ["#c2410c", "#0f766e", "#1d4ed8", "#a16207", "#7c3aed", "#be123c", "#1c1917"];
-
-const metricGroups = ["Factory", "HTTP", "Process", "Prometheus", "Other"];
 
 export function PrometheusPage() {
   const [selected, setSelected] = useState("15m");
@@ -19,7 +18,7 @@ export function PrometheusPage() {
   const { data, error } = useLoad<PrometheusView>(`/api/admin/prometheus?window=${selected}`, 15000);
   const needle = filter.trim().toLowerCase();
   const visible = (data?.series ?? []).filter((series) => needle === "" || series.name.toLowerCase().includes(needle));
-  const grouped = new Map<string, Map<string, PrometheusSeries[]>>();
+  const grouped = new Map<MetricGroup, Map<string, PrometheusSeries[]>>();
   for (const series of visible) {
     const group = metricGroup(series.name);
     const metrics = grouped.get(group) ?? new Map<string, PrometheusSeries[]>();
@@ -30,7 +29,7 @@ export function PrometheusPage() {
   }
   const tabs: Tab[] = [
     { id: "all", label: "All", count: [...grouped.values()].reduce((sum, metrics) => sum + metrics.size, 0) },
-    ...metricGroups.map((group) => ({ id: group.toLowerCase(), label: group, count: grouped.get(group)?.size ?? 0 })),
+    ...metricGroups.map(({ id, label }) => ({ id, label, count: grouped.get(id)?.size ?? 0 })),
   ];
   const tab = useTab(tabs, "group");
   if (error !== "") {
@@ -39,7 +38,7 @@ export function PrometheusPage() {
   if (data === null) {
     return <Loading>Loading Prometheus.</Loading>;
   }
-  const shownGroups = metricGroups.filter((group) => (tab === "all" || tab === group.toLowerCase()) && grouped.has(group));
+  const shownGroups = metricGroups.filter(({ id }) => (tab === "all" || tab === id) && grouped.has(id));
   return (
     <>
       <PageHeader
@@ -86,11 +85,11 @@ export function PrometheusPage() {
         )}
       </Card>
       <SubNav label="Metric groups" tabs={tabs} current={tab} param="group" />
-      {shownGroups.length === 0 ? <Empty>No metric matches.</Empty> : shownGroups.map((group) => (
-        <section className="metric-group" key={group}>
-          {tab === "all" ? <h2 className="section-title">{group}</h2> : null}
+      {shownGroups.length === 0 ? <Empty>No metric matches.</Empty> : shownGroups.map(({ id, label }) => (
+        <section className="metric-group" key={id}>
+          {tab === "all" ? <h2 className="section-title">{label}</h2> : null}
           <div className="metric-grid">
-            {[...(grouped.get(group) ?? new Map<string, PrometheusSeries[]>())].map(([name, series]) => (
+            {Array.from(grouped.get(id) ?? [], ([name, series]) => (
               <MetricChart key={name} name={name} series={series} />
             ))}
           </div>
@@ -98,22 +97,6 @@ export function PrometheusPage() {
       ))}
     </>
   );
-}
-
-function metricGroup(name: string): string {
-  if (name.startsWith("app_ai_") || name.startsWith("factory_")) {
-    return "Factory";
-  }
-  if (name.startsWith("http_") || name.startsWith("tomcat_") || name.startsWith("spring_")) {
-    return "HTTP";
-  }
-  if (name.startsWith("jvm_") || name.startsWith("process_") || name.startsWith("system_") || name.startsWith("disk_")) {
-    return "Process";
-  }
-  if (name.startsWith("prometheus_")) {
-    return "Prometheus";
-  }
-  return "Other";
 }
 
 function MetricChart({ name, series }: { name: string; series: PrometheusSeries[] }) {

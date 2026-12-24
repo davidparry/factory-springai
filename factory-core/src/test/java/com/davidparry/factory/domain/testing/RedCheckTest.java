@@ -157,6 +157,18 @@ class RedCheckTest {
     }
 
     @Test
+    void declaringAnExistingTestDoesNotTurnItsFailureIntoNewRed() {
+        TestRun.Outcome old = outcome("com.shop.CartTest > flaky", "failed", ASSERTION, "expected 1");
+        TestRun.Outcome regressed = outcome("com.shop.CartTest > adds", "failed", ASSERTION, "expected 2");
+        List<RedCheck.Expected> declared = List.of(RedCheck.Expected.testClass("com.shop.CartTest", List.of("REQ-1")));
+
+        assertThat(RedCheck.judge(BASELINE, red(old, regressed), declared).problems()).containsExactly(
+                old.test() + " already ran before the draft; it is not a new test",
+                regressed.test() + " already ran before the draft; it is not a new test",
+                "REQ-1 has no test that fails for the missing production code");
+    }
+
+    @Test
     void theRightReasonIsAStubsThrowOrAFailedAssertion() {
         assertThat(RedCheck.rightReason(outcome("t", "failed", "org.opentest4j.MultipleFailuresError", ""))).isTrue();
         assertThat(RedCheck.rightReason(outcome("t", "failed", "com.acme.MyAssertionError", ""))).isTrue();

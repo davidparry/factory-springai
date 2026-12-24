@@ -12,7 +12,7 @@ ops/cloudfoundry/local/run.sh down              stop the containers, keeping the
 ops/cloudfoundry/local/run.sh down -v           stop the containers and delete their data
 ```
 
-It builds the jar every time, so the app is always the code checked out here; the build and the app use JAVA\_HOME's JDK, which must be 25. It builds the request page too, which compose.yaml serves on http://localhost:5174/r, when npm is installed, and points spring.mail at Mailpit, so an email inbox's messages show on http://localhost:8025.
+It builds the jar every time, so the app is always the code checked out here; the build and the app use JAVA\_HOME's JDK, which must be 25. It builds the request page too, which compose.yaml serves on http://localhost:5174/r, when npm is installed, and points spring.mail at Mailpit, printing the inbox URL once the containers are up.
 
 ## Training
 

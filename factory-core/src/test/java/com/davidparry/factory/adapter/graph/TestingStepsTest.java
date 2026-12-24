@@ -67,6 +67,7 @@ import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.domain.testing.ArchitectureReview;
 import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.RedFailureReview;
 import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.ReviewBrief;
 import com.davidparry.factory.domain.testing.ScenarioDraft;
@@ -138,6 +139,10 @@ class TestingStepsTest {
     private final Deque<Function<ReviewBrief, Object>> reviews = new ArrayDeque<>();
 
     private final List<ReviewBrief> reviewed = new ArrayList<>();
+
+    private final List<RedFailureReview> redReviews = new ArrayList<>();
+
+    private RedFailureReview.Judgment redJudgment = new RedFailureReview.Judgment(true, "REQ-1 needs Cart.charge.");
 
     @Test
     void aCheckoutAlreadySetUpHasItsFactsAndBaselineRecordedAndNeedsNoModel() {
@@ -327,6 +332,12 @@ class TestingStepsTest {
                 .containsExactly(tuple(1, true));
         assertThat(TestRun.recorded(board().view())).extracting(TestRun::kind)
                 .containsExactly(TestRun.BASELINE, TestRun.RED);
+        assertThat(this.redReviews).singleElement().satisfies(evidence -> {
+            assertThat(evidence.baseline().kind()).isEqualTo(TestRun.BASELINE);
+            assertThat(evidence.run()).isEqualTo(written.run());
+            assertThat(evidence.render()).contains(STUBBED.test(), SCENARIO.test(), CHARGE.title(), "REQ-1",
+                    "not implemented: com.shop.Cart.charge", "class CartTest");
+        });
         assertThat(this.reviewed).singleElement().satisfies(brief -> {
             assertThat(brief.written()).containsExactly(CHARGE);
             assertThat(brief.scenarios()).isEqualTo(DRAFT);
@@ -390,6 +401,62 @@ class TestingStepsTest {
                 .startsWith("shop .: every test passed, so none waits on the missing production code");
         assertThat(TestRun.recorded(board().view())).as("a run that was not RED is not recorded")
                 .extracting(TestRun::kind).containsExactly(TestRun.BASELINE);
+        assertThat(this.redReviews).isEmpty();
+    }
+
+    @Test
+    void theRedJudgeCanRejectAStandaloneAssertionThatDoesNotProveMissingBehavior() {
+        reviewable(2);
+        this.redJudgment = new RedFailureReview.Judgment(false, "An assertion checks the fixture instead of REQ-1.");
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+
+        assertThat(run(new PromptScreen()).reason()).isEqualTo("tests-not-red");
+        assertThat(this.redReviews).hasSize(2);
+        assertThat(this.briefs.getLast().notes()).singleElement().asString().contains(this.redJudgment.explanation());
+        assertThat(this.checkout.calls).filteredOn("undo"::equals).hasSize(2);
+        assertThat(this.reviewed).isEmpty();
+    }
+
+    @Test
+    void aPositiveJudgeCannotMakeAPersistentBaselineFailureCountAsExpectedRed() {
+        reviewable(0);
+        TestRun.Outcome old = failing("com.shop.LedgerTest > totals", "java.lang.AssertionError", "wrong total");
+        this.checkout.runs.clear();
+        this.checkout.runs.add(ran(TestRun.FAILED, true, "", old));
+        this.checkout.runs.add(ran(TestRun.FAILED, true, "", STUBBED, SCENARIO, old));
+        this.checkout.runs.add(ran(TestRun.FAILED, true, "", STUBBED, SCENARIO, old));
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+
+        assertThat(run(new PromptScreen()).reason()).isEqualTo("tests-not-red");
+        assertThat(this.redReviews).allSatisfy(evidence -> {
+            assertThat(evidence.preExistingFailures()).containsExactly(old.test());
+            assertThat(evidence.render()).contains(old.test() + " | baseline: failed | drafted requirement IDs: []");
+        }).hasSize(2);
+        assertThat(this.briefs.getLast().notes()).singleElement().asString().contains("pre-existing tests still fail",
+                old.test());
+        assertThat(this.reviewed).isEmpty();
+    }
+
+    @Test
+    void theJudgeIsNotCalledWithIncompleteReportsOrARegression() {
+        reviewable(0);
+        TestRun.Outcome existing = passing("com.shop.CartTest > alreadyWorked");
+        this.checkout.runs.clear();
+        this.checkout.runs.add(ran(TestRun.PASSED, true, "", existing));
+        this.checkout.runs.add(ran(TestRun.FAILED, true, "", STUBBED, SCENARIO,
+                failing(existing.test(), "java.lang.AssertionError", "regressed")));
+        this.checkout.runs.add(new TestRun("", "", "", TestRun.FAILED, true, 1, 3, 3, 0, 0,
+                List.of(STUBBED, SCENARIO), ""));
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+
+        assertThat(run(new PromptScreen()).reason()).isEqualTo("tests-not-red");
+        assertThat(this.briefs.getLast().notes()).singleElement().asString().contains(existing.test());
+        assertThat(board().history(StepKey.of(AgentId.TESTS_UNIT, 1)).lastFailure().detail())
+                .contains("complete failure reports");
+        assertThat(this.redReviews).isEmpty();
     }
 
     @Test
@@ -413,6 +480,7 @@ class TestingStepsTest {
         assertThat(board().history(StepKey.of(AgentId.TESTS_UNIT, 1)).lastFailure().detail()).isEqualTo(detail);
         assertThat(TestRun.recorded(board().view())).extracting(TestRun::kind).containsExactly(TestRun.BASELINE);
         assertThat(this.reviewed).isEmpty();
+        assertThat(this.redReviews).isEmpty();
     }
 
     /**
@@ -452,6 +520,7 @@ class TestingStepsTest {
         assertThat(observed.runs()).containsExactlyElementsOf(TestRun.recorded(board().view()).stream()
                 .filter(run -> TestRun.RED.equals(run.kind())).toList());
         assertThat(observed.runs()).extracting(TestRun::unit).containsExactly(".", "api", "web");
+        assertThat(this.redReviews).extracting(evidence -> evidence.run().unit()).containsExactly(".", "web");
     }
 
     @Test
@@ -986,6 +1055,10 @@ class TestingStepsTest {
                     @Override
                     public O run(I input, AgentSession session) {
                         Object reply;
+                        if (input instanceof RedFailureReview evidence) {
+                            TestingStepsTest.this.redReviews.add(evidence);
+                            return outputType.cast(TestingStepsTest.this.redJudgment);
+                        }
                         if (input instanceof DeliveryBrief brief) {
                             if (AgentId.DEVELOPMENT_IMPLEMENT.equals(id)) {
                                 return outputType.cast(TestingStepsTest.this.checkout.development.removeFirst());
@@ -1015,7 +1088,7 @@ class TestingStepsTest {
             @Override
             public Set<AgentId> registered() {
                 return Set.of(AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
-                        AgentId.ARCHITECTURE_REVIEW);
+                        AgentId.TESTS_RED_REVIEW, AgentId.ARCHITECTURE_REVIEW);
             }
         };
     }

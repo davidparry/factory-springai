@@ -59,6 +59,9 @@ public record AgentId(String value) {
      */
     public static final AgentId TESTS_UNIT = new AgentId("tests.unit");
 
+    /** Judges observed RED evidence inside the unit step using the decision model. */
+    public static final AgentId TESTS_RED_REVIEW = new AgentId("tests.red-review");
+
     /**
      * Reads the scenarios, the unit tests, the stubs and the methods against the requirements, the
      * technical design and the code that is there, and sends the scenarios or the unit tests back with

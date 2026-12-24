@@ -13,6 +13,7 @@ Types in this package:
 - [ProjectFacts](ProjectFacts.md)
 - [ProjectSessions](ProjectSessions.md)
 - [RedCheck](RedCheck.md)
+- [RedFailureReview](RedFailureReview.md)
 - [RedTests](RedTests.md)
 - [RedTestsGuard](RedTestsGuard.md)
 - [ReviewBrief](ReviewBrief.md)
@@ -33,4 +34,4 @@ Types in this package:
 ### Answers
 
 1. The testing steps after the technical design: their structured outputs, the guards that check them, and the facts and runs they are judged by.
-2. `ArchitectureReview`, `ArchitectureReviewGuard`, `ProjectFacts`, `ProjectSessions`, `RedCheck`, `RedTests`, `RedTestsGuard`, `ReviewBrief`, `ScenarioDraft`, `ScenarioGuard`, `SpecRequirement`, `TestRun`, `TestSetupGuard`, `TestSetupPlan`, `TestTargets`, `TestingBrief`.
+2. `ArchitectureReview`, `ArchitectureReviewGuard`, `ProjectFacts`, `ProjectSessions`, `RedCheck`, `RedFailureReview`, `RedTests`, `RedTestsGuard`, `ReviewBrief`, `ScenarioDraft`, `ScenarioGuard`, `SpecRequirement`, `TestRun`, `TestSetupGuard`, `TestSetupPlan`, `TestTargets`, `TestingBrief`.

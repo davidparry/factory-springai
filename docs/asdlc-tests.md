@@ -46,12 +46,13 @@ The spec server writes the feature files, each scenario tagged with its requirem
 
 The spec server writes the stubs, then the methods, then the tests. It adds a method only to a class, an interface or a record that is there, and refuses one whose name and parameter types the type declares already, which fails the attempt as `spec-refused`. The factory then asks it which steps of the scenarios no step definition matches, matched the way Cucumber JVM matches them. A step left undefined fails the attempt as `tests-not-red`, because its scenario could not run.
 
-Then the factory runs each unit's tests, and [RedCheck](chapters/domain/testing/RedCheck.md) judges the run against the baseline. The run is RED only when all of these hold:
+Then the factory runs each unit's tests and uses [RedCheck](chapters/domain/testing/RedCheck.md) to compare the results with the baseline. To continue as RED:
 
 - The build compiled.
-- Every test the step wrote ran and failed for the missing production code.
+- Every test the step wrote ran and failed, and its outcome wasn't already reported in the baseline.
 - Every requirement has such a test.
-- Every other test that fails failed in the baseline too.
+- No old test regressed or is still failing from the baseline.
+- The decision model reviews the results and drafted test sources and confirms the failures are due to missing new behavior.
 
 The missing code shows as the stub's `not implemented` exception, wrapped or not, or as a failed assertion. Wrapped means the exception a failure's stack trace started from: when a stub's constructor throws, Cucumber cannot create the step definitions and reports an exception of its own, `Could not invoke step` under Spring, and the spec server reads the stub's exception from the bottom of the trace. Any other failure is a mistake in the test, such as a `NullPointerException` in its setup, and so is a new test that passes. Either fails the attempt as `tests-not-red` and takes back what it wrote, and the next attempt is told which tests failed and how. A RED run replaces the agent's success with one whose output carries the run, and the run is recorded on the board in the `test-runs` slice.
 
@@ -59,7 +60,7 @@ The missing code shows as the stub's `not implemented` exception, wrapped or not
 
 The spec server runs a unit's tests on the factory host, with the command the data definitions give and nothing an agent wrote. It uses the project's wrapper, `./mvnw` or `./gradlew`, when the project has one, and otherwise `mvn` or `gradle` on the path. Both run `clean test` to remove compiled tests and copied scenarios from superseded rounds, even when they are already gone from source. Gradle bypasses its build cache; Maven uses `-fae -Dmaven.test.failure.ignore=true`, so a failing module does not hide the others. No shell starts the build. Its environment holds only what a build tool needs: `PATH`, `HOME`, the user and the locale, `TMPDIR`, `JAVA_HOME`, and the Maven and Gradle homes. It never holds the factory's secrets. The build is stopped, with every process it started, after `factory.tests.run.timeout`: 4 minutes by default, which ends inside the 5-minute step deadline. The JUnit XML reports give the counts and each test's outcome, and the server logs each run's phase in the checkout's `.spec/state.json`.
 
-When `factory.tests.run.enabled` is off, as in the `cloudfoundry` profile, or the host has no JDK or build tool, the factory records the test run as unverified. The unit pack can ask a person to review this testing round. A person can inspect the tests and stubs and reproduce RED on a capable host, but that decision is not deterministic build evidence for a delivery candidate. An unavailable check does not allow verified completion.
+When `factory.tests.run.enabled` is off, as in deployed Cloud Foundry, or the host has no JDK or build tool, the factory records the test run as unverified. The laptop launcher `ops/local/run.sh` enables execution by default. Without results the decision model is not called. A person can inspect the tests and stubs and reproduce RED on a capable host, but that decision is not recorded build evidence for a delivery candidate. An unavailable check does not allow verified completion.
 
 Running a client's build runs its code: its build plugins, its tests, and whatever the wrapper downloads. The cleared environment, the timeout and the switch limit what that code can reach, but it runs on the factory host as the factory's user. [Factory gaps](factory-gaps.md) tracks it.
 

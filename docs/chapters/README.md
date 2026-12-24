@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 18. Project types: 766. Agent packs: 20. Project files, suites and build tools: 91.
+Modules: 18. Project types: 767. Agent packs: 21. Project files, suites and build tools: 92.
 
 ## Modules
 
@@ -215,6 +215,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ProjectFacts](domain/testing/ProjectFacts.md)
 - [ProjectSessions](domain/testing/ProjectSessions.md)
 - [RedCheck](domain/testing/RedCheck.md)
+- [RedFailureReview](domain/testing/RedFailureReview.md)
 - [RedTests](domain/testing/RedTests.md)
 - [RedTestsGuard](domain/testing/RedTestsGuard.md)
 - [ReviewBrief](domain/testing/ReviewBrief.md)
@@ -1085,6 +1086,7 @@ Prompt text owned by this repository.
 - [memory-selector](agents/memory-selector.md)
 - [readiness](agents/readiness.md)
 - [requirements.catalog](agents/requirements.catalog.md)
+- [tests.red-review](agents/tests.red-review.md)
 - [tests.scenarios](agents/tests.scenarios.md)
 - [tests.setup](agents/tests.setup.md)
 - [tests.unit](agents/tests.unit.md)
@@ -1183,6 +1185,7 @@ Deploying the factory to Cloud Foundry on GCP, Azure, or AWS, and running it on 
 - [local/hitl.conf](files/cloudfoundry/local-hitl-conf.md)
 - [local/prometheus.yml](files/cloudfoundry/local-prometheus-yml.md)
 - [local/run.sh](files/cloudfoundry/local-run-sh.md)
+- [local/services.sh](files/cloudfoundry/local-services-sh.md)
 - [local/vcap-services.json](files/cloudfoundry/local-vcap-services-json.md)
 - [manifest.yml](files/cloudfoundry/manifest-yml.md)
 - [vars-production.yml](files/cloudfoundry/vars-production-yml.md)

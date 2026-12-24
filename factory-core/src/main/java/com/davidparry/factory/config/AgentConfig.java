@@ -50,6 +50,7 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.readiness.SessionRepositories;
 import com.davidparry.factory.domain.testing.ArchitectureReview;
 import com.davidparry.factory.domain.testing.ArchitectureReviewGuard;
+import com.davidparry.factory.domain.testing.RedFailureReview;
 import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.RedTestsGuard;
 import com.davidparry.factory.domain.testing.ReviewBrief;
@@ -138,6 +139,12 @@ public class AgentConfig {
     AgentBinding<TestingBrief, RedTests> testsUnitBinding(SessionRepositories repositories) {
         return AgentBinding.of(AgentId.TESTS_UNIT, TestingBrief.class, RedTests.class, TestingBrief::render,
                 new RedTestsGuard(repositories::written));
+    }
+
+    @Bean
+    AgentBinding<RedFailureReview, RedFailureReview.Judgment> redFailureReviewBinding() {
+        return AgentBinding.of(AgentId.TESTS_RED_REVIEW, RedFailureReview.class, RedFailureReview.Judgment.class,
+                RedFailureReview::render);
     }
 
     @Bean

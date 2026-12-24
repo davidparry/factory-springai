@@ -61,7 +61,7 @@ export const fields = {
     chapter: admin,
   },
   prometheus: {
-    text: "Every series and alert Prometheus has stored. The Cloud Foundry laptop stack scrapes this factory and keeps the samples for 15 days.",
+    text: "All shows every stored metric. Process covers CPU, uptime, system, and disk; JVM covers memory, GC, startup, and readiness; Threads covers JVM and Tomcat threads and executor pools. Factory, HTTP, Data & Messaging, Logging, and Prometheus have their own tabs. Other contains unrecognized metrics. The Cloud Foundry laptop stack keeps samples for 15 days.",
     chapter: "admin/PrometheusController",
   },
   alerts: {

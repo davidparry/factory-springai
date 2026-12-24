@@ -4,13 +4,13 @@ Shell script in `ops/local`. Source: [ops/local/live-ui.sh](../../../../ops/loca
 
 ## The file
 
-Runs the admin UI against the live judge on this machine. CI does not run it.
+Runs the pet-adoption workflow through the local admin UI. CI does not run it.
 
 ```
 ops/local/live-ui.sh
 ```
 
-The factory must already be listening on 8080, with the judge on Ollama. The Playwright project types an incomplete requirements story and answers each qualifying question the judge asks. It passes when a later round accepts the story, or when the judge is still asking and the run escalates after its clarification rounds. Git on this machine runs this script before every commit and before a push to trunk. A push of any other branch does not. When FACTORY\_ADMIN\_TOKEN is unset and target/live-stack/admin.token exists, that file is the token the live stack generated. The local profile has no token, and then the UI sends none.
+The factory must already be listening on 8080 with live models, the client and git MCP integrations, and the CLI MCP jar for local implementation. Playwright submits CL:pet, accepts each workflow request without a note, and waits for completion (up to 30 minutes). The local Git hooks run this before every commit and before a push to trunk. Tokenless local stacks need no credentials. For an authenticated stack, set FACTORY\_ADMIN\_TOKEN or use the token already saved by one of the local runners.
 
 ## Training
 
@@ -20,6 +20,6 @@ The factory must already be listening on 8080, with the judge on Ollama. The Pla
 
 ### Answers
 
-1. Runs the admin UI against the live judge on this machine.
+1. Runs the pet-adoption workflow through the local admin UI.
 2. `ops/local/live-ui.sh`.
 3. [live-stack.sh](live-stack-sh.md), [git-hooks/pre-commit.sh](git-hooks-pre-commit-sh.md) and [git-hooks/pre-push.sh](git-hooks-pre-push-sh.md).

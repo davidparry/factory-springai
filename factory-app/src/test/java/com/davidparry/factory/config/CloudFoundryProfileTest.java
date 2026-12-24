@@ -293,6 +293,21 @@ class CloudFoundryProfileTest {
     }
 
     @Test
+    void validateChangeGetsADoubledContextWindowWithoutChangingTheJudgeDefaults() {
+        Environment cloud = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));
+        Environment ollama = environment(Map.of(), Map.of(), "ollama-judge");
+        String context = "factory.models.agents.[development.validate].num-ctx";
+
+        assertThat(cloud.getProperty(context, Integer.class)).isEqualTo(32768);
+        assertThat(ollama.getProperty(context, Integer.class)).isEqualTo(40960);
+        for (Environment environment : List.of(cloud, ollama)) {
+            assertThat(environment.getProperty("factory.models.agents.[development.validate].max-tokens")).isNull();
+            assertThat(environment.getProperty("factory.models.decision.num-ctx")).isNull();
+            assertThat(environment.getProperty("factory.models.decision.max-tokens", Integer.class)).isEqualTo(2048);
+        }
+    }
+
+    @Test
     void theCanaryChecksTheModelsEverywhereButOnTheLocalProfile() throws IOException {
         Environment cloud = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));
         Environment local = environment(Map.of("VCAP_SERVICES", laptopBindings()), Map.of(), "local");

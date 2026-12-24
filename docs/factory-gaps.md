@@ -1,6 +1,6 @@
 # Factory gaps and library replacements
 
-Advisory note for `factory-springai` 0.1.1. It names what a 2026 autonomous deployment still lacks, which hand-built pieces a Spring Boot library can take over, and which pieces should stay in this codebase. It does not migrate the project.
+Advisory note for `factory-springai` 0.1.2. It names what a 2026 autonomous deployment still lacks, which hand-built pieces a Spring Boot library can take over, and which pieces should stay in this codebase. It does not migrate the project.
 
 Checked against the tree on 24 Nov 2026, again on 29 Nov for 0.0.12, on 4 Dec for 0.0.13, after runs moved onto Spring AI Agent 0.8.0 and the A2A server was added, and on 5 Dec, after the readiness guard's contradiction rule, the per-tool cap, the verdict and clarification meters, a waiting run's questions and the event intake, and on 14 Dec, after the catalog and design steps were given the spec tool's MCP server, with a review of which checks are independent of what they check, and again that day, after factory-spec-mcp, built in this repository, replaced the Rust spec tool as that server, and on 17 Dec, after the route gained the test setup, the scenarios and the failing unit tests, and on 18 Dec, after the architecture review joined them, and again that day, after a design review joined the design. The factory is Spring Boot 4.2.0 and Spring AI 2.1.0 (`pom.xml`), the current GA releases. A 2.1 type named in the gap table below is on this build and is not adopted yet.
 

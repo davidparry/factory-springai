@@ -1,36 +1,45 @@
 #!/usr/bin/env bash
-# Runs the admin UI against the live judge on this machine. CI does not run it.
+# Runs the pet-adoption workflow through the local admin UI. CI does not run it.
 #
 #   ops/local/live-ui.sh
 #
-# The factory must already be listening on 8080, with the judge on Ollama. The Playwright
-# project types an incomplete requirements story and answers each qualifying question the judge
-# asks. It passes when a later round accepts the story, or when the judge is still asking and
-# the run escalates after its clarification rounds. Git on this machine runs this
-# script before every commit and before a push to trunk. A push of any other branch does not.
-# When FACTORY_ADMIN_TOKEN is unset and target/live-stack/admin.token exists, that file is the
-# token the live stack generated. The local profile has no token, and then the UI sends none.
+# The factory must already be listening on 8080 with live models, the client and git MCP
+# integrations, and the CLI MCP jar for local implementation. Playwright submits CL:pet,
+# accepts each workflow request without a note, and waits for completion (up to 30 minutes).
+# The local Git hooks run this before every commit and before a push to trunk.
+# Tokenless local stacks need no credentials. For an authenticated stack, set
+# FACTORY_ADMIN_TOKEN or use the token already saved by one of the local runners.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
 export PATH="${HOME}/.local/share/fnm/aliases/default/bin:/opt/homebrew/bin:${PATH}"
 
-token_file="$root/target/live-stack/admin.token"
-if [[ -z "${FACTORY_ADMIN_TOKEN:-}" && -f "$token_file" ]]; then
-  FACTORY_ADMIN_TOKEN=$(cat "$token_file")
-  export FACTORY_ADMIN_TOKEN
+if ! curl -fsS --max-time 5 "http://127.0.0.1:8080/actuator/health/readiness" >/dev/null; then
+  echo "live-ui: the factory is not ready on port 8080. Start the local stack with ops/local/live-stack.sh." >&2
+  exit 1
 fi
 
-if ! curl -sf "http://127.0.0.1:8080/actuator/health" >/dev/null; then
-  echo "live-ui: the factory is not listening on 8080." >&2
-  echo "Start it with the Ollama judge, then retry:" >&2
-  echo "  java -jar factory-app/target/factory-app-*.jar --spring.profiles.active=local,ollama-judge \\" >&2
-  echo "    --factory.models.design.provider=ollama --factory.models.design.model=qwen3:8b-q4_K_M \\" >&2
-  echo "    --factory.models.design.effort= --factory.models.design.max-tokens=1024 \\" >&2
-  echo "    --factory.models.design.fallbacks[0].provider=ollama \\" >&2
-  echo "    --factory.models.design.fallbacks[0].model=qwen3:8b-q4_K_M \\" >&2
-  echo "    --factory.models.design.fallbacks[0].max-tokens=1024" >&2
+workflows="http://127.0.0.1:8080/api/admin/workflows"
+can_open_workflow() {
+  printf 'Authorization: Bearer %s\n' "$1" | curl -fs --max-time 5 -H @- "$workflows" >/dev/null
+}
+
+if [[ -z "${FACTORY_ADMIN_TOKEN:-}" ]] && ! curl -fs --max-time 5 "$workflows" >/dev/null; then
+  for token_file in "$root/target/local-run/admin.token" "$root/target/live-stack/admin.token"; do
+    [[ -s "$token_file" ]] || continue
+    token=$(<"$token_file")
+    if can_open_workflow "$token"; then
+      export FACTORY_ADMIN_TOKEN="$token"
+      break
+    fi
+  done
+  if [[ -z "${FACTORY_ADMIN_TOKEN:-}" ]]; then
+    echo "live-ui: cannot open the local workflow list. Set FACTORY_ADMIN_TOKEN for the running factory." >&2
+    exit 1
+  fi
+elif [[ -n "${FACTORY_ADMIN_TOKEN:-}" ]] && ! can_open_workflow "$FACTORY_ADMIN_TOKEN"; then
+  echo "live-ui: the running factory did not accept FACTORY_ADMIN_TOKEN." >&2
   exit 1
 fi
 

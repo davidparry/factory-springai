@@ -129,7 +129,7 @@ public final class PackAgent<I, O> implements Agent<I, O> {
     private static boolean factoryRecords(AgentId id) {
         return AgentId.DEVELOPMENT_IMPLEMENT.equals(id) || AgentId.DEVELOPMENT_VALIDATE.equals(id)
                 || AgentId.ARCHITECTURE_DELIVERY_REVIEW.equals(id) || AgentId.TESTS_UNIT.equals(id)
-                || AgentId.ARCHITECTURE_REVIEW.equals(id);
+                || AgentId.ARCHITECTURE_REVIEW.equals(id) || AgentId.TESTS_RED_REVIEW.equals(id);
     }
 
     /**
