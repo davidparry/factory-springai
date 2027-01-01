@@ -21,10 +21,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `HttpGitHubClient` responsible for?
 2. Which methods does `HttpGitHubClient` expose?
-3. What does the test `aReadCarriesTheTokenAndTheApiVersion` cover?
+3. What does the test `theDefaultClientTalksToGitHub` cover?
 
 ### Answers
 
 1. The GitHub REST API over `HttpClient`.
 2. `request`.
-3. `aReadCarriesTheTokenAndTheApiVersion` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java) is the first test of `HttpGitHubClient`. It exercises the behavior named by that method: a read carries the token and the api version. Other tests in that file: `aWriteSendsItsBodyAsJson`, `aMissingFileOrAnUnreachableApiReadsAsAnEmptyBody`, `anInterruptedCallReadsAsAnEmptyBodyAndKeepsTheInterrupt`.
+3. `theDefaultClientTalksToGitHub` in [factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/improvement/HttpGitHubClientTest.java) is the first test of `HttpGitHubClient`. It exercises the behavior named by that method: the default client talks to git hub. Other tests in that file: `aReadCarriesTheTokenAndTheApiVersion`, `aWriteSendsItsBodyAsJson`, `aMissingFileOrAnUnreachableApiReadsAsAnEmptyBody`, `anInterruptedCallReadsAsAnEmptyBodyAndKeepsTheInterrupt`.

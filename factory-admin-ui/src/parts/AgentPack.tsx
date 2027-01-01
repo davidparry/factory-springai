@@ -11,7 +11,7 @@ export const agentsPath = "/api/admin/workflows/agents";
 
 export function AgentCard({ id }: { id: string }) {
   const { data, error } = useLoad<AgentDirectory>(agentsPath);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -23,6 +23,7 @@ export function AgentCard({ id }: { id: string }) {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <AgentPack agent={agent} servers={data.servers} />
       <p className="more-link"><Link to={`/agents/${encodeURIComponent(agent.id)}`}>{`Open the ${agent.id} pack`}</Link></p>
     </>

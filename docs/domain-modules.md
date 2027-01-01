@@ -9,6 +9,7 @@ An arrow points from a module to a module it depends on.
 ```mermaid
 flowchart TD
   agent["agent: Agents"]
+  assurance["assurance: Assurance"]
   delivery["delivery: Delivery"]
   design["design: Design"]
   episodic["episodic: Episodes"]
@@ -17,47 +18,63 @@ flowchart TD
   memory["memory: Board"]
   model["model: Models"]
   readiness["readiness: Readiness"]
+  route["route: Route"]
   run["run: Runs"]
   testing["testing: Testing"]
   agent --> longterm
   agent --> memory
   agent --> model
   delivery --> agent
+  delivery --> assurance
   delivery --> design
   delivery --> testing
   design --> agent
+  design --> assurance
   design --> memory
   episodic --> agent
   episodic --> memory
   episodic --> model
   episodic --> run
   improvement --> agent
+  improvement --> assurance
   improvement --> memory
+  improvement --> model
   improvement --> run
   longterm --> memory
   memory --> model
   readiness --> agent
+  readiness --> assurance
   readiness --> delivery
+  readiness --> design
   readiness --> longterm
   readiness --> memory
   readiness --> testing
+  route --> agent
+  route --> assurance
+  route --> delivery
+  route --> design
+  route --> run
+  route --> testing
   run --> agent
   run --> delivery
   run --> longterm
   run --> memory
   testing --> agent
+  testing --> assurance
   testing --> design
   testing --> memory
 ```
 
-- **Agents** (`agent`), package [`com.davidparry.factory.domain.agent`](chapters/domain/agent/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/agent/package-info.java). Depends on `longterm`, `memory` and `model`. Used by `delivery`, `design`, `episodic`, `improvement`, `readiness`, `run` and `testing`.
-- **Delivery** (`delivery`), package [`com.davidparry.factory.domain.delivery`](chapters/domain/delivery/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/delivery/package-info.java). Depends on `agent`, `design` and `testing`. Used by `readiness` and `run`.
-- **Design** (`design`), package [`com.davidparry.factory.domain.design`](chapters/domain/design/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/design/package-info.java). Depends on `agent` and `memory`. Used by `delivery` and `testing`.
+- **Agents** (`agent`), package [`com.davidparry.factory.domain.agent`](chapters/domain/agent/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/agent/package-info.java). Depends on `longterm`, `memory` and `model`. Used by `delivery`, `design`, `episodic`, `improvement`, `readiness`, `route`, `run` and `testing`.
+- **Assurance** (`assurance`), package [`com.davidparry.factory.domain.assurance`](chapters/domain/assurance/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/assurance/package-info.java). Depends on no other module. Used by `delivery`, `design`, `improvement`, `readiness`, `route` and `testing`.
+- **Delivery** (`delivery`), package [`com.davidparry.factory.domain.delivery`](chapters/domain/delivery/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/delivery/package-info.java). Depends on `agent`, `assurance`, `design` and `testing`. Used by `readiness`, `route` and `run`.
+- **Design** (`design`), package [`com.davidparry.factory.domain.design`](chapters/domain/design/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/design/package-info.java). Depends on `agent`, `assurance` and `memory`. Used by `delivery`, `readiness`, `route` and `testing`.
 - **Episodes** (`episodic`), package [`com.davidparry.factory.domain.episodic`](chapters/domain/episodic/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/episodic/package-info.java). Depends on `agent`, `memory`, `model` and `run`. No other module uses it.
-- **Improvement** (`improvement`), package [`com.davidparry.factory.domain.improvement`](chapters/domain/improvement/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/improvement/package-info.java). Depends on `agent`, `memory` and `run`. No other module uses it.
+- **Improvement** (`improvement`), package [`com.davidparry.factory.domain.improvement`](chapters/domain/improvement/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/improvement/package-info.java). Depends on `agent`, `assurance`, `memory`, `model` and `run`. No other module uses it.
 - **Long-term memory** (`longterm`), package [`com.davidparry.factory.domain.longterm`](chapters/domain/longterm/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/longterm/package-info.java). Depends on `memory`. Used by `agent`, `readiness` and `run`.
 - **Board** (`memory`), package [`com.davidparry.factory.domain.memory`](chapters/domain/memory/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/memory/package-info.java). Depends on `model`. Used by `agent`, `design`, `episodic`, `improvement`, `longterm`, `readiness`, `run` and `testing`.
-- **Models** (`model`), package [`com.davidparry.factory.domain.model`](chapters/domain/model/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/model/package-info.java). Depends on no other module. Used by `agent`, `episodic` and `memory`.
-- **Readiness** (`readiness`), package [`com.davidparry.factory.domain.readiness`](chapters/domain/readiness/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/readiness/package-info.java). Depends on `agent`, `delivery`, `longterm`, `memory` and `testing`. No other module uses it.
-- **Runs** (`run`), package [`com.davidparry.factory.domain.run`](chapters/domain/run/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/run/package-info.java). Depends on `agent`, `delivery`, `longterm` and `memory`. Used by `episodic` and `improvement`.
-- **Testing** (`testing`), package [`com.davidparry.factory.domain.testing`](chapters/domain/testing/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/testing/package-info.java). Depends on `agent`, `design` and `memory`. Used by `delivery` and `readiness`.
+- **Models** (`model`), package [`com.davidparry.factory.domain.model`](chapters/domain/model/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/model/package-info.java). Depends on no other module. Used by `agent`, `episodic`, `improvement` and `memory`.
+- **Readiness** (`readiness`), package [`com.davidparry.factory.domain.readiness`](chapters/domain/readiness/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/readiness/package-info.java). Depends on `agent`, `assurance`, `delivery`, `design`, `longterm`, `memory` and `testing`. No other module uses it.
+- **Route** (`route`), package [`com.davidparry.factory.domain.route`](chapters/domain/route/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/route/package-info.java). Depends on `agent`, `assurance`, `delivery`, `design`, `run` and `testing`. No other module uses it.
+- **Runs** (`run`), package [`com.davidparry.factory.domain.run`](chapters/domain/run/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/run/package-info.java). Depends on `agent`, `delivery`, `longterm` and `memory`. Used by `episodic`, `improvement` and `route`.
+- **Testing** (`testing`), package [`com.davidparry.factory.domain.testing`](chapters/domain/testing/package-info.md), declared in [package-info.java](../factory-core/src/main/java/com/davidparry/factory/domain/testing/package-info.java). Depends on `agent`, `assurance`, `design` and `memory`. Used by `delivery`, `readiness` and `route`.

@@ -35,7 +35,7 @@ public final class LocalChangeBackfill {
                     fill(pass, judgment);
                 }
                 catch (RuntimeException ex) {
-                    log.warn("local change for pass {} was not stored ({})", pass.id(), ex.toString());
+                    log.warn("local change for pass {} was not stored ({})", pass.id(), ex.getClass().getName());
                 }
             }
         }
@@ -45,7 +45,7 @@ public final class LocalChangeBackfill {
         String note = GitHubChangePublisher.remoteWarning(judgment.publishNote());
         String branch = judgment.branch();
         String diff = judgment.diff();
-        if (judgment.changeKind().publishable() && branch == null && !judgment.edits().isEmpty()) {
+        if (judgment.changeKind().publishable() && branch == null && GitHubChangePublisher.allowed(judgment)) {
             Prepared prepared = this.local.prepare(pass.work().value(), judgment.agent(), judgment.edits());
             branch = prepared.branch();
             if (prepared.diff() != null) {

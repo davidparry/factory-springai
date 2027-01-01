@@ -13,6 +13,7 @@ import com.davidparry.factory.adapter.agent.DefaultAgentCatalog;
 import com.davidparry.factory.adapter.agent.MemorySearchTools;
 import com.davidparry.factory.adapter.agent.NamedTool;
 import com.davidparry.factory.domain.agent.AgentBinding;
+import com.davidparry.factory.domain.agent.AgentOptions;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ContextSelection;
@@ -20,6 +21,13 @@ import com.davidparry.factory.domain.agent.MemorySelectionRequest;
 import com.davidparry.factory.domain.delivery.DeliveryBrief;
 import com.davidparry.factory.domain.delivery.DeliveryReview;
 import com.davidparry.factory.domain.delivery.DevelopmentDraft;
+import com.davidparry.factory.domain.assurance.Assessment;
+import com.davidparry.factory.domain.assurance.JudgeBrief;
+import com.davidparry.factory.domain.assurance.OptionBrief;
+import com.davidparry.factory.domain.assurance.OptionScores;
+import com.davidparry.factory.domain.assurance.SecurityBrief;
+import com.davidparry.factory.domain.assurance.SecurityReport;
+import com.davidparry.factory.domain.assurance.SecurityReview;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
@@ -108,7 +116,8 @@ public class AgentConfig {
     @Bean
     AgentBinding<RequirementsAndDraft, TraceabilityReport> traceabilityBinding(MemoryCodec codec) {
         return AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
-                RequirementsAndDraft::render, new TraceabilityGuard(codec));
+                RequirementsAndDraft::render, new TraceabilityGuard(codec))
+                .with(AgentOptions.computedBy(brief -> TraceabilityReport.of(brief.draft())));
     }
 
     @Bean
@@ -138,37 +147,63 @@ public class AgentConfig {
     @Bean
     AgentBinding<TestingBrief, RedTests> testsUnitBinding(SessionRepositories repositories) {
         return AgentBinding.of(AgentId.TESTS_UNIT, TestingBrief.class, RedTests.class, TestingBrief::render,
-                new RedTestsGuard(repositories::written));
+                new RedTestsGuard(repositories::written)).with(AgentOptions.recordedByFactory());
     }
 
     @Bean
     AgentBinding<RedFailureReview, RedFailureReview.Judgment> redFailureReviewBinding() {
         return AgentBinding.of(AgentId.TESTS_RED_REVIEW, RedFailureReview.class, RedFailureReview.Judgment.class,
-                RedFailureReview::render);
+                RedFailureReview::render).with(AgentOptions.recordedByFactory());
     }
 
     @Bean
     AgentBinding<ReviewBrief, ArchitectureReview> architectureReviewBinding(SessionRepositories repositories) {
         return AgentBinding.of(AgentId.ARCHITECTURE_REVIEW, ReviewBrief.class, ArchitectureReview.class,
-                ReviewBrief::render, new ArchitectureReviewGuard(repositories));
+                ReviewBrief::render, new ArchitectureReviewGuard(repositories)).with(AgentOptions.recordedByFactory());
     }
 
     @Bean
     AgentBinding<DeliveryBrief, DevelopmentDraft> developmentImplementBinding() {
         return AgentBinding.of(AgentId.DEVELOPMENT_IMPLEMENT, DeliveryBrief.class, DevelopmentDraft.class,
-                DeliveryBrief::render);
+                DeliveryBrief::render).with(AgentOptions.recordedByFactory());
     }
 
     @Bean
     AgentBinding<DeliveryBrief, DeliveryReview> developmentValidateBinding() {
         return AgentBinding.of(AgentId.DEVELOPMENT_VALIDATE, DeliveryBrief.class, DeliveryReview.class,
-                DeliveryBrief::render);
+                DeliveryBrief::render).with(AgentOptions.checked((brief, review) -> {
+                    if (brief.evidence() != null) {
+                        com.davidparry.factory.domain.delivery.DeliveryChecks.review(brief, brief.evidence(), review);
+                    }
+                }));
     }
 
     @Bean
     AgentBinding<DeliveryBrief, DeliveryReview> architectureDeliveryReviewBinding() {
         return AgentBinding.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, DeliveryBrief.class, DeliveryReview.class,
-                DeliveryBrief::render);
+                DeliveryBrief::render).with(AgentOptions.recordedByFactory());
+    }
+
+    @Bean
+    AgentBinding<JudgeBrief, Assessment> qualityJudgeBinding() {
+        return AgentBinding.of(AgentId.QUALITY_JUDGE, JudgeBrief.class, Assessment.class, JudgeBrief::render);
+    }
+
+    @Bean
+    AgentBinding<SecurityBrief, SecurityReview> securityReviewBinding() {
+        return AgentBinding.of(AgentId.SECURITY_REVIEW, SecurityBrief.class, SecurityReview.class,
+                SecurityBrief::render).with(AgentOptions.checked((brief, review) -> {
+                    if (SecurityReport.ALTERNATIVES.equals(brief.checkpoint())) {
+                        OptionScores.requireEvery(brief.subject(), review.options());
+                    }
+                }));
+    }
+
+    @Bean
+    AgentBinding<OptionBrief, OptionScores> architectureSelectBinding() {
+        return AgentBinding.of(AgentId.ARCHITECTURE_SELECT, OptionBrief.class, OptionScores.class,
+                OptionBrief::render).with(AgentOptions.checked(
+                        (brief, scores) -> OptionScores.requireEvery(brief.text(), scores.scores())));
     }
 
     @Bean

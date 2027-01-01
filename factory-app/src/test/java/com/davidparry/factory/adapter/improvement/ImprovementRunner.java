@@ -1,5 +1,8 @@
 package com.davidparry.factory.adapter.improvement;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -130,8 +133,10 @@ public final class ImprovementRunner {
                 ArrayNode files = reply.putArray("files");
                 String path = allowedPath(user);
                 if (path != null) {
-                    files.addObject().put("path", path).put("content",
-                            "Answer in the JSON your schema names, and cite each acceptance criterion by its id.\n");
+                    String content = path.endsWith(".java") ? "package com.davidparry.factory; class BenchFix {}"
+                            : path.endsWith(".yml") ? keptApplication(path)
+                            : "Answer in the JSON your schema names, and cite each acceptance criterion by its id.\n";
+                    files.addObject().put("path", path).put("content", content);
                 }
             }
             default -> {
@@ -153,8 +158,8 @@ public final class ImprovementRunner {
             if (system >= 0) {
                 return allowed.substring(0, system + "system.md".length());
             }
-            if (allowed.startsWith("a .java file under ")) {
-                return allowed.substring("a .java file under ".length()) + "com/davidparry/factory/BenchFix.java";
+            if (allowed.startsWith("a .java file in com.davidparry.factory ")) {
+                return "factory-core/src/main/java/com/davidparry/factory/BenchFix.java";
             }
             if (allowed.startsWith("an application yml file under ")) {
                 return allowed.substring("an application yml file under ".length()) + "application.yml";
@@ -162,6 +167,24 @@ public final class ImprovementRunner {
             return null;
         }
         return null;
+    }
+
+    /** The shipped application file with one unprotected key changed, so a default draft stays allowlisted. */
+    static String keptApplication(String path) {
+        Path start = Path.of("").toAbsolutePath();
+        while (start != null) {
+            Path file = start.resolve(path);
+            if (Files.isRegularFile(file)) {
+                try {
+                    return Files.readString(file).replace("max-per-file: 20", "max-per-file: 21");
+                }
+                catch (IOException ex) {
+                    return "";
+                }
+            }
+            start = start.getParent();
+        }
+        return "";
     }
 
     /**

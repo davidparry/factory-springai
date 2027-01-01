@@ -25,4 +25,4 @@ Public surface:
 
 1. Where a run's technical design reads the application.
 2. `none`, `parse`, `missing`, `publicRemote`, `restricted`.
-3. [AdminController](../../admin/AdminController.md), [ApplicationSources](../../adapter/readiness/ApplicationSources.md), [EpisodeRecorder](../episodic/EpisodeRecorder.md), [RunBoard](RunBoard.md) and [RunPass](../../adapter/graph/RunPass.md).
+3. [AdminController](../../admin/AdminController.md), [ApplicationSources](../../adapter/readiness/ApplicationSources.md), [EpisodeRecorder](../episodic/EpisodeRecorder.md), [Lessons](../../adapter/assurance/Lessons.md), [RunBoard](RunBoard.md) and [RunPass](../../adapter/graph/RunPass.md).

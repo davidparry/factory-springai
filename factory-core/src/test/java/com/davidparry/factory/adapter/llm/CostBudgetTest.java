@@ -51,4 +51,22 @@ class CostBudgetTest {
                 .isThrownBy(() -> CostBudget.requirePriced(Map.of("claude-opus-5-5", daily), profiles))
                 .as("a model with no profile at all").withMessageContaining("claude-opus-5-5");
     }
+
+    @Test
+    void anAgentBudgetNeedsAPricedModel() {
+        ModelProfiles profiles = new ModelProfiles(Map.of(
+                "claude-sonnet-5-5", ModelProfile.builder("claude-sonnet-5-5").contextWindow(1_000_000)
+                        .maxOutputTokens(128_000).prices(2.0, 10.0).build(),
+                "mystery:7b", ModelProfile.builder("mystery:7b").contextWindow(8192).maxOutputTokens(2048).build()));
+        AgentCostBudget daily = new AgentCostBudget(null, BigDecimal.TEN, null, null);
+
+        assertThatCode(() -> AgentCostBudget.requirePriced(
+                Map.of("readiness", Map.of("claude-sonnet-5-5", daily), "design.components",
+                        Map.of("claude-sonnet-5-5", daily)),
+                profiles)).doesNotThrowAnyException();
+        assertThatIllegalStateException()
+                .isThrownBy(() -> AgentCostBudget.requirePriced(Map.of("readiness", Map.of("mystery:7b", daily)),
+                        profiles))
+                .withMessageContaining("factory.models.agent-cost-budgets.[readiness].[mystery:7b]");
+    }
 }

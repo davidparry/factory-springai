@@ -25,6 +25,7 @@ final class RetryNotes {
             case TOOL_LIMIT -> "Your previous attempt used too many tool calls; answer with what you already have.";
             case TOOL_MINIMUM -> "Your previous attempt skipped required tools (" + clip(semantic.detail())
                     + "); call them before you answer.";
+            case UNKNOWN_TOOL -> clip(semantic.detail()) + "; use an offered tool or return the requested JSON.";
             case TRACEABILITY -> "Your previous answer did not match the component draft (" + clip(semantic.detail())
                     + "); answer again with the ids the draft cites.";
             case null, default ->

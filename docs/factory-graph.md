@@ -24,10 +24,11 @@ flowchart TD
   sessionsApi --> adminToken{"factory.admin.token"}
   runToken -->|"/api/intake"| checkAll{{"IntakePump.check passes<br/>for every delivery?"}}
   checkAll -->|no| refusedAll["400 with the reason.<br/>Nothing is queued."]
-  checkAll -->|yes| seen{"SeenDeliveries:<br/>taken before?"}
+  checkAll -->|yes| seen{"IntakeInbox:<br/>taken before?"}
   seen -->|yes| duplicate["202, listed as a duplicate"]
-  seen -->|no| queue[("The run intake queue, 202")]
-  queue --> poller["IntakePoller takes each message"]
+  seen -->|no| inbox[("Payload and key saved<br/>to the board, 202")]
+  inbox --> inboxWorker["Inbox worker takes the work's turn,<br/>applies the text once, and retries on failure"]
+  broker[("Direct broker intake")] --> poller["IntakePoller takes each message"]
   runToken -->|"/a2a"| workAgent["WorkAgent: the first message starts the run.<br/>A reply is an answer only while<br/>the run waits for answers."]
   adminToken --> bound{{"The work is bound to<br/>another client id?"}}
   bound -->|yes| refusedSession["Refused"]
@@ -38,7 +39,8 @@ flowchart TD
   check{{"IntakePump.check: a reserved work id,<br/>or a start with no owner and<br/>no factory.governance.owner?"}}
   check -->|yes| refused["Refused before any write"]
   check -->|no| accept["IntakePump.accept: a start appends the<br/>requirements and keeps the tier, low when left out.<br/>An answer appends prior-qa."]
-  accept --> turn["LeasedRunDriver waits for the work's turn: a lease<br/>on the work's pass-lease- board, renewed while<br/>the pass runs and given back when it stops"]
+  accept --> turn["LeasedRunDriver takes the work's turn and publishes<br/>a fence; only the current owner can commit pass writes"]
+  inboxWorker --> turn
   turn --> driver(["GraphRunDriver.run: one pass"])
   subgraph again [A run driven again]
     hitlPage["The request page,<br/>HitlController"]
@@ -48,7 +50,8 @@ flowchart TD
   hitlPage --> desk{{"The answer fits the request's form,<br/>and HumanDesk records it: open,<br/>unexpired, the first for its key?"}}
   adminAnswer --> desk
   desk -->|no| deskRefused["Refused, and the run<br/>stays where it is"]
-  desk -->|yes| turn
+  desk -->|yes| resume["Decision and resume intent saved together"]
+  resume --> turn
   screenOverride --> allowed["ScreenOverride allows each text the screen<br/>still refuses, and records a<br/>ScreenAllowance on the board"]
   allowed --> turn
 ```
@@ -363,15 +366,15 @@ The [delivery steps](asdlc-delivery.md) add a separate evidence chain. A model p
 
 | Step | Model role | Output guard | Asks a person | Tools |
 | --- | --- | --- | --- | --- |
-| `architecture.survey` | design | [ArchitectureBriefGuard](chapters/domain/readiness/ArchitectureBriefGuard.md): a narrative, which the screen then reads | never | `run_command` |
-| `readiness` | decision | [ReadinessGuard](chapters/domain/readiness/ReadinessGuard.md) corrects the verdict: `repository-required`, `repository-known`, `ready-without-citation`, `contradictory-criteria`, `design-deferred` | never | `run_command`, `repositories_for_client` |
-| `requirements.catalog` | decision | [CatalogGuard](chapters/domain/readiness/CatalogGuard.md), then the spec server's `validate_spec` | `failed`, an overlap, `confirm` before design | the spec server's tools |
-| `design.components` | design | [DesignGuard](chapters/domain/design/DesignGuard.md): every component cites a requirement, and every criterion is cited | never | `board`, `architecture-area`, memory search, the spec server's tools |
-| `design.risks` | design | [RiskGuard](chapters/domain/design/RiskGuard.md) | never | the spec server's tools |
-| `design.task-plan` | design | [TaskPlanGuard](chapters/domain/design/TaskPlanGuard.md), as `traceability` | never | the spec server's tools |
-| `traceability` | decision | [TraceabilityGuard](chapters/domain/design/TraceabilityGuard.md), as `traceability` | never | the spec server's tools |
+| `architecture.survey` | design | [ArchitectureBriefGuard](chapters/domain/readiness/ArchitectureBriefGuard.md): a narrative, which the screen then reads | never | none |
+| `readiness` | decision | [ReadinessGuard](chapters/domain/readiness/ReadinessGuard.md) corrects the verdict: `repository-required`, `repository-known`, `ready-without-citation`, `contradictory-criteria`, `design-deferred` | never | `repositories_for_client` |
+| `requirements.catalog` | decision | [CatalogGuard](chapters/domain/readiness/CatalogGuard.md), then the spec server's `validate_spec` | `failed`, an overlap, `confirm` before design | the spec server's requirement reads |
+| `design.components` | design | [DesignGuard](chapters/domain/design/DesignGuard.md): every component cites a requirement, and every criterion is cited | never | `board`, `architecture-area`, memory search, the spec server's requirement reads |
+| `design.risks` | design | [RiskGuard](chapters/domain/design/RiskGuard.md) | never | the spec server's requirement reads |
+| `design.task-plan` | design | [TaskPlanGuard](chapters/domain/design/TaskPlanGuard.md), as `traceability` | never | the spec server's requirement reads |
+| `traceability` | decision | [TraceabilityGuard](chapters/domain/design/TraceabilityGuard.md), as `traceability` | never | the spec server's requirement reads |
 | `architecture.design-review` | design | [DesignReviewGuard](chapters/domain/design/DesignReviewGuard.md): each finding points at a component on the newest draft or a task on the newest plan, and cites a criterion the draft cites; then the screen reads the findings | `failed`, a final review that still asks for changes | `board`, `architecture-area`, the spec server's requirement, project and source reads |
-| `design.technical` | design | [TechnicalDesignGuard](chapters/domain/design/TechnicalDesignGuard.md), then `validate_spec` | `failed`, an open technology choice | `board`, the spec server's tools |
+| `design.technical` | design | [TechnicalDesignGuard](chapters/domain/design/TechnicalDesignGuard.md), then `validate_spec` | `failed`, an open technology choice | `board`, the spec server's requirement reads |
 | `tests.setup` | decision | [TestSetupGuard](chapters/domain/testing/TestSetupGuard.md): only a recipe `project_inspect` offered the unit, and one for every unit with a gap; then no gap is left and the build still compiles | `failed` | `board`, the spec server's requirement and project reads |
 | `tests.scenarios` | design | [ScenarioGuard](chapters/domain/testing/ScenarioGuard.md): a Given, a When and a Then in each scenario, and a scenario for every criterion of the requirements this run wrote; then `validate_spec` | never | `board`, the spec server's requirement and project reads |
 | `tests.unit` | design | [RedTestsGuard](chapters/domain/testing/RedTestsGuard.md): a unit test tagged with each requirement, a stub only of a type that does not exist, and a method only on one that does; then [RedCheck](chapters/domain/testing/RedCheck.md) judges the run | `failed`, a run this host could not make | `board`, the spec server's requirement, project and source reads |
@@ -381,7 +384,7 @@ The [delivery steps](asdlc-delivery.md) add a separate evidence chain. A model p
 | `build.check` | None | Fixed Maven `verify` or Gradle `check`, client coverage gates, and fresh passing results for the tests that went RED | No approval in lieu of execution | The factory calls the fixed spec runner |
 | `architecture.delivery-review` | design | Design fit and approval of the same candidate the build checked | No approval in lieu of final review | Read-only |
 
-A guard failure is `schema-invalid` unless the table says `traceability`, and a `validate_spec` failure is `spec-refused`. A setup that leaves a gap open or breaks the build is `setup-incomplete` or `setup-broke-build`, and tests that are not RED are `tests-not-red`. ReadinessGuard does not fail an attempt: it rewrites the verdict, and each correction counts as a guardrail violation. [SpecMcpTools](chapters/adapter/agent/SpecMcpTools.md) decides the MCP tools: an agent given the spec server's tools is not given `run_command`, every call it makes to the server is `by: automatic`, the testing and delivery agents and their reviewers get only scoped reads, and the git server's tools stay off every agent.
+A guard failure is `schema-invalid` unless the table says `traceability`, and a `validate_spec` failure is `spec-refused`. A setup that leaves a gap open or breaks the build is `setup-incomplete` or `setup-broke-build`, and tests that are not RED are `tests-not-red`. ReadinessGuard does not fail an attempt: it rewrites the verdict, and each correction counts as a guardrail violation. [SpecMcpTools](chapters/adapter/agent/SpecMcpTools.md) decides the MCP tools: no agent is given `run_command` or a spec write, every call an agent makes to the server is `by: automatic`, the catalog and design agents get the requirement reads, the testing and delivery agents and their reviewers get only scoped reads, the git server's tools stay off every agent, and an unknown tool is given only when the pack lists it under `mcp-tools`.
 
 ## Where a person decides
 

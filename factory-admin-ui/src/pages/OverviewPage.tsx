@@ -12,7 +12,7 @@ import { StatusBadge } from "../ui/StatusBadge";
 
 export function OverviewPage() {
   const { data, error } = useLoad<Overview>("/api/admin/overview");
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -23,6 +23,7 @@ export function OverviewPage() {
   const max = Math.max(1, ...counts.map(([, count]) => count));
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="Overview"
         help={fields.overview}

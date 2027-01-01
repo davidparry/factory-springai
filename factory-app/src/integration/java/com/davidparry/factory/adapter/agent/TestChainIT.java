@@ -279,7 +279,7 @@ class TestChainIT {
         RunBoard board = new RunBoard(memory, codec, WORK);
 
         try (SpecSessions spec = SpecSessions.start(new SpecJar(SpecJar.BUNDLED), Duration.ofMinutes(5),
-                new StdioSpecClient.Runs(true, Duration.ofMinutes(4)))) {
+                new StdioSpecClient.Runs(true, Duration.ofMinutes(4), "host"))) {
             McpSyncClient server = spec.client(checkout)
                     .orElseThrow(() -> new AssertionError(spec.require(checkout).orElse("no spec server")));
             String ask = SpecCalls.ask(server, "Shoppers adopt pets.", "", AgentId.REQUIREMENTS_CATALOG, OBSERVER);

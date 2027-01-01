@@ -264,6 +264,8 @@ class InboxNotifierTest {
                 "", "approve", List.of()), "d2");
 
         assertThat(memoryInbox.type()).isEqualTo("memory");
+        assertThat(memoryInbox.name()).isEqualTo("local");
+        assertThat(memoryInbox.interval()).isEqualTo(java.time.Duration.ZERO);
         assertThat(memoryInbox.hears("decided")).isTrue();
         assertThat(deliveries.all()).hasSize(2).allMatch(delivered -> delivered.inbox().equals("local"));
         assertThat(deliveries.link(new WorkId("REQ-1"))).contains("https://hitl.example.test/r#token-1");

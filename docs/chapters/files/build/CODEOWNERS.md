@@ -16,7 +16,7 @@ Paths and their owners:
 - The human gate, and who may decide through it. `/factory-core/src/main/java/com/davidparry/factory/domain/run/HumanGate.java`, `/factory-core/src/main/java/com/davidparry/factory/domain/run/HumanDesk.java` and `/factory-app/src/main/java/com/davidparry/factory/admin/AdminTokenFilter.java`, owned by @davidparry.
 - The spec tools an agent is given, the sessions that start a spec server per checkout, and the spec server itself, the only writer of a catalog and the only check of whether it is valid. `/factory-core/src/main/java/com/davidparry/factory/adapter/agent/SpecMcpTools.java`, `/factory-core/src/main/java/com/davidparry/factory/adapter/agent/AutomaticToolCallback.java`, `/factory-core/src/main/java/com/davidparry/factory/adapter/agent/SpecSessions.java` and `/factory-spec-mcp/`, owned by @davidparry.
 - The improvement loop, its allowlist included. `/factory-core/src/main/java/com/davidparry/factory/adapter/improvement/`, owned by @davidparry.
-- The configuration that turns the canary and the inboxes on and off and names the spec server's jar, which the improvement loop may still propose a change to. `/factory-app/src/main/resources/application*.yml`, owned by @davidparry.
+- The configuration files. The improvement loop may propose a change only when the protected keys, including the canary, the screen, governance and the model budgets, stay as they are. `/factory-app/src/main/resources/application*.yml`, owned by @davidparry.
 - The workflows that build, check and deploy the factory, and this file. `/.github/`, owned by @davidparry.
 
 ## Training

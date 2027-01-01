@@ -1,7 +1,9 @@
 package com.davidparry.factory.config;
 
+import java.net.InetAddress;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -54,7 +56,7 @@ import com.davidparry.factory.domain.run.ScreenOverride;
  * {@link RunDriver} that drives the run, and the memory contexts a run reads and adds to.
  */
 @Configuration(proxyBeanMethods = false)
-@EnableConfigurationProperties({ RunProperties.class, GovernanceProperties.class })
+@EnableConfigurationProperties({ RunProperties.class, GovernanceProperties.class, ApplicationsProperties.class })
 public class RunConfig {
 
     /**
@@ -125,8 +127,21 @@ public class RunConfig {
      */
     @Bean
     BoardPassLocks passLocks(MemoryStore memory, MemoryCodec codec, Clock clock, Sleeper sleeper,
-            RunProperties properties) {
-        return new BoardPassLocks(memory, codec, clock, sleeper, properties.passLease());
+            RunProperties properties, @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
+        return new BoardPassLocks(memory, codec, clock, sleeper, properties.passLease(), Path.of(sandbox.strip()));
+    }
+
+    /**
+     * Reads the tree a run names. Local directories stay under {@code factory.applications.roots},
+     * or under the process temp directory when that list is empty, and always under the sandbox.
+     */
+    @Bean
+    ApplicationSources applicationSources(ApplicationsProperties applications,
+            @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
+        Path cache = Path.of(System.getProperty("java.io.tmpdir"), "factory-application-sources");
+        List<Path> roots = applications.rootPaths();
+        return new ApplicationSources(cache, Path.of(sandbox.strip()), roots, InetAddress::getAllByName,
+                applications.timeout(), applications.size());
     }
 
     /**
@@ -141,12 +156,13 @@ public class RunConfig {
             ObjectProvider<RunMemory> memories, Compactor compactor, PromptScreen screen, RunNotice notice,
             RunArchive archive, KillSwitch killSwitch, HumanGate gate, FolderRequirements requirements,
             SessionRepositories repositories, PassLocks passLocks, PublicationPolicy publication, MemoryJobs jobs,
-            @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox) {
+            ApplicationSources applications, @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox,
+            com.davidparry.factory.adapter.assurance.Assurance assurance) {
         RunObserver observer = RunObserver.all(observers.orderedStream().toList());
         RunMemory runMemory = RunMemory.all(memories.orderedStream().toList());
         return new LeasedRunDriver(new GraphRunDriver(catalog, memory, codec, runner, properties.toLimits(), clock,
                 observer, runMemory, compactor, screen, notice, archive, killSwitch, gate, requirements, repositories,
-                ApplicationSources.reader(), Path.of(sandbox), publication, jobs), passLocks);
+                applications, Path.of(sandbox.strip()), publication, jobs, assurance), passLocks);
     }
 
     /**

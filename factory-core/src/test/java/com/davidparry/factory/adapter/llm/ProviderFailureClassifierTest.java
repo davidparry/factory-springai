@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.ai.model.tool.ToolCallLimitExceededException;
+import org.springframework.ai.openai.responses.OpenAiResponsesException;
 import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpHeaders;
@@ -196,6 +197,21 @@ class ProviderFailureClassifierTest {
 
         assertThat(this.classifier.classify(new OpenAIIoException("socket closed"))).isEqualTo(unreachable);
         assertThat(this.classifier.classify(new OpenAIRetryableException("retries spent"))).isEqualTo(unreachable);
+    }
+
+    @Test
+    void aFailedOpenAiResponseKeepsTheCodeAndDropsTheMessage() {
+        StepFailure coded = this.classifier.classify(new OpenAiResponsesException("server_error",
+                "secret requirement text"));
+        StepFailure unsafe = this.classifier.classify(new OpenAiResponsesException("not a code",
+                "secret requirement text"));
+        StepFailure blank = this.classifier.classify(new OpenAiResponsesException(null, "secret requirement text"));
+
+        assertThat(coded).isEqualTo(new StepFailure.Fatal(ReasonCode.UNEXPECTED, "OpenAI response failed: server_error"));
+        assertThat(unsafe.detail()).isEqualTo("OpenAI response failed");
+        assertThat(blank.detail()).isEqualTo("OpenAI response failed");
+        assertThat(List.of(coded, unsafe, blank)).extracting(StepFailure::detail)
+                .noneMatch(detail -> detail.contains("secret"));
     }
 
     @Test

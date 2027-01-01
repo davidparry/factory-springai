@@ -16,7 +16,7 @@ import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.ollama.api.ThinkOption;
-import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatOptions;
 
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.LlmOptions;
@@ -143,7 +143,7 @@ class GuardedChatClientFactoryTest {
         assertThat(haiku.seed()).as("Anthropic takes no seed").isNull();
         assertThat(haiku.profile().deprecated()).isTrue();
         assertThat(gpt.topK()).as("OpenAI takes no top-k").isNull();
-        assertThat(gpt.seed()).isEqualTo(3);
+        assertThat(gpt.seed()).as("the Responses API takes no seed").isNull();
     }
 
     @Test
@@ -375,17 +375,16 @@ class GuardedChatClientFactoryTest {
     }
 
     @Test
-    void openAiReasoningModelsGetMaxCompletionTokens() {
+    void openAiReasoningModelsGetMaxOutputTokensOnTheResponsesApi() {
         ModelSettings gpt = Models.openAi("gpt-6.1-sol").temperature(0.3).maxTokens(8000).settings();
         Map<ModelProvider, ChatModel> models = new EnumMap<>(ModelProvider.class);
         models.put(ModelProvider.OPENAI, ScriptedChatModel.scripted());
         models.put(ModelProvider.OLLAMA, ScriptedChatModel.scripted());
 
         ResolvedModel design = StubCatalog.of(gpt, QWEN_JUDGE).factory(models).resolve(ModelRole.DESIGN);
-        OpenAiChatOptions options = (OpenAiChatOptions) options(design).build();
+        OpenAiResponsesChatOptions options = (OpenAiResponsesChatOptions) options(design).build();
 
-        assertThat(options.getMaxCompletionTokens()).isEqualTo(8000);
-        assertThat(options.getMaxTokens()).isNull();
+        assertThat(options.getMaxOutputTokens()).isEqualTo(8000);
         assertThat(options.getTemperature()).isNull();
     }
 
@@ -412,10 +411,10 @@ class GuardedChatClientFactoryTest {
         ResolvedModel anthropic = new ResolvedModel(ModelRole.DESIGN, ModelProvider.ANTHROPIC, "claude-haiku", sampled,
                 2000, 0.4, 0.8, 20, null, null, null, null, null);
 
-        OpenAiChatOptions openAiOptions = (OpenAiChatOptions) options(openAi).build();
+        OpenAiResponsesChatOptions openAiOptions = (OpenAiResponsesChatOptions) options(openAi).build();
         AnthropicChatOptions anthropicOptions = (AnthropicChatOptions) options(anthropic).build();
 
-        assertThat(openAiOptions.getSeed()).isEqualTo(11);
+        assertThat(openAiOptions.getMaxOutputTokens()).isEqualTo(2000);
         assertThat(openAiOptions.getTopP()).isEqualTo(0.8);
         assertThat(openAiOptions.getTopK()).isNull();
         assertThat(anthropicOptions.getTopP()).isEqualTo(0.8);

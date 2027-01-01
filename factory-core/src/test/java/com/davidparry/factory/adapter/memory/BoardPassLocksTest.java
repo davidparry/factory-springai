@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.memory;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -16,10 +17,12 @@ import java.util.function.BooleanSupplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 
 import com.davidparry.factory.domain.agent.Sleeper;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -34,6 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 @ExtendWith(OutputCaptureExtension.class)
 class BoardPassLocksTest {
@@ -69,7 +73,9 @@ class BoardPassLocksTest {
         assertThat(during.get().expiresAtMillis()).isGreaterThan(this.clock.millis());
         assertThat(newest(WORK).owner()).isEqualTo(during.get().owner());
         assertThat(newest(WORK).expiresAtMillis()).as("given back").isZero();
-        assertThat(this.store.history(WORK)).as("the run's board holds none of it").isEmpty();
+        assertThat(this.store.latest(WORK, BoardFence.OWNER)).get()
+                .extracting(MemoryEntry::type, MemoryEntry::payload)
+                .containsExactly(BoardFence.TYPE, during.get().owner());
         assertThat(PassLocks.board(WORK).value()).startsWith("pass-lease-");
     }
 
@@ -77,10 +83,122 @@ class BoardPassLocksTest {
     void aNestedHoldOnTheSameWorkTakesTheTurnOnce() {
         BoardPassLocks locks = open(Duration.ofSeconds(30));
 
-        String inner = locks.withLock(WORK, () -> locks.withLock(WORK, () -> "inner"));
+        String inner = locks.withLock(WORK, () -> locks.withLock(WORK, () -> {
+            assertThat(this.store.visible(WORK, BoardFence.OWNER)).hasSize(1);
+            return "inner";
+        }));
 
         assertThat(inner).isEqualTo("inner");
         assertThat(leases(WORK)).as("taken once, given back once").hasSize(2);
+    }
+
+    @Test
+    void successiveHoldsByOneInstanceUseDifferentTokens() {
+        BoardPassLocks locks = open(Duration.ofSeconds(30));
+
+        String first = locks.withLock(WORK, () -> newest(WORK).owner());
+        String second = locks.withLock(WORK, () -> newest(WORK).owner());
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(this.store.visible(WORK, BoardFence.OWNER)).extracting(MemoryEntry::payload)
+                .containsExactly(first, second);
+    }
+
+    @Test
+    void aFailedFencePublicationGivesBackTheLeaseBeforeRethrowing() {
+        BoardPassLocks locks = open(Duration.ofSeconds(30));
+        IllegalStateException failure = new IllegalStateException("work board unavailable");
+        this.store.beforeFence = () -> {
+            throw failure;
+        };
+
+        assertThatThrownBy(() -> locks.withLock(WORK, BoardPassLocksTest::unexpectedPass)).isSameAs(failure);
+        String failedToken = assertUnpublishedLeaseWasGivenBack();
+
+        this.store.beforeFence = null;
+        BoardPassLocks successor = open(Duration.ofDays(1), pause -> {
+            throw new AssertionError("A returned lease must not make its successor wait");
+        });
+        String winningToken = successor.withLock(WORK, () -> newest(WORK).owner());
+        assertThat(winningToken).isNotEqualTo(failedToken);
+        assertThat(this.store.visible(WORK, BoardFence.OWNER)).extracting(MemoryEntry::payload)
+                .containsExactly(winningToken);
+        assertThat(newest(WORK).expiresAtMillis()).isZero();
+    }
+
+    @Test
+    void repeatedFenceConflictsExhaustTheRetriesWithoutOverwritingCompetingWrites() {
+        BoardPassLocks locks = open(Duration.ofDays(1));
+        List<String> competingWrites = new ArrayList<>();
+        this.store.beforeFence = () -> {
+            String payload = "competing write " + (competingWrites.size() + 1);
+            competingWrites.add(payload);
+            this.store.append(WORK, this.store.head(WORK), Producer.source("test"),
+                    List.of(new NewEntry(MemoryId.DECISIONS, "Decision", payload)));
+            if (competingWrites.size() == 5) {
+                this.store.beforeFence = null;
+            }
+        };
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> locks.withLock(WORK, BoardPassLocksTest::unexpectedPass));
+
+        assertThat(failure).hasMessage("The board fence of work REQ-1 could not be installed")
+                .hasCauseInstanceOf(MemoryConflictException.class);
+        MemoryConflictException conflict = (MemoryConflictException) failure.getCause();
+        assertThat(conflict.work()).isEqualTo(WORK);
+        assertThat(conflict.expectedHead()).isEqualTo(4);
+        assertThat(conflict.actualHead()).isEqualTo(5);
+        assertThat(competingWrites).hasSize(5);
+        assertThat(this.store.history(WORK)).extracting(MemoryEntry::payload)
+                .containsExactlyElementsOf(competingWrites);
+        String failedToken = assertUnpublishedLeaseWasGivenBack();
+
+        String retryToken = locks.withLock(WORK, () -> newest(WORK).owner());
+        assertThat(retryToken).isNotEqualTo(failedToken);
+        assertThat(this.store.visible(WORK, BoardFence.OWNER)).extracting(MemoryEntry::payload)
+                .containsExactly(retryToken);
+        assertThat(newest(WORK).expiresAtMillis()).isZero();
+    }
+
+    @Test
+    void aDisplacedClaimantCannotPublishItsTokenOverTheNewOwner() throws Exception {
+        CountDownLatch beforeFence = new CountDownLatch(1);
+        CountDownLatch completeOldWrite = new CountDownLatch(1);
+        CountDownLatch oldClaimantWaits = new CountDownLatch(1);
+        this.store.beforeFence = () -> {
+            this.store.beforeFence = null;
+            beforeFence.countDown();
+            await(completeOldWrite);
+        };
+        BoardPassLocks first = open(Duration.ofSeconds(30), pause -> {
+            oldClaimantWaits.countDown();
+            sleep(pause);
+        });
+        BoardPassLocks second = open(Duration.ofSeconds(30));
+        CompletableFuture<String> firstResult = CompletableFuture.supplyAsync(
+                () -> first.withLock(WORK, () -> newest(WORK).owner()));
+
+        try {
+            await(beforeFence);
+            String displaced = newest(WORK).owner();
+            lease(WORK, displaced, this.clock.millis() - 1);
+            String winner = second.withLock(WORK, () -> {
+                completeOldWrite.countDown();
+                await(oldClaimantWaits);
+                String token = newest(WORK).owner();
+                assertThat(this.store.visible(WORK, BoardFence.OWNER)).extracting(MemoryEntry::payload)
+                        .containsExactly(token);
+                return token;
+            });
+
+            String next = firstResult.get(10, TimeUnit.SECONDS);
+            assertThat(this.store.visible(WORK, BoardFence.OWNER)).extracting(MemoryEntry::payload)
+                    .containsExactly(winner, next);
+        }
+        finally {
+            completeOldWrite.countDown();
+        }
     }
 
     @Test
@@ -305,6 +423,35 @@ class BoardPassLocksTest {
     }
 
     @Test
+    void aLiveForeignLeaseKeepsTheWaiterOutOfTheSandbox(@TempDir Path temp) {
+        Path sandbox = temp.resolve("checkout");
+        BoardPassLocks.Lease incumbent = new BoardPassLocks.Lease("someone-else", Long.MAX_VALUE);
+        lease(WORK, incumbent.owner(), incumbent.expiresAtMillis());
+        List<Duration> pauses = new ArrayList<>();
+        try (BoardPassLocks locks = new BoardPassLocks(this.store, this.codec, this.clock, pause -> {
+            pauses.add(pause);
+            assertThat(pauses).hasSize(1);
+            assertThat(sandbox).doesNotExist();
+            assertThat(newest(WORK)).isEqualTo(incumbent);
+            assertThat(leases(WORK)).hasSize(1);
+            assertThat(this.store.visible(WORK, BoardFence.OWNER)).isEmpty();
+            lease(WORK, incumbent.owner(), 0);
+        }, Duration.ofDays(1), sandbox)) {
+            String owner = locks.withLock(WORK, () -> {
+                assertThat(sandbox).isDirectory();
+                assertThat(newest(WORK).expiresAtMillis()).isGreaterThan(this.clock.millis());
+                return newest(WORK).owner();
+            });
+
+            assertThat(pauses).containsExactly(Duration.ofMillis(50));
+            assertThat(owner).isNotEqualTo(incumbent.owner());
+            assertThat(this.store.visible(WORK, BoardFence.OWNER)).extracting(MemoryEntry::payload)
+                    .containsExactly(owner);
+            assertThat(newest(WORK)).isEqualTo(new BoardPassLocks.Lease(owner, 0));
+        }
+    }
+
+    @Test
     void aWaiterInterruptedBeforeItsTurnGivesUp() throws Exception {
         BoardPassLocks locks = open(Duration.ofSeconds(30));
         CountDownLatch holding = new CountDownLatch(1);
@@ -398,6 +545,21 @@ class BoardPassLocksTest {
         return this.store.visible(PassLocks.board(work), MemoryId.PASS_LEASES);
     }
 
+    private String assertUnpublishedLeaseWasGivenBack() {
+        List<BoardPassLocks.Lease> turns = leases(WORK).stream()
+                .map(entry -> this.codec.decode(entry, BoardPassLocks.Lease.class)).toList();
+        assertThat(turns).as("one take and one handback").hasSize(2);
+        BoardPassLocks.Lease taken = turns.getFirst();
+        assertThat(taken.expiresAtMillis()).isPositive();
+        assertThat(turns.getLast()).isEqualTo(new BoardPassLocks.Lease(taken.owner(), 0));
+        assertThat(this.store.visible(WORK, BoardFence.OWNER)).isEmpty();
+        return taken.owner();
+    }
+
+    private static String unexpectedPass() {
+        throw new AssertionError("A pass must not run without a published fence");
+    }
+
     /** Writes another instance's lease, reading the board again when a renewal wrote first. */
     private void lease(WorkId work, String owner, long expiresAtMillis) {
         WorkId board = PassLocks.board(work);
@@ -463,6 +625,8 @@ class BoardPassLocksTest {
 
         private volatile Runnable onRenewal;
 
+        private volatile Runnable beforeFence;
+
         private final AtomicInteger conflicts = new AtomicInteger();
 
         private final AtomicInteger renewalConflicts = new AtomicInteger();
@@ -484,6 +648,10 @@ class BoardPassLocksTest {
         @Override
         public List<MemoryEntry> append(WorkId work, long expectedHead, Producer producer, List<NewEntry> entries) {
             check();
+            Runnable hook = this.beforeFence;
+            if (hook != null && entries.getFirst().type().equals(BoardFence.TYPE)) {
+                hook.run();
+            }
             if (renewing() ? this.renewalConflicts.getAndUpdate(left -> Math.max(0, left - 1)) > 0
                     : this.conflicts.getAndUpdate(left -> Math.max(0, left - 1)) > 0) {
                 throw new MemoryConflictException(work, expectedHead, expectedHead + 1);

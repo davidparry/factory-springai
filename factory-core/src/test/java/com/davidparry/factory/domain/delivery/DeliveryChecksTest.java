@@ -20,6 +20,7 @@ import com.davidparry.factory.domain.delivery.DevelopmentDraft.Target;
 import com.davidparry.factory.domain.testing.SpecRequirement;
 
 import static com.davidparry.factory.domain.delivery.DeliveryFixtures.AFTER;
+import static com.davidparry.factory.domain.delivery.DeliveryFixtures.BEFORE;
 import static com.davidparry.factory.domain.delivery.DeliveryFixtures.EXISTING_TEST;
 import static com.davidparry.factory.domain.delivery.DeliveryFixtures.NEW_SOURCE;
 import static com.davidparry.factory.domain.delivery.DeliveryFixtures.ORDER;
@@ -122,6 +123,29 @@ class DeliveryChecksTest {
     }
 
     @Test
+    void aProductionJavaEditMustNotImportATestFramework() {
+        Edit junit = new Edit("shop", "core", SOURCE, "import org.junit.jupiter.api.Test;\n" + AFTER, List.of(ORDER));
+        Edit mockito = new Edit("shop", "core", SOURCE, "import static org.mockito.Mockito.mock;\n" + AFTER,
+                List.of(ORDER));
+        Edit testFile = new Edit("shop", "core", TEST_FILE, "import org.junit.jupiter.api.Test;\nclass TaxTest {}",
+                List.of(ORDER));
+
+        rejects("must not import a test framework", () -> DeliveryChecks.draft(this.brief, draft(junit, BILLING_EDIT)));
+        rejects("must not import a test framework", () -> DeliveryChecks.draft(this.brief, draft(mockito, BILLING_EDIT)));
+        DeliveryChecks.draft(this.brief, draft(SHOP_EDIT, BILLING_EDIT));
+        assertThat(DeliveryChecks.productionTestImport(TEST_FILE, testFile.content())).isFalse();
+        assertThat(DeliveryChecks.productionTestImport("src/main/java/Tax.java", AFTER)).isFalse();
+        assertThat(DeliveryChecks.productionTestImport("src\\main\\java\\Tax.java",
+                "import org.assertj.core.api.Assertions;\nclass Tax {}")).isTrue();
+        assertThat(DeliveryChecks.productionTestImport("core/src/main/java/Tax.java",
+                "import io.cucumber.java.en.Given;\nclass Tax {}")).isTrue();
+        assertThat(DeliveryChecks.productionTestImport("src/main/resources/app.yml",
+                "import org.junit.jupiter.api.Test;\n")).isFalse();
+        assertThat(DeliveryChecks.productionTestImport("src/main/java/Tax.java",
+                "import org.junit.jupiter.api.Test;\nclass Tax {}")).isTrue();
+    }
+
+    @Test
     void aBlockerNeedsACorrectionAndCannotIncludeEdits() {
         rejects(BLOCKER_REFERENCE, () -> DeliveryChecks.draft(this.brief,
                 blocked(new Blocker(null, "shop", ORDER, "Clarify the calculation."))));
@@ -152,6 +176,46 @@ class DeliveryChecksTest {
         rejectsFinding(new Finding("warehouse", ORDER, SOURCE, ORDER_TEST, EXPLANATION));
         rejectsFinding(new Finding("shop", ORDER, TEST_FILE, ORDER_TEST, EXPLANATION));
         rejectsFinding(new Finding("shop", RECEIPT, SOURCE, ORDER_TEST, EXPLANATION));
+    }
+
+    @Test
+    void javaReviewPathMayMixSlashAndDotOnlyWithinAnUnambiguousPackage() {
+        String path = "core/src/main/java/com/shop/order/Tax.java";
+        String citation = "core/src/main/java/com/shop.order/Tax.java";
+        DeliveryEvidence candidate = new DeliveryEvidence(this.evidence.fingerprint(), List.of(
+                new DeliveryEvidence.Change("shop", "core", path, BEFORE, AFTER, List.of(ORDER))));
+        Finding proposed = new Finding("shop", ORDER, citation, ORDER_TEST, EXPLANATION);
+        assertThat(DeliveryChecks.review(this.brief, candidate, new DeliveryReview(false, List.of(proposed))).findings())
+                .containsExactly(new Finding("shop", ORDER, path, ORDER_TEST, EXPLANATION));
+
+        rejects("reviewed RED test", () -> DeliveryChecks.review(this.brief, candidate, new DeliveryReview(false,
+                List.of(new Finding("shop", ORDER, citation, RECEIPT_TEST, EXPLANATION)))));
+        rejects("requirementId must be one of", () -> DeliveryChecks.review(this.brief, candidate,
+                new DeliveryReview(false, List.of(new Finding("shop", RECEIPT, citation, ORDER_TEST, EXPLANATION)))));
+        for (Finding invalid : List.of(
+                new Finding("billing", ORDER, citation, ORDER_TEST, EXPLANATION),
+                new Finding("shop", ORDER, citation.replace("core/", "../core/"), ORDER_TEST, EXPLANATION),
+                new Finding("shop", ORDER, citation.replace("shop.order", "shop..order"), ORDER_TEST, EXPLANATION),
+                new Finding("shop", ORDER, citation.replace("Tax.java", "Missing.java"), ORDER_TEST, EXPLANATION))) {
+            rejects("repository/path does not identify a changed file", () ->
+                    DeliveryChecks.review(this.brief, candidate, new DeliveryReview(false, List.of(invalid))));
+        }
+    }
+
+    @Test
+    void aDottedAliasCannotChooseBetweenTwoChangedPaths() {
+        String root = "core/src/main/java/";
+        String exact = root + "com/shop.order/Tax.java";
+        DeliveryEvidence candidate = new DeliveryEvidence(this.evidence.fingerprint(), List.of(
+                new DeliveryEvidence.Change("shop", "core", root + "com/shop/order/Tax.java", BEFORE, AFTER,
+                        List.of(ORDER)),
+                new DeliveryEvidence.Change("shop", "core", exact, BEFORE, AFTER, List.of(ORDER))));
+        Finding ambiguous = new Finding("shop", ORDER, root + "com.shop.order/Tax.java", ORDER_TEST, EXPLANATION);
+        rejects("repository/path matches more than one changed file", () ->
+                DeliveryChecks.review(this.brief, candidate, new DeliveryReview(false, List.of(ambiguous))));
+        Finding literal = new Finding("shop", ORDER, exact, ORDER_TEST, EXPLANATION);
+        assertThat(DeliveryChecks.review(this.brief, candidate, new DeliveryReview(false, List.of(literal))).findings())
+                .containsExactly(literal);
     }
 
     @Test
@@ -193,8 +257,14 @@ class DeliveryChecksTest {
                 new DeliveryEvidence.Change("shop", "core", SOURCE, null, AFTER, List.of(ORDER, rounding.id())),
                 this.evidence.changes().getLast()));
 
-        rejects(REVIEW_COVERAGE, () -> DeliveryChecks.review(expanded, bothRequirementsOnSameFile,
-                new DeliveryReview(true, List.of(SHOP_FINDING, BILLING_FINDING))));
+        Finding mentionsMissingIdInProse = finding(ORDER_TEST, "This also implements REQ-3.");
+        rejects("missing requirementIds: shop:REQ-3", () -> DeliveryChecks.review(expanded, bothRequirementsOnSameFile,
+                new DeliveryReview(true, List.of(mentionsMissingIdInProse, BILLING_FINDING))));
+        rejects("missing requirementIds: billing:REQ-2, shop:REQ-1, shop:REQ-3; missing changed files:",
+                () -> DeliveryChecks.review(expanded, bothRequirementsOnSameFile, new DeliveryReview(true, List.of())));
+        DeliveryChecks.review(expanded, bothRequirementsOnSameFile, new DeliveryReview(true,
+                List.of(SHOP_FINDING, BILLING_FINDING,
+                        new Finding("shop", rounding.id(), SOURCE, ORDER_TEST, "The order calculation rounds its tax."))));
     }
 
     @Test
@@ -204,8 +274,25 @@ class DeliveryChecksTest {
                 new DeliveryEvidence.Change("shop", "core", "core/src/main/java/Rounding.java", null,
                         "class Rounding {}", List.of(ORDER))));
 
-        rejects(REVIEW_COVERAGE, () -> DeliveryChecks.review(this.brief, extraSource,
+        rejects("missing changed files: shop:core/src/main/java/Rounding.java", () -> DeliveryChecks.review(this.brief, extraSource,
                 new DeliveryReview(true, List.of(SHOP_FINDING, BILLING_FINDING))));
+    }
+
+    @Test
+    void anApprovalWithNothingToCiteStillNeedsAFindingAndACitationMustNameAJavaSource() {
+        DeliveryBrief empty = this.brief.with(List.of(), this.brief.project(), this.brief.notes());
+        DeliveryEvidence none = new DeliveryEvidence(this.evidence.fingerprint(), List.of());
+        rejects("findings is empty", () -> DeliveryChecks.review(empty, none, new DeliveryReview(true, List.of())));
+
+        DeliveryEvidence candidate = new DeliveryEvidence(this.evidence.fingerprint(), List.of(
+                new DeliveryEvidence.Change("shop", "core", "core/src/main/java/com/shop/order/Tax.java", BEFORE, AFTER,
+                        List.of(ORDER))));
+        for (String path : List.of("notes.txt", "Tax.java", "xsrc/main/java/Tax.java", "core/src/main/java/.java")) {
+            rejects("repository/path does not identify a changed file", () -> DeliveryChecks.review(this.brief, candidate,
+                    new DeliveryReview(false, List.of(new Finding("shop", ORDER, path, ORDER_TEST, EXPLANATION)))));
+        }
+        rejects("repository/path does not identify a changed file", () -> DeliveryChecks.review(this.brief, candidate,
+                new DeliveryReview(false, List.of(new Finding("shop", ORDER, null, ORDER_TEST, EXPLANATION)))));
     }
 
     private static Finding finding(String test, String explanation) {

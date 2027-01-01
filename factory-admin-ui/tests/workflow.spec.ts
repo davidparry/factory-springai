@@ -1,20 +1,22 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { WorkflowDeliveryFinding, WorkflowNodeState, WorkflowReviewFinding, WorkflowReviewRound } from "../src/api";
+import type { HumanRequestView, SessionView, WorkflowDeliveryFinding, WorkflowNodeState, WorkflowReviewFinding, WorkflowReviewRound } from "../src/api";
+import { runPetAdoptionSmoke } from "./pet-adoption-smoke";
 
 const work = "82c6fd03-477d-4c99-ab84-98407adbfab5";
 
 const deliveryTitles: Record<string, string> = {
   "development.implement": "Implement change",
-  "development.validate": "Validate change",
   "build.check": "Check build",
+  "development.validate": "Validate change",
   "architecture.delivery-review": "Delivery review",
 };
 
 /** The steps of FactoryRoute.STEPS, in the order a run takes them. */
 const steps = [
-  "architecture.survey", "readiness", "requirements.catalog", "design.components", "design.risks", "design.task-plan",
-  "traceability", "architecture.design-review", "design.technical", "tests.setup", "tests.scenarios", "tests.unit",
-  "architecture.review", ...Object.keys(deliveryTitles),
+  "architecture.survey", "security.review", "readiness", "requirements.catalog", "design.components",
+  "architecture.select", "design.risks", "design.task-plan", "traceability", "architecture.design-review",
+  "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review",
+  "development.implement", "build.check", "development.validate", "architecture.delivery-review",
 ];
 
 /** WorkflowView.shape(): the start, the steps, the nodes a run stops on, and every route between them. */
@@ -31,14 +33,24 @@ const shape = {
   edges: [
     { from: "start", to: "architecture.survey", label: "requirements posted" },
     { from: "start", to: "escalate", label: "no requirements" },
-    { from: "architecture.survey", to: "readiness", label: "survey recorded" },
+    { from: "architecture.survey", to: "security.review", label: "survey recorded" },
+    { from: "security.review", to: "readiness", label: "baseline accepted" },
+    { from: "security.review", to: "escalate", label: "a critical finding" },
     { from: "readiness", to: "await-answers", label: "needs clarification" },
     { from: "await-answers", to: "readiness", label: "answer posted" },
     { from: "readiness", to: "rounds-exhausted", label: "rounds spent" },
     { from: "readiness", to: "escalate", label: "no verdict" },
     { from: "readiness", to: "requirements.catalog", label: "ready" },
-    ...steps.slice(2, steps.indexOf("architecture.review")).map((step, index) => ({ from: step, to: steps[index + 3], label: "" })),
-    { from: "tests.setup", to: "complete", label: "no unit to test" },
+    ...steps.slice(steps.indexOf("requirements.catalog"), steps.indexOf("architecture.review"))
+      .map((step, index, chain) => ({ from: step, to: chain[index + 1] ?? "architecture.review", label: "" })),
+    { from: "tests.setup", to: "security.review", label: "no unit to test" },
+    { from: "security.review", to: "complete", label: "acceptance passed" },
+    { from: "design.components", to: "architecture.select", label: "options proposed" },
+    { from: "architecture.select", to: "design.risks", label: "option chosen" },
+    { from: "architecture.select", to: "await-person", label: "a high risk tier confirms" },
+    { from: "architecture.select", to: "escalate", label: "no acceptable option" },
+    { from: "architecture.design-review", to: "security.review", label: "design approved" },
+    { from: "security.review", to: "design.technical", label: "design checkpoint passed" },
     { from: "design.components", to: "design.task-plan", label: "later rounds" },
     { from: "architecture.design-review", to: "design.components", label: "a component finding" },
     { from: "architecture.design-review", to: "design.task-plan", label: "task findings only" },
@@ -47,11 +59,12 @@ const shape = {
     { from: "architecture.review", to: "tests.unit", label: "code findings" },
     { from: "architecture.review", to: "rounds-exhausted", label: "rounds spent" },
     { from: "architecture.review", to: "development.implement", label: "tests approved" },
-    { from: "development.implement", to: "development.validate", label: "" },
-    { from: "development.validate", to: "build.check", label: "" },
-    { from: "build.check", to: "architecture.delivery-review", label: "tests passed" },
-    { from: "architecture.delivery-review", to: "complete", label: "delivery approved" },
-    { from: "architecture.review", to: "complete", label: "no requirement to implement" },
+    { from: "development.implement", to: "build.check", label: "" },
+    { from: "build.check", to: "security.review", label: "code written" },
+    { from: "build.check", to: "development.validate", label: "tests passed" },
+    { from: "development.validate", to: "architecture.delivery-review", label: "" },
+    { from: "architecture.delivery-review", to: "security.review", label: "delivery approved" },
+    { from: "architecture.review", to: "security.review", label: "no requirement to implement" },
     { from: "architecture.review", to: "escalate", label: "failing tests not verified" },
     { from: "development.implement", to: "tests.scenarios", label: "scenario defect" },
     { from: "development.implement", to: "tests.unit", label: "unit test defect" },
@@ -341,7 +354,7 @@ const judge = {
   memorySearch: true,
   guard: "ReadinessGuard",
   improvement: false,
-  mcpTools: ["repositories_for_client", "run_command"],
+  mcpTools: ["repositories_for_client"],
 };
 
 const designer = {
@@ -357,7 +370,7 @@ const designer = {
   memorySearch: false,
   guard: "DesignGuard",
   improvement: false,
-  mcpTools: ["run_command"],
+  mcpTools: [],
 };
 
 const triage = {
@@ -398,7 +411,6 @@ const directory = {
   servers: [
     { name: "factory-client-mcp", version: "0.0.20", tools: ["repositories_for_client"] },
     { name: "factory-git-mcp", version: "0.0.20", tools: ["clone_repository", "commit"] },
-    { name: "factory-cli", version: "", tools: ["run_command"] },
   ],
 };
 
@@ -470,6 +482,119 @@ async function api(page: Page, given: Answers = answers()): Promise<string[]> {
   return bearers;
 }
 
+async function petSmokeApi(page: Page, ending: "delivery" | "early" | "escalated" | "unsupported") {
+  const clientId = "CL:smoke-client";
+  const oldWork = "older-smoke";
+  const requests = `/api/admin/works/${work}/human-requests`;
+  const sessions = "/api/admin/sessions";
+  const gates = ending === "unsupported" ? [{ ...refusal, outcomes: ["reject"] }] : [
+    { ...reviewed, status: "open", outcome: null, response: null, decidedAt: null },
+    refusal,
+    { ...refusal, id: "req-8", agent: "development.implement", step: "development.implement#1", rule: "output",
+      title: "Revise the blocked requirement", outcomes: ["needs-info", "reject"] },
+    { ...refusal, id: "req-9", outcomes: ["proceed", "reject"] },
+  ];
+  const history: HumanRequestView[] = [];
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  const interactions: SessionView["interactions"] = [];
+  let clarifications = 0;
+  const completed = {
+    ...running, status: "completed", active: "complete", activeState: "done",
+    nodes: nodes("complete", "done").map(node =>
+      ending === "early" && Object.hasOwn(deliveryTitles, node.id) ? { ...node, state: "pending" } : node),
+  };
+  function current() {
+    if (ending === "early") return completed;
+    if (ending === "escalated") return stopped;
+    if (ending === "delivery" && ((history.length === 0 && clarifications === 0)
+      || (history.length === 1 && clarifications === 1))) return held;
+    return history.length < gates.length ? waitingForPerson : completed;
+  }
+  function session(): SessionView {
+    const { status, reason } = current();
+    return { clientId, serverSessionId: work, status, reason, owner: "SmokePet", riskTier: "low", interactions };
+  }
+
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    let response: unknown;
+    if (request.method() === "POST") {
+      const body = request.postDataJSON();
+      posts.push({ path, body });
+      if (path === sessions || path === `${sessions}/${work}/interactions`) {
+        const start = path === sessions;
+        if (!start) clarifications++;
+        interactions.push({
+          sequence: interactions.length + 1, side: "posting", kind: start ? "requirements" : "answer",
+          text: body.text, questions: [],
+        });
+        response = session();
+      }
+      else {
+        const gate = gates[history.length];
+        if (gate && path === `${requests}/${gate.id}/answer`) {
+          const recorded = { ...gate, status: "answered", outcome: body.outcome,
+            response: body.comment, decidedAt: "2026-12-16T09:05:00Z" };
+          history.push(recorded);
+          response = recorded;
+        }
+      }
+    }
+    else if (path === sessions) response = interactions.length === 0 ? [] : [session()];
+    else if (path === `${sessions}/${work}`) response = [session()];
+    else if (path === "/api/admin/workflows") {
+      response = { shape, workflows: [{ ...summary, clientId, work: oldWork }, { ...summary, clientId }] };
+    }
+    else if (path === `/api/admin/workflows/${work}`) response = { ...current(), clientId };
+    else if (path === requests) {
+      response = current().active === "await-person" ? [...history, gates[history.length]] : history;
+    }
+    await route.fulfill(response === undefined ? { status: 404 } : { json: response });
+  });
+  return posts;
+}
+
+test("pet smoke selects its own session and answers each gate before verified delivery", async ({ page }) => {
+  const posts = await petSmokeApi(page, "delivery");
+  await runPetAdoptionSmoke(page, 25_000);
+  const session = `/api/admin/sessions/${work}/interactions`;
+  const request = (id: string) => `/api/admin/works/${work}/human-requests/${id}/answer`;
+  const clarification = { text: expect.stringMatching(/petstore-factory.*Accept and record.*"Fido".*"Fido" is absent, refuse/) };
+  expect(posts).toEqual([
+    { path: "/api/admin/sessions", body: { clientId: "CL:smoke-client", owner: "SmokePet", text: [
+      "As a customer, I want to adopt a pet that is already in the catalog, so that the store records that adoption.",
+      "",
+      'Given a pet named "Fido" is in the catalog, when a customer adopts "Fido", then the adoption is accepted.',
+      'Given no pet named "Fido" is in the catalog, when a customer adopts "Fido", then the adoption is refused.',
+    ].join("\n") } },
+    { path: session, body: clarification },
+    { path: request("req-6"), body: { outcome: "approve", comment: "" } },
+    { path: session, body: clarification },
+    { path: request("req-7"), body: { outcome: "needs-info", comment: expect.stringMatching(/catalog schema valid.*"Fido".*refuse/) } },
+    { path: request("req-8"), body: { outcome: "needs-info", comment: expect.stringMatching(
+      /^Given a pet named "Fido".*When.*Then.*accepted and recorded\.\nGiven no pet named "Fido".*When.*Then.*refused\.$/i,
+    ) } },
+    { path: request("req-9"), body: { outcome: "proceed", comment: "" } },
+  ]);
+  await expect(page.getByRole("region", { name: "Requests for a person" })).toContainText("answered");
+});
+
+for (const [ending, failure] of [
+  ["early", "completed without a successful build.check"],
+  ["escalated", "escalated · no-verdict"],
+  ["unsupported", "offers no supported continuation"],
+] as const) {
+  test(`pet smoke fails with the selected workflow link on ${ending}`, async ({ page }) => {
+    const posts = await petSmokeApi(page, ending);
+    const smoke = runPetAdoptionSmoke(page, 15_000);
+    await expect(smoke).rejects.toThrow(failure);
+    await expect(smoke).rejects.toThrow(`/workflow/${work}:`);
+    await expect(page).toHaveURL(new RegExp(`/workflow/${work}$`));
+    expect(posts.map(post => post.path)).toEqual(["/api/admin/sessions"]);
+  });
+}
+
 test("the workflow tab draws the graph, the agents and every connected MCP server", async ({ page }) => {
   const bearers = await api(page);
 
@@ -494,11 +619,10 @@ test("the workflow tab draws the graph, the agents and every connected MCP serve
   await page.getByRole("link", { name: "MCP servers" }).click();
   await expect(page.getByText("factory-client-mcp")).toBeVisible();
   await expect(page.getByText("clone_repository, commit")).toBeVisible();
-  await expect(page.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Agents" }).click();
   await expect(page.getByRole("row", { name: /improvement\.triage/ })).toContainText("no, it judges finished passes");
-  await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client, run_command");
+  await expect(page.getByRole("row", { name: /readiness/ }).last()).toContainText("board_read, repositories_for_client");
   expect(bearers.every((bearer) => bearer === "" || bearer === "Bearer factory-token")).toBe(true);
   expect(bearers.some((bearer) => bearer === "Bearer factory-token")).toBe(true);
 });
@@ -529,7 +653,7 @@ test("a session shows the node its run is on, the agent there and the memory beh
   await expect(panel).toContainText("You name the components the story needs.");
   await expect(panel).toContainText("No skill is appended to this prompt.");
   await expect(panel.getByRole("heading", { name: "MCP servers" })).toBeVisible();
-  await expect(panel.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
+  await expect(panel).toContainText("No MCP server is given to this agent.");
   await expect(panel).not.toContainText("factory-git-mcp");
   await expect(panel).toContainText("No attempt has been recorded on this node.");
 
@@ -539,7 +663,6 @@ test("a session shows the node its run is on, the agent there and the memory beh
   await expect(reading).toContainText("ReadinessGuard");
   await expect(reading).toContainText("repositories_for_client (factory-client-mcp)");
   await expect(reading.getByRole("row", { name: "factory-client-mcp repositories_for_client", exact: true })).toBeVisible();
-  await expect(reading.getByRole("row", { name: "factory-cli run_command", exact: true })).toBeVisible();
   await expect(reading).not.toContainText("clone_repository");
   await expect(reading).toContainText("requirements all/required");
   await expect(reading).toContainText("readiness, may search memory");
@@ -719,18 +842,18 @@ test("the graph draws delivery, its rework loops and its stop paths", async ({ p
   await expect(graph.locator('[data-node="build.check"]')).toHaveText("Check build");
   await expect(graph.locator('[data-node="architecture.delivery-review"]')).toHaveText("Deliveryreview");
   await expect(edge("architecture.review", "development.implement")).toHaveText("tests approved");
-  await expect(edge("development.implement", "development.validate")).toBeVisible();
-  await expect(edge("development.validate", "build.check")).toBeVisible();
-  await expect(edge("build.check", "architecture.delivery-review")).toHaveText("tests passed");
-  await expect(edge("architecture.delivery-review", "complete")).toHaveText("delivery approved");
-  await expect(edge("architecture.review", "complete")).toHaveText("no requirement to implement");
+  await expect(edge("development.implement", "build.check")).toBeVisible();
+  await expect(edge("build.check", "development.validate")).toHaveText("tests passed");
+  await expect(edge("development.validate", "architecture.delivery-review")).toBeVisible();
+  await expect(edge("architecture.delivery-review", "security.review")).toHaveText("delivery approved");
+  await expect(edge("architecture.review", "security.review")).toHaveText("no requirement to implement");
   await expect(edge("architecture.review", "escalate")).toHaveText("failing tests not verified");
   await expect(edge("development.implement", "tests.scenarios")).toHaveClass(/arc/);
   await expect(edge("development.implement", "tests.unit")).toHaveText("unit test defect");
   await expect(edge("development.implement", "await-person")).toHaveText("requirement needs a decision");
   await expect(edge("await-person", "requirements.catalog")).toHaveText("decision or revised spec");
   await expect(edge("development.validate", "development.implement")).toHaveText("validation requests rework");
-  await expect(edge("build.check", "development.implement")).toHaveClass(/arc/);
+  await expect(edge("build.check", "development.implement")).toHaveText("build or tests failed");
   await expect(edge("architecture.delivery-review", "development.implement")).toHaveClass(/arc/);
   await expect(edge("build.check", "escalate")).toHaveText("verification unavailable");
   await expect(edge("architecture.delivery-review", "rounds-exhausted")).toHaveText("delivery rounds spent");
@@ -955,4 +1078,56 @@ test("the page says so when the server does not know the workflow", async ({ pag
 
   await page.goto("/workflow/REQ-nothing");
   await expect(page.locator(".error")).toContainText("404");
+});
+
+test("a failed poll keeps the last sessions and does not start a second request while one is in flight", async ({ page }) => {
+  let polls = 0;
+  let inFlight = 0;
+  let peak = 0;
+  let hold = false;
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path !== "/api/admin/workflows") {
+      const answer = answers()[path];
+      await route.fulfill({
+        status: answer === undefined ? 404 : 200,
+        contentType: "application/json",
+        body: answer === undefined ? "" : JSON.stringify(answer),
+      });
+      return;
+    }
+    polls += 1;
+    inFlight += 1;
+    peak = Math.max(peak, inFlight);
+    if (!hold) {
+      inFlight -= 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ shape, workflows: [summary] }),
+      });
+      return;
+    }
+    await held;
+    inFlight -= 1;
+    await route.fulfill({ status: 500, contentType: "application/json", body: "" });
+  });
+
+  await page.goto("/workflow");
+  await expect(page.getByRole("link", { name: work })).toBeVisible();
+  const before = polls;
+  hold = true;
+  peak = inFlight;
+  await expect.poll(() => polls).toBeGreaterThan(before);
+  await new Promise((resolve) => setTimeout(resolve, 3500));
+  expect(inFlight).toBe(1);
+  expect(peak).toBe(1);
+  release();
+  await expect(page.locator(".error")).toBeVisible();
+  await expect(page.getByRole("link", { name: work })).toBeVisible();
+  expect(peak).toBe(1);
 });

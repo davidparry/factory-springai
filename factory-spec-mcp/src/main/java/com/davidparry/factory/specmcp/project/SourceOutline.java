@@ -53,6 +53,9 @@ public final class SourceOutline {
             .ifPresent(found -> conventions.put(language, found.conventions())));
         unit.frameworks().forEach(found -> this.architecture.framework(found.id())
             .ifPresent(framework -> conventions.put(found.id(), framework.conventions())));
+        if (!this.architecture.forbidden().isEmpty()) {
+            conventions.put("dependencies", this.architecture.forbidden());
+        }
         Set<String> roots = new LinkedHashSet<>(unit.paths().production());
         roots.addAll(unit.paths().tests());
         List<Map<String, Object>> files = new ArrayList<>();

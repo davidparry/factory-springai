@@ -304,4 +304,23 @@ class ProjectInspectorTest {
         assertThat(unit.code().languageVersion()).isNull();
         assertThat(unit.build().missing()).containsExactly("toy is not on the PATH");
     }
+
+    @Test
+    void aContainerRunNeedsDockerRatherThanTheHostBuildTool() {
+        Disk docker = new Disk(this.host).executable("bin/docker", "#!/bin/sh");
+        RunSettings boxed = new RunSettings(true, Duration.ofSeconds(60),
+                Map.of("PATH", docker.root.resolve("bin").toString()), RunSettings.DOCKER);
+        Disk project = new Disk(this.dir).file("pom.xml", "<project><artifactId>shop</artifactId></project>")
+            .file("src/main/java/com/shop/Cart.java", "package com.shop;\npublic class Cart {}\n");
+        Unit unit = new ProjectInspector(project.root, boxed).inspect().unit(".");
+        assertThat(unit.build().missing()).isEmpty();
+        assertThat(unit.build().launcher()).isEqualTo("mvn");
+        assertThat(unit.build().executable()).isEqualTo("mvn");
+        assertThat(unit.build().runnable()).isTrue();
+
+        RunSettings missing = new RunSettings(true, Duration.ofSeconds(60), Map.of("PATH", "/no/docker"),
+                RunSettings.DOCKER);
+        assertThat(new ProjectInspector(project.root, missing).inspect().unit(".").build().missing())
+            .containsExactly("docker is not on the PATH");
+    }
 }

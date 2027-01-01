@@ -40,4 +40,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. The developer proposes Java source edits or explains one blocker.
 2. `DevelopmentDraft(List<Edit> edits, Blocker blocker, DeliveryEvidence evidence)`
-3. [AgentConfig](../../config/AgentConfig.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliveryChecks](DeliveryChecks.md), [DeliveryRoute](../../adapter/graph/DeliveryRoute.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [SessionRepositories](../readiness/SessionRepositories.md) and [WorkAgent](../../a2a/WorkAgent.md).
+3. [AgentConfig](../../config/AgentConfig.md), [CheckoutDeliveryWork](../../adapter/agent/CheckoutDeliveryWork.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliveryChecks](DeliveryChecks.md), [DeliveryRoute](../../adapter/graph/DeliveryRoute.md), [DeliverySessions](../readiness/DeliverySessions.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md) and 3 more.

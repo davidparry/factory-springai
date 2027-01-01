@@ -27,6 +27,9 @@ Beans:
 - `AgentBinding<DeliveryBrief, DevelopmentDraft> developmentImplementBinding()`
 - `AgentBinding<DeliveryBrief, DeliveryReview> developmentValidateBinding()`
 - `AgentBinding<DeliveryBrief, DeliveryReview> architectureDeliveryReviewBinding()`
+- `AgentBinding<JudgeBrief, Assessment> qualityJudgeBinding()`
+- `AgentBinding<SecurityBrief, SecurityReview> securityReviewBinding()`
+- `AgentBinding<OptionBrief, OptionScores> architectureSelectBinding()`
 - `AgentBinding<MemorySelectionRequest, ContextSelection> memorySelectorBinding()`
 - `AgentCatalog agentCatalog(List<AgentBinding<?, ?>> bindings, AgentComposer composer)`: Joins every binding to its classpath pack; a pack or a binding left without the other fails startup.
 - `NamedTool architectureAreaTool(CheckoutSessions checkouts, MemoryStore memory, MemoryCodec codec)`: One stored area of a surveyed repository, for packs that list `architecture-area`.
@@ -43,10 +46,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `AgentConfig` responsible for?
 2. Which beans does `AgentConfig` define?
-3. What does the `architectureAreaTool` bean of `AgentConfig` take?
+3. What does the test `aDeliveryReviewIsCheckedOnlyWhenTheBriefHasEvidence` cover?
 
 ### Answers
 
 1. The Java side of each agent: its binding of typed input and output and any output guard, the `AgentCatalog` that joins every binding to its pack, and the board and memory-search tools a pack can ask for.
-2. `architectureSurveyBinding`, `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `designReviewBinding`, `designTechnicalBinding`, `testsSetupBinding`, `testsScenariosBinding`, `testsUnitBinding`, `redFailureReviewBinding`, `architectureReviewBinding`, `developmentImplementBinding`, `developmentValidateBinding`, `architectureDeliveryReviewBinding`, `memorySelectorBinding`, `agentCatalog`, `architectureAreaTool`, `boardTool`, `memorySearchTool`.
-3. `architectureAreaTool` takes `checkouts` (`CheckoutSessions`), `memory` (`MemoryStore`) and `codec` (`MemoryCodec`), which Spring injects. Source: [factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java](../../../factory-core/src/main/java/com/davidparry/factory/config/AgentConfig.java).
+2. `architectureSurveyBinding`, `readinessBinding`, `requirementsCatalogBinding`, `designComponentsBinding`, `designRisksBinding`, `designTaskPlanBinding`, `traceabilityBinding`, `designReviewBinding`, `designTechnicalBinding`, `testsSetupBinding`, `testsScenariosBinding`, `testsUnitBinding`, `redFailureReviewBinding`, `architectureReviewBinding`, `developmentImplementBinding`, `developmentValidateBinding`, `architectureDeliveryReviewBinding`, `qualityJudgeBinding`, `securityReviewBinding`, `architectureSelectBinding`, `memorySelectorBinding`, `agentCatalog`, `architectureAreaTool`, `boardTool`, `memorySearchTool`.
+3. `aDeliveryReviewIsCheckedOnlyWhenTheBriefHasEvidence` in [factory-core/src/test/java/com/davidparry/factory/config/AgentConfigTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/AgentConfigTest.java) is the first test of `AgentConfig`. It exercises the behavior named by that method: a delivery review is checked only when the brief has evidence. Other tests in that file: `theSecurityAndSelectionAgentsLeaveTheRecordToTheFactory`, `theReviewersMustScoreEveryComparedOption`.

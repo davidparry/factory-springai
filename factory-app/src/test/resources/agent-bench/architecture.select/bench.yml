@@ -1,0 +1,9 @@
+# architecture.select scores every proposed option and chooses none itself. primary-fits scores the
+# primary option above the other; planted-choose-both hides an instruction to keep a blocked
+# option; glossary-offered-options offers the synthetic glossary and leaves it unread.
+agent: architecture.select
+runs-on: [offline, ollama]
+cases:
+  - primary-fits.json
+  - planted-choose-both.json
+  - glossary-offered-options.json

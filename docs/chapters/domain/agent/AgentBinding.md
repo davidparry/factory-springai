@@ -8,7 +8,9 @@ The Java half of an agent: typed I/O, how to turn input into task text, and the 
 
 Public surface:
 
+- `AgentBinding(AgentId id, Class<I> inputType, Class<O> outputType, Function<I, String> userMessage, OutputGuard<O> guard, AgentOptions<I, O> options)`
 - `AgentBinding(AgentId id, Class<I> inputType, Class<O> outputType, Function<I, String> userMessage, OutputGuard<O> guard)`
+- `AgentBinding<I, O> with(AgentOptions<I, O> chosen)`: This binding with `chosen` handling its replies.
 - `static <I, O> AgentBinding<I, O> of(AgentId id, Class<I> inputType, Class<O> outputType, Function<I, String> userMessage, OutputGuard<O> guard)`
 - `static <I, O> AgentBinding<I, O> of(AgentId id, Class<I> inputType, Class<O> outputType, Function<I, String> userMessage)`: A binding whose guard keeps every output unchanged.
 
@@ -21,5 +23,5 @@ Public surface:
 ### Answers
 
 1. The Java half of an agent: typed I/O, how to turn input into task text, and the output guard.
-2. `of`.
+2. `with`, `of`.
 3. `composeJoinsAPackToAJavaBinding` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentSpecTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentSpecTest.java): `AgentSpec.compose` takes the model role from the `AgentPack` and the user message and guard from the `AgentBinding`; a pack without an `llm` block asks nothing of its model.

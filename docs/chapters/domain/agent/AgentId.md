@@ -28,10 +28,15 @@ Public surface:
 - `AgentId DEVELOPMENT_VALIDATE = new AgentId("development.validate")`: Independently judges the applied change against the confirmed requirements and RED tests.
 - `AgentId BUILD_CHECK = new AgentId("build.check")`: Runs the fixed build and verifies that the reviewed RED tests now pass.
 - `AgentId ARCHITECTURE_DELIVERY_REVIEW = new AgentId("architecture.delivery-review")`: Reviews the applied change and its build evidence against the approved design.
+- `AgentId QUALITY_JUDGE = new AgentId("quality.judge")`: Scores one output against its pack's rubric, inside that output's attempt.
+- `AgentId SECURITY_REVIEW = new AgentId("security.review")`: Assesses security at each checkpoint of an assured run, and on its own for an admin.
+- `AgentId ARCHITECTURE_SELECT = new AgentId("architecture.select")`: Scores the proposed design alternatives; code then selects one.
 - `AgentId MEMORY_SELECTOR = new AgentId("memory-selector")`: Chooses which overflowing memory goes into another agent's prompt.
 - `AgentId IMPROVEMENT_TRIAGE = new AgentId("improvement.triage")`: Names the agent that failed and the kind of change.
 - `AgentId IMPROVEMENT_DRAFT = new AgentId("improvement.draft")`: Writes the allowlisted file triage named.
 - `AgentId IMPROVEMENT_REVIEW = new AgentId("improvement.review")`: Accepts or rejects that draft.
+- `static java.util.stream.Stream<AgentId> ids()`: Every agent the factory names.
+- `static java.util.Optional<AgentId> named(String value)`: The agent `value` names, when the factory knows it.
 - `boolean improvement()`: An improvement-workflow agent.
 - `String toString()`
 
@@ -44,5 +49,5 @@ Public surface:
 ### Answers
 
 1. Stable name of one task-specific agent.
-2. `improvement`, `toString`.
+2. `ids`, `named`, `improvement`, `toString`.
 3. `anAgentNeedsAnId` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentIdTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/AgentIdTest.java) is the first test of `AgentId`. It exercises the behavior named by that method: an agent needs an id.

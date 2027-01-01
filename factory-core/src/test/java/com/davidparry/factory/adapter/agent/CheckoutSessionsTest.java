@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.core.io.DefaultResourceLoader;
 
 import com.davidparry.factory.adapter.memory.InMemoryContextLocks;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
@@ -86,6 +87,12 @@ class CheckoutSessionsTest {
             "As a service, I want each refund logged, so that the audit can read it.", "a refund is audited",
             "When it is stored", "then the log holds it");
 
+    private static final String ACCEPT_ADOPTION =
+            "Given an available pet, when adoption is requested, then the request is accepted and recorded";
+
+    private static final String REFUSE_ADOPTION =
+            "Given an adopted pet, when adoption is requested, then the request is refused and recorded";
+
     @TempDir
     private Path sandbox;
 
@@ -129,6 +136,7 @@ class CheckoutSessionsTest {
         assertThat(found.forAgent(AgentId.DESIGN_COMPONENTS, WORK))
                 .as("the design steps are given the checkout's spec tools").isNotEmpty();
         assertThat(found.forAgent(AgentId.READINESS, WORK)).as("the judge gets none").isEmpty();
+        assertThat(found.forAgent(AgentId.BUILD_CHECK, WORK)).as("a step with no pack gets none").isEmpty();
     }
 
     @Test
@@ -365,10 +373,11 @@ class CheckoutSessionsTest {
                 """);
 
         sessions.beginDesign(board);
-        server.call("requirement_create", Map.of("parent", "ASK-001", "title", "Keep the log", "story",
-                "As a service, I want the log kept, so that it lasts.", "acceptance_criteria",
-                List.of("Given a log, when a day ends, then it is kept"), "file", "requirements/technical.json"));
-        sessions.acceptDesign(board, null, List.of(LOG));
+        TechnicalRequirement keep = new TechnicalRequirement("Keep the log",
+                "As a service, I want the log kept, so that it lasts.", "a log", "a day ends", "it is kept");
+        server.call("requirement_create", Map.of("parent", "ASK-001", "title", keep.title(), "story",
+                keep.story(), "acceptance_criteria", List.of(keep.criterion()), "file", "requirements/technical.json"));
+        sessions.acceptDesign(board, null, List.of(keep));
         assertThat(Files.readString(design)).as("what the design agent wrote is the design's; nothing is added")
                 .isEqualTo("# Technical design\n\n\n## REQ-004\n\nKeep the log\n\nGiven a log, when a day ends, then"
                         + " it is kept\n");
@@ -381,7 +390,7 @@ class CheckoutSessionsTest {
         server.call("requirement_delete", Map.of("id", "REQ-004"));
         server.refuse("requirement_create", "the title repeats REQ-003");
         sessions.beginDesign(board);
-        assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of(LOG))).isInstanceOfSatisfying(
+        assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of(keep))).isInstanceOfSatisfying(
                 StepFailureException.class, failure -> {
                     assertThat(failure.failure().reason()).isEqualTo(ReasonCode.SPEC_REFUSED.code());
                     assertThat(failure.failure().detail()).isEqualTo("the spec server refused what the attempt"
@@ -393,7 +402,7 @@ class CheckoutSessionsTest {
         server.allow("requirement_create");
         server.invalid("REQ-005 is outside the request");
         sessions.beginDesign(board);
-        assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of(LOG))).isInstanceOfSatisfying(
+        assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of(keep))).isInstanceOfSatisfying(
                 StepFailureException.class, failure -> assertThat(failure.failure().detail()).isEqualTo(
                         "the spec server refused what the attempt wrote in petstore-factory: validate_spec found"
                                 + " REQ-005 is outside the request"));
@@ -403,6 +412,108 @@ class CheckoutSessionsTest {
         assertThat(server.calls()).endsWith("requirement_delete {\"id\":\"REQ-005\"}",
                 "requirement_decide {\"exclude\":[{\"number\":4,\"reason\":\"the attempt that wrote it failed\"}],"
                         + "\"id\":\"ASK-001\"}");
+    }
+
+    @Test
+    void aNarrativeKeepsBothConfirmedOutcomesUnderTheirExistingRequirementWithoutWritingACatalogFile()
+            throws Exception {
+        CheckoutSessions sessions = sessions();
+        BoardView board = confirmedAdoption(sessions);
+        Path checkout = checkout("petstore-factory");
+        FakeSpecServer server = server("petstore-factory");
+        int calls = server.calls().size();
+
+        sessions.beginDesign(board);
+        sessions.acceptDesign(board, "REQ-001 records both accepted and refused adoption requests.", List.of());
+
+        SpecDocument catalog = SpecDocument.load(catalog(checkout));
+        assertThat(catalog.derived("ASK-001")).containsExactly("REQ-001");
+        assertThat(catalog.confirmed("ASK-001") && catalog.ready("ASK-001")).isTrue();
+        assertThat(sessions.written(board)).singleElement().satisfies(requirement -> {
+            assertThat(requirement.id()).isEqualTo("REQ-001");
+            assertThat(requirement.criteria()).containsExactly(ACCEPT_ADOPTION, REFUSE_ADOPTION);
+        });
+        assertThat(checkout.resolve("requirements/technical.json")).doesNotExist();
+        assertThat(Files.readString(checkout.resolve("design/technical-design.md")))
+                .isEqualTo("# Technical design\n\nREQ-001 records both accepted and refused adoption requests.\n");
+        assertThat(server.calls().subList(calls, server.calls().size())).containsExactly("validate_spec {}");
+    }
+
+    @Test
+    void technicalProposalsCannotRepeatEitherCatalogOutcomeButCanAddADifferentObligation() throws Exception {
+        CheckoutSessions sessions = sessions();
+        BoardView board = confirmedAdoption(sessions);
+        Path checkout = checkout("petstore-factory");
+        FakeSpecServer server = server("petstore-factory");
+        TechnicalRequirement repeatAccept = new TechnicalRequirement("Accept and keep", "Record the answer.",
+                "an available pet", "adoption is requested", "the request is accepted and recorded");
+        TechnicalRequirement repeatRefuse = new TechnicalRequirement("Refuse and keep", "Record the answer.",
+                "GIVEN an ADOPTED   pet:", "WHEN adoption is requested!", "Then the request is refused and recorded.");
+        TechnicalRequirement retain = new TechnicalRequirement("Retain the refusal", "Retain the recorded refusal.",
+                "an adopted pet", "adoption is requested", "the recorded refusal is retained for thirty days");
+        int calls = server.calls().size();
+
+        for (TechnicalRequirement repeat : List.of(repeatAccept, repeatRefuse)) {
+            sessions.beginDesign(board);
+            assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of(retain, repeat)))
+                    .isInstanceOfSatisfying(StepFailureException.class, failure -> {
+                        assertThat(failure.failure().reason()).isEqualTo(ReasonCode.SCHEMA_INVALID.code());
+                        assertThat(failure.failure().detail()).contains("repeats REQ-001");
+                    });
+        }
+        assertThat(server.calls()).hasSize(calls);
+        assertThat(checkout.resolve("requirements/technical.json")).doesNotExist();
+        assertThat(checkout.resolve("design/technical-design.md")).doesNotExist();
+
+        sessions.beginDesign(board);
+        sessions.acceptDesign(board, "Retain the recorded refusal from REQ-001.", List.of(retain));
+        assertThat(SpecDocument.load(catalog(checkout)).derived("ASK-001")).containsExactly("REQ-001", "REQ-002");
+        assertThat(sessions.written(board)).satisfiesExactly(
+                business -> assertThat(business.criteria()).containsExactly(ACCEPT_ADOPTION, REFUSE_ADOPTION),
+                technical -> assertThat(technical.criteria()).containsExactly(retain.criterion()));
+        assertThat(Files.readString(checkout.resolve("design/technical-design.md")))
+                .contains("## REQ-002", retain.criterion());
+    }
+
+    @Test
+    void aDirectTechnicalWriteThatRepeatsTheCatalogIsTakenBackBeforeDesignIsRecorded() throws Exception {
+        CheckoutSessions sessions = sessions();
+        BoardView board = confirmedAdoption(sessions);
+        Path checkout = checkout("petstore-factory");
+        FakeSpecServer server = server("petstore-factory");
+        sessions.beginDesign(board);
+        server.call("include_add", Map.of("path", "requirements/technical.json"));
+        server.call("requirement_create", Map.of("parent", "ASK-001", "title", "Record the accepted adoption", "story",
+                "As a shopper, I want the answer recorded, so that I can check it.", "acceptance_criteria",
+                List.of(ACCEPT_ADOPTION), "file", "requirements/technical.json"));
+        assertThat(SpecDocument.load(catalog(checkout)).derived("ASK-001")).containsExactly("REQ-001", "REQ-002");
+
+        assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of()))
+                .isInstanceOfSatisfying(StepFailureException.class,
+                        failure -> assertThat(failure.failure().detail()).contains("repeats REQ-001"));
+        assertThat(SpecDocument.load(catalog(checkout)).derived("ASK-001")).containsExactly("REQ-001");
+        assertThat(server.calls()).contains("requirement_delete {\"id\":\"REQ-002\"}");
+        assertThat(checkout.resolve("design/technical-design.md")).doesNotExist();
+
+        sessions.beginDesign(board);
+        server.call("requirement_create", Map.of("parent", "ASK-001", "title", "Record the accepted adoption", "story",
+                "As a shopper, I want the answer recorded, so that I can check it.", "acceptance_criteria",
+                List.of(ACCEPT_ADOPTION), "file", "requirements/technical.json"));
+        server.refuse("requirement_delete", "cannot take the write back");
+        assertThatThrownBy(() -> sessions.acceptDesign(board, "design", List.of()))
+                .isInstanceOf(StepFailureException.class)
+                .satisfies(failure -> assertThat(failure.getSuppressed()).isNotEmpty());
+        server.allow("requirement_delete");
+    }
+
+    private BoardView confirmedAdoption(CheckoutSessions sessions) {
+        BoardView board = requested("Record adoption requests whether accepted or refused.");
+        sessions.prepare(board);
+        String story = "As a shopper, I want my adoption requests recorded, so that I know the outcome.";
+        sessions.write(board, draft(story + "\n" + ACCEPT_ADOPTION + "\n" + REFUSE_ADOPTION));
+        recorded("petstore-factory ASK-001");
+        assertThat(sessions.confirm(board)).isEmpty();
+        return board;
     }
 
     @Test
@@ -633,13 +744,13 @@ class CheckoutSessionsTest {
         InMemoryPropositionRepository propositions = new InMemoryPropositionRepository();
         CheckoutSessions sessions = new CheckoutSessions(provider, this.sandbox.toString(), 20, propositions,
                 new MemoryAdmissionService(propositions, new GateAdmissionPolicy(LongTermSettings.defaults()), new InMemoryContextLocks()),
-                Clock.systemUTC(), new InMemoryMemoryStore(Clock.systemUTC()), observers, specSessions());
+                Clock.systemUTC(), new InMemoryMemoryStore(Clock.systemUTC()), observers, specSessions(),
+                new ClasspathAgentPackLoader(new DefaultResourceLoader()));
 
         assertThat(sessions.open(board("Use " + URL))).isEmpty();
         assertThat(sessions.prepare(board("Use " + URL))).isEmpty();
         assertThat(sessions.forAgent(AgentId.REQUIREMENTS_CATALOG, WORK)).extracting(tool -> tool.getToolDefinition()
-                .name()).containsExactly("list_requirements", "get_requirement", "requirement_create",
-                        "requirement_delete", "requirement_decide", "validate_spec", "refine_requirement");
+                .name()).containsExactly("list_requirements", "get_requirement", "validate_spec", "refine_requirement");
         assertThat(observer.mcpCalls()).containsExactly("architecture.survey/clone_repository/traced",
                 "requirements.catalog/clone_repository/traced", "requirements.catalog/requirement_create/traced");
         assertThat(observer.mcpTimes()).isEqualTo(observer.mcpCalls());
@@ -798,9 +909,10 @@ class CheckoutSessionsTest {
         assertThat(sessions.forAgent(AgentId.DESIGN_COMPONENTS, WORK)).isNotEmpty();
         List<ToolCallback> tools = sessions.forAgent(AgentId.REQUIREMENTS_CATALOG, WORK);
         assertThat(tools).extracting(tool -> tool.getToolDefinition().name())
-                .contains("petstore-factory_requirement_create", "widget_requirement_create",
-                        "petstore-factory_validate_spec", "widget_list_requirements")
-                .doesNotContain("petstore-factory_requirement_ask", "widget_run_tests");
+                .contains("petstore-factory_list_requirements", "widget_list_requirements",
+                        "petstore-factory_validate_spec")
+                .doesNotContain("petstore-factory_requirement_create", "widget_requirement_create",
+                        "petstore-factory_requirement_ask", "widget_run_tests");
         for (String name : List.of("petstore-factory", "widget")) {
             assertThat(SpecDocument.load(catalog(checkout(name))).entries()).extracting(SpecDocument.Entry::id)
                     .as(name).containsExactly("ASK-001");

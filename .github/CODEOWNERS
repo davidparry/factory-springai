@@ -35,8 +35,8 @@
 # The improvement loop, its allowlist included.
 /factory-core/src/main/java/com/davidparry/factory/adapter/improvement/ @davidparry
 
-# The configuration that turns the canary and the inboxes on and off and names the spec server's
-# jar, which the improvement loop may still propose a change to.
+# The configuration files. The improvement loop may propose a change only when the protected
+# keys, including the canary, the screen, governance and the model budgets, stay as they are.
 /factory-app/src/main/resources/application*.yml @davidparry
 
 # The workflows that build, check and deploy the factory, and this file.

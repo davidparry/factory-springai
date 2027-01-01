@@ -71,6 +71,9 @@ public enum ReasonCode {
     /** A tool the step required did not run enough times. */
     TOOL_MINIMUM("tool-minimum"),
 
+    /** A model asked to call a tool that was not offered in this request. */
+    UNKNOWN_TOOL("unknown-tool"),
+
     /**
      * The model asked for a pack tool more times in one call than its pack allows, so the tool did
      * not run and the model was told why in the tool's result.
@@ -201,7 +204,19 @@ public enum ReasonCode {
      * test that passed before fails. What the attempt wrote is taken back, and the step is tried
      * again.
      */
-    TESTS_NOT_RED("tests-not-red");
+    TESTS_NOT_RED("tests-not-red"),
+
+    /** The shared judge scored the output below its threshold in every remediation round. */
+    JUDGE_REJECTED("judge-rejected"),
+
+    /** The shared judge gave no assessment, so the output is not accepted. */
+    JUDGE_UNAVAILABLE("judge-unavailable"),
+
+    /** The run spent the tokens judging may use. */
+    JUDGE_BUDGET("judge-budget"),
+
+    /** A runtime check of a step's preconditions, postconditions or transitions failed. */
+    RUNTIME_VIOLATION("runtime-violation");
 
     private static final Map<String, ReasonCode> BY_CODE = Arrays.stream(values())
             .collect(Collectors.toUnmodifiableMap(ReasonCode::code, Function.identity()));

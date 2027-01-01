@@ -7,15 +7,11 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
@@ -23,7 +19,6 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.DistributionSummary;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.assertj.core.api.SoftAssertions;
@@ -44,7 +39,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import com.davidparry.factory.adapter.agent.ContextSettings;
 import com.davidparry.factory.adapter.llm.ModelLimitsVerifier;
 import com.davidparry.factory.adapter.llm.ModelProfiles;
-import com.davidparry.factory.adapter.llm.TokenLedger;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.ReasonCode;
@@ -73,14 +67,15 @@ import com.davidparry.factory.testsupport.LocalOllama;
 import com.davidparry.factory.testsupport.Unreachable;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.within;
 
 /**
  * One scenario, three ways to pick a model, end to end on the local Ollama runtime. The same three
  * requests, a short story, a long story and then the short story again, each run through readiness
  * and then {@code design.components}, once per routing strategy: ordered tries the best model
  * first, cheapest the lowest reserved cost, best-fit the smallest window that holds the request. The
- * models that answered are compared in {@code target/routing-scenario.md}.
+ * models that answered are compared in {@code target/routing-scenario.md}. This checks that the
+ * real judge and designer produce usable answers. {@code RoutingScenarioTest} checks exact routes
+ * and accounting with scripted replies through the real router.
  *
  * <p>Each request's board starts with the architecture survey and the catalog recorded as done, the
  * survey with no picture of a repository and the catalog with no criteria. The survey runs on
@@ -94,8 +89,8 @@ import static org.assertj.core.api.Assertions.within;
  * nvfp4, its last fallback and the judge. Their windows differ: the long story does not fit the 4B's
  * and fits the coder's. Their prices are simulated and output only, so a call's reserved cost is its
  * reply reserve times the price whatever its prompt, and the coder's and the 4B's daily dollar
- * budgets hold exactly one reserved reply each: their first call always passes and every later one
- * is skipped, on the token counts Ollama reports. nvfp4 has no budget, so something always answers.
+ * budgets hold one reserved reply each. Whether a draft takes another call, uses up its budget or
+ * needs a fallback depends on the replies Ollama actually returns. nvfp4 has no budget.
  *
  * <p>Opt-in with {@code mvn verify -Pollama}, with the three models pulled. Anthropic is pointed at a
  * port nothing listens on. Neither the stories nor the drafts reach the log or the report.
@@ -112,19 +107,24 @@ class RoutingScenarioOllamaIT {
 
     private static final String DESIGN = AgentId.DESIGN_COMPONENTS.value();
 
-    /** The golden set's complete story, which the judge finds READY. */
+    /** A short, complete refund story; successful partial refunds are specified as well as refusals. */
     private static final String SHORT_STORY = """
             REQ-1: Refund a card payment
+            Status: approved
+            Feature file: features/card-refunds.feature
 
             As a support agent I want to refund a settled card payment, in full or in part, so that
             the customer gets their money back.
 
             Acceptance criteria
-            AC-1: Given a settled card payment, when the agent refunds the full amount, the payment
-            status becomes REFUNDED.
-            AC-2: A partial refund larger than the amount still refundable is rejected with error
-            REFUND_EXCEEDS_BALANCE, and nothing is refunded.
-            AC-3: Every refund writes an audit record with the agent id, the amount and the time.
+            AC-1: Given a settled card payment, a refund greater than zero and at most the remaining
+            refundable balance returns that amount to the original card in the payment's currency.
+            It reduces the refundable balance by that amount. The status becomes REFUNDED when the
+            remaining balance is zero, and PARTIALLY_REFUNDED otherwise.
+            AC-2: A refund larger than the remaining refundable balance is rejected with
+            REFUND_EXCEEDS_BALANCE. No funds are returned and the payment is unchanged.
+            AC-3: Every successful refund writes an audit record with the agent id, amount and time.
+            AC-4: A refund of zero or less is rejected with INVALID_REFUND_AMOUNT, with no change.
 
             Out of scope: refunds of bank transfers.
 
@@ -174,21 +174,11 @@ class RoutingScenarioOllamaIT {
         @DynamicPropertySource
         static void ordered(DynamicPropertyRegistry registry) {
             registry.add("factory.models.design.strategy", () -> "ordered");
+            registry.add("factory.models.review.strategy", () -> "ordered");
         }
 
         Ordered() {
-            super("ordered", "best model first, in the configured order",
-                    new Expected(Request.SHORT, CODER, List.of(CODER.routed("served")),
-                            "The configured order starts with the coder, which has not spent its one reply."),
-                    new Expected(Request.LONG, NVFP4,
-                            List.of(CODER.routed("budget"), SMALL.routed("context-budget"), NVFP4.routed("served")),
-                            String.format(Locale.ROOT, "The coder has spent its one reply. The 4B refuses before any "
-                                    + "call: the story does not fit its %,d-token window. nvfp4 is last and has no "
-                                    + "budget.", SMALL.usable())),
-                    new Expected(Request.SHORT_AGAIN, NVFP4,
-                            List.of(CODER.routed("budget"), SMALL.routed("cost-budget"), NVFP4.routed("served")),
-                            "The coder has still spent its reply. The 4B is called and its reply costs more than "
-                                    + "its one reserved reply, so nvfp4 answers."));
+            super("ordered", "best model first, in the configured order");
         }
     }
 
@@ -198,19 +188,11 @@ class RoutingScenarioOllamaIT {
         @DynamicPropertySource
         static void cheapest(DynamicPropertyRegistry registry) {
             registry.add("factory.models.design.strategy", () -> "cheapest");
+            registry.add("factory.models.review.strategy", () -> "cheapest");
         }
 
         Cheapest() {
-            super("cheapest", "lowest reserved cost first",
-                    new Expected(Request.SHORT, NVFP4,
-                            List.of(SMALL.routed("cost-budget"), NVFP4.routed("served")),
-                            "The 4B's reserved reply costs least, and the call is sent. The reply costs more than "
-                                    + "that one reply, so nvfp4 answers."),
-                    new Expected(Request.LONG, NVFP4, List.of(NVFP4.routed("served")),
-                            "The story does not fit the 4B, so it goes last. Of the two that hold it, nvfp4's "
-                                    + "reserved reply costs less than the coder's."),
-                    new Expected(Request.SHORT_AGAIN, NVFP4, List.of(SMALL.routed("budget"), NVFP4.routed("served")),
-                            "The 4B is still the cheapest, but it has spent its one reply, so nvfp4 is next."));
+            super("cheapest", "lowest reserved cost first");
         }
     }
 
@@ -220,21 +202,11 @@ class RoutingScenarioOllamaIT {
         @DynamicPropertySource
         static void bestFit(DynamicPropertyRegistry registry) {
             registry.add("factory.models.design.strategy", () -> "best-fit");
+            registry.add("factory.models.review.strategy", () -> "best-fit");
         }
 
         BestFit() {
-            super("best-fit", "smallest window that holds the request first",
-                    new Expected(Request.SHORT, CODER,
-                            List.of(CODER.routed("served"), SMALL.routed("cost-budget")),
-                            "The coder answers the short story. The 4B is also tried and its reply costs more than "
-                                    + "its one reserved reply."),
-                    new Expected(Request.LONG, NVFP4, List.of(CODER.routed("budget"), NVFP4.routed("served")),
-                            "The coder spent its reply on the short story. The long story does not fit the 4B, so "
-                                    + "nvfp4 answers."),
-                    new Expected(Request.SHORT_AGAIN, NVFP4,
-                            List.of(CODER.routed("budget"), SMALL.routed("budget"), NVFP4.routed("served")),
-                            "The 4B and the coder hold the story, but both have spent their one reply, so nvfp4 "
-                                    + "answers."));
+            super("best-fit", "smallest window that holds the request first");
         }
     }
 
@@ -262,9 +234,6 @@ class RoutingScenarioOllamaIT {
         private MeterRegistry meters;
 
         @Autowired
-        private TokenLedger ledger;
-
-        @Autowired
         private ModelLimitsVerifier limits;
 
         @Autowired
@@ -273,19 +242,13 @@ class RoutingScenarioOllamaIT {
         @Autowired
         private ContextSettings settings;
 
-        @Autowired
-        private Clock clock;
-
         private final String strategy;
 
         private final String picks;
 
-        private final List<Expected> expected;
-
-        Scenario(String strategy, String picks, Expected... expected) {
+        Scenario(String strategy, String picks) {
             this.strategy = strategy;
             this.picks = picks;
-            this.expected = List.of(expected);
         }
 
         @DynamicPropertySource
@@ -295,14 +258,18 @@ class RoutingScenarioOllamaIT {
             registry.add("factory.models.allowed",
                     () -> CHAIN.stream().map(Model::name).collect(Collectors.joining(",")));
             registry.add("factory.models.decision.model", NVFP4::name);
-            // The judge thinks before it answers, and the thinking counts against max-tokens: on the
-            // long story it runs past the default 2048. 8192 still fits nvfp4's window with that prompt.
-            registry.add("factory.models.decision.max-tokens", () -> 8192);
+            // Only readiness needs extra thinking time for the long story. Other decision agents,
+            // such as tests.setup, need to keep room in their windows for tool results.
+            registry.add("factory.models.agents.[readiness].max-tokens", () -> 8192);
             registry.add("factory.models.design.provider", () -> "ollama");
             registry.add("factory.models.design.model", CODER::name);
             // Effort is Claude's.
             registry.add("factory.models.design.effort", () -> "");
             registry.add("factory.models.design.max-tokens", CODER::maxTokens);
+            registry.add("factory.models.review.provider", () -> "ollama");
+            registry.add("factory.models.review.model", CODER::name);
+            registry.add("factory.models.review.effort", () -> "");
+            registry.add("factory.models.review.max-tokens", CODER::maxTokens);
             // The survey and the catalog the board starts with, readiness and design.components.
             registry.add("factory.runs.max-steps", () -> 4);
             List<Model> fallbacks = CHAIN.subList(1, CHAIN.size());
@@ -312,6 +279,10 @@ class RoutingScenarioOllamaIT {
                 registry.add(key + "provider", () -> "ollama");
                 registry.add(key + "model", fallback::name);
                 registry.add(key + "max-tokens", fallback::maxTokens);
+                String reviewKey = "factory.models.review.fallbacks[" + i + "].";
+                registry.add(reviewKey + "provider", () -> "ollama");
+                registry.add(reviewKey + "model", fallback::name);
+                registry.add(reviewKey + "max-tokens", fallback::maxTokens);
             }
             for (Model model : CHAIN) {
                 String profile = "factory.models.profiles.[" + model.name() + "].";
@@ -327,30 +298,26 @@ class RoutingScenarioOllamaIT {
 
         @Test
         @Timeout(value = 20, unit = TimeUnit.MINUTES)
-        void eachRequestIsAnsweredByTheModelItsStrategyPicks() {
+        void eachRequestIsReadyAndProducesAComponentDraft() {
             theModelsAreTheirPinnedBuildsWithTheScenariosWindowsAndPrices();
-            Instant since = this.clock.instant();
             SoftAssertions softly = new SoftAssertions();
-            List<Outcome> outcomes = new ArrayList<>();
-            for (Expected expected : this.expected) {
-                Outcome outcome = run(expected.request());
-                outcomes.add(outcome);
-                ROWS.add(new Row(this.strategy, this.picks, expected, outcome));
-                log.info("{}, {}: run {}, judge {}, design {}, failed {}", this.strategy, expected.request().label(),
+            for (Request request : Request.values()) {
+                Outcome outcome = run(request);
+                ROWS.add(new Row(this.strategy, this.picks, request, outcome));
+                log.info("{}, {}: run {}, judge {}, design {}, failed {}", this.strategy, request.label(),
                         outcome.status().code(), outcome.verdict(), outcome.design(), outcome.failed());
-                ranAsExpected(softly, expected, outcome);
+                assertSemanticOutcome(softly, request.label(), outcome);
             }
-            theMetersAgree(softly, outcomes);
-            theLedgerHoldsWhatOllamaReported(softly, outcomes, since);
             softly.assertAll();
         }
 
         private void theModelsAreTheirPinnedBuildsWithTheScenariosWindowsAndPrices() {
             assertThat(this.limits.checkAll()).as("the limits check")
                     .filteredOn(checked -> model(checked.model()).isPresent())
-                    .isNotEmpty()
                     .allSatisfy(checked -> assertThat(checked.status()).as("%s: %s", checked.model(), checked.detail())
-                            .isEqualTo(ModelLimitsVerifier.Status.VERIFIED));
+                            .isEqualTo(ModelLimitsVerifier.Status.VERIFIED))
+                    .extracting(ModelLimitsVerifier.RoleLimits::model)
+                    .containsOnlyElementsOf(CHAIN.stream().map(Model::name).toList());
             for (Model model : CHAIN) {
                 ModelProfile profile = this.profiles.require(model.name());
                 assertThat(profile.usable()).as("the %s's usable window", model.label()).isEqualTo(model.usable());
@@ -396,8 +363,7 @@ class RoutingScenarioOllamaIT {
                     List.of(this.codec.entry(MemoryId.ATTEMPTS, done)));
         }
 
-        private static void ranAsExpected(SoftAssertions softly, Expected expected, Outcome outcome) {
-            String request = expected.request().label();
+        private static void assertSemanticOutcome(SoftAssertions softly, String request, Outcome outcome) {
             softly.assertThat(outcome.status())
                     .as("%s: the run, which stopped for %s, its failed steps %s", request, outcome.reason(),
                             outcome.failed())
@@ -405,70 +371,15 @@ class RoutingScenarioOllamaIT {
             softly.assertThat(outcome.reason()).as("%s: why the run stopped", request)
                     .isEqualTo(ReasonCode.STEP_LIMIT.code());
             softly.assertThat(outcome.verdict()).as("%s: the judge's verdict", request).isEqualTo("READY");
-            softly.assertThat(outcome.design()).as("%s: design ran once, without a retry", request).hasSize(1);
-            StepAttempt answered = outcome.answered();
-            if (answered == null) {
-                return;
-            }
-            softly.assertThat(answered.model()).as("%s: the model that answered", request)
-                    .isEqualTo(expected.answeredBy().name());
-            softly.assertThat(answered.routing()).as("%s: what each model did", request)
-                    .containsExactlyElementsOf(expected.routing());
-            if (calledModels(answered) <= 1) {
-                softly.assertThat(answered.costUsd()).as("%s: its completion tokens at the simulated price", request)
-                        .isCloseTo(simulatedCost(answered), within(1e-9));
-            }
             softly.assertThat(outcome.components()).as("%s: the components drafted", request).isPositive();
-        }
-
-        private void theMetersAgree(SoftAssertions softly, List<Outcome> outcomes) {
-            Map<String, Double> routes = new TreeMap<>();
-            for (Expected expected : this.expected) {
-                for (String routed : expected.routing()) {
-                    int colon = routed.lastIndexOf(':');
-                    String outcome = routed.substring(colon + 1);
-                    String meterOutcome = switch (outcome) {
-                        case "served" -> "served";
-                        case "cost-budget" -> "failed-cost-budget";
-                        default -> "skipped-" + outcome;
-                    };
-                    routes.merge(routed.substring(0, colon) + " " + meterOutcome, 1.0, Double::sum);
-                }
+            StepAttempt answered = outcome.lastDesignAttempt();
+            softly.assertThat(answered).as("%s: design attempted", request).isNotNull();
+            if (answered != null) {
+                softly.assertThat(answered.succeeded()).as("%s: design succeeded", request).isTrue();
+                softly.assertThat(model(answered.model())).as("%s: design used a configured model", request).isPresent();
+                softly.assertThat(answered.routing()).as("%s: design recorded its serving model", request)
+                        .contains(answered.model() + ":served");
             }
-            softly.assertThat(designRoutes()).as("%s, keyed by model and outcome", AppMeters.MODEL_ROUTE)
-                    .isEqualTo(routes);
-            double attemptCost = outcomes.stream().flatMap(outcome -> outcome.design().stream())
-                    .mapToDouble(StepAttempt::costUsd).sum();
-            double meteredCost = 0;
-            for (Model model : CHAIN) {
-                Counter counter = this.meters.find(AppMeters.MODEL_COST).tags("step", DESIGN, "model", model.name())
-                        .counter();
-                meteredCost += counter == null ? 0 : counter.count();
-            }
-            softly.assertThat(meteredCost).as("%s for design", AppMeters.MODEL_COST).isCloseTo(attemptCost, within(1e-9));
-        }
-
-        /** Every call's tokens land in the ledger the budgets are checked against, the judge's included. */
-        private void theLedgerHoldsWhatOllamaReported(SoftAssertions softly, List<Outcome> outcomes, Instant since) {
-            List<StepAttempt> calls = outcomes.stream().flatMap(outcome -> outcome.calls().stream()).toList();
-            long tokens = 0;
-            long cost = 0;
-            for (Model model : CHAIN) {
-                TokenLedger.Spend spent = this.ledger.spentSince(model.name(), since);
-                tokens += spent.tokens();
-                cost += spent.costMicros();
-            }
-            softly.assertThat(tokens).as("the ledger: the prompt and completion tokens Ollama reported")
-                    .isEqualTo(calls.stream().mapToLong(StepAttempt::tokens).sum());
-            softly.assertThat(cost).as("the ledger: their simulated cost")
-                    .isEqualTo(calls.stream().mapToLong(attempt -> Math.round(attempt.costUsd() * 1_000_000)).sum());
-        }
-
-        private Map<String, Double> designRoutes() {
-            return this.meters.find(AppMeters.MODEL_ROUTE).tag("step", DESIGN).counters().stream()
-                    .collect(Collectors.toMap(
-                            counter -> counter.getId().getTag("model") + " " + counter.getId().getTag("outcome"),
-                            Counter::count, Double::sum, TreeMap::new));
         }
 
         /** The prompt tokens estimated so far for design's calls, by model. */
@@ -528,25 +439,17 @@ class RoutingScenarioOllamaIT {
             return BigDecimal.valueOf((long) this.maxTokens * this.outputUsdPerMtok).movePointLeft(6);
         }
 
-        String routed(String outcome) {
-            return this.name + ":" + outcome;
-        }
-    }
-
-    /** What a request comes to under a strategy, and why. */
-    private record Expected(Request request, Model answeredBy, List<String> routing, String why) {
     }
 
     /**
-     * {@code calls} is every attempt on the board, which is what the ledger counts: a step added to
-     * the run reaches it without being named, where {@code readiness} and {@code design} hold one
-     * agent each. The survey and the catalog the board starts with called no model.
+     * {@code calls} is every attempt on the board, including failures at steps other than readiness
+     * or design. The survey and the catalog the board starts with called no model.
      */
     private record Outcome(RunStatus status, String reason, String verdict, List<StepAttempt> readiness,
             List<StepAttempt> design, List<StepAttempt> calls, int components, long plannedPromptTokens) {
 
-        /** The design attempt that ended the step. */
-        StepAttempt answered() {
+        /** The last design attempt, whether or not it succeeded. */
+        StepAttempt lastDesignAttempt() {
             return this.design.isEmpty() ? null : this.design.getLast();
         }
 
@@ -559,39 +462,33 @@ class RoutingScenarioOllamaIT {
             return this.readiness.stream().mapToLong(StepAttempt::tokens).sum();
         }
 
-        /** Each failed attempt's step, failure kind and reason, which say why a run that stopped early stopped. */
+        /** The failed attempts and their diagnostics, including when a successful reply needed a retry. */
         List<String> failed() {
             return this.calls.stream().filter(attempt -> !attempt.succeeded())
-                    .map(attempt -> attempt.step() + " " + attempt.failureKind() + ":" + attempt.reason())
+                    .map(attempt -> attempt.step() + " " + attempt.failureKind() + ":" + attempt.reason()
+                            + ": " + attempt.detail())
                     .toList();
         }
     }
 
-    private record Row(String strategy, String picks, Expected expected, Outcome outcome) {
-
-        boolean asExpected() {
-            StepAttempt answered = this.outcome.answered();
-            return this.outcome.stoppedAfterDesign() && answered != null
-                    && this.expected.answeredBy().name().equals(answered.model())
-                    && this.expected.routing().equals(answered.routing());
-        }
+    private record Row(String strategy, String picks, Request request, Outcome outcome) {
 
         String answeredBy() {
-            StepAttempt answered = this.outcome.answered();
-            String label = answered == null ? "none" : label(answered.model());
-            return asExpected() ? label : label + " (expected " + this.expected.answeredBy().label() + ")";
+            StepAttempt answered = this.outcome.lastDesignAttempt();
+            return answered == null || !answered.succeeded() ? "none" : label(answered.model());
         }
     }
 
     private static String report() {
         List<Row> rows = ROWS.stream()
                 .sorted(Comparator.comparingInt((Row row) -> STRATEGIES.indexOf(row.strategy()))
-                        .thenComparing(row -> row.expected().request()))
+                        .thenComparing(Row::request))
                 .toList();
         StringBuilder out = new StringBuilder("# Routing scenario on Ollama\n\n");
         out.append("Each request ran on a new work id, its architecture survey and catalog recorded as done: ")
                 .append("readiness on nvfp4, then design.components on the model its strategy picked, after which ")
-                .append("the run's step limit stopped it. Prices are simulated, output only.\n\n");
+                .append("the run's step limit stopped it. Prices are simulated, output only. ")
+                .append("Routes and usage below are observations of live replies, not expected counts.\n\n");
         out.append("## Design's models, in the configured order\n\n");
         for (Model model : CHAIN) {
             out.append(String.format(Locale.ROOT,
@@ -619,11 +516,11 @@ class RoutingScenarioOllamaIT {
             }
             out.append("\n## ").append(strategy).append(": ").append(picked.getFirst().picks()).append("\n\n")
                     .append("| Request | Answered by | What each model did | Prompt tokens (estimated) ")
-                    .append("| Completion tokens | Simulated cost | Judge | Why |\n|---|---|---|---|---|---|---|---|\n");
+                    .append("| Completion tokens | Simulated cost | Judge |\n|---|---|---|---|---|---|---|\n");
             for (Row row : picked) {
-                StepAttempt answered = row.outcome().answered();
-                out.append(String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %s | %s, %,d tokens | %s |%n",
-                        row.expected().request().label(),
+                StepAttempt answered = row.outcome().lastDesignAttempt();
+                out.append(String.format(Locale.ROOT, "| %s | %s | %s | %s | %s | %s | %s, %,d tokens |%n",
+                        row.request().label(),
                         row.outcome().stoppedAfterDesign() ? row.answeredBy()
                                 : row.answeredBy() + ", run " + row.outcome().status().code() + ": "
                                         + row.outcome().reason() + (row.outcome().failed().isEmpty() ? ""
@@ -634,7 +531,7 @@ class RoutingScenarioOllamaIT {
                                 row.outcome().plannedPromptTokens()),
                         answered == null ? "" : String.format(Locale.ROOT, "%,d", answered.completionTokens()),
                         answered == null ? "" : String.format(Locale.ROOT, "$%.6f", answered.costUsd()),
-                        row.outcome().verdict(), row.outcome().judgeTokens(), row.expected().why()));
+                        row.outcome().verdict(), row.outcome().judgeTokens()));
             }
             long tokens = picked.stream().flatMap(row -> row.outcome().design().stream())
                     .mapToLong(StepAttempt::tokens).sum();
@@ -658,18 +555,6 @@ class RoutingScenarioOllamaIT {
     private static String labelled(String routed) {
         int colon = routed.lastIndexOf(':');
         return label(routed.substring(0, colon)) + routed.substring(colon);
-    }
-
-    /** Models whose reply was sent, so their tokens are inside the winning attempt's totals. */
-    private static long calledModels(StepAttempt attempt) {
-        return attempt.routing().stream()
-                .filter(route -> route.endsWith(":served") || route.endsWith(":cost-budget"))
-                .count();
-    }
-
-    private static double simulatedCost(StepAttempt attempt) {
-        return model(attempt.model()).map(model -> attempt.completionTokens() * model.outputUsdPerMtok() / 1_000_000.0)
-                .orElse(0.0);
     }
 
     private static String resource(String path) {

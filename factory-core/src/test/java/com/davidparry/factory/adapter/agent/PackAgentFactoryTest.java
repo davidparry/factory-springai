@@ -38,6 +38,8 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
+import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.AttemptReport;
 import com.davidparry.factory.domain.agent.CompiledProfile;
 import com.davidparry.factory.domain.agent.MemorySelector;
 import com.davidparry.factory.domain.agent.ModelRole;
@@ -46,7 +48,9 @@ import com.davidparry.factory.domain.agent.ProfileRule;
 import com.davidparry.factory.domain.agent.ProfileSource;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.RuleKind;
+import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
+import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.agent.ToolContract;
 import com.davidparry.factory.domain.agent.ToolId;
 import com.davidparry.factory.domain.memory.WorkId;
@@ -212,6 +216,44 @@ class PackAgentFactoryTest {
     }
 
     @Test
+    void anUnregisteredToolReplyIsRepairableAndDoesNotReachTheToolLoop() {
+        ToolId lookupId = new ToolId("lookup");
+        LookupTool lookup = new LookupTool();
+        ScriptedChatModel chat = ScriptedChatModel.scripted().respondsWithToolCall("000", "{}")
+                .respondsWithToolCall("lookup", "{\"id\":\"retry\"}").respondsWith("Read complete.")
+                .fails(new IllegalStateException("unrelated failure"));
+        GuardedChatClientFactory chatClients = mock(GuardedChatClientFactory.class);
+        when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(chat));
+        when(chatClients.candidates(any(), any(), any())).thenReturn(List.of(model(32768, 1024)));
+        var factory = new PackAgentFactory(chatClients, OfflineProviders.all(),
+                new MappingToolBinder(List.of(new NamedTool(lookupId, lookup))),
+                new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
+                new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(),
+                TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                new FactoryMcpMetaConverter(), null);
+        var spec = AgentSpec.of(AgentId.DEVELOPMENT_IMPLEMENT, String.class, String.class)
+                .modelRole(ModelRole.DESIGN).systemPrompt("Read the source before replying.")
+                .tools(lookupId).userMessage(input -> input)
+                .options(com.davidparry.factory.domain.agent.AgentOptions.recordedByFactory()).build();
+        var agent = factory.create(spec, MemorySelector.none());
+        var session = new AgentSession(new WorkId("repair-tool-reply"));
+
+        var step = StepKey.of(AgentId.DEVELOPMENT_IMPLEMENT, 1);
+        assertThatThrownBy(() -> agent.run("Read a file", session.withAttempt(AttemptContext.first(step))))
+                .isInstanceOfSatisfying(StepFailureException.class, failure -> {
+                    assertThat(failure.failure()).isInstanceOf(StepFailure.Semantic.class);
+                    assertThat(failure.failure().is(ReasonCode.UNKNOWN_TOOL)).isTrue();
+                    assertThat(failure.failure().detail()).contains("Offered tools: lookup");
+                });
+        assertThat(lookup.ids()).isEmpty();
+        var retry = new AttemptContext(step, 2, "Offered tools: lookup", null, null, new AttemptReport());
+        assertThat(agent.run("Read a file", session.withAttempt(retry))).isEqualTo("Read complete.");
+        assertThat(lookup.ids()).containsExactly("retry");
+        assertThatThrownBy(() -> agent.run("Read a different file", session))
+                .isInstanceOf(IllegalStateException.class).hasMessage("unrelated failure");
+    }
+
+    @Test
     void aCallPastAPackToolsMaximumIsAnsweredAndReportedWithItsModel() {
         ToolId lookupId = new ToolId("lookup");
         LookupTool lookup = new LookupTool();
@@ -261,8 +303,7 @@ class PackAgentFactoryTest {
                 new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(), JsonFixtures.MAPPER,
                 new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(), List.of(observer),
                 TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
-                new FactoryMcpMetaConverter(), null, (agent, work) -> List.of(catalog), SessionCliTools.none(),
-                new PromptScreen());
+                new FactoryMcpMetaConverter(), null, (agent, work) -> List.of(catalog), new PromptScreen());
         AgentSpec<String, String> spec = AgentSpec.of(new AgentId("probe"), String.class, String.class)
                 .modelRole(ModelRole.DECISION)
                 .systemPrompt("You are a probe.")
@@ -286,8 +327,13 @@ class PackAgentFactoryTest {
     }
 
     @Test
-    void anAgentThatWritesTheRequirementsIsOfferedNoCommandAndTheSurveyIs() {
-        ScriptedChatModel chat = ScriptedChatModel.scripted().respondsWith("written").respondsWith("read");
+    void noAgentIsOfferedACommandAndAnUnknownToolIsGivenOnlyWhenThePackListsIt() {
+        McpTool command = new McpTool(SpecMcpTools.COMMAND);
+        McpTool lookup = new McpTool("lookup");
+        SyncMcpToolCallbackProvider provider = mock(SyncMcpToolCallbackProvider.class);
+        when(provider.getToolCallbacks()).thenReturn(new ToolCallback[] { command, lookup });
+        ScriptedChatModel chat = ScriptedChatModel.scripted().respondsWith("written").respondsWith("read")
+                .respondsWithToolCall("lookup", "{}").respondsWith("found");
         GuardedChatClientFactory chatClients = mock(GuardedChatClientFactory.class);
         when(chatClients.builderFor(any())).thenAnswer(call -> ChatClient.builder(chat));
         when(chatClients.candidates(any(), any(), any())).thenReturn(List.of(model(32768, 1024)));
@@ -295,24 +341,26 @@ class PackAgentFactoryTest {
                 new MappingToolBinder(List.of()), new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
                 JsonFixtures.MAPPER, new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(),
                 List.of(), TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
-                new FactoryMcpMetaConverter(), null, SpecTools.NONE, SessionCliTools.none(), new PromptScreen());
+                new FactoryMcpMetaConverter(), provider, SpecTools.NONE, new PromptScreen());
 
-        factory.create(plain(AgentId.REQUIREMENTS_CATALOG), MemorySelector.none())
+        factory.create(plain(AgentId.REQUIREMENTS_CATALOG).build(), MemorySelector.none())
                 .run("write", new AgentSession(new WorkId("PRB-3")));
-        List<String> catalog = offered(chat.lastPrompt());
-        factory.create(plain(AgentId.ARCHITECTURE_SURVEY), MemorySelector.none())
+        assertThat(offered(chat.lastPrompt())).doesNotContain(SpecMcpTools.COMMAND, "lookup");
+        factory.create(plain(AgentId.ARCHITECTURE_SURVEY).build(), MemorySelector.none())
                 .run("read", new AgentSession(new WorkId("PRB-4")));
-
-        assertThat(catalog).doesNotContain(SpecMcpTools.COMMAND);
-        assertThat(offered(chat.lastPrompt())).containsExactly(SpecMcpTools.COMMAND);
+        assertThat(offered(chat.lastPrompt())).doesNotContain(SpecMcpTools.COMMAND, "lookup");
+        factory.create(plain(AgentId.REQUIREMENTS_CATALOG).mcpTools("lookup").build(), MemorySelector.none())
+                .run("find", new AgentSession(new WorkId("PRB-5")));
+        assertThat(offered(chat.lastPrompt())).containsExactly("lookup");
+        assertThat(lookup.calls).isOne();
+        assertThat(command.calls).isZero();
     }
 
-    private static AgentSpec<String, String> plain(AgentId id) {
+    private static AgentSpec.Builder<String, String> plain(AgentId id) {
         return AgentSpec.of(id, String.class, String.class)
                 .modelRole(ModelRole.DECISION)
                 .systemPrompt("You are " + id.value() + ".")
-                .userMessage(input -> input)
-                .build();
+                .userMessage(input -> input);
     }
 
     private static List<String> offered(Prompt prompt) {
@@ -425,6 +473,7 @@ class PackAgentFactoryTest {
         AgentSpec<String, String> catalogAgent = AgentSpec.of(AgentId.REQUIREMENTS_CATALOG, String.class, String.class)
                 .modelRole(ModelRole.DECISION)
                 .systemPrompt("You write the spec catalog.")
+                .mcpTools("lookup")
                 .userMessage(input -> input)
                 .build();
 
@@ -458,6 +507,29 @@ class PackAgentFactoryTest {
                 1024, null, null);
 
         assertThat(PackAgentFactory.formatOf(spec(Verdict.class), model)).isEmpty();
+    }
+
+    @Test
+    void aComputedSpecNeedsNoModelAndANullGateIsRefused() {
+        PackAgentFactory factory = factory(mock(GuardedChatClientFactory.class));
+        assertThatThrownBy(() -> factory.gate(null)).isInstanceOf(NullPointerException.class);
+        factory.gate(OutputGate.OPEN);
+        factory.requireKnownAgents(List.of());
+        @SuppressWarnings("unchecked")
+        org.springframework.beans.factory.ObjectProvider<PromptScreen> screens = mock(
+                org.springframework.beans.factory.ObjectProvider.class);
+        when(screens.getIfAvailable(any())).thenReturn(new PromptScreen());
+        assertThat(new PackAgentFactory(mock(GuardedChatClientFactory.class), OfflineProviders.all(),
+                new MappingToolBinder(List.of()), new InMemoryMemoryStore(Clock.systemUTC()), JsonFixtures.codec(),
+                JsonFixtures.MAPPER, new TokenEstimators(new JTokkitTokenEstimator()), ContextSettings.defaults(),
+                List.of(), TestAgents.composer(), TestAgents.router(ModelGate.open(), Clock.systemUTC()),
+                new FactoryMcpMetaConverter(), null, SpecTools.NONE, screens)).isNotNull();
+        AgentSpec<String, String> computed = AgentSpec.of(new AgentId("traceability"), String.class, String.class)
+                .modelRole(ModelRole.DESIGN).systemPrompt("Trace.").userMessage(input -> input)
+                .options(com.davidparry.factory.domain.agent.AgentOptions.computedBy(input -> "covered")).build();
+
+        assertThat(factory.create(computed, MemorySelector.none()).run("AC-1", new AgentSession(new WorkId("REQ-7"))))
+                .isEqualTo("covered");
     }
 
     private static PackAgentFactory factory(GuardedChatClientFactory chatClients) {

@@ -22,8 +22,5 @@
       "/coveredRequirementIds": { "contains": ["AC-1", "AC-2"], "size": 2 }
     },
     "noMcp": ["lookupTerm"]
-  },
-  "script": [
-    { "reply": { "coveredRequirementIds": ["AC-1", "AC-2"] } }
-  ]
+  }
 }

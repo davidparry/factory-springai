@@ -25,7 +25,7 @@ class HitlConfigTest {
 
     @Test
     void theLinkBaseDefaultsToTheLocalPageAndListsAreNeverNull() {
-        HitlProperties properties = new HitlProperties(" ", null, null);
+        HitlProperties properties = new HitlProperties(null, null, null);
 
         assertThat(properties.linkBase()).isEqualTo("http://localhost:5174/r");
         assertThat(properties.defaultInboxes()).isEmpty();

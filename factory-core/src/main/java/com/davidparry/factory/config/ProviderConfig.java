@@ -3,9 +3,11 @@ package com.davidparry.factory.config;
 import java.util.List;
 
 import org.springframework.ai.anthropic.AnthropicChatModel;
+import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.api.OllamaApi;
 import org.springframework.ai.openai.OpenAiChatModel;
+import org.springframework.ai.openai.responses.OpenAiResponsesChatModel;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.restclient.RestClientCustomizer;
 import org.springframework.context.annotation.Bean;
@@ -33,8 +35,13 @@ public class ProviderConfig {
     }
 
     @Bean
-    OpenAiSupport openAiSupport(ObjectProvider<OpenAiChatModel> model) {
-        return new OpenAiSupport(model.getIfAvailable());
+    OpenAiSupport openAiSupport(ObjectProvider<OpenAiResponsesChatModel> responses,
+            ObjectProvider<OpenAiChatModel> completions) {
+        ChatModel model = responses.getIfAvailable();
+        if (model == null) {
+            model = completions.getIfAvailable();
+        }
+        return new OpenAiSupport(model);
     }
 
     @Bean

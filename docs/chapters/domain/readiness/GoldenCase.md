@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.readiness`. Source: [factory-core/src/mai
 
 ## The type
 
-One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite. It does not call a model and it does not load files. The golden set is a test first; the running factory replays it as its canary, which `factory.canary.enabled` turns on everywhere but the local profile. A verdict satisfies a case when its status matches and its citations include the case's, so a verdict that cites more, or cites the right criteria for a wrong reason, still passes.
+One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite. It does not call a model and it does not load files. The golden set is a test first; the running factory replays it as its canary, which `factory.canary.enabled` turns on everywhere but the local profile. A verdict satisfies a case when its status matches and its citations include the case's ids, either alone or followed by a colon and the criterion text. A verdict that cites more, or cites the right criteria for a wrong reason, still passes.
 
 Public surface:
 
@@ -22,4 +22,4 @@ Public surface:
 
 1. One saved readiness case: requirements text with the status a verdict on it must have and the acceptance criteria it must cite.
 2. `satisfiedBy`, `renumbered`.
-3. `aCaseNeedsANameAndCitesNothingUnlessToldTo` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/GoldenCaseTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/GoldenCaseTest.java) is the first test of `GoldenCase`. It exercises the behavior named by that method: a case needs a name and cites nothing unless told to. Other tests in that file: `onlyAVerdictWithTheCasesStatusAndEveryCitationSatisfiesIt`, `aRenumberedCaseMovesEveryCriterionIdItNamesAndKeepsItsStatus`, `aVariantMovesIdsUp`.
+3. `aCaseNeedsANameAndCitesNothingUnlessToldTo` in [factory-core/src/test/java/com/davidparry/factory/domain/readiness/GoldenCaseTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/readiness/GoldenCaseTest.java) is the first test of `GoldenCase`. It exercises the behavior named by that method: a case needs a name and cites nothing unless told to. Other tests in that file: `onlyAVerdictWithTheCasesStatusAndEveryCitationSatisfiesIt`, `aCitedCriterionIdMayBeFollowedByItsTextButMustMatchTheWholeId`, `aRenumberedCaseMovesEveryCriterionIdItNamesAndKeepsItsStatus`, `aVariantMovesIdsUp`.

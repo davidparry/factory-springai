@@ -4,14 +4,14 @@ Package `com.davidparry.factory.adapter.llm`. Source: [factory-core/src/main/jav
 
 ## The type
 
-OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, and OpenAI's error codes and retry headers. It takes no top-k and publishes no model limits, so its profiles are trusted as written.
+OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`. The shipped client is the Responses API, which is the only OpenAI surface that combines reasoning with tool calls on `gpt-6.1-sol`. Chat Completions stays available for an endpoint that speaks only that API: reasoning models then take `max_completion_tokens`, and a seed is sent. Both surfaces report OpenAI's error codes and retry headers. Neither takes top-k, and neither publishes model limits, so profiles are trusted as written.
 
 Public surface:
 
-- `OpenAiSupport(OpenAiChatModel model)`: `model` is `null` when the starter configured none.
+- `OpenAiSupport(ChatModel model)`: `model` is `null` when the starter configured none; options then follow the Responses API.
 - `ModelProvider provider()`
 - `Optional<ChatModel> chatModel()`
-- `ChatOptions.Builder<?> options(ResolvedModel resolved)`: Reasoning models refuse `max_tokens` and take `max_completion_tokens` instead.
+- `ChatOptions.Builder<?> options(ResolvedModel resolved)`: The Responses API takes `max_output_tokens`.
 - `Set<String> keys()`
 - `Optional<StepFailure> classify(Throwable error)`
 - `Optional<Duration> retryAfter(Throwable error)`: `retry-after-ms`, or else `retry-after`.
@@ -24,18 +24,18 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 - **OpenAI Java SDK.** The OpenAI client under Spring AI's OpenAI model. OpenAiSupport reads its errors to classify a failed call and its usage details to count cache-write tokens. OpenAiSupport uses `OpenAIIoException` in this file.
 - **Spring AI `Usage`.** Prompt and completion tokens the provider reported for a call. The factory records these on the attempt and in the token ledger. `OpenAiSupport.promptUsage` uses `Usage`.
-- **Spring AI `ChatModel`.** One provider's model. The factory looks up the bean for a provider and never calls the provider SDK from the domain. `OpenAiSupport.chatModel` uses `ChatModel`.
+- **Spring AI `ChatModel`.** One provider's model. The factory looks up the bean for a provider and never calls the provider SDK from the domain. The `OpenAiSupport` constructor takes `ChatModel`.
 - **Spring AI `ChatOptions`.** Per-call options such as temperature, the model name, and provider-specific settings. `OpenAiSupport.options` uses `ChatOptions`.
-- **Spring AI OpenAI client.** OpenAiChatModel and OpenAiChatOptions are the OpenAI chat model and its per-call options. The `OpenAiSupport` constructor takes `OpenAiChatModel`.
+- **Spring AI OpenAI client.** OpenAiChatModel, OpenAiChatOptions, OpenAiResponsesChatModel and OpenAiResponsesChatOptions are the OpenAI chat models and their per-call options. OpenAiSupport uses `OpenAiChatModel` in this file.
 
 ## Training
 
 1. What is `OpenAiSupport` responsible for?
 2. Which methods does `OpenAiSupport` expose?
-3. Which project types use `OpenAiSupport`?
+3. What does the test `withNoChatModelTheShippedResponsesApiTakesMaxOutputTokensAndNoSeed` cover?
 
 ### Answers
 
-1. OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`: `max_completion_tokens` for reasoning models, and OpenAI's error codes and retry headers.
+1. OpenAI, and any OpenAI-compatible endpoint reached through `spring.ai.openai.base-url`.
 2. `provider`, `chatModel`, `options`, `keys`, `classify`, `retryAfter`, `cachesByItself`, `promptUsage`.
-3. [ProviderConfig](../../config/ProviderConfig.md).
+3. `withNoChatModelTheShippedResponsesApiTakesMaxOutputTokensAndNoSeed` in [factory-core/src/test/java/com/davidparry/factory/adapter/llm/OpenAiSupportTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/llm/OpenAiSupportTest.java) is the first test of `OpenAiSupport`. It exercises the behavior named by that method: with no chat model the shipped responses api takes max output tokens and no seed. Other tests in that file: `chatCompletionsStillSendsMaxCompletionTokensForAReasoningModelAndKeepsASeed`.

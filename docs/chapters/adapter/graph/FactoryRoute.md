@@ -15,12 +15,13 @@ Package-private and protected members:
 - `String DESIGN_REVIEW_ROUNDS = "design-review-rounds"`: Why a run whose last design review still asks for changes, and no person approved, has spent its rounds.
 - `String ESCALATE = "escalate"`
 - `String COMPLETE = "complete"`
-- `List<String> STEPS`: The step nodes, one per agent, in the order a run reaches them.
+- `List<String> STEPS = com.davidparry.factory.domain.route.RouteSteps.NAMES`: The step nodes, one per agent, in the order a run reaches them.
 - `static Route next(RunBoard board, RunLimits limits, ProjectCatalog projects)`
 - `static List<RecordedAttempt> verdicts(RunBoard board)`: The recorded verdict of each readiness round, in the order the rounds ran.
 - `static AgentId designSentTo(DesignReview review)`: The step a design review that asks for changes sends the run back to: the components when a finding is about one.
 - `static AgentId testSentTo(ArchitectureReview review)`: The step a review of the tests that asks for changes sends the run back to: the scenarios when a finding is about one.
 - `static List<DesignFinding> designFindings(RunBoard board)`: Every finding of the design review rounds, oldest first.
+- `static boolean approved(RunBoard board, RecordedAttempt review)`: Whether a person approved the review at `review`, which its pack's rule asked them about.
 
 ## Training
 
@@ -31,5 +32,5 @@ Package-private and protected members:
 ### Answers
 
 1. Where a run on the graph goes next, read from its board alone, so a pass resumed from any checkpoint, or from none, goes where the board says.
-2. `next`, `verdicts`, `designSentTo`, `testSentTo`, `designFindings`.
+2. `next`, `verdicts`, `designSentTo`, `testSentTo`, `designFindings`, `approved`.
 3. `withoutRequirementsTheRunEscalates` in [factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/graph/FactoryRouteTest.java) is the first test of `FactoryRoute`. It exercises the behavior named by that method: without requirements the run escalates. Other tests in that file: `theJudgeIsToldTheClientIdAndASessionWithoutOneKeepsTheStory`, `theJudgeIsGivenTheRepositoriesMappedToTheClientId`, `aNewRequirementIsSurveyedBeforeTheJudgeRuns`, `aRecordedSurveyIsNotRepeatedAndItsPictureLeadsTheRequirements`, `theCatalogIsHandedThePictureAloneSinceItReadsTheRequestFromMemory`, `theJudgeIsGivenTheRequirementsOnTheBoard`, `aReadyVerdictRunsTheCatalogThenDesignOnlyAfterThatStepSucceeds`, `aComponentFindingSendsTheComponentsBackWithTheirDraftThenThePlanWithItsOwnAndTheTechnicalDesignIsToldBoth`, `taskFindingsAloneSendTheTaskPlanBackOnTheDraftTheRoundReviewed`, `theLastDesignRoundGoesOnToTheTechnicalDesignOnlyOnceAPersonApprovesItsReview`, `aDesignReviewOnTheLastRoundTheLimitsNowSetHasSpentTheRoundsThoughItWasNotMarkedFinal`, `aTechnicalDesignAlreadyWrittenEndsTheDesignThoughNoDesignReviewRan`, `eachReviewNamesTheStepItSendsTheRunBackTo`, `aTestableUnitRunsTheScenariosThenTheFailingUnitTestsShownTheScenariosThenTheReview`, `codeFindingsSendTheUnitTestsBackOnTheSameDraftAndTheReviewFollows`, `aScenarioFindingSendsTheScenariosBackAndTheUnitTestsAfterThem`, `aRoundTheReviewDidNotSendToTheScenariosReadsTheNewestDraftBeforeIt`, `theLastRoundsReviewLetsTheTestsStandOnceAPersonApprovesButDoesNotVerifyDelivery`, `aReviewOnTheLastRoundTheLimitsNowSetHasSpentTheRoundsThoughItWasNotMarkedFinal`, `aDeliveryTestBlockerReturnsToTheRelevantStepButCannotRunAfterTheLastReviewRound`, `anUnclearVerdictWaitsForAnswersAndAnAnswerStartsTheNextRound`, `anUnclearVerdictOnTheLastAllowedRoundHasRunOutOfRounds`, `aReadyVerdictWithoutAPictureGoesBackToTheSurvey`, `requirementsStandAloneWhenNoPictureWasRecorded`, `aVerdictWithoutAStatusEscalates`.

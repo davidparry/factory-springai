@@ -97,6 +97,9 @@ class ModelStartupCheckTest {
                 Map.of("priced", new CostBudget(null, new BigDecimal("50.00"), null)))).afterSingletonsInstantiated();
 
         assertThat(output).doesNotContain("budget-aware is on");
+        check(properties(new RoutingSettings(null, null, null, false, null), Map.of(), Map.of()))
+                .afterSingletonsInstantiated();
+        assertThat(output).doesNotContain("budget-aware is on");
     }
 
     private ModelStartupCheck check(ModelsProperties properties) {

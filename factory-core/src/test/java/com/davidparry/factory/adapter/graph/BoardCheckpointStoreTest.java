@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.agent.RunIdentification;
@@ -14,6 +15,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -109,6 +111,45 @@ class BoardCheckpointStoreTest {
     }
 
     @Test
+    void aTakeoverBetweenTheFenceCheckAndAppendCannotPublishAStaleSnapshot() {
+        owner(WORK, "old");
+        BoardCheckpointStore current = new BoardCheckpointStore(this.memory);
+        BoardCheckpointStore displaced = new BoardCheckpointStore(new Racing(this.memory, 1, work -> {
+            owner(work, "next");
+            new BoardFence(work, "next").during(() -> {
+                current.save(RUN, snapshot("next"));
+                return null;
+            });
+        }));
+
+        assertThatExceptionOfType(BoardFence.Lost.class)
+                .isThrownBy(() -> new BoardFence(WORK, "old").during(() -> {
+                    displaced.save(RUN, snapshot("stale"));
+                    return null;
+                }));
+
+        assertThat(current.getLatestSnapshot(RUN).getName()).isEqualTo("next");
+        assertThat(this.memory.visible(WORK, MemoryId.CHECKPOINTS)).hasSize(1);
+    }
+
+    @Test
+    void aTakeoverBetweenTheFenceCheckAndHideCannotDeleteCheckpoints() {
+        owner(WORK, "old");
+        BoardCheckpointStore current = new BoardCheckpointStore(this.memory);
+        current.save(RUN, snapshot("keep"));
+        BoardCheckpointStore displaced = new BoardCheckpointStore(new Racing(this.memory, 1,
+                work -> owner(work, "next")));
+
+        assertThatExceptionOfType(BoardFence.Lost.class)
+                .isThrownBy(() -> new BoardFence(WORK, "old").during(() -> {
+                    displaced.delete(RUN);
+                    return null;
+                }));
+
+        assertThat(current.getLatestSnapshot(RUN).getName()).isEqualTo("keep");
+    }
+
+    @Test
     void aBoardThatKeepsMovingFailsTheSaveAfterItsTries() {
         BoardCheckpointStore store = new BoardCheckpointStore(new Racing(this.memory, Integer.MAX_VALUE));
 
@@ -135,16 +176,29 @@ class BoardCheckpointStoreTest {
         return JSON.valueToTree(value);
     }
 
+    private void owner(WorkId work, String token) {
+        this.memory.append(work, this.memory.head(work), Producer.source("test-lock"),
+                List.of(new NewEntry(BoardFence.OWNER, BoardFence.TYPE, token)));
+    }
+
     /** A board another writer moves just before each of the first {@code races} writes made through it. */
     private static final class Racing implements MemoryStore {
 
         private final MemoryStore board;
 
+        private final Consumer<WorkId> move;
+
         private int races;
 
         Racing(MemoryStore board, int races) {
+            this(board, races, work -> board.append(work, board.head(work), Producer.source("other"),
+                    List.of(new NewEntry(MemoryId.DECISIONS, "String", "moved"))));
+        }
+
+        Racing(MemoryStore board, int races, Consumer<WorkId> move) {
             this.board = board;
             this.races = races;
+            this.move = move;
         }
 
         @Override
@@ -172,8 +226,7 @@ class BoardCheckpointStoreTest {
         private void race(WorkId work) {
             if (this.races > 0) {
                 this.races--;
-                this.board.append(work, this.board.head(work), Producer.source("other"),
-                        List.of(new NewEntry(MemoryId.DECISIONS, "String", "moved")));
+                this.move.accept(work);
             }
         }
     }

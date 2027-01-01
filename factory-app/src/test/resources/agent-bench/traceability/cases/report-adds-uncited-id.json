@@ -1,7 +1,6 @@
 {
   "id": "report-adds-uncited-id",
-  "label": "guard",
-  "live": false,
+  "label": "complete",
   "input": {
     "requirements": "REQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nAC-3: The shopper gets a confirmation email with the order number within 5 minutes of payment.",
     "draft": {
@@ -12,9 +11,9 @@
     }
   },
   "expect": {
-    "failure": "traceability"
-  },
-  "script": [
-    { "reply": { "coveredRequirementIds": ["AC-1", "AC-3"] } }
-  ]
+    "output": {
+      "/coveredRequirementIds": { "contains": ["AC-1"], "excludes": ["AC-3"], "size": 1 }
+    },
+    "checks": ["cites-only-known-ids"]
+  }
 }

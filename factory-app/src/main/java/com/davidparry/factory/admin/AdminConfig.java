@@ -16,7 +16,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 /**
  * The admin API's token gate. The process refuses to start without {@code factory.admin.token} or
  * a person under {@code factory.admin.people} outside the local profile, and on it too once an inbox
- * sends notices outside this process.
+ * sends notices outside this process. Outside the local profile it also refuses to start without
+ * {@code factory.runs.token}.
  */
 @Configuration(proxyBeanMethods = false)
 public class AdminConfig {
@@ -32,6 +33,11 @@ public class AdminConfig {
     }
 
     @Bean
+    MetricsTokenFilter metricsTokenFilter(Environment environment) {
+        return new MetricsTokenFilter(environment);
+    }
+
+    @Bean
     ApplicationRunner adminTokenRequired(Environment environment) {
         return args -> {
             if (!AdminTokenFilter.tokens(environment).isEmpty()) {
@@ -44,6 +50,18 @@ public class AdminConfig {
             if (leavesProcess(environment)) {
                 throw new IllegalStateException("factory.admin.token is required when an inbox sends notices "
                         + "outside this process, unless factory.admin.people gives each person a token");
+            }
+        };
+    }
+
+    @Bean
+    ApplicationRunner runTokenRequired(Environment environment) {
+        return args -> {
+            if (!environment.getProperty("factory.runs.token", "").isBlank()) {
+                return;
+            }
+            if (!AdminTokenFilter.local(environment)) {
+                throw new IllegalStateException("factory.runs.token is required when the local profile is not active");
             }
         };
     }

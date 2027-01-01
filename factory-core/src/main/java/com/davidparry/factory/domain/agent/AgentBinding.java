@@ -10,7 +10,7 @@ import java.util.function.Function;
  * {@code agents/}. A binding holds what markdown cannot express safely.
  */
 public record AgentBinding<I, O>(AgentId id, Class<I> inputType, Class<O> outputType, Function<I, String> userMessage,
-        OutputGuard<O> guard) {
+        OutputGuard<O> guard, AgentOptions<I, O> options) {
 
     public AgentBinding {
         Objects.requireNonNull(id, "id");
@@ -18,6 +18,17 @@ public record AgentBinding<I, O>(AgentId id, Class<I> inputType, Class<O> output
         Objects.requireNonNull(outputType, "outputType");
         Objects.requireNonNull(userMessage, "userMessage");
         Objects.requireNonNull(guard, "guard");
+        Objects.requireNonNull(options, "options");
+    }
+
+    public AgentBinding(AgentId id, Class<I> inputType, Class<O> outputType, Function<I, String> userMessage,
+            OutputGuard<O> guard) {
+        this(id, inputType, outputType, userMessage, guard, AgentOptions.defaults());
+    }
+
+    /** This binding with {@code chosen} handling its replies. */
+    public AgentBinding<I, O> with(AgentOptions<I, O> chosen) {
+        return new AgentBinding<>(this.id, this.inputType, this.outputType, this.userMessage, this.guard, chosen);
     }
 
     public static <I, O> AgentBinding<I, O> of(AgentId id, Class<I> inputType, Class<O> outputType,

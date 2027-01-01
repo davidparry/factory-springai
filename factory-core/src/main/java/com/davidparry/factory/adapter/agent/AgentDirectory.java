@@ -27,9 +27,9 @@ import io.modelcontextprotocol.spec.McpSchema.Tool;
 
 /**
  * What every agent is made of, for someone looking at a run: the pack's model role, scope, prompt,
- * skills, tools and memory slices, the Java guard that checks its output, the MCP tools
- * {@link SpecMcpTools} gives it out of the servers this process is connected to, and the session
- * command server, which only the agents without the spec tools are given.
+ * skills, tools and memory slices, the Java guard that checks its output, and the MCP tools
+ * {@link SpecMcpTools} gives it out of the servers this process is connected to, including those
+ * the pack lists under {@code mcp-tools}.
  *
  * <p>Packs are classpath files and the servers are connected at startup, so the directory is read
  * once and kept. A server that is not up is left out rather than failing the read, the way a
@@ -68,16 +68,8 @@ public final class AgentDirectory {
         return this.directory;
     }
 
-    /**
-     * The command server the agents without the spec tools are given. It is started per session, not
-     * as a shared client.
-     */
-    static final ServerView SESSION_COMMAND = new ServerView("factory-cli", "", List.of("run_command"));
-
     private Directory build() {
-        List<ServerView> connected = servers();
-        List<ServerView> servers = new ArrayList<>(connected);
-        servers.add(SESSION_COMMAND);
+        List<ServerView> servers = servers();
         List<String> offered = servers.stream().flatMap(server -> server.tools().stream()).toList();
         Map<AgentId, AgentBinding<?, ?>> guards = new LinkedHashMap<>();
         this.bindings.forEach(binding -> guards.put(binding.id(), binding));
@@ -91,7 +83,7 @@ public final class AgentDirectory {
                     pack.reads().stream().map(AgentDirectory::read).toList(),
                     pack.writeMemories().stream().map(MemoryId::value).toList(), topic(pack.longTerm()),
                     pack.longTerm() != null && pack.longTerm().searchTool(), guard(binding), pack.id().improvement(),
-                    attached(pack.id(), offered)));
+                    attached(pack, offered)));
         }
         return new Directory(List.copyOf(agents), List.copyOf(servers));
     }
@@ -113,11 +105,11 @@ public final class AgentDirectory {
     }
 
     /** The MCP tools this agent is given. An improvement agent runs off the graph and gets none. */
-    private static List<String> attached(AgentId agent, List<String> offered) {
-        if (agent.improvement()) {
+    private static List<String> attached(AgentPack pack, List<String> offered) {
+        if (pack.id().improvement()) {
             return List.of();
         }
-        return offered.stream().filter(tool -> SpecMcpTools.attach(agent, tool)).toList();
+        return offered.stream().filter(tool -> SpecMcpTools.attach(pack.id(), tool, pack.mcpTools())).toList();
     }
 
     /** The guard's name, or null when the binding keeps every output unchanged or has no pack. */

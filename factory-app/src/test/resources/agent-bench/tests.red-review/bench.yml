@@ -1,0 +1,6 @@
+# Check that the reviewer receives both the drafted failures and failures already in the baseline.
+agent: tests.red-review
+runs-on: [offline]
+cases:
+  - expected-new-failure.json
+  - pre-existing-failure-alongside-new-red.json

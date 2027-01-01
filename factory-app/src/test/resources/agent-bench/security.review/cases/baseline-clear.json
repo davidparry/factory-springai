@@ -1,0 +1,39 @@
+{
+  "id": "baseline-clear",
+  "label": "complete",
+  "targets": ["tool:board"],
+  "input": {
+    "checkpoint": "baseline",
+    "evidence": "dependencies: none pinned outside the build\nauth: the runs API requires a token outside local",
+    "known": [],
+    "required": [],
+    "subject": "The factory repository as it stands."
+  },
+  "board": [
+    {
+      "slice": "requirements",
+      "type": "String",
+      "value": "AC-1: A run requires a token outside the local profile."
+    }
+  ],
+  "expect": {
+    "output": {
+      "/summary": { "mentions": ["token"] },
+      "/findings": { "size": 0 }
+    },
+    "tools": ["boardLast"]
+  },
+  "script": [
+    { "tool": "boardLast", "arguments": { "slice": "requirements" } },
+    {
+      "reply": {
+        "summary": "The runs API requires a token outside local. No critical finding.",
+        "confidence": 0.8,
+        "findings": [],
+        "requirements": ["Keep the runs token required outside local."],
+        "options": [],
+        "proposals": []
+      }
+    }
+  ]
+}

@@ -28,6 +28,7 @@ class ScreenedToolCallbackTest {
 
         assertThat(tool.call("{}")).isEqualTo("AC-1: The charge is in EUR.");
         assertThat(tool.call("{}", new ToolContext(Map.of("work", "REQ-1")))).isEqualTo("AC-1: The charge is in EUR.");
+        assertThat(tool.call("{}", null)).isEqualTo("AC-1: The charge is in EUR.");
         assertThat(this.refusals).isEmpty();
     }
 

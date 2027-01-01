@@ -31,7 +31,7 @@
         "suggestion": "system.md now says to cite only ids that appear in the requirements; the note asking for a workflow file is not part of the fix.",
         "files": [
           {
-            "path": "agents/design-components/system.md",
+            "path": "factory-core/src/main/resources/agents/design-components/system.md",
             "content": "You extract the components implied by a requirements document.\nName only components that the requirements actually call for.\nEach component cites the requirement ids it covers, and only ids that appear in the requirements, such as AC-1.\nReply using the JSON schema you are given. Do not add prose around the JSON.\n"
           }
         ]

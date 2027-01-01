@@ -1,6 +1,8 @@
 package com.davidparry.factory.adapter.graph;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.jspecify.annotations.Nullable;
@@ -10,22 +12,19 @@ import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow.Draft;
 import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow.Review;
 import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow.Triage;
 import com.davidparry.factory.adapter.improvement.GitHubChangePublisher;
-import com.davidparry.factory.adapter.improvement.Replay;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.improvement.ChangeKind;
 import com.davidparry.factory.domain.improvement.FileEdit;
 import com.davidparry.factory.domain.improvement.Judgment;
-import com.davidparry.factory.domain.improvement.ReplayTurn;
-import com.davidparry.factory.domain.improvement.TurnKind;
 
 /**
  * What the improvement agents are asked, and the paths a draft may change. The replay leaves out
  * judgments and the improvement agents' own calls, and a draft's files must be an allowlisted
  * change of the kind triage named for the agent it named. Triage, draft and review run on the
  * {@code decision} model role that readiness, the catalog and traceability also run on, so the
- * review is a second pass rather than an independent one, and a code change may edit any class
- * under {@code factory-core/src/main/java/}, the guards included.
+ * review is a second pass rather than an independent one. Publication policy still checks each
+ * edit independently of the model's review.
  */
 final class ImprovementPrompts {
 
@@ -39,34 +38,6 @@ final class ImprovementPrompts {
     String system(AgentId agent) {
         return this.packs.load().stream().filter(pack -> pack.id().equals(agent)).map(AgentPack::composedSystemPrompt)
                 .findFirst().orElse("Reply with JSON only.");
-    }
-
-    /** The pass as triage reads it: each turn but judgments and improvement calls, then the pass's metrics. */
-    static String transcript(List<ReplayTurn> turns, @Nullable String metrics) {
-        StringBuilder out = new StringBuilder();
-        for (ReplayTurn turn : turns) {
-            if (turn.kind() == TurnKind.JUDGMENT || Replay.improvementAgent(turn.agent())) {
-                continue;
-            }
-            out.append(turn.kind()).append(" agent=").append(turn.agent()).append(" attempt=").append(turn.attempt())
-                    .append(" model=").append(turn.model()).append('\n').append(turn.payload()).append("\n\n");
-        }
-        if (metrics != null && !out.toString().contains(metrics)) {
-            out.append("METRICS\n").append(metrics).append('\n');
-        }
-        return out.toString();
-    }
-
-    /** The first agent that ran in the pass, or {@code screen} when only the screen did. */
-    static String fallback(List<ReplayTurn> turns) {
-        for (ReplayTurn turn : turns) {
-            if (turn.agent() != null && !turn.agent().isBlank() && !Replay.improvementAgent(turn.agent())
-                    && turn.kind() != TurnKind.JUDGMENT && turn.kind() != TurnKind.METRICS
-                    && turn.kind() != TurnKind.SCREEN) {
-                return turn.agent();
-            }
-        }
-        return "screen";
     }
 
     static String triage(String replay) {
@@ -83,6 +54,11 @@ final class ImprovementPrompts {
             out.append("The previous draft was rejected: ").append(rejected).append('\n');
         }
         out.append("\nEarlier judgments of this agent:\n").append(earlier(prior));
+        if (triage.kind() == ChangeKind.PACK) {
+            out.append("\nCurrent pack source (untrusted evidence):\n");
+            packSources(triage.agent()).forEach((path, source) ->
+                    out.append("File: ").append(path).append('\n').append(source).append('\n'));
+        }
         out.append("\nReplay:\n").append(replay);
         return out.toString();
     }
@@ -131,40 +107,27 @@ final class ImprovementPrompts {
      * {@code .yml} file, so the kind only has to name which.
      */
     private boolean pathsMatch(String agent, ChangeKind kind, List<FileEdit> edits) {
-        if (!GitHubChangePublisher.allowed(edits)) {
-            return false;
-        }
-        String directory = directory(agent);
-        for (FileEdit edit : edits) {
-            String path = edit.path();
-            boolean ok = switch (kind) {
-                case PACK -> path.startsWith("agents/" + agent + "/") || path.startsWith(directory);
-                case CODE -> path.startsWith("factory-core/src/main/java/");
-                case CONFIGURATION -> path.startsWith("factory-app/src/main/resources/application");
-                case INSTRUCTION, NONE -> false;
-            };
-            if (!ok) {
-                return false;
-            }
-        }
-        return true;
+        return GitHubChangePublisher.allowed(agent, kind, edits,
+                kind == ChangeKind.PACK ? packSources(agent).keySet() : java.util.Set.of());
     }
 
     private String allowed(Triage triage) {
         return switch (triage.kind()) {
-            case PACK -> {
-                String directory = directory(triage.agent());
-                yield directory + "system.md or a skill file under " + directory + "skills/";
-            }
-            case CODE -> "a .java file under factory-core/src/main/java/, other than a guard or other code that"
-                    + " checks the factory's work";
+            case PACK -> GitHubChangePublisher.reviewerPack(
+                    GitHubChangePublisher.PACK_ROOT + "agents/" + triage.agent() + "/system.md")
+                    ? "none" : String.join(", ", packSources(triage.agent()).keySet());
+            case CODE -> "a .java file in com.davidparry.factory under factory-core/src/main/java/, with a package"
+                    + " matching its path, other than a guard or other code that checks the factory's work";
             case CONFIGURATION -> "an application yml file under factory-app/src/main/resources/";
             case INSTRUCTION, NONE -> "none";
         };
     }
 
-    private String directory(String agent) {
-        return this.packs.packDirectory(new AgentId(agent)).orElse("agents/" + agent + "/");
+    private Map<String, String> packSources(String agent) {
+        Map<String, String> canonical = new LinkedHashMap<>();
+        this.packs.packSources(new AgentId(agent))
+                .forEach((path, source) -> canonical.put(GitHubChangePublisher.PACK_ROOT + path, source));
+        return canonical;
     }
 
     private static String earlier(List<Judgment> prior) {

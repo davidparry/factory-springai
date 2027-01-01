@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.agent;
 
+import java.util.List;
 import java.util.Objects;
 
 import org.springframework.ai.chat.client.ChatClientAttributes;
@@ -7,11 +8,15 @@ import org.springframework.ai.chat.client.ChatClientRequest;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.core.Ordered;
 
 import com.davidparry.factory.adapter.improvement.Replay;
 import com.davidparry.factory.adapter.improvement.ReplayTexts;
 import com.davidparry.factory.adapter.llm.ProviderSupport;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepFailure;
 
 /**
  * Guards every request the model receives, not just the first: it sits inside the tool-call loop
@@ -48,16 +53,38 @@ public final class CallGuardAdvisor implements CallAdvisor {
         int raw = PromptTokens.estimate(trace.estimator()::raw, request.prompt(),
                 format instanceof String text ? text : null);
         String prompt = ReplayTexts.prompt(request.prompt());
+        ChatClientResponse response;
         try {
             trace.beforeCall(trace.estimator().scale(raw));
-            ChatClientResponse response = chain.nextCall(request);
+            response = chain.nextCall(request);
             trace.afterCall(raw, response.chatResponse(), this.provider);
-            Replay.model(trace.model(), prompt, ReplayTexts.response(response.chatResponse()));
-            return response;
         }
         catch (RuntimeException ex) {
             Replay.model(trace.model(), prompt, "failed: " + ex.getClass().getSimpleName());
             throw ex;
+        }
+        Replay.model(trace.model(), prompt, ReplayTexts.response(response.chatResponse()));
+        requireOfferedTools(request, response.chatResponse(), trace);
+        return response;
+    }
+
+    /**
+     * The tool loop would throw a generic IllegalStateException for an unregistered name.
+     * Refuse the reply before any of its calls run, without echoing model-supplied names.
+     */
+    private static void requireOfferedTools(ChatClientRequest request, ChatResponse response, CallTrace trace) {
+        if (response == null || !response.hasToolCalls()
+                || !(request.prompt().getOptions() instanceof ToolCallingChatOptions options)) {
+            return;
+        }
+        List<String> offered = options.getToolCallbacks() == null ? List.of() : options.getToolCallbacks().stream()
+                .map(callback -> callback.getToolDefinition().name()).distinct().sorted().toList();
+        boolean unknown = response.getResults().stream().flatMap(result -> result.getOutput().getToolCalls().stream())
+                .anyMatch(call -> !offered.contains(call.name()));
+        if (unknown) {
+            throw trace.fail(new StepFailure.Semantic(ReasonCode.UNKNOWN_TOOL,
+                    "The reply requested an unknown tool. Offered tools: "
+                            + (offered.isEmpty() ? "none" : String.join(", ", offered))));
         }
     }
 

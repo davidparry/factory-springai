@@ -14,6 +14,7 @@ import org.springframework.core.annotation.Order;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.agent.ContextSettings;
 import com.davidparry.factory.adapter.graph.GraphImprovementWorkflow;
 import com.davidparry.factory.adapter.improvement.GitHubChangePublisher;
 import com.davidparry.factory.adapter.improvement.HttpGitHubClient;
@@ -26,8 +27,10 @@ import com.davidparry.factory.adapter.improvement.LocalChangeBranch;
 import com.davidparry.factory.adapter.improvement.LocalChanges;
 import com.davidparry.factory.adapter.improvement.Replay;
 import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
+import com.davidparry.factory.adapter.llm.TokenEstimators;
 import com.davidparry.factory.backend.BackendComponent;
 import com.davidparry.factory.backend.ConditionalOnBackend;
+import com.davidparry.factory.domain.agent.FailureClassifier;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
 import com.davidparry.factory.domain.improvement.ImprovementWorkflow;
 import com.davidparry.factory.domain.run.RunObserver;
@@ -76,8 +79,8 @@ public class ImprovementConfig {
 
     @Bean
     ImprovementWorkflow improvementWorkflow(GuardedChatClientFactory chatClients, ClasspathAgentPackLoader packs,
-            ImprovementStore store) {
-        return new GraphImprovementWorkflow(chatClients, packs, store);
+            ImprovementStore store, TokenEstimators estimators, ContextSettings settings, FailureClassifier failures) {
+        return new GraphImprovementWorkflow(chatClients, packs, store, estimators, settings, failures);
     }
 
     @Bean

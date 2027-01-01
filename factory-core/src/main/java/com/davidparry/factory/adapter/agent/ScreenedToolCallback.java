@@ -57,7 +57,15 @@ final class ScreenedToolCallback implements ToolCallback {
 
     @Override
     public String call(String toolInput, ToolContext toolContext) {
-        return screened(this.delegate.call(toolInput, toolContext));
+        if (toolContext == null) {
+            return call(toolInput);
+        }
+        String result = screened(this.delegate.call(toolInput, toolContext));
+        if (toolContext.getContext().get(McpCallLedger.KEY) instanceof McpCallLedger ledger
+                && ledger.report() != null) {
+            ledger.report().toolCall(this.delegate.getToolDefinition().name(), toolInput, result);
+        }
+        return result;
     }
 
     private String screened(String result) {

@@ -184,8 +184,10 @@ class ArchitectureTest {
 
     @Test
     void whatTheDataLeavesOutReadsAsEmpty() {
-        assertThat(new Architecture(null, null).languages()).isEmpty();
-        assertThat(new Architecture(null, null).frameworks()).isEmpty();
+        assertThat(new Architecture(null, null, null).languages()).isEmpty();
+        assertThat(new Architecture(null, null, null).frameworks()).isEmpty();
+        assertThat(new Architecture(null, null, null).forbidden()).isEmpty();
+        assertThat(ARCHITECTURE.forbidden()).isNotEmpty();
         assertThat(new Language("x", null, null).conventions()).isEmpty();
         assertThat(new Language("x", null, null).declarations()).isEmpty();
         assertThat(new Framework("x", null).conventions()).isEmpty();

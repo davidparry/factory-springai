@@ -88,6 +88,13 @@ class DesignFallbackOllamaIT {
         registry.add("factory.models.design.fallbacks[0].provider", () -> "ollama");
         registry.add("factory.models.design.fallbacks[0].model", () -> FALLBACK_MODEL);
         registry.add("factory.models.design.fallbacks[0].max-tokens", () -> 4096);
+        registry.add("factory.models.review.provider", () -> "ollama");
+        registry.add("factory.models.review.model", () -> MISSING_MODEL);
+        registry.add("factory.models.review.effort", () -> "");
+        registry.add("factory.models.review.max-tokens", () -> 4096);
+        registry.add("factory.models.review.fallbacks[0].provider", () -> "ollama");
+        registry.add("factory.models.review.fallbacks[0].model", () -> FALLBACK_MODEL);
+        registry.add("factory.models.review.fallbacks[0].max-tokens", () -> 4096);
     }
 
     @Test

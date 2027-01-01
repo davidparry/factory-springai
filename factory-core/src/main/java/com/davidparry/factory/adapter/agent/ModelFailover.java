@@ -8,6 +8,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
+
+import org.jspecify.annotations.Nullable;
 
 import com.davidparry.factory.adapter.llm.CallEstimate;
 import com.davidparry.factory.adapter.llm.CostGuard;
@@ -32,7 +35,8 @@ import com.davidparry.factory.domain.model.ContextBudget;
  * Moves one call between an agent's models. They are tried in the {@link ModelRouter}'s order,
  * which its category's strategy sets from what the task would take on each, and a call moves to the
  * next one only when its model is down, rate-limited, refusing the key, missing, disabled, or out
- * of budget. Each model gets a prompt planned for its own window and keeps the whole tool loop;
+ * of budget, or when a delivery judge still fails evidence validation on its retry.
+ * Each model gets a prompt planned for its own window and keeps the whole tool loop;
  * replaying a half-finished loop is safe for the board and memory tools, which only read, but an
  * MCP tool may run again.
  */
@@ -90,7 +94,7 @@ final class ModelFailover<O> {
     }
 
     /** The answer to {@code taskInput}, from a call whose memory is read from the board at {@code head}. */
-    Answer<O> answer(String taskInput, AgentSession session, long head) {
+    Answer<O> answer(String taskInput, AgentSession session, long head, @Nullable Consumer<O> evidenceCheck) {
         Route route = new Route(session, taskInput, head);
         for (ModelCandidate candidate : route.order) {
             ResolvedModel model = candidate.model();
@@ -120,7 +124,7 @@ final class ModelFailover<O> {
                 route.skipped(candidate, new ModelRouter.Skip(ReasonCode.BUDGET, null));
                 continue;
             }
-            Optional<O> answered = route.call(candidate, pack);
+            Optional<O> answered = route.call(candidate, pack, evidenceCheck);
             if (answered.isPresent()) {
                 return new Answer<>(answered.get(), candidate.modelName());
             }
@@ -220,7 +224,7 @@ final class ModelFailover<O> {
             routed(candidate, "skipped-" + skip.reason().code());
         }
 
-        Optional<O> call(ModelCandidate candidate, MemoryPack pack) {
+        Optional<O> call(ModelCandidate candidate, MemoryPack pack, @Nullable Consumer<O> evidenceCheck) {
             ContextPlan plan = pack.plan();
             Replay.context(candidate.modelName(), plan.included(), plan.omitted());
             AgentRuntime runtime = ModelFailover.this.runtime;
@@ -238,10 +242,16 @@ final class ModelFailover<O> {
                     candidate.budget().promptCeiling(),
                     this.session.budget().spend(this.promptTokens + this.completionTokens), costs,
                     runtime.settings(), runtime.observer());
+            boolean checkingEvidence = false;
             try {
                 O parsed = runtime.observer().observeCall(agent, candidate.modelName(),
                         () -> ModelFailover.this.parser.parse(ModelFailover.this.requests.send(candidate,
                                 plan.userMessage(), this.session, trace), trace));
+                if (evidenceCheck != null) {
+                    checkingEvidence = true;
+                    evidenceCheck.accept(parsed);
+                    checkingEvidence = false;
+                }
                 if (model != null) {
                     spent(model, trace);
                     runtime.router().served(model, trace.rateLimit());
@@ -257,9 +267,17 @@ final class ModelFailover<O> {
                 }
                 spent(model, trace);
                 StepFailure failure = runtime.router().failed(model, error);
+                boolean rejectedEvidence = checkingEvidence && failure.is(ReasonCode.SCHEMA_INVALID);
+                if (rejectedEvidence) {
+                    this.ended = candidate;
+                    runtime.observer().guardrailViolated(agent, candidate.modelName(), ReasonCode.SCHEMA_INVALID);
+                }
                 this.outcomes.put(candidate, failure.reason());
                 routed(candidate, "failed-" + failure.reason());
-                if (!ModelRouter.fallsBack(failure)) {
+                // First let the step retry the same judge with the actual missing evidence. If it
+                // still can't supply valid citations, try another configured judge on the same candidate.
+                if (!ModelRouter.fallsBack(failure)
+                        && !(rejectedEvidence && attempt != null && attempt.number() > 1)) {
                     this.ended = candidate;
                     throw error;
                 }

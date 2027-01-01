@@ -3,9 +3,11 @@
 # the profiles the manifest sets, and the bindings in VCAP_SERVICES, here read from vcap-services.json
 # and pointing at the containers compose.yaml starts. The model keys and Ollama come from
 # ANTHROPIC_API_KEY, OPENAI_API_KEY and OLLAMA_BASE_URL, as in every other configuration. The
-# cloudfoundry profile requires an admin token, so it makes one for each run and prints it, unless
-# FACTORY_ADMIN_TOKEN names one. The catalog agent writes requirements/requirements.json in the
-# repository the factory checks out for the session. This run does not publish a Docker image.
+# cloudfoundry profile requires an admin token and a run token, so it makes each for each run and
+# prints the admin token, unless FACTORY_ADMIN_TOKEN and FACTORY_RUNS_TOKEN name them. Prometheus
+# scrapes /actuator/prometheus with the admin token. The catalog agent writes
+# requirements/requirements.json in the repository the factory checks out for the session. This run
+# does not publish a Docker image.
 #
 #   ops/cloudfoundry/local/run.sh [app arguments]   build the jar, start the containers, run the app
 #   ops/cloudfoundry/local/run.sh down              stop the containers, keeping their data
@@ -43,6 +45,23 @@ fi
 # Made here, or Docker would make the mount point as root, and a later build could not empty it.
 mkdir -p "$page/dist"
 
+if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
+  FACTORY_ADMIN_TOKEN=$(openssl rand -hex 16)
+  echo "Admin token for this run: ${FACTORY_ADMIN_TOKEN}"
+  echo "Send it to /api/admin as the header Authorization: Bearer <token>."
+fi
+export FACTORY_ADMIN_TOKEN
+if [[ -z ${FACTORY_RUNS_TOKEN:-} ]]; then
+  FACTORY_RUNS_TOKEN=$(openssl rand -hex 16)
+  echo "Run token for this run: ${FACTORY_RUNS_TOKEN}"
+  echo "Send it to /api/runs as the header Authorization: Bearer <token>."
+fi
+export FACTORY_RUNS_TOKEN
+metrics_token="${FACTORY_METRICS_TOKEN:-$FACTORY_ADMIN_TOKEN}"
+printf '%s' "$metrics_token" >"$here/metrics-token"
+chmod 644 "$here/metrics-token"
+export FACTORY_METRICS_TOKEN_FILE="$here/metrics-token"
+
 "${compose[@]}" up -d --wait
 
 source "$here/services.sh"
@@ -55,10 +74,4 @@ export VCAP_APPLICATION='{"application_name": "factory-springai", "space_name": 
 
 export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry
 
-if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
-  FACTORY_ADMIN_TOKEN=$(openssl rand -hex 16)
-  echo "Admin token for this run: ${FACTORY_ADMIN_TOKEN}"
-  echo "Send it to /api/admin as the header Authorization: Bearer <token>."
-fi
-export FACTORY_ADMIN_TOKEN
 exec "${JAVA_HOME:+$JAVA_HOME/bin/}java" -jar "$jar" "$@"

@@ -24,4 +24,4 @@ Public surface:
 
 1. What one `CandidateSource` offers a call: its candidates, in the order it ranks them.
 2. `of`, `none`, `withStaged`.
-3. [BoardCandidates](BoardCandidates.md), [CandidateSource](CandidateSource.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md) and [MemoryComposer](MemoryComposer.md).
+3. [BoardCandidates](BoardCandidates.md), [CandidateSource](CandidateSource.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md), [FindingCandidates](../improvement/FindingCandidates.md) and [MemoryComposer](MemoryComposer.md).

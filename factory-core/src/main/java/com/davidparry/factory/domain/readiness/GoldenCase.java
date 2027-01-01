@@ -10,8 +10,9 @@ import java.util.regex.Pattern;
  * acceptance criteria it must cite. It does not call a model and it does not load files. The
  * golden set is a test first; the running factory replays it as its canary, which
  * {@code factory.canary.enabled} turns on everywhere but the local profile. A verdict satisfies a
- * case when its status matches and its citations include the case's, so a verdict that cites more,
- * or cites the right criteria for a wrong reason, still passes.
+ * case when its status matches and its citations include the case's ids, either alone or followed
+ * by a colon and the criterion text. A verdict that cites more, or cites the right criteria for a
+ * wrong reason, still passes.
  */
 public record GoldenCase(String name, String requirements, ReadinessStatus status, List<String> requiredCitations) {
 
@@ -31,7 +32,8 @@ public record GoldenCase(String name, String requirements, ReadinessStatus statu
         if (verdict == null || verdict.status() != this.status) {
             return false;
         }
-        return verdict.criteriaChecklist().containsAll(this.requiredCitations);
+        return this.requiredCitations.stream().allMatch(id -> verdict.criteriaChecklist().stream()
+                .anyMatch(citation -> citation.equals(id) || citation.startsWith(id + ":")));
     }
 
     /**

@@ -80,14 +80,19 @@ public class PackAgentFactory {
 
     private final SpecTools specTools;
 
-    private final SessionCliTools cli;
+    private volatile OutputGate gate = OutputGate.OPEN;
+
+    /** The gate every agent created from now on passes its output through. */
+    public void gate(OutputGate gate) {
+        this.gate = Objects.requireNonNull(gate, "gate");
+    }
 
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, MemoryComposer composer, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
             SyncMcpToolCallbackProvider mcpTools) {
         this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, composer, router,
-                mcpMeta, mcpTools, SpecTools.NONE, SessionCliTools.none(), new PromptScreen());
+                mcpMeta, mcpTools, SpecTools.NONE, new PromptScreen());
     }
 
     /** {@code screens} supplies the screen that reads the requirements; without one, the fixed list alone. */
@@ -95,16 +100,15 @@ public class PackAgentFactory {
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, MemoryComposer composer, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
-            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, SessionCliTools cli,
-            ObjectProvider<PromptScreen> screens) {
+            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, ObjectProvider<PromptScreen> screens) {
         this(chatClients, providers, toolBinder, memory, codec, json, estimators, settings, observers, composer, router,
-                mcpMeta, mcpTools, specTools, cli, screens.getIfAvailable(PromptScreen::new));
+                mcpMeta, mcpTools, specTools, screens.getIfAvailable(PromptScreen::new));
     }
 
     PackAgentFactory(GuardedChatClientFactory chatClients, Providers providers, ToolBinder toolBinder,
             MemoryStore memory, MemoryCodec codec, JsonMapper json, TokenEstimators estimators, ContextSettings settings,
             List<AgentObserver> observers, MemoryComposer composer, ModelRouter router, FactoryMcpMetaConverter mcpMeta,
-            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, SessionCliTools cli, PromptScreen screen) {
+            SyncMcpToolCallbackProvider mcpTools, SpecTools specTools, PromptScreen screen) {
         this.chatClients = Objects.requireNonNull(chatClients, "chatClients");
         this.providers = Objects.requireNonNull(providers, "providers");
         this.toolBinder = Objects.requireNonNull(toolBinder, "toolBinder");
@@ -117,16 +121,18 @@ public class PackAgentFactory {
         this.mcpMeta = Objects.requireNonNull(mcpMeta, "mcpMeta");
         this.mcpTools = mcpTools;
         this.specTools = Objects.requireNonNull(specTools, "specTools");
-        this.cli = Objects.requireNonNull(cli, "cli");
     }
 
     /**
      * The agent for {@code spec}, with its pack tools and the MCP tools {@link SpecMcpTools} keeps,
-     * on each of its models it fits; {@code selector} chooses its memory when more is eligible than
-     * its budget holds.
+     * including those the pack lists under {@code mcp-tools}, on each of its models it fits;
+     * {@code selector} chooses its memory when more is eligible than its budget holds.
      */
     public <I, O> Agent<I, O> create(AgentSpec<I, O> spec, MemorySelector selector) {
         Objects.requireNonNull(selector, "selector");
+        if (spec.options().computed() != null) {
+            return new ComputedAgent<>(spec, this.memory, this.codec);
+        }
         List<Object> toolObjects = this.toolBinder.bind(spec.tools());
         List<ToolCallback> mcp = this.mcpCallbacks();
         List<ResolvedModel> models = this.chatClients.candidates(spec.id(), spec.modelRole(), spec.llm());
@@ -150,13 +156,14 @@ public class PackAgentFactory {
             candidates.add(candidate(spec, selector, model, estimator, tools, budget));
         }
         this.runtime.router().requireRunsOn(spec.id(), candidates.stream().map(ModelCandidate::model).toList());
-        return new PackAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime, this.specTools);
+        return new PackAgent<>(spec, candidates, this.memory, this.codec, this.json, this.runtime, this.specTools)
+                .gated(this.gate);
     }
 
     /**
      * {@code spec}'s agent on {@code model} alone, for {@link ReadinessCanary}: it writes to
-     * {@code board}, only {@code observer} hears its calls, and it has its pack's tools but no MCP or
-     * command-line tool, so a check changes nothing outside that board. Its calls still count against
+     * {@code board}, only {@code observer} hears its calls, and it has its pack's tools but no MCP
+     * tool, so a check changes nothing outside that board. Its calls still count against
      * the model's budgets and the agent's, and reach a model the canary took out of routing, so a
      * check can pass it again.
      */
@@ -187,23 +194,17 @@ public class PackAgentFactory {
     }
 
     /**
-     * The MCP tools {@link SpecMcpTools} keeps for {@code spec}, then the command line's when it keeps
-     * that too, each capped and screened. A spec tool comes only from a checkout's own spec server,
-     * which makes each call {@code by: automatic}; one a server configured for the whole factory
-     * offers is not given, since through it an agent could record a person's approval.
+     * The MCP tools {@link SpecMcpTools} keeps for {@code spec}, each capped and screened. A spec tool
+     * comes only from a checkout's own spec server, which makes each call {@code by: automatic}; one a
+     * server configured for the whole factory offers is not given, since through it an agent could
+     * record a person's approval. An unknown tool is given only when the pack lists it.
      */
     private List<ToolCallback> serverTools(AgentSpec<?, ?> spec, ResolvedModel model,
             CalibratedTokenEstimator estimator, List<ToolCallback> mcp) {
         List<ToolCallback> tools = new ArrayList<>();
         for (ToolCallback callback : mcp) {
             String name = callback.getToolDefinition().name();
-            if (!SpecMcpTools.spec(name) && SpecMcpTools.attach(spec.id(), name)) {
-                tools.add(screened(capped(callback, estimator), spec.id(), model.model(), name, this.runtime));
-            }
-        }
-        for (ToolCallback callback : ToolCallbacks.from(this.cli)) {
-            String name = callback.getToolDefinition().name();
-            if (SpecMcpTools.attach(spec.id(), name)) {
+            if (!SpecMcpTools.spec(name) && SpecMcpTools.attach(spec.id(), name, spec.mcpTools())) {
                 tools.add(screened(capped(callback, estimator), spec.id(), model.model(), name, this.runtime));
             }
         }

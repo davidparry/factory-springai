@@ -271,17 +271,30 @@ public final class ProjectInspector {
             }
         }
         if (executable == null) {
-            Optional<Path> tool = tools.find(ecosystem.tool());
-            if (tool.isPresent()) {
+            if (this.settings.docker()) {
                 launcher = ecosystem.tool();
-                executable = tool.get();
+                executable = Path.of(ecosystem.tool());
             }
             else {
-                missing.add(ecosystem.tool() + " is not on the PATH");
+                Optional<Path> tool = tools.find(ecosystem.tool());
+                if (tool.isPresent()) {
+                    launcher = ecosystem.tool();
+                    executable = tool.get();
+                }
+                else {
+                    missing.add(ecosystem.tool() + " is not on the PATH");
+                }
             }
         }
-        ecosystem.requires().stream().filter(name -> tools.find(name).isEmpty())
-            .forEach(name -> missing.add(name + " is not on the PATH or in JAVA_HOME"));
+        if (this.settings.docker()) {
+            if (tools.find("docker").isEmpty()) {
+                missing.add("docker is not on the PATH");
+            }
+        }
+        else {
+            ecosystem.requires().stream().filter(name -> tools.find(name).isEmpty())
+                .forEach(name -> missing.add(name + " is not on the PATH or in JAVA_HOME"));
+        }
         return new Unit.Build(buildFile, buildRoot, launcher, executable == null ? null : executable.toString(),
                 missing);
     }

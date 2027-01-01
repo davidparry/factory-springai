@@ -42,9 +42,9 @@ class SpecToolsTest {
                 "requirement_mark_implemented", "include_add", "project_root", "get_tdd_state", "project_inspect",
                 "step_definitions_find", "test_setup_apply", "feature_create", "scenario_add", "scenario_update",
                 "scenario_delete", "test_source_write", "stub_write", "run_tests", "source_outline", "source_read",
-                "stub_methods_add");
-        assertThat(this.project.tools.specifications()).hasSize(28);
-        assertThat(new SpecTools(this.project.root).specifications()).hasSize(28);
+                "stub_methods_add", "security_inspect");
+        assertThat(this.project.tools.specifications()).hasSize(29);
+        assertThat(new SpecTools(this.project.root).specifications()).hasSize(29);
     }
 
     @Test

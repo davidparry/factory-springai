@@ -21,4 +21,4 @@ Public surface:
 
 1. What the rest of a run reads about a repository: the survey's narrative, or empty when this work has no repository.
 2. `empty`.
-3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureBriefGuard](ArchitectureBriefGuard.md), [ArchitectureSurveys](../../adapter/readiness/ArchitectureSurveys.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [RunPass](../../adapter/graph/RunPass.md) and [SessionRepositories](SessionRepositories.md).
+3. [AgentConfig](../../config/AgentConfig.md), [ArchitectureBriefGuard](ArchitectureBriefGuard.md), [ArchitectureSurveys](../../adapter/readiness/ArchitectureSurveys.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [SessionRepositories](SessionRepositories.md) and [SurveySteps](../../adapter/graph/SurveySteps.md).

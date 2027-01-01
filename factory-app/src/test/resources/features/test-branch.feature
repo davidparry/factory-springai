@@ -16,7 +16,7 @@ Feature: Test branch
     And step "tests.scenarios" was attempted 0 times
     And step "tests.unit" was attempted 0 times
     And step "architecture.review" was attempted 0 times
-    And the judge was called 3 times
+    And the judge was called 2 times
 
   Scenario: a Maven unit without tests is set up, and the tests written for it fail for the missing code
     Given a READY verdict for "TST-2" citing "AC-1"
@@ -31,7 +31,7 @@ Feature: Test branch
     And the unit step's success carries the RED run, whose tests fail with "not implemented: Adoptions.adopt"
     And step "architecture.review" was attempted 1 time
     And the technical design gained no architecture review
-    And the judge was called 5 times
+    And the judge was called 4 times
 
   Scenario: the review sends the unit tests back once to put a stub's method on the type that holds its data
     Given a READY verdict for "TST-4" citing "AC-1"
@@ -45,7 +45,7 @@ Feature: Test branch
     And the factory took back "tests.unit#1" before the second round added "adopt" to "com.shop.petstore.pet.Pet"
     And the checkout's tests ran for "baseline, setup, red, red"
     And the technical design ends with what the review of round 1 found about "com.shop.petstore.adoption.Adoptions"
-    And the judge was called 6 times
+    And the judge was called 5 times
 
   Scenario: a test run whose output hides an instruction escalates the run before the setup model is asked
     Given a READY verdict for "TST-3" citing "AC-1"
@@ -55,4 +55,4 @@ Feature: Test branch
     When the design branch runs
     Then the run is "escalated" for "prompt-injection"
     And step "tests.setup" was attempted 1 time
-    And the judge was called 3 times
+    And the judge was called 2 times

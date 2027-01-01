@@ -71,9 +71,9 @@ public final class BoardCompactor implements Compactor {
         }
         List<MemoryEntry> hidden = visible.subList(0, visible.size() - keep.size());
         for (MemoryEntry entry : hidden) {
-            this.memory.hide(work, this.memory.head(work), entry.sequence());
+            BoardFence.hide(this.memory, work, this.memory.head(work), entry.sequence());
         }
-        this.memory.append(work, this.memory.head(work), PRODUCER,
+        BoardFence.append(this.memory, work, this.memory.head(work), PRODUCER,
                 List.of(new NewEntry(slice, SUMMARY_TYPE, summary(slice, hidden))));
     }
 

@@ -2,8 +2,8 @@
 # production once a reviewer of the production environment approves it, then becomes a GitHub
 # Release with the jar. CI's release job increments the patch version after the tests pass and
 # pushes that commit; this workflow builds the commit it is given and does not increment again.
-# A production tag has to name that POM version. Run it by hand to redeploy a ref to staging, or a
-# release tag to production.
+# A production tag has to name that POM version and have same-SHA ModelJars and live Chuck evidence.
+# Run it by hand to redeploy a ref to staging, or a release tag to production.
 # Each environment, staging and production, holds the variables CF_API, CF_ORG, CF_SPACE and
 # CF_ORIGIN, and the secrets CF_USERNAME and CF_PASSWORD of the technical user that deploys. Nothing
 # runs until the repository variable CF_DEPLOY is true, so until then every run shows as skipped.
@@ -69,8 +69,8 @@ jobs:
           echo "::error::Run this workflow on a release tag vX.Y.Z to deploy to production, not on $GITHUB_REF_NAME"
           exit 1
 
-      # The tag and the commit are often pushed together, so this waits for CI to finish on the commit.
-      - name: Check that the tag names the POM's version and that CI passed on its commit
+      # CI also dispatches itself on the version-bump SHA because the bot push does not trigger CI.
+      - name: Check that the tag names the POM's version and that CI passed on its candidate
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
@@ -82,33 +82,50 @@ jobs:
           fi
           run=
           for _ in $(seq 20); do
-            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$GITHUB_SHA" \
-              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" \
+              --json databaseId,event,headBranch --jq \
+              'map(select((.event == "push" and .headBranch == "trunk") or .event == "workflow_dispatch")) |
+               .[0].databaseId // empty')
             [[ -n $run ]] && break
             sleep 15
           done
           if [[ -z $run ]]; then
-            echo "::error::CI has not run on $GITHUB_SHA; tag a commit that is pushed to trunk"
+            echo "::error::CI has not run on $SHA; dispatch ci.yml at the candidate ref."
             exit 1
           fi
           if ! gh run watch "$run" --repo "$GITHUB_REPOSITORY" --compact --exit-status --interval 30; then
-            echo "::error::CI did not pass on $GITHUB_SHA"
+            echo "::error::CI did not pass on $SHA"
             exit 1
           fi
 
-      # A release waits until the judge and the screen pass on their live models: the latest finished
-      # run of live.yml on trunk has to have succeeded. After a red run is fixed, run live.yml by hand.
-      - name: Check that the latest live model run passed
+      # Check the latest run at this SHA, including queued/running runs, and require the jobs
+      # themselves to pass. In particular, a skipped Chuck job cannot count as delivery evidence.
+      - name: Require ModelJars and real delivery evidence on the candidate
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow live.yml --branch trunk --status completed \
-            --limit 1 --json conclusion --jq '.[0].conclusion // empty')
-          if [[ "$conclusion" != "success" ]]; then
-            echo "::error::The latest live model run on trunk is ${conclusion:-missing}, not success; run live.yml and fix what it found before a release"
-            exit 1
-          fi
+          require_evidence() {
+            local workflow=$1 job run
+            shift
+            run=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --commit "$SHA" \
+              --limit 1 --json databaseId,conclusion --jq '.[0] | select(.conclusion == "success") | .databaseId')
+            if [[ -z "$run" ]]; then
+              echo "::error::The latest $workflow run at $SHA is missing or not successful. See docs/live-release-evidence.md."
+              return 1
+            fi
+            for job in "$@"; do
+              if ! gh run view "$run" --repo "$GITHUB_REPOSITORY" --json jobs \
+                --jq '.jobs[] | select(.conclusion == "success") | .name' | grep -Fx "$job"; then
+                echo "::error::$workflow run $run did not pass '$job' at $SHA."
+                return 1
+              fi
+            done
+            printf '%s: %s/%s/actions/runs/%s\n' "$workflow" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$run" \
+              | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+          require_evidence live.yml 'modeljars (screen)' 'modeljars (judge)'
+          require_evidence live-delivery.yml 'Chuck (local-ollama-chuck)'
 
       - run: >-
           mvn -B package -DskipTests -DskipITs -Dchapters.skip=true -pl factory-app -am

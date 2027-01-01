@@ -8,6 +8,7 @@ import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.davidparry.factory.adapter.memory.InMemoryContextLocks;
+import com.davidparry.factory.adapter.readiness.ApplicationSources;
 import com.davidparry.factory.adapter.memory.InMemoryContextRepository;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.MemoryJobWorker;
@@ -73,5 +74,10 @@ class RunConfigTest {
                     .isInstanceOf(BoardMemoryJobs.class);
             assertThat(context.getBean(MemoryJobWorker.class).isRunning()).as("started with the context").isTrue();
         });
+    }
+
+    @Test
+    void aRunReadsAnApplicationThroughTheConfiguredSources() {
+        this.runner.run(context -> assertThat(context.getBean(ApplicationSources.class)).isNotNull());
     }
 }

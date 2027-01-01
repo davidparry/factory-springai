@@ -120,7 +120,6 @@ public class ModelRoutingSteps {
         this.anthropic.respondsWithUsage(WorkflowSteps.componentDraft(names), promptTokens, completionTokens);
         this.anthropic.respondsWithUsage(WorkflowSteps.RISKS, 0, 0);
         this.anthropic.respondsWithUsage(WorkflowSteps.TASKS, 0, 0);
-        this.ollama.respondsWith(WorkflowSteps.TRACE);
         this.anthropic.respondsWithUsage(WorkflowSteps.TECHNICAL, 0, 0);
     }
 
@@ -131,7 +130,6 @@ public class ModelRoutingSteps {
                 cacheWrite);
         this.anthropic.respondsWithUsage(WorkflowSteps.RISKS, 0, 0);
         this.anthropic.respondsWithUsage(WorkflowSteps.TASKS, 0, 0);
-        this.ollama.respondsWith(WorkflowSteps.TRACE);
         this.anthropic.respondsWithUsage(WorkflowSteps.TECHNICAL, 0, 0);
     }
 
@@ -140,7 +138,6 @@ public class ModelRoutingSteps {
         this.ollama.respondsWith(WorkflowSteps.componentDraft(names));
         this.ollama.respondsWith(WorkflowSteps.RISKS);
         this.ollama.respondsWith(WorkflowSteps.TASKS);
-        this.ollama.respondsWith(WorkflowSteps.TRACE);
         this.ollama.respondsWith(WorkflowSteps.TECHNICAL);
         this.anthropic.respondsWith(WorkflowSteps.RISKS);
         this.anthropic.respondsWith(WorkflowSteps.TASKS);

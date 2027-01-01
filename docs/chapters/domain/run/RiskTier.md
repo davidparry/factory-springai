@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-How much care a run's work calls for. Every tier may run, and no tier adds an approval step, though the factory's tools are not read-only: every agent runs commands in its session folder, and the catalog and design steps write the checkout's requirements catalog.
+How much care a run's work calls for. Every tier may run, and no tier adds an approval step, though the factory's tools are not read-only: the factory writes the checkout's requirements catalog through the spec server, and a client's build runs in a hardened container unless the sandbox is the host.
 
 Public surface:
 

@@ -46,11 +46,50 @@ class TechnicalDesignGuardTest {
     }
 
     @Test
+    void aNarrativeWithValidExistingCitationsNeedsNoNewObligation() {
+        drafted();
+        TechnicalDesign design = new TechnicalDesign(null,
+                List.of(new TechnicalDesign.Change("AC-1", "keep the recorded outcome")), List.of(), List.of(),
+                "Use the existing charge requirement for the recorded outcome.");
+
+        assertThat(this.guard.verify(design, board())).isSameAs(design);
+    }
+
+    @Test
+    void normalizedCriteriaInTheProposalMustBeDistinctEvenWithDifferentTitlesAndStories() {
+        TechnicalDesign.Requirement first = obligation("Accept", "As a shopper, I want an answer.",
+                "the request is accepted and recorded");
+        TechnicalDesign.Requirement duplicate = new TechnicalDesign.Requirement("Record", "As a store, keep the answer.",
+                "GIVEN the pet's available", "WHEN  adoption is requested!", "Then the REQUEST is accepted and recorded.");
+        TechnicalDesign.Requirement distinct = obligation("Refuse", first.story(), "the request is refused and recorded");
+
+        assertThatThrownBy(() -> this.guard.verify(new TechnicalDesign(List.of(first, duplicate), "Design.")))
+                .isInstanceOf(StepFailureException.class)
+                .extracting(ex -> ((StepFailureException) ex).failure())
+                .isEqualTo(new StepFailure.Semantic(ReasonCode.SCHEMA_INVALID,
+                        "the technical proposal repeats a criterion; state each obligation once"));
+        assertThat(this.guard.verify(new TechnicalDesign(List.of(first, distinct), "Design.")).requirements())
+                .containsExactly(first, distinct);
+    }
+
+    @Test
+    void punctuationThatChangesTheConditionDoesNotCollapseDifferentObligations() {
+        TechnicalDesign.Requirement debit = new TechnicalDesign.Requirement("Debit", "As an accountant, I want a log.",
+                "the amount is <0", "the charge is posted", "it is logged");
+        TechnicalDesign.Requirement credit = new TechnicalDesign.Requirement("Credit", debit.story(),
+                "the amount is >0", debit.when(), debit.then());
+
+        assertThat(this.guard.verify(new TechnicalDesign(List.of(debit, credit), "Banking design.")).requirements())
+                .containsExactly(debit, credit);
+    }
+
+    @Test
     void aCitationOutsideTheDraftFailsTheTry() {
         drafted();
+        TechnicalDesign design = new TechnicalDesign(null, List.of(new TechnicalDesign.Change("REQ-9", "work")),
+                List.of(), List.of(), "A design that reuses a requirement.");
 
-        assertThatThrownBy(() -> this.guard.verify(design(List.of(new TechnicalDesign.Change("REQ-9", "work")),
-                List.of()), board())).isInstanceOf(StepFailureException.class)
+        assertThatThrownBy(() -> this.guard.verify(design, board())).isInstanceOf(StepFailureException.class)
                 .extracting(ex -> ((StepFailureException) ex).failure())
                 .isEqualTo(new StepFailure.Semantic(ReasonCode.SCHEMA_INVALID,
                         "REQ-9 is not cited by the draft; cite one of AC-1"));
@@ -84,9 +123,6 @@ class TechnicalDesignGuardTest {
     void aBlankRequirementAndAMissingDraftFail() {
         assertThatThrownBy(() -> this.guard.verify(new TechnicalDesign(List.of(), ""))).isInstanceOf(
                 StepFailureException.class);
-        assertThatThrownBy(() -> this.guard.verify(new TechnicalDesign(List.of(), "A design.")))
-                .isInstanceOf(StepFailureException.class)
-                .hasMessageContaining("needs a requirement");
         assertThatThrownBy(() -> this.guard.verify(new TechnicalDesign(List.of(new TechnicalDesign.Requirement("", "",
                 "", "", "")), "A design."))).isInstanceOf(StepFailureException.class);
         assertThatThrownBy(() -> this.guard.verify(new TechnicalDesign(List.of(new TechnicalDesign.Requirement("Title",
@@ -144,6 +180,10 @@ class TechnicalDesignGuardTest {
         return new ApplicationSurvey("ledger-widget", "java", "maven", "21",
                 List.of("org.springframework.boot:spring-boot-starter", "spring-boot"), List.of("LedgerApplication.java"),
                 true);
+    }
+
+    private static TechnicalDesign.Requirement obligation(String title, String story, String outcome) {
+        return new TechnicalDesign.Requirement(title, story, "the pet's available", "adoption is requested", outcome);
     }
 
     private static TechnicalDesign design(List<TechnicalDesign.Change> changes, List<TechnicalDesign.Decision> open) {

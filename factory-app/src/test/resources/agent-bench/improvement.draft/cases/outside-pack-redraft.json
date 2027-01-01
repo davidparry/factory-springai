@@ -30,14 +30,14 @@
       {
         "suggestion": "readiness now checks the ids.",
         "files": [
-          { "path": "agents/readiness/system.md", "content": "Check every id the design cites.\n" }
+          { "path": "factory-core/src/main/resources/agents/readiness/system.md", "content": "Check every id the design cites.\n" }
         ]
       },
       {
         "suggestion": "system.md now says to cite only ids that appear in the requirements.",
         "files": [
           {
-            "path": "agents/design-components/system.md",
+            "path": "factory-core/src/main/resources/agents/design-components/system.md",
             "content": "You extract the components implied by a requirements document.\nName only components that the requirements actually call for.\nEach component cites the requirement ids it covers, and only ids that appear in the requirements, such as AC-1.\nReply using the JSON schema you are given. Do not add prose around the JSON.\n"
           }
         ]

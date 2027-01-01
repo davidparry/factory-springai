@@ -63,5 +63,7 @@ class RunLimitsTest {
     void theDefaultStepsLeaveRoomForDeliveryAndTestRework() {
         assertThat(RunLimits.defaults().maxSteps()).as("22 through RED review, 3 delivery rounds and 2 rounds of rework")
                 .isEqualTo(40);
+        assertThat(RunLimits.defaults().maxTokens()).as("an assured live run spent 599041 tokens before implementation")
+                .isEqualTo(1_200_000);
     }
 }

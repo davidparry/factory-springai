@@ -2,7 +2,11 @@ package com.davidparry.factory.domain.testing;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
+import com.davidparry.factory.domain.assurance.Assessed;
+import com.davidparry.factory.domain.assurance.Assessment;
 
 /**
  * Structured output of the {@code architecture.review} agent: whether the scenarios, the unit tests,
@@ -16,7 +20,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  */
 public record ArchitectureReview(String verdict, List<Finding> findings,
         @JsonProperty(value = "final", required = false) Boolean last,
-        @JsonProperty(required = false) String redFingerprint) {
+        @JsonProperty(required = false) String redFingerprint,
+        @JsonProperty(required = false) @JsonInclude(JsonInclude.Include.NON_NULL) Assessment assessment)
+        implements Assessed<ArchitectureReview> {
+
+    public ArchitectureReview(String verdict, List<Finding> findings, Boolean last, String redFingerprint) {
+        this(verdict, findings, last, redFingerprint, null);
+    }
 
     public ArchitectureReview(String verdict, List<Finding> findings, Boolean last) {
         this(verdict, findings, last, "");
@@ -39,7 +49,8 @@ public record ArchitectureReview(String verdict, List<Finding> findings,
 
     /** What a finding about a stub, a method or a test says. */
     public static final List<String> CODE_KINDS = List.of("belongs-on-existing-type", "duplicates-existing",
-            "wrong-place", "breaks-layering", "design-mismatch", "test-not-tied");
+            "wrong-place", "breaks-layering", "design-mismatch", "test-not-tied",
+            "forbidden-dependency", "unhandled-state", "unhandled-failure");
 
     /** The kinds whose finding names, as its home, the existing type the code belongs on. */
     public static final List<String> HOMED = List.of("belongs-on-existing-type", "duplicates-existing");
@@ -68,7 +79,14 @@ public record ArchitectureReview(String verdict, List<Finding> findings,
 
     /** Pins the accepted RED checkout, independently of any fingerprint in the model's output. */
     public ArchitectureReview reviewed(boolean closing, String fingerprint) {
-        return new ArchitectureReview(this.verdict, this.findings, closing, fingerprint);
+        return new ArchitectureReview(this.verdict, this.findings, closing, fingerprint, this.assessment);
+    }
+
+    @Override
+    public ArchitectureReview heldTo(int threshold) {
+        Assessment held = this.assessment.heldTo(threshold);
+        held.requireConsistent(approved());
+        return new ArchitectureReview(this.verdict, this.findings, this.last, this.redFingerprint, held);
     }
 
     /**

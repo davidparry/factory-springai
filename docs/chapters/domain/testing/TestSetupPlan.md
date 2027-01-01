@@ -25,4 +25,4 @@ Nested record `TestSetupPlan.Choice`: One recipe for one unit.
 
 1. Structured output of the `tests.setup` agent: for each unit with a gap, the recipe that closes it, as `project_inspect` offered, with the options the recipe takes.
 2. `none`.
-3. [AgentConfig](../../config/AgentConfig.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ProjectCalls](../../adapter/readiness/ProjectCalls.md), [ProjectSessions](ProjectSessions.md), [TestSetupGuard](TestSetupGuard.md), [TestingSteps](../../adapter/graph/TestingSteps.md) and [WorkAgent](../../a2a/WorkAgent.md).
+3. [AgentConfig](../../config/AgentConfig.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [CheckoutTesting](../../adapter/agent/CheckoutTesting.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ProjectCalls](../../adapter/readiness/ProjectCalls.md), [ProjectSessions](ProjectSessions.md), [TestSetupGuard](TestSetupGuard.md), [TestingSteps](../../adapter/graph/TestingSteps.md) and 1 more.

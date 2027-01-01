@@ -442,8 +442,6 @@ public class WorkflowSteps {
 
     static final String TASKS = "{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}";
 
-    static final String TRACE = "{\"coveredRequirementIds\":[\"AC-1\"]}";
-
     static final String TECHNICAL = "{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
             + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","
             + "\"work\":\"Record the charge with the build already there.\"}],\"openDecisions\":[],"
@@ -464,7 +462,6 @@ public class WorkflowSteps {
     private void queueDesignFollowUps() {
         this.design.respondsWith(RISKS);
         this.design.respondsWith(TASKS);
-        this.judge.respondsWith(TRACE);
         if (this.checkout.wroteRequirements()) {
             this.design.respondsWith(DESIGN_APPROVED);
         }

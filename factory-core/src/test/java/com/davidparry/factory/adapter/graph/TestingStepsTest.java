@@ -16,6 +16,8 @@ import java.util.stream.Stream;
 
 import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
@@ -405,6 +407,25 @@ class TestingStepsTest {
     }
 
     @Test
+    void compilationFailureGivesTheRetryTheEndOfTheBuildOutput() {
+        reviewable(0);
+        String error = "CartTest.java:[24,19] cannot find symbol: method refund()";
+        this.checkout.runs.add(ran(TestRun.BROKEN, false, "start of build\n" + "test output\n".repeat(300) + error));
+        this.checkout.runs.add(ran(TestRun.BROKEN, false, ""));
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+
+        assertThat(run(new PromptScreen()).reason()).isEqualTo("tests-not-red");
+        assertThat(this.briefs.getLast().notes()).singleElement().asString()
+                .contains("the build did not compile", "the build ended with:", error)
+                .doesNotContain("start of build");
+        assertThat(board().history(StepKey.of(AgentId.TESTS_UNIT, 1)).lastFailure().detail())
+                .isEqualTo("shop .: the build did not compile, so no test ran");
+        assertThat(this.checkout.calls).filteredOn("undo"::equals).hasSize(2);
+        assertThat(this.redReviews).isEmpty();
+    }
+
+    @Test
     void theRedJudgeCanRejectAStandaloneAssertionThatDoesNotProveMissingBehavior() {
         reviewable(2);
         this.redJudgment = new RedFailureReview.Judgment(false, "An assertion checks the fixture instead of REQ-1.");
@@ -457,6 +478,50 @@ class TestingStepsTest {
         assertThat(board().history(StepKey.of(AgentId.TESTS_UNIT, 1)).lastFailure().detail())
                 .contains("complete failure reports");
         assertThat(this.redReviews).isEmpty();
+    }
+
+    @ParameterizedTest
+    @MethodSource("incompleteBaselines")
+    void redTestsNeedACompletedBaselineWithCompleteFailureReports(TestRun baseline) {
+        reviewable(2);
+        this.checkout.runs.removeFirst();
+        this.checkout.runs.addFirst(baseline);
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+
+        assertThat(run(new PromptScreen()).reason()).isEqualTo("tests-not-red");
+        assertThat(board().history(StepKey.of(AgentId.TESTS_UNIT, 1)).lastFailure().detail())
+                .contains("a completed baseline and complete failure reports are required");
+        assertThat(this.redReviews).isEmpty();
+        assertThat(this.checkout.calls).filteredOn("undo"::equals).hasSize(2);
+    }
+
+    private static Stream<TestRun> incompleteBaselines() {
+        return Stream.of(TestRun.unverified(SHOP, ".", TestRun.BASELINE, List.of("build unavailable")),
+                ran(TestRun.BROKEN, false, "did not compile"),
+                ran(TestRun.BROKEN, true, "runner exited during testing"),
+                ran(TestRun.TIMEOUT, true, "exceeded the time limit"),
+                new TestRun(SHOP, ".", TestRun.BASELINE, TestRun.FAILED, true, 1, 1, 1, 0, 0, List.of(), ""));
+    }
+
+    @ParameterizedTest
+    @MethodSource("judgmentsWithoutEvidence")
+    void aRedJudgmentWithoutEvidenceDoesNotApproveTheTests(RedFailureReview.Judgment judgment) {
+        reviewable(2);
+        this.redJudgment = judgment;
+        answer(AgentId.TESTS_SCENARIOS, brief -> DRAFT);
+        answer(AgentId.TESTS_UNIT, brief -> tests("."), brief -> tests("."));
+
+        assertThat(run(new PromptScreen()).reason()).isEqualTo("tests-not-red");
+        assertThat(board().history(StepKey.of(AgentId.TESTS_UNIT, 1)).lastFailure().detail())
+                .contains("the RED judge did not provide an evidence-based decision");
+        assertThat(this.redReviews).hasSize(2);
+        assertThat(this.checkout.calls).filteredOn("undo"::equals).hasSize(2);
+    }
+
+    private static Stream<RedFailureReview.Judgment> judgmentsWithoutEvidence() {
+        return Stream.of(null, new RedFailureReview.Judgment(true, null),
+                new RedFailureReview.Judgment(true, " "));
     }
 
     @Test
@@ -870,7 +935,8 @@ class TestingStepsTest {
         assertThat(this.briefs.getLast().notes()).contains("Development sent back shop "
                 + tests(".").files().getFirst().path() + ": Assert the amount.");
         assertThat(attempts(AgentId.ARCHITECTURE_REVIEW, 2)).hasSize(1);
-        assertThat(attempts(AgentId.DEVELOPMENT_VALIDATE, 2)).hasSize(1);
+        assertThat(attempts(AgentId.BUILD_CHECK, 2)).hasSize(1);
+        assertThat(attempts(AgentId.DEVELOPMENT_VALIDATE, 2)).isEmpty();
         assertThat(attempts(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 2)).isEmpty();
         assertThat(this.checkout.fingerprint).isEqualTo("reviewed-red");
         assertThat(this.checkout.keys).doesNotContain("end tests");

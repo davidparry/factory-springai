@@ -15,35 +15,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.davidparry.factory.domain.run.IntakePump;
-import com.davidparry.factory.domain.run.RunIntake;
-import com.davidparry.factory.domain.run.SeenDeliveries;
+import com.davidparry.factory.domain.run.IntakeInbox;
 
 /**
  * Work that arrives as an event: a CloudEvents 1.0 event at {@code POST /api/intake/events}, or an
  * Alertmanager v4 webhook at {@code POST /api/intake/alertmanager}, both behind
- * {@code factory.runs.token}. Every start or answer a request carries is checked as the intake pump
- * checks it before any is queued, so a request the pump would refuse queues nothing and gets 400
- * with the reason as a problem detail. Each is then claimed by its key and left on the run intake,
- * and the caller gets 202 without waiting for a run. A delivery claimed before is listed as a
- * duplicate and not queued again; one that could not be queued is released, so the sender's retry
- * is taken. The body names the works, never their text.
+ * {@code factory.runs.token}. Every delivery is validated before any is stored. The board keeps
+ * each accepted message and its deduplication marker together; the caller gets 202 without waiting
+ * for a run. A delivery already taken is listed as a duplicate. The body names the works, never
+ * their text.
  */
 @RestController
 @ConditionalOnBooleanProperty("factory.intake.enabled")
 @RequestMapping("/api/intake")
 public class IntakeController {
 
-    private final IntakePump pump;
+    private final IntakeInbox inbox;
 
-    private final SeenDeliveries seen;
-
-    private final RunIntake intake;
-
-    public IntakeController(IntakePump pump, SeenDeliveries seen, RunIntake intake) {
-        this.pump = Objects.requireNonNull(pump, "pump");
-        this.seen = Objects.requireNonNull(seen, "seen");
-        this.intake = Objects.requireNonNull(intake, "intake");
+    public IntakeController(IntakeInbox inbox) {
+        this.inbox = Objects.requireNonNull(inbox, "inbox");
     }
 
     /** Queues the start or answer a CloudEvent delivers. */
@@ -65,23 +55,13 @@ public class IntakeController {
     }
 
     private ResponseEntity<Receipt> take(List<Delivery> deliveries) {
-        deliveries.forEach(delivery -> this.pump.check(delivery.message()));
+        List<Boolean> accepted = this.inbox.enqueue(deliveries.stream()
+                .map(delivery -> new IntakeInbox.Delivery(delivery.key(), delivery.message())).toList());
         List<String> queued = new ArrayList<>();
         List<String> duplicates = new ArrayList<>();
-        for (Delivery delivery : deliveries) {
-            String work = delivery.message().work().value();
-            if (!this.seen.claim(delivery.key(), delivery.message().work())) {
-                duplicates.add(work);
-                continue;
-            }
-            try {
-                this.intake.send(delivery.message());
-            }
-            catch (RuntimeException failed) {
-                this.seen.release(delivery.key());
-                throw failed;
-            }
-            queued.add(work);
+        for (int i = 0; i < deliveries.size(); i++) {
+            String work = deliveries.get(i).message().work().value();
+            (accepted.get(i) ? queued : duplicates).add(work);
         }
         return ResponseEntity.accepted().body(new Receipt(queued, duplicates));
     }

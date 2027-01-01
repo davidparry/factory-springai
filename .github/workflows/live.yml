@@ -1,8 +1,8 @@
 # Runs the live suites that fit on a GitHub runner, every Monday and by hand: the input screen, the
 # judge and their tokenizers on Qwen3 8B inside the JVM. Each job downloads the 5 GB of weights and
 # runs inference on the runner's CPU, so the screen's job takes over an hour. The Ollama suites
-# stay on a developer's machine, because their default models need more memory and disk than the
-# runner has. A release tag deploys only while the latest finished run on trunk passed (deploy.yml).
+# need a developer's machine or a provisioned runner (see live-delivery.yml). Release deploys
+# require a passing run at the release candidate SHA (deploy.yml).
 
 name: Live models
 
@@ -10,6 +10,11 @@ on:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Full commit SHA of the candidate (must match the selected ref)
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -30,7 +35,20 @@ jobs:
           - name: judge
             tests: ReviewModelJarsIT,TokenizerModelJarsIT
     steps:
+      - name: Record the ModelJars candidate
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+          SUITE: ${{ matrix.name }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$CANDIDATE_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::Select a ref at candidate SHA $CANDIDATE_SHA, not $GITHUB_SHA."
+            exit 1
+          fi
+          printf 'Candidate: %s\n\nProfile: modeljars (%s)\n' "$GITHUB_SHA" "$SUITE" >> "$GITHUB_STEP_SUMMARY"
+
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
 
       - uses: actions/setup-java@v5
         with:

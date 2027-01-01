@@ -4,7 +4,7 @@ Package `com.davidparry.factory.hitl`. Source: [factory-app/src/main/java/com/da
 
 ## The type
 
-Every reply under `/api/hitl` is kept out of caches, sends no referrer, and asks search engines not to index it, whatever produced it, because a request's page is a capability.
+Every reply under `/api/hitl` is kept out of caches, sends no referrer, and asks search engines not to index it, whatever produced it, because a request's page is a capability. The path is the decoded, normalized one, so an encoded form still gets the headers. A path that cannot be decoded still gets them.
 
 Package-private and protected members:
 
@@ -22,10 +22,10 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. What is `HitlHeaders` responsible for?
 2. Which package-private or protected methods does `HitlHeaders` declare?
-3. Which project types use `HitlHeaders`?
+3. What does the test `aHitlPathGetsTheCapabilityHeaders` cover?
 
 ### Answers
 
 1. Every reply under `/api/hitl` is kept out of caches, sends no referrer, and asks search engines not to index it, whatever produced it, because a request's page is a capability.
 2. `shouldNotFilter`, `doFilterInternal`.
-3. [HitlApiConfig](HitlApiConfig.md).
+3. `aHitlPathGetsTheCapabilityHeaders` in [factory-app/src/test/java/com/davidparry/factory/hitl/HitlHeadersTest.java](../../../factory-app/src/test/java/com/davidparry/factory/hitl/HitlHeadersTest.java) is the first test of `HitlHeaders`. It exercises the behavior named by that method: a hitl path gets the capability headers. Other tests in that file: `anotherPathIsLeftAlone`, `anEncodedOrPathParameterFormStillGetsTheHeaders`.

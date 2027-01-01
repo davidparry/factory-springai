@@ -17,6 +17,7 @@ required-checks: [design-guard]
 tools:
   - board
   - architecture-area
+mcp-tools: [lookupTerm]
 skills:
   - only-required-components
 memories:

@@ -4,7 +4,7 @@ One chapter for every part of the project: each Maven module; each project type 
 
 Every `mvn package` regenerates these pages from the code with [Chapters.java](../../factory-app/src/docs/Chapters.java). A chapter's prose is its source's own comment: a type's Javadoc, a POM's description, a file's header comment or a feature's description. So a correction belongs in the source, not here, and a project file that no chapter covers fails the build.
 
-Modules: 18. Project types: 767. Agent packs: 21. Project files, suites and build tools: 92.
+Modules: 17. Project types: 827. Agent packs: 24. Project files, suites and build tools: 97.
 
 ## Modules
 
@@ -26,7 +26,6 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [factory-app](modules/factory-app.md)
 - [factory-git-mcp](modules/factory-git-mcp.md)
 - [factory-client-mcp](modules/factory-client-mcp.md)
-- [factory-cli-mcp](modules/factory-cli-mcp.md)
 - [factory-spec-mcp](modules/factory-spec-mcp.md)
 
 ## Application
@@ -51,6 +50,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AgentContract](domain/agent/AgentContract.md)
 - [AgentId](domain/agent/AgentId.md)
 - [AgentObserver](domain/agent/AgentObserver.md)
+- [AgentOptions](domain/agent/AgentOptions.md)
 - [AgentPack](domain/agent/AgentPack.md)
 - [AgentSession](domain/agent/AgentSession.md)
 - [AgentSpec](domain/agent/AgentSpec.md)
@@ -125,6 +125,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.domain.run` in `factory-core`
 
 - [ApplicationLocator](domain/run/ApplicationLocator.md)
+- [ApprovalResumeJobs](domain/run/ApprovalResumeJobs.md)
 - [BoardMemoryJobs](domain/run/BoardMemoryJobs.md)
 - [ContextRunMemory](domain/run/ContextRunMemory.md)
 - [CopyPolicy](domain/run/CopyPolicy.md)
@@ -138,6 +139,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [HumanNotifier](domain/run/HumanNotifier.md)
 - [HumanRequest](domain/run/HumanRequest.md)
 - [HumanRequestStatus](domain/run/HumanRequestStatus.md)
+- [IntakeInbox](domain/run/IntakeInbox.md)
 - [IntakeMessage](domain/run/IntakeMessage.md)
 - [IntakePump](domain/run/IntakePump.md)
 - [KillSwitch](domain/run/KillSwitch.md)
@@ -242,6 +244,42 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [RequirementRevision](domain/delivery/RequirementRevision.md)
 - [package-info](domain/delivery/package-info.md)
 
+## Domain: assurance
+
+`com.davidparry.factory.domain.assurance` in `factory-core`
+
+- [Assessed](domain/assurance/Assessed.md)
+- [Assessment](domain/assurance/Assessment.md)
+- [Assured](domain/assurance/Assured.md)
+- [JudgeBrief](domain/assurance/JudgeBrief.md)
+- [Judged](domain/assurance/Judged.md)
+- [OptionBrief](domain/assurance/OptionBrief.md)
+- [OptionScore](domain/assurance/OptionScore.md)
+- [OptionScores](domain/assurance/OptionScores.md)
+- [Rubric](domain/assurance/Rubric.md)
+- [SecurityBrief](domain/assurance/SecurityBrief.md)
+- [SecurityEvidence](domain/assurance/SecurityEvidence.md)
+- [SecurityFinding](domain/assurance/SecurityFinding.md)
+- [SecurityProposal](domain/assurance/SecurityProposal.md)
+- [SecurityRating](domain/assurance/SecurityRating.md)
+- [SecurityReport](domain/assurance/SecurityReport.md)
+- [SecurityReview](domain/assurance/SecurityReview.md)
+- [SecurityReviewPolicy](domain/assurance/SecurityReviewPolicy.md)
+- [SecurityScanner](domain/assurance/SecurityScanner.md)
+- [Selection](domain/assurance/Selection.md)
+- [Severity](domain/assurance/Severity.md)
+- [Texts](domain/assurance/Texts.md)
+- [Violation](domain/assurance/Violation.md)
+- [package-info](domain/assurance/package-info.md)
+
+## Domain: routes
+
+`com.davidparry.factory.domain.route` in `factory-core`
+
+- [RouteRules](domain/route/RouteRules.md)
+- [RouteSteps](domain/route/RouteSteps.md)
+- [package-info](domain/route/package-info.md)
+
 ## Domain: readiness
 
 `com.davidparry.factory.domain.readiness` in `factory-core`
@@ -255,8 +293,10 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AreaBrief](domain/readiness/AreaBrief.md)
 - [CatalogDraft](domain/readiness/CatalogDraft.md)
 - [CatalogGuard](domain/readiness/CatalogGuard.md)
+- [CatalogSessions](domain/readiness/CatalogSessions.md)
 - [CriteriaConflicts](domain/readiness/CriteriaConflicts.md)
 - [DecisionProposer](domain/readiness/DecisionProposer.md)
+- [DeliverySessions](domain/readiness/DeliverySessions.md)
 - [DesignQuestions](domain/readiness/DesignQuestions.md)
 - [GoldenCase](domain/readiness/GoldenCase.md)
 - [OpenQuestions](domain/readiness/OpenQuestions.md)
@@ -280,6 +320,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.domain.memory` in `factory-core`
 
 - [BoardCompactor](domain/memory/BoardCompactor.md)
+- [BoardFence](domain/memory/BoardFence.md)
 - [BoardView](domain/memory/BoardView.md)
 - [CompactSettings](domain/memory/CompactSettings.md)
 - [Compactor](domain/memory/Compactor.md)
@@ -361,6 +402,9 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 - [ChangeKind](domain/improvement/ChangeKind.md)
 - [FileEdit](domain/improvement/FileEdit.md)
+- [Finding](domain/improvement/Finding.md)
+- [FindingCandidates](domain/improvement/FindingCandidates.md)
+- [FindingStore](domain/improvement/FindingStore.md)
 - [ImprovementStore](domain/improvement/ImprovementStore.md)
 - [ImprovementWorkflow](domain/improvement/ImprovementWorkflow.md)
 - [Judgment](domain/improvement/Judgment.md)
@@ -404,11 +448,18 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [CanarySettings](adapter/agent/CanarySettings.md)
 - [CanarySignals](adapter/agent/CanarySignals.md)
 - [CappedToolCallback](adapter/agent/CappedToolCallback.md)
+- [CheckoutCatalog](adapter/agent/CheckoutCatalog.md)
+- [CheckoutDeliveryWork](adapter/agent/CheckoutDeliveryWork.md)
+- [CheckoutDiscovery](adapter/agent/CheckoutDiscovery.md)
 - [CheckoutJournal](adapter/agent/CheckoutJournal.md)
+- [CheckoutPassBarrier](adapter/agent/CheckoutPassBarrier.md)
+- [CheckoutSecurity](adapter/agent/CheckoutSecurity.md)
 - [CheckoutSessions](adapter/agent/CheckoutSessions.md)
+- [CheckoutTesting](adapter/agent/CheckoutTesting.md)
 - [ClasspathAgentPackLoader](adapter/agent/ClasspathAgentPackLoader.md)
 - [ClasspathProfileLoader](adapter/agent/ClasspathProfileLoader.md)
 - [CompactToolCallback](adapter/agent/CompactToolCallback.md)
+- [ComputedAgent](adapter/agent/ComputedAgent.md)
 - [ContextSettings](adapter/agent/ContextSettings.md)
 - [CountedToolCallback](adapter/agent/CountedToolCallback.md)
 - [DefaultAgentCatalog](adapter/agent/DefaultAgentCatalog.md)
@@ -420,10 +471,12 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [MappingToolBinder](adapter/agent/MappingToolBinder.md)
 - [McpCallLedger](adapter/agent/McpCallLedger.md)
 - [McpCallOutcome](adapter/agent/McpCallOutcome.md)
+- [McpServers](adapter/agent/McpServers.md)
 - [MemorySearchTools](adapter/agent/MemorySearchTools.md)
 - [ModelCandidate](adapter/agent/ModelCandidate.md)
 - [ModelFailover](adapter/agent/ModelFailover.md)
 - [NamedTool](adapter/agent/NamedTool.md)
+- [OutputGate](adapter/agent/OutputGate.md)
 - [OutputValidator](adapter/agent/OutputValidator.md)
 - [PackAgent](adapter/agent/PackAgent.md)
 - [PackAgentFactory](adapter/agent/PackAgentFactory.md)
@@ -432,7 +485,6 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ReadinessCanary](adapter/agent/ReadinessCanary.md)
 - [ReplyParser](adapter/agent/ReplyParser.md)
 - [ScreenedToolCallback](adapter/agent/ScreenedToolCallback.md)
-- [SessionCliTools](adapter/agent/SessionCliTools.md)
 - [SpecJar](adapter/agent/SpecJar.md)
 - [SpecMcpTools](adapter/agent/SpecMcpTools.md)
 - [SpecSessions](adapter/agent/SpecSessions.md)
@@ -444,20 +496,27 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ToolContractAdvisor](adapter/agent/ToolContractAdvisor.md)
 - [TracedMcpToolCallback](adapter/agent/TracedMcpToolCallback.md)
 
-## Adapter: session commands
+## Adapter: assurance
 
-`com.davidparry.factory.adapter.cli` in `factory-core`
+`com.davidparry.factory.adapter.assurance` in `factory-core`
 
-- [CliCalls](adapter/cli/CliCalls.md)
-- [CliSessions](adapter/cli/CliSessions.md)
-- [SessionCommand](adapter/cli/SessionCommand.md)
-- [StdioCliClient](adapter/cli/StdioCliClient.md)
+- [Assurance](adapter/assurance/Assurance.md)
+- [AssuranceBoard](adapter/assurance/AssuranceBoard.md)
+- [AssuranceListener](adapter/assurance/AssuranceListener.md)
+- [AssuredImprovement](adapter/assurance/AssuredImprovement.md)
+- [ConfinedSecurityScanner](adapter/assurance/ConfinedSecurityScanner.md)
+- [JudgeGate](adapter/assurance/JudgeGate.md)
+- [Lessons](adapter/assurance/Lessons.md)
+- [RubricCatalog](adapter/assurance/RubricCatalog.md)
 
 ## Adapter: Spring AI Agent graphs
 
 `com.davidparry.factory.adapter.graph` in `factory-core`
 
+- [AssuranceSteps](adapter/graph/AssuranceSteps.md)
+- [AssuredRoute](adapter/graph/AssuredRoute.md)
 - [BoardCheckpointStore](adapter/graph/BoardCheckpointStore.md)
+- [CatalogSteps](adapter/graph/CatalogSteps.md)
 - [DeliveryRoute](adapter/graph/DeliveryRoute.md)
 - [DeliverySteps](adapter/graph/DeliverySteps.md)
 - [DesignReviewStep](adapter/graph/DesignReviewStep.md)
@@ -468,11 +527,15 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [GraphRunDriver](adapter/graph/GraphRunDriver.md)
 - [HumanReply](adapter/graph/HumanReply.md)
 - [ImprovementPrompts](adapter/graph/ImprovementPrompts.md)
+- [ImprovementReplay](adapter/graph/ImprovementReplay.md)
+- [NodeCheck](adapter/graph/NodeCheck.md)
+- [OptionNames](adapter/graph/OptionNames.md)
 - [PassInterceptors](adapter/graph/PassInterceptors.md)
 - [RunLifecycleHook](adapter/graph/RunLifecycleHook.md)
 - [RunPass](adapter/graph/RunPass.md)
 - [RunStop](adapter/graph/RunStop.md)
 - [ScreenHook](adapter/graph/ScreenHook.md)
+- [SurveySteps](adapter/graph/SurveySteps.md)
 - [TestingSteps](adapter/graph/TestingSteps.md)
 - [WorkflowView](adapter/graph/WorkflowView.md)
 
@@ -516,6 +579,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AnswerForm](adapter/human/AnswerForm.md)
 - [AnswerProblem](adapter/human/AnswerProblem.md)
 - [AnswerReader](adapter/human/AnswerReader.md)
+- [ApprovalResumeCoordinator](adapter/human/ApprovalResumeCoordinator.md)
 - [EmailInbox](adapter/human/EmailInbox.md)
 - [EntraTokens](adapter/human/EntraTokens.md)
 - [HttpSend](adapter/human/HttpSend.md)
@@ -803,11 +867,12 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 `com.davidparry.factory.config` in `factory-core`
 
 - [AgentConfig](config/AgentConfig.md)
+- [ApplicationsProperties](config/ApplicationsProperties.md)
+- [AssuranceConfig](config/AssuranceConfig.md)
 - [BackendConfig](config/BackendConfig.md)
 - [CanaryConfig](config/CanaryConfig.md)
 - [CanaryProperties](config/CanaryProperties.md)
 - [ChatModelConfig](config/ChatModelConfig.md)
-- [CliConfig](config/CliConfig.md)
 - [CloudConfig](config/CloudConfig.md)
 - [CloudProperties](config/CloudProperties.md)
 - [ComposeProperties](config/ComposeProperties.md)
@@ -829,6 +894,8 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ProviderConfig](config/ProviderConfig.md)
 - [RunConfig](config/RunConfig.md)
 - [RunProperties](config/RunProperties.md)
+- [SecurityReviewProperties](config/SecurityReviewProperties.md)
+- [SecurityScanConfig](config/SecurityScanConfig.md)
 - [SpecConfig](config/SpecConfig.md)
 - [SpecProperties](config/SpecProperties.md)
 - [TestRunProperties](config/TestRunProperties.md)
@@ -840,12 +907,15 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [AdminConfig](admin/AdminConfig.md)
 - [AdminController](admin/AdminController.md)
 - [AdminTokenFilter](admin/AdminTokenFilter.md)
+- [AssuranceController](admin/AssuranceController.md)
 - [ContextAdminController](admin/ContextAdminController.md)
 - [GovernanceController](admin/GovernanceController.md)
 - [HumanRequestController](admin/HumanRequestController.md)
+- [MetricsTokenFilter](admin/MetricsTokenFilter.md)
 - [PrometheusClient](admin/PrometheusClient.md)
 - [PrometheusController](admin/PrometheusController.md)
 - [PrometheusReadConfig](admin/PrometheusReadConfig.md)
+- [RequestPath](admin/RequestPath.md)
 - [RunController](admin/RunController.md)
 - [RunTokenFilter](admin/RunTokenFilter.md)
 - [ScreenOverrideController](admin/ScreenOverrideController.md)
@@ -856,6 +926,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 
 `com.davidparry.factory.hitl` in `factory-app`
 
+- [ApprovalResumeWorker](hitl/ApprovalResumeWorker.md)
 - [HitlApiConfig](hitl/HitlApiConfig.md)
 - [HitlController](hitl/HitlController.md)
 - [HitlHeaders](hitl/HitlHeaders.md)
@@ -891,15 +962,6 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [ClientMcpConfiguration](clientmcp/ClientMcpConfiguration.md)
 - [ClientProjects](clientmcp/ClientProjects.md)
 - [ClientTools](clientmcp/ClientTools.md)
-
-## The command MCP server
-
-`com.davidparry.factory.climcp` in `factory-cli-mcp`
-
-- [CliMcpApplication](climcp/CliMcpApplication.md)
-- [CliMcpConfiguration](climcp/CliMcpConfiguration.md)
-- [CliTools](climcp/CliTools.md)
-- [SessionCli](climcp/SessionCli.md)
 
 ## The spec MCP server
 
@@ -974,6 +1036,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [Recipe](specmcp/project/Recipe.md)
 - [Resources](specmcp/project/Resources.md)
 - [RunSettings](specmcp/project/RunSettings.md)
+- [SecurityInspector](specmcp/project/SecurityInspector.md)
 - [Signatures](specmcp/project/Signatures.md)
 - [SourceOutline](specmcp/project/SourceOutline.md)
 - [SourceReader](specmcp/project/SourceReader.md)
@@ -994,6 +1057,7 @@ Each Maven module, from its POM: what it holds, what it uses and what it registe
 - [Output](specmcp/project/runner/Output.md)
 - [Processes](specmcp/project/runner/Processes.md)
 - [Reports](specmcp/project/runner/Reports.md)
+- [Sandbox](specmcp/project/runner/Sandbox.md)
 - [TestRunner](specmcp/project/runner/TestRunner.md)
 
 ## The spec MCP server: tools
@@ -1073,6 +1137,7 @@ Prompt text owned by this repository.
 - [architecture.delivery-review](agents/architecture.delivery-review.md)
 - [architecture.design-review](agents/architecture.design-review.md)
 - [architecture.review](agents/architecture.review.md)
+- [architecture.select](agents/architecture.select.md)
 - [architecture.survey](agents/architecture.survey.md)
 - [design-components](agents/design-components.md)
 - [design.risks](agents/design.risks.md)
@@ -1084,8 +1149,10 @@ Prompt text owned by this repository.
 - [improvement.review](agents/improvement.review.md)
 - [improvement.triage](agents/improvement.triage.md)
 - [memory-selector](agents/memory-selector.md)
+- [quality.judge](agents/quality.judge.md)
 - [readiness](agents/readiness.md)
 - [requirements.catalog](agents/requirements.catalog.md)
+- [security.review](agents/security.review.md)
 - [tests.red-review](agents/tests.red-review.md)
 - [tests.scenarios](agents/tests.scenarios.md)
 - [tests.setup](agents/tests.setup.md)
@@ -1149,6 +1216,7 @@ The Cucumber features: the factory's behavior as Given, When and Then, run again
 The E2E and live suites: the application against real backends, real models and the deployment stacks, each run by its own Maven profile or by every verify.
 
 - [A2aServerIT](files/suites/A2aServerIT.md)
+- [AgentBenchOllamaIT](files/suites/AgentBenchOllamaIT.md)
 - [BackendBootIT](files/suites/BackendBootIT.md)
 - [ChuckSmokeE2EIT](files/suites/ChuckSmokeE2EIT.md)
 - [DeliveryJudgeModelJarsIT](files/suites/DeliveryJudgeModelJarsIT.md)
@@ -1198,6 +1266,7 @@ Postgres, Redis, MongoDB and Kafka for trying the factory on this machine, outsi
 - [compose.yaml](files/local/compose-yaml.md)
 - [git-hooks/pre-commit.sh](files/local/git-hooks-pre-commit-sh.md)
 - [git-hooks/pre-push.sh](files/local/git-hooks-pre-push-sh.md)
+- [live-delivery.sh](files/local/live-delivery-sh.md)
 - [live-stack.sh](files/local/live-stack-sh.md)
 - [live-ui.sh](files/local/live-ui-sh.md)
 - [run.sh](files/local/run-sh.md)
@@ -1213,13 +1282,16 @@ The scrape configuration and the alert rules for the factory's meters, with the 
 
 ## Build and CI
 
-The GitHub workflows, the local command that runs them, who reviews a change to the code that checks the factory's work, and the build tools factory-app runs on the sources as single-file Java programs.
+The GitHub workflows, the local command that runs them, who reviews a change to the code that checks the factory's work, the SpotBugs exclude filter, and the build tools factory-app runs on the sources as single-file Java programs.
 
 - [ci.yml](files/build/ci-yml.md)
 - [deploy.yml](files/build/deploy-yml.md)
 - [live.yml](files/build/live-yml.md)
+- [live-delivery.yml](files/build/live-delivery-yml.md)
 - [pages.yml](files/build/pages-yml.md)
 - [CODEOWNERS](files/build/CODEOWNERS.md)
+- [dependabot.yml](files/build/dependabot-yml.md)
 - [ci.sh](files/build/ci-sh.md)
+- [spotbugs-exclude.xml](files/build/spotbugs-exclude-xml.md)
 - [Chapters](files/build/Chapters.md)
 - [CoverageGate](files/build/CoverageGate.md)

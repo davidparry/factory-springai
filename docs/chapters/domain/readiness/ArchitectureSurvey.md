@@ -21,4 +21,4 @@ Public surface:
 
 1. The text the architecture survey agent reads.
 2. `ArchitectureSurvey(String text)`
-3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md) and [RunPass](../../adapter/graph/RunPass.md).
+3. [AgentConfig](../../config/AgentConfig.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md) and [SurveySteps](../../adapter/graph/SurveySteps.md).

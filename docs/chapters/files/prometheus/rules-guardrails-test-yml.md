@@ -41,6 +41,15 @@ Keys:
 - `tests[].interval` = `1m`
 - `tests[].input_series`
 - `tests[].alert_rule_test`
+- `tests[].interval` = `1m`: A judge that fails closed fires once the counter has risen for a minute.
+- `tests[].input_series`
+- `tests[].alert_rule_test`
+- `tests[].interval` = `1m`: A blocked security checkpoint fires; a clear one does not.
+- `tests[].input_series`
+- `tests[].alert_rule_test`
+- `tests[].interval` = `1m`: More than one high-severity violation every ten seconds, sustained, fires.
+- `tests[].input_series`
+- `tests[].alert_rule_test`
 
 ## Training
 
@@ -51,5 +60,5 @@ Keys:
 ### Answers
 
 1. promtool's unit tests for guardrails.yml.
-2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `McpCallsUnverified`, `McpCallsFailing`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`.
+2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `McpCallsUnverified`, `McpCallsFailing`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`, `JudgeUnavailable`, `SecurityReviewBlocked`, `RuntimeViolationHigh`.
 3. [FactoryStackE2EIT](../suites/FactoryStackE2EIT.md), [rules/guardrails.yml](rules-guardrails-yml.md) and [prometheus.yml](prometheus-yml.md).

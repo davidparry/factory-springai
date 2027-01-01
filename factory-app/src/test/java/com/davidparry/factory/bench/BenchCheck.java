@@ -10,8 +10,13 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.core.io.DefaultResourceLoader;
+
 import tools.jackson.databind.JsonNode;
 
+import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.improvement.GitHubChangePublisher;
+import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.TaskPlan;
@@ -117,15 +122,16 @@ public enum BenchCheck {
         Optional<String> failure(Subject subject) {
             String agent = subject.output().path("judgment").path("agent").asString("");
             JsonNode edits = subject.output().path("judgment").path("edits");
-            if (edits.isEmpty()) {
-                return Optional.of("the decision edits no file");
+            if (agent.isBlank() || edits.isEmpty()) {
+                return Optional.of("the decision names no agent or edits no file");
             }
+            Set<String> sources = new ClasspathAgentPackLoader(new DefaultResourceLoader())
+                    .packSources(new AgentId(agent)).keySet();
             for (JsonNode edit : edits) {
                 String path = edit.path("path").asString("");
-                boolean inPack = path.startsWith("agents/" + agent + "/")
-                        || path.startsWith("agents/" + agent.replace('.', '-') + "/");
-                if (!inPack || !path.endsWith(".md")) {
-                    return Optional.of(path + " is not a markdown file in " + agent + "'s pack");
+                if (!path.startsWith(GitHubChangePublisher.PACK_ROOT)
+                        || !sources.contains(path.substring(GitHubChangePublisher.PACK_ROOT.length()))) {
+                    return Optional.of(path + " is not an existing source file in " + agent + "'s pack");
                 }
             }
             return Optional.empty();

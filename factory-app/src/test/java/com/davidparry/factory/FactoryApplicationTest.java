@@ -44,6 +44,7 @@ import com.davidparry.factory.domain.readiness.RequirementsDocument;
 import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.LongTermRunMemory;
 import com.davidparry.factory.domain.run.RunMemory;
+import com.davidparry.factory.domain.testing.RedFailureReview;
 import com.davidparry.factory.intake.IntakeController;
 import com.davidparry.factory.testsupport.FixtureHumanRules;
 import com.mongodb.client.MongoClient;
@@ -68,14 +69,18 @@ class FactoryApplicationTest {
                 RequirementsDocument.class, ReadinessVerdict.class);
         Agent<ComponentBrief, ComponentDraft> design = this.catalog.require(AgentId.DESIGN_COMPONENTS,
                 ComponentBrief.class, ComponentDraft.class);
+        Agent<RedFailureReview, RedFailureReview.Judgment> redReview = this.catalog.require(AgentId.TESTS_RED_REVIEW,
+                RedFailureReview.class, RedFailureReview.Judgment.class);
 
         assertThat(readiness).isNotSameAs(design);
+        assertThat(redReview.id()).isEqualTo(AgentId.TESTS_RED_REVIEW);
         assertThat(this.catalog.registered()).containsExactlyInAnyOrder(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
                 AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS,
                 AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.ARCHITECTURE_DESIGN_REVIEW,
                 AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP, AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT,
-                AgentId.ARCHITECTURE_REVIEW, AgentId.DEVELOPMENT_IMPLEMENT, AgentId.DEVELOPMENT_VALIDATE,
-                AgentId.ARCHITECTURE_DELIVERY_REVIEW, AgentId.MEMORY_SELECTOR);
+                AgentId.TESTS_RED_REVIEW, AgentId.ARCHITECTURE_REVIEW, AgentId.DEVELOPMENT_IMPLEMENT,
+                AgentId.DEVELOPMENT_VALIDATE, AgentId.ARCHITECTURE_DELIVERY_REVIEW, AgentId.MEMORY_SELECTOR,
+                AgentId.QUALITY_JUDGE, AgentId.SECURITY_REVIEW, AgentId.ARCHITECTURE_SELECT);
     }
 
     @Test

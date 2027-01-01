@@ -7,6 +7,9 @@ import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.core.Ordered;
 
+import com.davidparry.factory.adapter.llm.FinishReasons;
+import com.davidparry.factory.domain.agent.StepFailureException;
+
 /**
  * Fails a call whose final reply has no text, so an improvement agent that answers nothing fails
  * its call rather than reading as a reply that is not JSON.
@@ -20,9 +23,15 @@ final class EmptyReplyAdvisor implements CallAdvisor {
     public ChatClientResponse adviseCall(ChatClientRequest request, CallAdvisorChain chain) {
         ChatClientResponse response = chain.nextCall(request);
         ChatResponse chat = response.chatResponse();
-        String text = chat == null || chat.getResult() == null ? null : chat.getResult().getOutput().getText();
+        var result = chat == null ? null : chat.getResult();
+        if (result != null) {
+            FinishReasons.check(result.getMetadata()).ifPresent(failure -> {
+                throw new StepFailureException(failure);
+            });
+        }
+        String text = result == null || result.getOutput() == null ? null : result.getOutput().getText();
         if (text == null || text.isBlank()) {
-            throw new IllegalStateException("empty reply");
+            throw new EmptyReply();
         }
         return response;
     }
@@ -35,5 +44,12 @@ final class EmptyReplyAdvisor implements CallAdvisor {
     @Override
     public int getOrder() {
         return ORDER;
+    }
+
+    static final class EmptyReply extends IllegalStateException {
+
+        EmptyReply() {
+            super("empty reply");
+        }
     }
 }

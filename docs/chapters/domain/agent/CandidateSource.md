@@ -12,7 +12,7 @@ Public surface:
 - `default boolean keepsRepeats()`: Whether two of this source's candidates may say the same thing, as two board entries may.
 - `default void shown(Collection<String> ids)`: The candidates, by id, that an answered call was shown; other sources' ids are among them.
 
-Implemented by [BoardCandidates](BoardCandidates.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md) and [FactCandidates](FactCandidates.md).
+Implemented by [BoardCandidates](BoardCandidates.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md) and [FindingCandidates](../improvement/FindingCandidates.md).
 
 ## Training
 
@@ -24,4 +24,4 @@ Implemented by [BoardCandidates](BoardCandidates.md), [EpisodeCandidates](../epi
 
 1. Where a prompt's memory comes from.
 2. `offer`, `keepsRepeats`, `shown`.
-3. `BoardCandidates`, `EpisodeCandidates`, `FactCandidates`.
+3. `BoardCandidates`, `EpisodeCandidates`, `FactCandidates`, `FindingCandidates`.

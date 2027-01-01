@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 
@@ -57,11 +58,14 @@ import com.davidparry.factory.domain.model.PromptCache;
  * {@code verify-limits-recheck} is how soon a provider that could not be asked, or that had no such
  * model, is asked again; any other result stands until the application restarts.
  *
+ * <p>{@code review} is optional. When it is unset, {@link ModelRole#REVIEW} uses the design role's
+ * model, strategy and fallbacks.
+ *
  * <p>Boot validates the bound record with {@link #validate}, so a missing category or a recheck
  * that is not positive fails startup naming its key.
  */
 @ConfigurationProperties("factory.models")
-public record ModelsProperties(List<String> allowed, Role design, Role decision,
+public record ModelsProperties(List<String> allowed, Role design, Role decision, Role review,
         Map<String, ModelProfileOverride> profiles, Map<String, ModelSettings> agents,
         Map<String, TokenBudget> tokenBudgets, Map<String, CostBudget> costBudgets,
         Map<String, Map<String, AgentCostBudget>> agentCostBudgets, RoutingSettings routing, Boolean verifyLimits,
@@ -70,6 +74,24 @@ public record ModelsProperties(List<String> allowed, Role design, Role decision,
 
     static final Duration DEFAULT_RECHECK = Duration.ofMinutes(1);
 
+    /**
+     * The categories before {@code review} existed. Review stays unset, so {@link ModelRole#REVIEW}
+     * uses the design role.
+     */
+    public ModelsProperties(List<String> allowed, Role design, Role decision,
+            Map<String, ModelProfileOverride> profiles, Map<String, ModelSettings> agents,
+            Map<String, TokenBudget> tokenBudgets, Map<String, CostBudget> costBudgets,
+            Map<String, Map<String, AgentCostBudget>> agentCostBudgets, RoutingSettings routing, Boolean verifyLimits,
+            Duration verifyLimitsRecheck) {
+        this(allowed, design, decision, null, profiles, agents, tokenBudgets, costBudgets, agentCostBudgets, routing,
+                verifyLimits, verifyLimitsRecheck);
+    }
+
+    /**
+     * Binds {@code factory.models}. Marked so Boot still constructor-binds when the compatibility
+     * constructor is present.
+     */
+    @ConstructorBinding
     public ModelsProperties {
         allowed = (allowed != null) ? List.copyOf(allowed) : List.of();
         profiles = (profiles != null) ? Map.copyOf(profiles) : Map.of();
@@ -116,6 +138,7 @@ public record ModelsProperties(List<String> allowed, Role design, Role decision,
     public Role forRole(ModelRole role) {
         Role configured = switch (role) {
             case DESIGN -> this.design;
+            case REVIEW -> (this.review != null) ? this.review : this.design;
             case DECISION -> this.decision;
         };
         if (configured == null) {
@@ -129,6 +152,10 @@ public record ModelsProperties(List<String> allowed, Role design, Role decision,
         Map<ModelRole, RoutingStrategy> strategies = new EnumMap<>(ModelRole.class);
         if (this.design != null) {
             strategies.put(ModelRole.DESIGN, this.design.strategy());
+        }
+        Role review = (this.review != null) ? this.review : this.design;
+        if (review != null) {
+            strategies.put(ModelRole.REVIEW, review.strategy());
         }
         if (this.decision != null) {
             strategies.put(ModelRole.DECISION, this.decision.strategy());

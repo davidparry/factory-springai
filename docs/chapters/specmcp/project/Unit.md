@@ -43,4 +43,4 @@ Nested record `Unit.Paths`: Where the unit's code, tests, test resources and fea
 
 1. One buildable unit of a project, a Maven module or a Gradle project for instance, as the inspector found it: where it is and how it builds, its code, which test frameworks it has and whether each is wired into the build, where its tests and features go, what is missing for tests to run, and the recipes that would close each gap.
 2. `has`, `tree`.
-3. [Inspection](Inspection.md), [MemberStubs](MemberStubs.md), [ProjectInspector](ProjectInspector.md), [ProjectReads](../tools/ProjectReads.md), [ProjectWrites](../tools/ProjectWrites.md), [SourceOutline](SourceOutline.md), [SourceReader](SourceReader.md), [StepMatcher](StepMatcher.md) and 4 more.
+3. [Inspection](Inspection.md), [MemberStubs](MemberStubs.md), [ProjectInspector](ProjectInspector.md), [ProjectReads](../tools/ProjectReads.md), [ProjectWrites](../tools/ProjectWrites.md), [Sandbox](runner/Sandbox.md), [SourceOutline](SourceOutline.md), [SourceReader](SourceReader.md) and 5 more.

@@ -11,5 +11,9 @@ rule_files:
 scrape_configs:
   - job_name: factory-springai
     metrics_path: /actuator/prometheus
+    # Outside the local profile the scrape needs a bearer token: factory.metrics.token when set,
+    # otherwise an admin token. The file is mounted beside this config.
+    authorization:
+      credentials_file: /etc/prometheus/metrics-token
     static_configs:
       - targets: ['__APP_TARGET__']

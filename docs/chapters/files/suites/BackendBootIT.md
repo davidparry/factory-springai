@@ -20,6 +20,7 @@ Tests:
 - `aBoardWriteRoundTripsOnRedis`: A board write round trips on redis.
 - `everyPartThatHoldsStateIsOnTheServiceItsBindingNames`: Every part that holds state is on the service its binding names.
 - `theAdminTokenIsTheFactoryAdminBindings`: Without a token the app does not start, and the manifest binds factory-admin to give it one.
+- `theRunTokenIsTheFactoryAdminBindings`: Without a run token the app does not start, and the same binding gives it one.
 - `theManifestsHealthChecksAnswerUp`: The paths ops/cloudfoundry/manifest.yml gives Cloud Foundry's liveness and readiness checks.
 - `aRequirementSentOnKafkaIsWrittenToTheBoardOnRedisAndAnsweredOnKafka`: A requirement sent on kafka is written to the board on redis and answered on kafka.
 - `infoNamesTheReleaseTheInstanceRuns`: Info names the release the instance runs.
@@ -47,5 +48,5 @@ Helpers it uses:
 ### Answers
 
 1. The app itself on each backend that holds memory, on one mix of backends, and on the production `jdbc`, `redis`, `obsidian` and `cloudfoundry` profiles as they are written.
-2. `shortTermMemoryIsOnRedisAndLongTermMemoryStaysOnPostgres`, `aBoardWriteRoundTripsOnRedis`, `longTermMemoryAndEpisodesAreInTheVaultAndTheRestOnRedis`, `jdbcIsLeftIdleBecauseNoMemoryPartIsLeftOnIt`, `aSavedPropositionBecomesANoteInTheVault`, `aBoardWriteRoundTripsOnRedis`, `everyPartThatHoldsStateIsOnTheServiceItsBindingNames`, `theAdminTokenIsTheFactoryAdminBindings`, `theManifestsHealthChecksAnswerUp`, `aRequirementSentOnKafkaIsWrittenToTheBoardOnRedisAndAnsweredOnKafka`, `infoNamesTheReleaseTheInstanceRuns`, `isRefusedBecauseNothingWouldKeepTheBoard`, `eachComponentRunsOnTheBackendItNames`, `aBoardWriteRoundTripsOnMongodb`, `aContextLockIsHeldInRedisWhileItsWorkRuns`, `aRequirementSentOnKafkaIsWrittenToTheBoardAndAnsweredOnKafka`, `everyMemoryPartRunsOnTheBackend`, `aBoardWriteRoundTrips`.
+2. `shortTermMemoryIsOnRedisAndLongTermMemoryStaysOnPostgres`, `aBoardWriteRoundTripsOnRedis`, `longTermMemoryAndEpisodesAreInTheVaultAndTheRestOnRedis`, `jdbcIsLeftIdleBecauseNoMemoryPartIsLeftOnIt`, `aSavedPropositionBecomesANoteInTheVault`, `aBoardWriteRoundTripsOnRedis`, `everyPartThatHoldsStateIsOnTheServiceItsBindingNames`, `theAdminTokenIsTheFactoryAdminBindings`, `theRunTokenIsTheFactoryAdminBindings`, `theManifestsHealthChecksAnswerUp`, `aRequirementSentOnKafkaIsWrittenToTheBoardOnRedisAndAnsweredOnKafka`, `infoNamesTheReleaseTheInstanceRuns`, `isRefusedBecauseNothingWouldKeepTheBoard`, `eachComponentRunsOnTheBackendItNames`, `aBoardWriteRoundTripsOnMongodb`, `aContextLockIsHeldInRedisWhileItsWorkRuns`, `aRequirementSentOnKafkaIsWrittenToTheBoardAndAnsweredOnKafka`, `everyMemoryPartRunsOnTheBackend`, `aBoardWriteRoundTrips`.
 3. every `mvn verify` runs it: failsafe runs `**/*IT.java` except `**/*E2EIT.java`, `**/*OllamaIT.java`, `**/*ModelJarsIT.java`, `**/*AnthropicIT.java`.

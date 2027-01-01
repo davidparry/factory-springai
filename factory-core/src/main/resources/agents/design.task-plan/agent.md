@@ -1,6 +1,7 @@
 ---
 id: design.task-plan
 model-role: design
+mcp-tools: [lookupTerm]
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [task-plan-guard]
 memories:

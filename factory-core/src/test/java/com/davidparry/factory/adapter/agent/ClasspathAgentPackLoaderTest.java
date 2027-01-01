@@ -99,8 +99,8 @@ class ClasspathAgentPackLoaderTest {
                 .contains("Do not write a duplicate or a conflict")
                 .contains("a catalog, a list or a record it names is the product's, not the spec catalog")
                 .contains("An overlap never names the request, its ask or one of its behaviors")
-                .contains("Do not call requirement_decide")
                 .contains("Do not write them yourself")
+                .doesNotContain("requirement_create").doesNotContain("requirement_decide")
                 .contains("The factory writes your reply under the ask through the same server")
                 .contains("in the request's own words, and quoted text stays as it is")
                 .contains("Each item in criteria is one whole business requirement")
@@ -110,6 +110,7 @@ class ClasspathAgentPackLoaderTest {
         assertThat(catalog.human().failed()).isPresent();
         assertThat(catalog.human().review()).as("overlaps hold the run for a person").hasSize(1);
         assertThat(readiness.tools()).isEmpty();
+        assertThat(readiness.mcpTools()).containsExactly("lookupTerm");
         assertThat(readiness.toolContract().isEmpty()).isTrue();
         assertThat(readiness.reads()).as("prior Q&A accumulates, so the judge reads all of it")
                 .containsExactly(MemoryRead.latest(MemoryId.REQUIREMENTS).withPriority(ReadPriority.REQUIRED),
@@ -234,7 +235,7 @@ class ClasspathAgentPackLoaderTest {
         AgentPack review = new ClasspathAgentPackLoader(new DefaultResourceLoader()).load().stream()
                 .filter(pack -> pack.id().equals(AgentId.ARCHITECTURE_REVIEW)).findFirst().orElseThrow();
 
-        assertThat(review.modelRole()).isEqualTo(ModelRole.DESIGN);
+        assertThat(review.modelRole()).isEqualTo(ModelRole.REVIEW);
         assertThat(review.requiredChecks()).containsExactly(new CheckId("architecture-review-guard"));
         assertThat(review.tools()).containsExactly(BoardTools.ID);
         assertThat(review.writeMemories()).isEmpty();
@@ -302,7 +303,7 @@ class ClasspathAgentPackLoaderTest {
         assertThat(packs).doesNotContainKey(AgentId.BUILD_CHECK);
         assertThat(validator.modelRole()).isEqualTo(ModelRole.DECISION);
         assertThat(validator.systemPrompt()).contains("observed production diff", "semantic verdict only");
-        assertThat(architect.modelRole()).isEqualTo(ModelRole.DESIGN);
+        assertThat(architect.modelRole()).isEqualTo(ModelRole.REVIEW);
         assertThat(architect.systemPrompt()).contains("independent GREEN build evidence for this exact candidate");
         assertThat(List.of(validator, architect)).allSatisfy(pack -> {
             assertThat(pack.tools()).isEmpty();
@@ -322,7 +323,7 @@ class ClasspathAgentPackLoaderTest {
         AgentPack review = new ClasspathAgentPackLoader(new DefaultResourceLoader()).load().stream()
                 .filter(pack -> pack.id().equals(AgentId.ARCHITECTURE_DESIGN_REVIEW)).findFirst().orElseThrow();
 
-        assertThat(review.modelRole()).isEqualTo(ModelRole.DESIGN);
+        assertThat(review.modelRole()).isEqualTo(ModelRole.REVIEW);
         assertThat(review.requiredChecks()).containsExactly(new CheckId("design-review-guard"));
         assertThat(review.tools()).containsExactly(BoardTools.ID, ArchitectureTools.ID);
         assertThat(review.writeMemories()).isEmpty();
@@ -796,6 +797,33 @@ class ClasspathAgentPackLoaderTest {
 
         assertThat(loaderOver(this.classpath).load()).singleElement()
                 .satisfies(pack -> assertThat(pack.tools()).containsExactly(MemorySearchTools.ID));
+    }
+
+    @Test
+    void mcpToolsAreOptionalAndBlankNamesAreDropped() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nmcp-tools: [lookup, \" \"]\n---\n");
+
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.mcpTools()).containsExactly("lookup"));
+    }
+
+    @Test
+    void autoApproveDefaultsToTrueAndAPackMayTurnItOff() throws IOException {
+        write("agents/judge/system.md", "You judge.");
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\n---\n");
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.autoApprove()).isTrue());
+
+        write("agents/judge/agent.md", "---\nid: judge\nmodel-role: decision\nauto-approve: false\n---\n");
+        assertThat(loaderOver(this.classpath).load()).singleElement()
+                .satisfies(pack -> assertThat(pack.autoApprove()).isFalse());
+
+        AgentPack review = new ClasspathAgentPackLoader(new DefaultResourceLoader()).load().stream()
+                .filter(pack -> pack.id().equals(com.davidparry.factory.domain.agent.AgentId.SECURITY_REVIEW))
+                .findFirst().orElseThrow();
+        assertThat(review.autoApprove()).isTrue();
+        assertThat(review.systemPrompt()).contains("structured proposals list");
     }
 
     @Test

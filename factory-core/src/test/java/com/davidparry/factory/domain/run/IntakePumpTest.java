@@ -9,14 +9,23 @@ import org.junit.jupiter.api.Test;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
+import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.spy;
 
 class IntakePumpTest {
 
@@ -61,6 +70,65 @@ class IntakePumpTest {
     }
 
     @Test
+    void anAnswerNeedsNoOwnerToBePreparedOrAppliedFromTheInbox() {
+        IntakePump unowned = new IntakePump(this.intake, this.memory, driver());
+        IntakeMessage answer = new IntakeMessage(WORK, IntakeMessage.Kind.ANSWER, "EUR is required.", List.of());
+
+        IntakeMessage pending = unowned.forInbox(answer);
+        assertThat(pending).isEqualTo(answer);
+        assertThat(this.memory.history(WORK)).isEmpty();
+        assertThat(this.requests).isEmpty();
+
+        assertThat(unowned.acceptPending(pending, 42).status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.requests).containsExactly(new RunRequest(WORK, List.of()));
+        assertThat(this.memory.history(WORK)).extracting(MemoryEntry::slice, MemoryEntry::payload)
+                .containsExactly(tuple(MemoryId.PRIOR_QA, "EUR is required."), tuple(IntakePump.APPLIED, "42"));
+        assertThat(new SessionIndex(this.memory).list()).isEmpty();
+    }
+
+    @Test
+    void preparingPendingIntakePreservesTheDeclaredOwner() {
+        IntakeMessage start = new IntakeMessage(WORK, IntakeMessage.Kind.START, "Charge the card.", List.of(),
+                "Grace Hopper", RiskTier.HIGH);
+
+        assertThat(this.pump.forInbox(start)).isEqualTo(start);
+        this.pump.acceptPending(start, 42);
+        assertThat(this.requests).containsExactly(new RunRequest(WORK, List.of(), "Grace Hopper", RiskTier.HIGH, ""));
+    }
+
+    @Test
+    void pendingInputAndItsReceiptAreNotAppliedWhenAllAppendsConflict() {
+        MemoryStore boards = spy(this.memory);
+        MemoryId unrelated = new MemoryId("unrelated");
+        doAnswer(call -> {
+            long oldHead = call.getArgument(1);
+            this.memory.append(WORK, oldHead, Producer.source("test"),
+                    List.of(new NewEntry(unrelated, "String", "Concurrent write.")));
+            return call.callRealMethod();
+        }).when(boards).append(eq(WORK), anyLong(), any(), anyList());
+        IntakePump contended = new IntakePump(this.intake, boards, driver(), "Ada Lovelace");
+        IntakeMessage pending = this.pump.forInbox(start(WORK));
+
+        assertThatThrownBy(() -> contended.acceptPending(pending, 42))
+                .isInstanceOfSatisfying(MemoryConflictException.class, conflict -> {
+                    assertThat(conflict.work()).isEqualTo(WORK);
+                    assertThat(conflict.expectedHead()).isEqualTo(RunBoard.APPEND_TRIES - 1L);
+                    assertThat(conflict.actualHead()).isEqualTo(RunBoard.APPEND_TRIES);
+                });
+        assertThat(this.memory.history(WORK)).hasSize(RunBoard.APPEND_TRIES)
+                .extracting(MemoryEntry::slice).containsOnly(unrelated);
+        assertThat(this.ran).isEmpty();
+        assertThat(new SessionIndex(this.memory).list()).isEmpty();
+
+        assertThat(this.pump.acceptPending(pending, 42).status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.memory.visible(WORK, MemoryId.REQUIREMENTS)).extracting(MemoryEntry::payload)
+                .containsExactly("Charge the card.");
+        assertThat(this.memory.visible(WORK, IntakePump.APPLIED)).extracting(MemoryEntry::payload)
+                .containsExactly("42");
+        assertThat(this.ran).containsExactly(WORK);
+    }
+
+    @Test
     void blankTextAppendsNothingAndStillRuns() {
         RunResult result = this.pump.accept(new IntakeMessage(WORK, IntakeMessage.Kind.START, "  ", List.of()));
 
@@ -101,6 +169,8 @@ class IntakePumpTest {
                 .hasMessage("The work id factory-memory-jobs is reserved");
         assertThatThrownBy(() -> this.pump.accept(start(BoardMemoryJobs.WORK)))
                 .hasMessage("The work id factory-memory-jobs is reserved");
+        assertThatThrownBy(() -> this.pump.check(start(IntakeInbox.WORK)))
+                .hasMessage("The work id factory-intake-inbox is reserved");
         assertThatThrownBy(() -> this.pump.check(start(PassLocks.board(WORK))))
                 .hasMessage("Work ids starting with pass-lease- are reserved");
         assertThatThrownBy(() -> this.pump.accept(start(PassLocks.board(WORK))))
@@ -142,6 +212,33 @@ class IntakePumpTest {
         assertThat(this.pump.drain(10)).isEqualTo(2);
         assertThat(this.pump.drain(10)).isZero();
         assertThat(this.ran).extracting(WorkId::value).containsExactly("REQ-1", "REQ-2");
+    }
+
+    @Test
+    void aBrokerBatchReportsItsFirstFailureAfterAttemptingTheWholeTail() {
+        WorkId secondFailure = new WorkId("REQ-2");
+        WorkId tail = new WorkId("REQ-3");
+        List<WorkId> attempted = new ArrayList<>();
+        IllegalStateException firstFailure = new IllegalStateException("First pass failed");
+        IntakePump pump = new IntakePump(this.intake, this.memory, request -> {
+            attempted.add(request.work());
+            if (request.work().equals(WORK)) {
+                throw firstFailure;
+            }
+            if (request.work().equals(secondFailure)) {
+                throw new IllegalStateException("Second pass failed");
+            }
+            return driver().run(request);
+        }, "Ada Lovelace");
+        this.intake.send(start(WORK));
+        this.intake.send(start(secondFailure));
+        this.intake.send(start(tail));
+
+        assertThatThrownBy(() -> pump.drain(10)).isSameAs(firstFailure);
+        assertThat(attempted).containsExactly(WORK, secondFailure, tail);
+        assertThat(this.ran).containsExactly(tail);
+        assertThat(this.memory.visible(tail, MemoryId.REQUIREMENTS)).hasSize(1);
+        assertThat(pump.drain(10)).isZero();
     }
 
     private static IntakeMessage start(WorkId work) {

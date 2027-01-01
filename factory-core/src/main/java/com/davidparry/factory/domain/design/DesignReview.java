@@ -2,7 +2,11 @@ package com.davidparry.factory.domain.design;
 
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
+
+import com.davidparry.factory.domain.assurance.Assessed;
+import com.davidparry.factory.domain.assurance.Assessment;
 
 /**
  * Structured output of the {@code architecture.design-review} agent: whether the component draft and
@@ -14,7 +18,13 @@ import com.fasterxml.jackson.annotation.JsonProperty;
  * agent's schema, absent reads as not final, and whatever the agent put there is replaced.
  */
 public record DesignReview(String verdict, List<Finding> findings,
-        @JsonProperty(value = "final", required = false) Boolean last) {
+        @JsonProperty(value = "final", required = false) Boolean last,
+        @JsonProperty(required = false) @JsonInclude(JsonInclude.Include.NON_NULL) Assessment assessment)
+        implements Assessed<DesignReview> {
+
+    public DesignReview(String verdict, List<Finding> findings, Boolean last) {
+        this(verdict, findings, last, null);
+    }
 
     /** The design stands as it is. */
     public static final String APPROVED = "approved";
@@ -36,7 +46,8 @@ public record DesignReview(String verdict, List<Finding> findings,
      * one responsibility, it duplicates what the product has, or its boundary is in the wrong place.
      */
     public static final List<String> COMPONENT_KINDS = List.of("extra-component", "missing-component",
-            "mixed-responsibilities", "duplicates-existing", "wrong-boundary");
+            "mixed-responsibilities", "duplicates-existing", "wrong-boundary", "forbidden-dependency",
+            "unhandled-state", "unhandled-failure", "unmet-security");
 
     /** A task finding whose criterion has no task, so it points at the component that cites the criterion. */
     public static final String MISSING_TASK = "missing-task";
@@ -65,7 +76,18 @@ public record DesignReview(String verdict, List<Finding> findings,
 
     /** The same verdict and findings, marked final, or not, by the factory. */
     public DesignReview marked(boolean closing) {
-        return new DesignReview(this.verdict, this.findings, closing);
+        return new DesignReview(this.verdict, this.findings, closing, this.assessment);
+    }
+
+    /**
+     * An approval whose scores fall short is refused, since a review that asks for changes has to
+     * point at what to change.
+     */
+    @Override
+    public DesignReview heldTo(int threshold) {
+        Assessment held = this.assessment.heldTo(threshold);
+        held.requireConsistent(approved());
+        return new DesignReview(this.verdict, this.findings, this.last, held);
     }
 
     /**

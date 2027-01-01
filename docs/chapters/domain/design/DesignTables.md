@@ -22,4 +22,4 @@ Package-private and protected members:
 
 1. The lines the design briefs show a draft, a plan and the notes in.
 2. `components`, `tasks`, `notes`.
-3. [ComponentBrief](ComponentBrief.md), [DesignReviewBrief](DesignReviewBrief.md), [RequirementsAndDraft](RequirementsAndDraft.md) and [TaskPlanBrief](TaskPlanBrief.md).
+3. [ComponentBrief](ComponentBrief.md), [ComponentDraft](ComponentDraft.md), [DesignReviewBrief](DesignReviewBrief.md), [RequirementsAndDraft](RequirementsAndDraft.md) and [TaskPlanBrief](TaskPlanBrief.md).

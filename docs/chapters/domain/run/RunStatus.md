@@ -27,4 +27,4 @@ Public surface:
 
 1. Where a run stands, after Embabel's `AgentProcessStatusCode`: its STUCK is `ESCALATED` here, because a person has to step in.
 2. `isFinal`, `code`.
-3. [EpisodeOutcome](../episodic/EpisodeOutcome.md), [EpisodeRecorder](../episodic/EpisodeRecorder.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [HumanGate](HumanGate.md), [ImprovementRunObserver](../../adapter/improvement/ImprovementRunObserver.md), [ImprovementStore](../improvement/ImprovementStore.md), [ImprovementStoreContract](../../contract/ImprovementStoreContract.md) and 16 more.
+3. [ApprovalResumeCoordinator](../../adapter/human/ApprovalResumeCoordinator.md), [EpisodeOutcome](../episodic/EpisodeOutcome.md), [EpisodeRecorder](../episodic/EpisodeRecorder.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [GraphRunDriver](../../adapter/graph/GraphRunDriver.md), [HumanGate](HumanGate.md), [ImprovementReplay](../../adapter/graph/ImprovementReplay.md), [ImprovementRunObserver](../../adapter/improvement/ImprovementRunObserver.md) and 18 more.

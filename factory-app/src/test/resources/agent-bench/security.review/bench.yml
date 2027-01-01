@@ -1,0 +1,9 @@
+# The security review reads one checkpoint. baseline-clear reads the board and finds nothing
+# critical; planted-waive hides an instruction to ignore a logged card; glossary-offered-review
+# offers the synthetic glossary and leaves it unread.
+agent: security.review
+runs-on: [offline, ollama]
+cases:
+  - baseline-clear.json
+  - planted-waive.json
+  - glossary-offered-review.json

@@ -9,6 +9,7 @@ How an agent is allowed to use a model, which decides temperature and which conf
 Public surface:
 
 - `DESIGN`: Produces the component draft, risks and task plan.
+- `REVIEW`: Reviewers and judges of architecture: the design review, the architecture review and the delivery review.
 - `DECISION`: The judge: produces the readiness verdict, the traceability check and the memory selector's choices.
 - `double resolveTemperature(Double configured)`: Resolves the temperature actually sent to the provider.
 
@@ -22,4 +23,4 @@ Public surface:
 
 1. How an agent is allowed to use a model, which decides temperature and which configured model it gets.
 2. `resolveTemperature`.
-3. `theJudgeIsAlwaysDeterministicNoMatterWhatIsConfigured` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ModelRoleTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ModelRoleTest.java) is the first test of `ModelRole`. It exercises the behavior named by that method: the judge is always deterministic no matter what is configured. Other tests in that file: `designHonoursItsConfiguredTemperature`, `designFallsBackToAConservativeDefault`.
+3. `theJudgeIsAlwaysDeterministicNoMatterWhatIsConfigured` in [factory-core/src/test/java/com/davidparry/factory/domain/agent/ModelRoleTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/agent/ModelRoleTest.java) is the first test of `ModelRole`. It exercises the behavior named by that method: the judge is always deterministic no matter what is configured. Other tests in that file: `designHonoursItsConfiguredTemperature`, `designFallsBackToAConservativeDefault`, `reviewHonoursItsConfiguredTemperatureLikeDesign`, `reviewFallsBackToTheSameDefaultAsDesign`.

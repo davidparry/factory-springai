@@ -14,7 +14,7 @@ export function ContextPage() {
   const id = useParams()["*"] ?? "";
   const { data, error } = useLoad<ContextView>(`/api/admin/contexts/${encodeURIComponent(id)}`);
   useHashScroll(data !== null);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -22,6 +22,7 @@ export function ContextPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title={data.id}
         help={fields.contextMemory}

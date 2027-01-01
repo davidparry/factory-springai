@@ -45,7 +45,7 @@ class AgentBenchTest extends AgentBenchSuite {
     @Override
     protected AgentCase prepare(BenchEntry entry, AgentCase run) {
         AgentCase scripted = recording(entry, run).map(found -> Recordings.replaying(entry, run, found)).orElse(run);
-        if (entry.runner() == BenchEntry.Runner.CATALOG) {
+        if (entry.runner() == BenchEntry.Runner.CATALOG && !entry.computed()) {
             CatalogScripts.load(this.registry, entry, scripted, models());
         }
         else {

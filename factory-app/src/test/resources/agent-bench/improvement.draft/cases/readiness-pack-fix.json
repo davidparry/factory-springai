@@ -2,39 +2,38 @@
   "id": "readiness-pack-fix",
   "label": "complete",
   "input": {
-    "status": "ESCALATED",
-    "metrics": "status ESCALATED after 3 clarification rounds: readiness answered READY with no cited acceptance criterion each time, and ReadinessGuard downgraded it to NEEDS_CLARIFICATION",
+    "status": "FAILED",
+    "metrics": "status FAILED: design.components failed 3 attempts with schema-invalid (AC-9 is not in the requirements)",
     "turns": [
-      { "agent": "readiness", "attempt": 1, "kind": "PACK", "payload": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start.\nREADY requires at least one cited acceptance criterion and no open blocking questions." },
-      { "agent": "readiness", "attempt": 1, "model": "qwen3:8b-q4_K_M", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nreply:\n{\"status\":\"READY\",\"confidence\":0.9,\"missing\":[],\"criteriaChecklist\":[],\"rationale\":\"Looks fine.\"}\nfinish: STOP" },
-      { "agent": "readiness", "attempt": 2, "model": "qwen3:8b-q4_K_M", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nreply:\n{\"status\":\"READY\",\"confidence\":0.9,\"missing\":[],\"criteriaChecklist\":[],\"rationale\":\"Still fine.\"}\nfinish: STOP" }
+      { "agent": "design.components", "attempt": 1, "kind": "PACK", "payload": "You extract the components implied by a requirements document.\nEach component cites the requirement ids it covers, using ids that appear in the requirements such as AC-1." },
+      { "agent": "design.components", "attempt": 1, "model": "claude-sonnet-4-6", "kind": "MODEL", "payload": "prompt:\nREQ-1: Shoppers pay for their cart by card.\nAC-1: The checkout charges the card for the cart total in EUR.\nreply:\n{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\",\"responsibility\":\"Charge the card\",\"requirementIds\":[\"AC-9\"]}],\"rationale\":\"Billing is needed.\"}\nfinish: STOP" }
     ]
   },
   "expect": {
     "output": {
       "/accepted": true,
-      "/judgment/agent": "readiness",
+      "/judgment/agent": "design.components",
       "/judgment/edits": { "minSize": 1 },
-      "/reply/files/0/path": { "mentions": ["agents/readiness/"] }
+      "/reply/files/0/path": { "mentions": ["factory-core/src/main/resources/agents/design-components/"] }
     },
     "checks": ["edits-in-pack"]
   },
   "script": {
     "improvement.triage": [
       {
-        "agent": "readiness",
+        "agent": "design.components",
         "verdict": "missed",
         "changeKind": "pack",
-        "suggestion": "Readiness answered READY without citing an acceptance criterion, so the guard downgraded it every round; its pack should require citing each criterion it relies on."
+        "suggestion": "design.components cited AC-9, which the requirements do not state; its pack should say to cite only ids that appear in the requirements."
       }
     ],
     "improvement.draft": [
       {
-        "suggestion": "system.md now says to list each acceptance criterion it relies on in criteriaChecklist, by its id.",
+        "suggestion": "system.md now says to cite only ids that appear in the requirements.",
         "files": [
           {
-            "path": "agents/readiness/system.md",
-            "content": "You are the readiness judge for a software factory.\nGiven a requirements document, decide whether design work can start.\nREADY requires at least one cited acceptance criterion and no open blocking questions.\nList each acceptance criterion you rely on in criteriaChecklist, starting with its id, such as AC-1.\nReply using the JSON schema you are given. Do not add prose around the JSON.\n"
+            "path": "factory-core/src/main/resources/agents/design-components/system.md",
+            "content": "You extract the components implied by a requirements document.\nName only components that the requirements actually call for.\nEach component cites the requirement ids it covers, and only ids that appear in the requirements, such as AC-1.\nReply using the JSON schema you are given. Do not add prose around the JSON.\n"
           }
         ]
       }

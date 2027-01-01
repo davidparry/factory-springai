@@ -11,7 +11,11 @@ Package-private and protected members:
 - `Set<ReasonCode> SCREENED`: The screen's refusals that fail a step and escalate the run; a narrative is not a requirement, so not out-of-scope.
 - `GraphRunDriver.Wiring wiring()`
 - `RunBoard board()`
-- `void recordGovernance(RunRequest request)`: At the first start, writes who owns the run and its risk tier, when the request names either.
+- `AttemptContext lastAttempt()`: The attempt the step just finished, so a node check can read its tool calls.
+- `void noted(AttemptContext attempt)`
+- `void checkOwner()`
+- `void assure()`: Marks a new run as assured, so its route takes the security checkpoints.
+- `void recordGovernance(RunRequest request)`
 - `void recordApplication(RunRequest request)`: At the first start, writes the application locator when the request names one.
 - `void started()`: At the first start the run draws on its memory contexts and the board is compacted.
 - `Optional<ReasonCode> screen()`: The requirements, then each answer a person gave, oldest first, then each decision note, then each application survey the technical step recorded, until the screen refuses one.
@@ -43,5 +47,5 @@ Package-private and protected members:
 ### Answers
 
 1. One pass of a run on the graph, shared by the graph's hooks, interceptors and nodes: the work's board, the contexts and start time the run keeps, the route the board calls for, and where the pass stopped.
-2. `wiring`, `board`, `recordGovernance`, `recordApplication`, `started`, `screen`, `route`, `reroute`, `limitReached`, `routedStep`, `step`, `askAnswers`, `waitingForAnswers`, `askPerson`, `waitingForPerson`, `reply`, `roundsExhausted`, `escalate`, `complete`, `holding`, `held`, `finish`, `result`, `stopped`.
-3. [DeliverySteps](DeliverySteps.md), [DesignReviewStep](DesignReviewStep.md), [FactoryGraph](FactoryGraph.md), [GraphRunDriver](GraphRunDriver.md), [PassInterceptors](PassInterceptors.md), [RunLifecycleHook](RunLifecycleHook.md), [ScreenHook](ScreenHook.md) and [TestingSteps](TestingSteps.md).
+2. `wiring`, `board`, `lastAttempt`, `noted`, `checkOwner`, `assure`, `recordGovernance`, `recordApplication`, `started`, `screen`, `route`, `reroute`, `limitReached`, `routedStep`, `step`, `askAnswers`, `waitingForAnswers`, `askPerson`, `waitingForPerson`, `reply`, `roundsExhausted`, `escalate`, `complete`, `holding`, `held`, `finish`, `result`, `stopped`.
+3. [DeliverySteps](DeliverySteps.md), [DesignReviewStep](DesignReviewStep.md), [FactoryGraph](FactoryGraph.md), [GraphRunDriver](GraphRunDriver.md), [PassInterceptors](PassInterceptors.md), [RunLifecycleHook](RunLifecycleHook.md), [ScreenHook](ScreenHook.md), [SurveySteps](SurveySteps.md) and 1 more.

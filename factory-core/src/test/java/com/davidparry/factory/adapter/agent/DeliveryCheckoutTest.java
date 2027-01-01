@@ -114,16 +114,63 @@ class DeliveryCheckoutTest {
         }
     }
 
-    @Test
-    void refusesALinkToExcludedOutputInsideTheCheckout() throws IOException {
+    @ParameterizedTest
+    @ValueSource(strings = {"output-link", ".DS_Store"})
+    void refusesALinkToExcludedOutputInsideTheCheckout(String link) throws IOException {
         Path root = this.sandbox.toRealPath();
         Path output = Files.createDirectory(root.resolve("target"));
         Files.writeString(output.resolve("generated.txt"), "generated");
-        Files.createSymbolicLink(root.resolve("output-link"), Path.of("target", "generated.txt"));
+        Files.createSymbolicLink(root.resolve(link), Path.of("target", "generated.txt"));
         ProjectFacts facts = new ProjectFacts(List.of(checkout()));
 
         assertThatThrownBy(() -> DeliveryCheckout.fingerprint(Map.of("shop", root), facts))
                 .isInstanceOf(StepFailureException.class).hasMessageContaining("links outside the working inputs");
+    }
+
+    @Test
+    void refusesALinkThatWouldReadExcludedFinderMetadata() throws IOException {
+        Path root = this.sandbox.toRealPath();
+        Files.writeString(root.resolve(".DS_Store"), "Finder state");
+        Files.createSymbolicLink(root.resolve("metadata-link"), Path.of(".DS_Store"));
+        ProjectFacts facts = new ProjectFacts(List.of(checkout()));
+
+        assertThatThrownBy(() -> DeliveryCheckout.fingerprint(Map.of("shop", root), facts))
+                .isInstanceOf(StepFailureException.class).hasMessageContaining("links outside the working inputs");
+    }
+
+    @Test
+    void creatingAndUpdatingFinderMetadataDoesNotInvalidateTheSnapshot() throws IOException {
+        Path root = this.sandbox.toRealPath();
+        Path source = Files.createDirectories(root.resolve("src"));
+        Files.writeString(source.resolve("Cart.java"), "class Cart {}");
+        Map<String, Path> roots = Map.of("shop", root);
+        ProjectFacts facts = new ProjectFacts(List.of(checkout()));
+        String before = DeliveryCheckout.fingerprint(roots, facts);
+
+        Path metadata = Files.writeString(root.resolve(".DS_Store"), "Finder state");
+        Path nested = Files.writeString(source.resolve(".DS_Store"), "nested Finder state");
+        assertThat(DeliveryCheckout.fingerprint(roots, facts)).isEqualTo(before);
+
+        Files.writeString(metadata, "updated state");
+        Files.writeString(nested, "updated nested state");
+        assertThat(DeliveryCheckout.fingerprint(roots, facts)).isEqualTo(before);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pom.xml", "src/main/Cart.java", "src/test/CartTest.java",
+            ".DS_Store/input.txt", "src/.DS_Store.fixture"})
+    void finderMetadataExclusionDoesNotHideOtherInputs(String path) throws IOException {
+        Path root = this.sandbox.toRealPath();
+        Path input = root.resolve(path);
+        Files.createDirectories(input.getParent());
+        Files.writeString(input, "before");
+        Map<String, Path> roots = Map.of("shop", root);
+        ProjectFacts facts = new ProjectFacts(List.of(checkout()));
+        String before = DeliveryCheckout.fingerprint(roots, facts);
+
+        Files.writeString(input, "after");
+
+        assertThat(DeliveryCheckout.fingerprint(roots, facts)).isNotEqualTo(before);
     }
 
     @Test
@@ -140,6 +187,46 @@ class DeliveryCheckoutTest {
         Files.setPosixFilePermissions(script, PosixFilePermissions.fromString("rwx------"));
 
         assertThat(DeliveryCheckout.fingerprint(roots, facts)).isNotEqualTo(before);
+    }
+
+    @Test
+    void aLinkToAWorkingInputIsHashed() throws IOException {
+        Path root = this.sandbox.toRealPath();
+        Path source = Files.createDirectories(root.resolve("src"));
+        Files.writeString(source.resolve("Cart.java"), "class Cart {}");
+        Files.createSymbolicLink(root.resolve("alias.java"), Path.of("src", "Cart.java"));
+        Map<String, Path> roots = Map.of("shop", root);
+        ProjectFacts facts = new ProjectFacts(List.of(checkout()));
+
+        assertThat(DeliveryCheckout.fingerprint(roots, facts)).isNotBlank();
+    }
+
+    @Test
+    void aLinkToAFinderMetadataDirectoryIsHashed() throws IOException {
+        Path root = this.sandbox.toRealPath();
+        Files.createDirectory(root.resolve(".DS_Store"));
+        Files.createSymbolicLink(root.resolve("meta"), Path.of(".DS_Store"));
+        ProjectFacts facts = new ProjectFacts(List.of(checkout()));
+
+        assertThat(DeliveryCheckout.fingerprint(Map.of("shop", root), facts)).isNotBlank();
+    }
+
+    @Test
+    void finderMetadataNeedsAFileName() throws Exception {
+        var method = DeliveryCheckout.class.getDeclaredMethod("finderMetadata", Path.class);
+        method.setAccessible(true);
+        assertThat(method.invoke(null, Path.of("/"))).isEqualTo(false);
+        assertThat(method.invoke(null, Path.of(".DS_Store"))).isEqualTo(true);
+        assertThat(method.invoke(null, Path.of("Cart.java"))).isEqualTo(false);
+    }
+
+    @Test
+    void aDirectoryNamedAsADeliveryInputIsRefused() throws IOException {
+        Path root = this.sandbox.toRealPath();
+        Files.createDirectory(root.resolve("src"));
+        ProjectFacts facts = new ProjectFacts(List.of(checkout()));
+
+        assertThat(DeliveryCheckout.fingerprint(Map.of("shop", root), facts)).isNotBlank();
     }
 
     private static ProjectFacts.Checkout checkout(ProjectFacts.Unit... units) {

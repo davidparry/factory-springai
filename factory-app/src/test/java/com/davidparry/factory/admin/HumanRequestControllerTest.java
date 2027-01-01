@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
@@ -18,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.human.AnswerForm;
 import com.davidparry.factory.adapter.human.AnswerReader;
+import com.davidparry.factory.adapter.human.ApprovalResumeCoordinator;
 import com.davidparry.factory.adapter.human.MarkdownPage;
 import com.davidparry.factory.adapter.human.SecureRequestTokens;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
@@ -41,10 +44,12 @@ import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotice;
 import com.davidparry.factory.domain.run.HumanNotifier;
 import com.davidparry.factory.domain.run.HumanRequest;
+import com.davidparry.factory.domain.run.PassLocks;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunObserver;
 import com.davidparry.factory.domain.run.RunRequest;
+import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
 import com.davidparry.factory.domain.run.RunStatus;
 import com.davidparry.factory.testsupport.MutableClock;
@@ -76,8 +81,16 @@ class HumanRequestControllerTest {
 
     private final RunDriver runs = request -> {
         this.resumed.add(request);
-        return null;
+        long now = this.clock.millis();
+        RunState finished = new RunState(RunStatus.COMPLETED, null, null, List.of(), now, now, 0, 0);
+        new RunBoard(this.memory, this.codec, request.work()).record(finished);
+        return new RunResult(finished, 0);
     };
+
+    private Executor executor = Runnable::run;
+
+    private final ApprovalResumeCoordinator resumes = new ApprovalResumeCoordinator(this.memory, this.codec,
+            PassLocks.none(), this.runs, command -> this.executor.execute(command));
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -166,6 +179,7 @@ class HumanRequestControllerTest {
         mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
                 .header("Idempotency-Key", "answer-1").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk());
+        assertThat(this.resumed).hasSize(1);
         mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isBadRequest());
         mvc("").perform(post("/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer")
@@ -225,22 +239,32 @@ class HumanRequestControllerTest {
     }
 
     @Test
+    void aRecordedAdminAnswerCanBeResumedWithoutAnotherHttpRequest() throws Exception {
+        HumanGate.Stop stop = waiting();
+        this.executor = command -> {
+            throw new RejectedExecutionException("full");
+        };
+        String path = "/api/admin/works/REQ-1/human-requests/" + stop.request().id() + "/answer";
+
+        JsonNode recorded = body(mvc("").perform(post(path).header("Idempotency-Key", "answer-1")
+                .contentType(MediaType.APPLICATION_JSON).content("{\"outcome\":\"proceed\"}"))
+                .andExpect(status().isAccepted()));
+        assertThat(recorded.path("status").asString()).isEqualTo("answered");
+        assertThat(this.resumed).isEmpty();
+
+        this.executor = Runnable::run;
+        this.resumes.retryPending();
+        this.resumes.retryPending();
+        assertThat(this.resumed).containsExactly(RunRequest.of(WORK));
+    }
+
+    @Test
     void aDecisionTheDeskCannotRecordIsReported() {
         HumanGate.Stop stop = waiting();
         HumanDesk.Found found = this.desk.find(token(stop)).orElseThrow();
         HumanDecision decision = new HumanDecision(stop.request().id(), stop.step(), "proceed", "", "{}",
                 this.clock.millis(), "k", "f", "inbox:team");
-        HumanRequestController controller = new HumanRequestController(this.desk, new AnswerReader(), request -> {
-            throw new IllegalStateException("down");
-        }, Runnable::run);
-        assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Recorded(found, decision))
-                .getStatusCode().value()).isEqualTo(202);
-        HumanRequestController refused = new HumanRequestController(this.desk, new AnswerReader(), this.runs,
-                command -> {
-                    throw new java.util.concurrent.RejectedExecutionException("full");
-                });
-        assertThat(refused.reply(WORK, stop.request().id(), new HumanDesk.Decided.Recorded(found, decision))
-                .getStatusCode().value()).isEqualTo(202);
+        HumanRequestController controller = new HumanRequestController(this.desk, new AnswerReader(), this.resumes);
         assertThatThrownBy(() -> controller.reply(WORK, "missing", new HumanDesk.Decided.NotFound()))
                 .isInstanceOf(AdminController.NotFound.class);
         assertThat(controller.reply(WORK, stop.request().id(), new HumanDesk.Decided.Busy()).getStatusCode().value())
@@ -360,8 +384,7 @@ class HumanRequestControllerTest {
     }
 
     private MockMvc mvc(MockEnvironment environment) {
-        return MockMvcBuilders.standaloneSetup(new HumanRequestController(this.desk, new AnswerReader(), this.runs,
-                Runnable::run))
+        return MockMvcBuilders.standaloneSetup(new HumanRequestController(this.desk, new AnswerReader(), this.resumes))
                 .setControllerAdvice(new AdminConfig.MissingPass())
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(this.json))
                 .addFilters(new AdminTokenFilter(environment))

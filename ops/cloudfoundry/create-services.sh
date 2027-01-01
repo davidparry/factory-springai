@@ -20,9 +20,11 @@
 # password. Postgres defaults to port 5432 and sslmode verify-full. Set DB_SSLMODE=disable only
 # where the server has no TLS, as the laptop's containers do.
 #
-# factory-admin holds the admin API's token. The script makes one the first time and never prints
-# it; cf env factory-springai shows it to Space Developers. ADMIN_TOKEN replaces it. It is not
-# FACTORY_ADMIN_TOKEN, for the reason the model keys are not ANTHROPIC_API_KEY.
+# factory-admin holds the admin API's token and the run API's token. The script makes each the first
+# time and never prints them; cf env factory-springai shows them to Space Developers. ADMIN_TOKEN
+# and RUNS_TOKEN replace them, and replacing the service needs both, because a user-provided service
+# is replaced whole. They are not FACTORY_ADMIN_TOKEN and FACTORY_RUNS_TOKEN, for the reason the
+# model keys are not ANTHROPIC_API_KEY.
 set -euo pipefail
 
 usage() {
@@ -114,11 +116,15 @@ fi
 # Made only while factory-admin does not exist: a new token would lock out whoever holds the old one.
 admin='{}'
 token=''
-if [[ -n ${ADMIN_TOKEN:-} ]]; then
-  admin=$(jq -cn --arg token "$ADMIN_TOKEN" '{token: $token}')
+runs=''
+if [[ -n ${ADMIN_TOKEN:-} || -n ${RUNS_TOKEN:-} ]]; then
+  [[ -n ${ADMIN_TOKEN:-} && -n ${RUNS_TOKEN:-} ]] \
+    || fail "replacing factory-admin needs both ADMIN_TOKEN and RUNS_TOKEN"
+  admin=$(jq -cn --arg token "$ADMIN_TOKEN" --arg runs "$RUNS_TOKEN" '{token: $token, "runs-token": $runs}')
 elif ! exists factory-admin; then
   token=$(openssl rand -hex 16)
-  admin=$(jq -cn --arg token "$token" '{token: $token}')
+  runs=$(openssl rand -hex 16)
+  admin=$(jq -cn --arg token "$token" --arg runs "$runs" '{token: $token, "runs-token": $runs}')
 fi
 
 user_provided factory-db "$db" "DB_HOSTNAME, DB_NAME, DB_USERNAME and DB_PASSWORD"
@@ -126,7 +132,7 @@ user_provided factory-redis "$redis" "REDIS_URI"
 user_provided factory-kafka "$kafka" "KAFKA_BOOTSTRAP_SERVERS"
 user_provided factory-llm "$llm" "LLM_ANTHROPIC_API_KEY or LLM_OPENAI_API_KEY"
 user_provided factory-ollama "$ollama" "OLLAMA_URL"
-user_provided factory-admin "$admin" "ADMIN_TOKEN"
+user_provided factory-admin "$admin" "ADMIN_TOKEN and RUNS_TOKEN"
 if [[ -n $token ]]; then
-  echo "factory-admin: made an admin token; cf env factory-springai shows it once the app is pushed"
+  echo "factory-admin: made an admin token and a run token; cf env factory-springai shows them once the app is pushed"
 fi

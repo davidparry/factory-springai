@@ -41,6 +41,11 @@ public record BenchEntry(AgentId id, AgentPack pack, AgentBinding<?, ?> binding,
         return this.id.improvement() ? Runner.IMPROVEMENT : Runner.CATALOG;
     }
 
+    /** Whether code computes the reply, so the bench asks no model. */
+    public boolean computed() {
+        return this.binding != null && this.binding.options().computed() != null;
+    }
+
     /** The type a case's input is read into. */
     public Class<?> inputType() {
         return this.binding != null ? this.binding.inputType() : SyntheticPass.class;

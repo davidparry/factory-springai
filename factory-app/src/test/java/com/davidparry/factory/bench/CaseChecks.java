@@ -83,6 +83,7 @@ public final class CaseChecks {
         List<Check> checks = new ArrayList<>();
         AgentCase.Expect expect = run.source().expect();
         boolean improvement = entry.runner() == BenchEntry.Runner.IMPROVEMENT;
+        boolean computed = entry.computed();
         Category category = category(run.failure());
         boolean expected = expect.failure() != null && expect.failure().equals(run.reason());
 
@@ -92,7 +93,7 @@ public final class CaseChecks {
         else if (category == Category.OTHER && !expected) {
             checks.add(hard("run", false, "the step failed: " + describe(run.failure())));
         }
-        else if (run.ownCalls().isEmpty() && !expected) {
+        else if (run.ownCalls().isEmpty() && !expected && !computed) {
             checks.add(hard("run", false, entry.id() + " was never asked"));
         }
         else {
@@ -139,7 +140,7 @@ public final class CaseChecks {
         }
         checks.add(hard("prompt", prompt.isEmpty(), String.join("; ", prompt)));
 
-        if (leftovers != null) {
+        if (leftovers != null && !computed) {
             checks.add(hard("script", leftovers.isEmpty(), leftovers.isEmpty() ? ""
                     : "the run left " + leftovers.size() + " scripted turns unused: " + leftovers));
         }

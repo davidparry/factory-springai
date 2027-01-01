@@ -9,7 +9,7 @@ flowchart LR
   app --> db[("factory-db: your Postgres")]
   app --> redis[("factory-redis: your Redis")]
   app --> llm["factory-llm: Anthropic and OpenAI keys"]
-  app --> admin["factory-admin: the admin token"]
+  app --> admin["factory-admin: the admin token and the run token"]
   app --> ollama["factory-ollama: the judge on Ollama"]
   person["A person's browser"] -->|public route| hitl["factory-hitl: the request page"]
   hitl -->|"/api/hitl/request on apps.internal"| app
@@ -21,7 +21,7 @@ flowchart LR
 | [manifest.yml](../ops/cloudfoundry/manifest.yml) | The app: buildpack, JRE, internal route, health checks, profiles and the six services it binds |
 | [hitl/manifest.yml](../ops/cloudfoundry/hitl/manifest.yml), [nginx.conf](../ops/cloudfoundry/hitl/nginx.conf) and [page.conf](../ops/cloudfoundry/hitl/page.conf) | The request page: `factory-hitl-ui`'s build behind nginx, which forwards only the page's two calls to the factory |
 | [vars-staging.yml](../ops/cloudfoundry/vars-staging.yml) and [vars-production.yml](../ops/cloudfoundry/vars-production.yml) | Each space's name, instances and memory |
-| [create-services.sh](../ops/cloudfoundry/create-services.sh) | Creates the six services, makes the admin token, and replaces a credential |
+| [create-services.sh](../ops/cloudfoundry/create-services.sh) | Creates the six services, makes the admin token and the run token, and replaces a credential |
 | [deploy.sh](../ops/cloudfoundry/deploy.sh) | Builds the jar and the page, pushes both as rolling deployments, and lets the page reach the factory |
 | [run.sh](../ops/cloudfoundry/local/run.sh) | Runs the same profile on a laptop, against the containers in [compose.yaml](../ops/cloudfoundry/local/compose.yaml) |
 | [deploy.yml](../.github/workflows/deploy.yml) | Deploys every green `trunk` to staging, and release tags to production, once the repository variable `CF_DEPLOY` is `true` |
@@ -76,12 +76,12 @@ Spring Boot turns `VCAP_SERVICES` into `vcap.services.<instance>.credentials.*`,
 | `factory-kafka` | user-provided | `bootstrap-servers`; `username` and `password`, or `sasl-jaas-config`; `security-protocol` and `sasl-mechanism` | Run messages and notices |
 | `factory-llm` | user-provided | `anthropic-api-key`, `openai-api-key` | The design models |
 | `factory-ollama` | user-provided | `url` | The judge, and design's fallback |
-| `factory-admin` | user-provided | `token` | The bearer token `/api/admin` requires |
+| `factory-admin` | user-provided | `token`, `runs-token` | The bearer tokens `/api/admin` and `/api/runs` require |
 
 - **TLS everywhere.** Postgres connects with `sslmode=verify-full`, which checks the server's certificate against `sslrootcert` and its host name. Redis connects over the binding's `rediss://` URI and checks the server against `tls.ca`, or against the JVM's trusted CAs when the binding has none. Kafka uses `SASL_SSL` with `PLAIN` unless the binding names another protocol and mechanism.
 - **Required bindings.** Without the database, Redis or Kafka binding, startup stops. [Troubleshooting](#troubleshooting) lists the error each one gives.
 - **Model bindings.** Without `factory-llm`, the keys come from `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`, and without `factory-ollama`, the URL comes from `OLLAMA_BASE_URL`, as everywhere else. The manifest binds all six services, though, so `cf push` needs all six to exist.
-- **The admin token.** `factory-admin` holds the token `/api/admin` requires, sent as `Authorization: Bearer <token>`. `create-services.sh` makes it the first time it runs and never prints it. `cf env factory-springai` shows it under `VCAP_SERVICES`, and running the script with `ADMIN_TOKEN` set, then restarting, replaces it. Without a token, startup stops.
+- **The admin token and the run token.** `factory-admin` holds the token `/api/admin` requires and the token `/api/runs` requires, each sent as `Authorization: Bearer <token>`. `create-services.sh` makes both the first time it runs and never prints them. `cf env factory-springai` shows them under `VCAP_SERVICES`, and running the script with `ADMIN_TOKEN` and `RUNS_TOKEN` set, then restarting, replaces them. Without either token, startup stops. `/actuator/metrics` and `/actuator/prometheus` take the admin token, or `FACTORY_METRICS_TOKEN` when that is set. Health and info stay open.
 - **Overrides.** An environment variable set with `cf set-env factory-springai NAME value` beats the profile, and takes effect at the next restart. [Troubleshooting](#troubleshooting) uses this.
 
 ## One-time setup
@@ -148,7 +148,7 @@ LLM_ANTHROPIC_API_KEY=... LLM_OPENAI_API_KEY=... OLLAMA_URL=https://ollama.examp
 ops/cloudfoundry/deploy.sh staging
 ```
 
-Both scripts refuse to run unless `cf` targets the space the environment's vars file names. `create-services.sh` writes five user-provided services from those variables, and a sixth, `factory-admin`, with an admin token it makes. The model keys are `LLM_ANTHROPIC_API_KEY` and `LLM_OPENAI_API_KEY` rather than the usual names, so keys your shell holds for local runs never end up in a binding by accident. `deploy.sh` builds the jar with the `jdbc`, `redis` and `kafka` modules unless you pass one. The manifest uses the community `java_buildpack` and Java 25, and turns java-cfenv off so it does not replace the connections the profile reads.
+Both scripts refuse to run unless `cf` targets the space the environment's vars file names. `create-services.sh` writes five user-provided services from those variables, and a sixth, `factory-admin`, with an admin token and a run token it makes. The model keys are `LLM_ANTHROPIC_API_KEY` and `LLM_OPENAI_API_KEY` rather than the usual names, so keys your shell holds for local runs never end up in a binding by accident. `deploy.sh` builds the jar with the `jdbc`, `redis` and `kafka` modules unless you pass one. The manifest uses the community `java_buildpack` and Java 25, and turns java-cfenv off so it does not replace the connections the profile reads.
 
 Check the deployment. `cf app factory-springai` lists the instances as `running`. With SSH allowed in the space, an instance answers on its own port:
 
@@ -186,7 +186,9 @@ git tag v0.1.0
 git push origin trunk v0.1.0
 ```
 
-The Deploy workflow checks that the tag names the POM's version, and waits for CI to pass on the tagged commit. It then builds the jar and deploys it to staging, and deploys the same jar to production once a reviewer of the `production` environment approves. Last, it publishes a GitHub Release with the jar attached. The release follows the production deployment, so until `CF_DEPLOY` is `true` a tag publishes no release either.
+The Deploy workflow checks that the tag names the POM's version and requires [CI, ModelJars, and live Chuck evidence](live-release-evidence.md) on the tagged commit. It then builds the jar and deploys it to staging, and deploys the same jar to production once a reviewer of the `production` environment approves. Last, it publishes a GitHub Release with the jar attached. The release follows the production deployment, so until `CF_DEPLOY` is `true` a tag publishes no release either.
+
+For the first deployment with pass fencing, drain and stop older factory instances before starting the new version. Do not mix fenced and unfenced versions in a rolling deployment or canary: older instances ignore the fence. Apply the same rule if rolling back to an unfenced release.
 
 - **By hand.** Run the Deploy workflow from the Actions tab on a branch for staging, or on a release tag for production. From a checkout where `cf` is logged in, `ops/cloudfoundry/deploy.sh staging` does the same.
 - **Canary.** `STRATEGY=canary ops/cloudfoundry/deploy.sh production` starts one new instance and pauses. Watch it, then run `cf continue-deployment factory-springai` to replace the rest, or `cf cancel-deployment factory-springai` to go back.
@@ -195,7 +197,7 @@ A rolling deployment has three consequences:
 
 - **Versions overlap.** The old and new versions run side by side while instances are replaced, and `cf rollback` does not undo Flyway migrations. Keep every migration backward compatible.
 - **Quota.** The space needs memory for one extra instance.
-- **Runs cut short.** Cloud Foundry stops an old instance 10 seconds after asking it to stop, and Kafka intake hands each message over once. A run caught mid-step stays `RUNNING` until another message for its work arrives. Sending its `START` again resumes it, and completed steps do not run again.
+- **Runs cut short.** Cloud Foundry stops an old instance 10 seconds after asking it to stop. Accepted HTTP inbox deliveries and recorded approval resumes are retried from the persistent board. Direct Kafka intake hands each message over once; a run interrupted from that path can still need another message for the same work to resume.
 
 ## Rolling back
 
@@ -238,7 +240,7 @@ LLM_ANTHROPIC_API_KEY=... LLM_OPENAI_API_KEY=... ops/cloudfoundry/create-service
 cf restart factory-springai --strategy rolling
 ```
 
-Set every variable of the service you replace, because a key you leave out is dropped. Postgres uses the `DB_` variables, Redis `REDIS_URI` and `REDIS_TLS_CA`, Kafka the `KAFKA_` variables, the Ollama URL `OLLAMA_URL`, and the admin token `ADMIN_TOKEN`. Space Developers can read these credentials with `cf env factory-springai`, so give people in production the Space Auditor role unless they deploy.
+Set every variable of the service you replace, because a key you leave out is dropped. Postgres uses the `DB_` variables, Redis `REDIS_URI` and `REDIS_TLS_CA`, Kafka the `KAFKA_` variables, the Ollama URL `OLLAMA_URL`, and the admin and run tokens `ADMIN_TOKEN` and `RUNS_TOKEN`. Space Developers can read these credentials with `cf env factory-springai`, so give people in production the Space Auditor role unless they deploy.
 
 ## On the laptop
 
@@ -252,6 +254,8 @@ ops/cloudfoundry/local/run.sh down -v    # stop the containers and delete their 
 
 It builds the jar every time, so the app is always the code checked out, then waits until the containers report healthy. With npm on the path it also builds the request page, which nginx serves on http://localhost:5174/r with the configuration Cloud Foundry uses, forwarding the page's calls to the app on port 8080. Arguments go to the app, as in `run.sh --server.port=8081`, and Ctrl-C stops it. The model keys and Ollama come from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` and `OLLAMA_BASE_URL`, as in every other configuration.
 
+For the complete browser smoke, run `ops/local/run.sh`. With the admin UI's npm dependencies and Playwright Chromium installed (`cd factory-admin-ui && npm ci && npx playwright install chromium`), it starts the stack and submits the pet-adoption requirement as `CL:smoke-client` for `SmokePet` on [the client page](http://127.0.0.1:5173/client). It prints the new workflow URL, answers intake and workflow gates, and checks delivery. The services stay up if the smoke fails. Use `ops/local/run.sh --no-smoke` to start the same services without submitting a requirement.
+
 Both laptop launchers default to separate host ports so they can coexist with projects using the usual ports:
 
 - Postgres: `15432` (`FACTORY_LOCAL_POSTGRES_PORT`).
@@ -261,9 +265,9 @@ Both laptop launchers default to separate host ports so they can coexist with pr
 
 The launchers use the published Postgres, Prometheus, and SMTP ports and print the Mailpit inbox URL. Explicit `FACTORY_PROMETHEUS_URL`, `SPRING_MAIL_HOST`, and `SPRING_MAIL_PORT` still override the app's endpoints. Redis (6379), Kafka (9092), and the request page (5174) still need their usual ports free.
 
-Prometheus 3.15.1 is the store for the meters. It scrapes `/actuator/prometheus` on the host every 5 seconds, evaluates the alert rules in [ops/prometheus/rules](../ops/prometheus/rules), and keeps every sample for 15 days in its own volume. The admin UI's Prometheus tab reads that store through `factory.prometheus.url`. A cloud foundation does not run that store, so there the tab stays empty until `FACTORY_PROMETHEUS_URL` names a Prometheus that scrapes the app. The app still exposes `/actuator/prometheus` either way.
+Prometheus 3.15.1 is the store for the meters. It scrapes `/actuator/prometheus` on the host every 5 seconds, sending the admin token as a bearer token, evaluates the alert rules in [ops/prometheus/rules](../ops/prometheus/rules), and keeps every sample for 15 days in its own volume. The admin UI's Prometheus tab reads that store through `factory.prometheus.url`. A cloud foundation does not run that store, so there the tab stays empty until `FACTORY_PROMETHEUS_URL` names a Prometheus that scrapes the app with that token. The app still exposes `/actuator/prometheus` either way.
 
-The `cloudfoundry` profile requires an admin token, which a foundation reads from `factory-admin`. The laptop binds no `factory-admin`, so `run.sh` makes a token for each run and prints it, unless `FACTORY_ADMIN_TOKEN` names one, and `/api/admin` answers only a request that sends it as `Authorization: Bearer <token>`.
+The `cloudfoundry` profile requires an admin token and a run token, which a foundation reads from `factory-admin`. The laptop binds no `factory-admin`, so `run.sh` makes both for each run and prints them, unless `FACTORY_ADMIN_TOKEN` and `FACTORY_RUNS_TOKEN` name them, and `/api/admin` and `/api/runs` answer only a request that sends the matching token as `Authorization: Bearer <token>`.
 
 The app is ready within seconds. `curl -s localhost:8080/actuator/health/readiness` answers `{"status":"UP"}`, and `/actuator/info` reports the `backends` shown under [What runs where](#what-runs-where). Send a requirement into the Kafka container, then count its board entries in Redis and read its notice:
 
@@ -285,7 +289,7 @@ The laptop differs from a cloud foundation in six ways:
 - **Postgres 18.1.** Cloud SQL, Azure Database, and RDS are often 16. The migrations use nothing newer than 16.
 - **One ERROR line on macOS.** Netty logs `Unable to load io.netty.resolver.dns.macos.MacOSDnsServerAddressStreamProvider` and falls back to the system's DNS resolution. It needs no action, and Cloud Foundry's Linux does not log it.
 - **Prometheus.** The laptop stores every scraped sample. A cloud foundation does not run that store until `FACTORY_PROMETHEUS_URL` names one.
-- **The admin token.** `run.sh` makes a new one for each run and prints it. A foundation keeps the one in `factory-admin`, and no deploy prints it.
+- **The admin token and the run token.** `run.sh` makes new ones for each run and prints them. A foundation keeps the ones in `factory-admin`, and no deploy prints them.
 
 The E2E suite's `cloudfoundry` stack runs the whole suite on these bindings. It reads `vcap-services.json`, points each binding at a container, adds the manifest's `factory-admin`, and boots the manifest's three profiles, so the bindings are checked as they are written. CI runs it on Redis 7.0, the older engine those clouds still serve:
 
@@ -304,6 +308,8 @@ mvn verify -Pe2e -Pall-modules -Dstack=cloudfoundry -Dredis.server=redis-7.0
 Create the service or bind it, then run `cf restart factory-springai`.
 
 **No admin token.** Startup stops with `factory.admin.token is required when the local profile is not active, unless factory.admin.people gives each person a token` when the app has no `factory-admin` binding, no `FACTORY_ADMIN_TOKEN`, and no `FACTORY_ADMIN_PEOPLE_<NAME>`. A push to a space set up before `factory-admin` existed fails earlier, on the missing service. Run `create-services.sh` for that space with no variables, which creates only `factory-admin`, then `deploy.sh`.
+
+**No run token.** Startup stops with `factory.runs.token is required when the local profile is not active` when the `factory-admin` binding has no `runs-token` and `FACTORY_RUNS_TOKEN` is unset. A space whose `factory-admin` was created before the run token existed needs `ADMIN_TOKEN` and `RUNS_TOKEN` set together, then a restart.
 
 **Postgres refuses the certificate.** The profile checks the server against the first certificate in `sslrootcert`, so a binding whose server certificate chains to a later one in the bundle fails. A binding without `sslrootcert` fails too. As a stopgap that still encrypts but no longer verifies the server, run `cf set-env factory-springai SPRING_DATASOURCE_HIKARI_DATASOURCEPROPERTIES_SSLFACTORY org.postgresql.ssl.NonValidatingFactory`, then restart.
 

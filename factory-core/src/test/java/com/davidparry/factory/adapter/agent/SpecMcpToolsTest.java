@@ -13,11 +13,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SpecMcpToolsTest {
 
     @Test
-    void everyAgentThatWorksFromTheRequirementsGetsTheSpecServersTools() {
+    void everyAgentThatWorksFromTheRequirementsGetsTheSpecServersReads() {
         for (AgentId agent : List.of(AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS,
                 AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL)) {
-            for (String tool : SpecMcpTools.SPEC) {
+            for (String tool : SpecMcpTools.SPEC_READS) {
                 assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets " + tool).isTrue();
+            }
+            for (String tool : SpecMcpTools.SPEC_WRITES) {
+                assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
             }
         }
         for (AgentId agent : List.of(AgentId.READINESS, AgentId.ARCHITECTURE_SURVEY)) {
@@ -28,13 +31,14 @@ class SpecMcpToolsTest {
     }
 
     @Test
-    void onlyAnAgentWithoutTheSpecToolsCanRunACommand() {
+    void noAgentRunsACommand() {
         for (AgentId agent : List.of(AgentId.REQUIREMENTS_CATALOG, AgentId.CLARIFICATION, AgentId.DESIGN_COMPONENTS,
-                AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL)) {
+                AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN, AgentId.TRACEABILITY, AgentId.DESIGN_TECHNICAL,
+                AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS)) {
             assertThat(SpecMcpTools.attach(agent, SpecMcpTools.COMMAND)).as(agent + " runs no command").isFalse();
+            assertThat(SpecMcpTools.attach(agent, SpecMcpTools.COMMAND, List.of(SpecMcpTools.COMMAND)))
+                    .as(agent + " runs no command even when the pack lists it").isFalse();
         }
-        assertThat(SpecMcpTools.attach(AgentId.ARCHITECTURE_SURVEY, SpecMcpTools.COMMAND)).isTrue();
-        assertThat(SpecMcpTools.attach(AgentId.READINESS, SpecMcpTools.COMMAND)).isTrue();
     }
 
     @Test
@@ -46,6 +50,8 @@ class SpecMcpToolsTest {
                     AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW,
                     AgentId.ARCHITECTURE_DESIGN_REVIEW)) {
                 assertThat(SpecMcpTools.attach(agent, tool)).as(agent + " gets no " + tool).isFalse();
+                assertThat(SpecMcpTools.attach(agent, tool, List.of(tool)))
+                        .as(agent + " gets no " + tool + " even when listed").isFalse();
             }
             assertThat(SpecMcpTools.spec(tool)).as(tool + " is not a spec tool").isFalse();
         }
@@ -116,6 +122,7 @@ class SpecMcpToolsTest {
                 AgentId.DESIGN_COMPONENTS, AgentId.IMPROVEMENT_DRAFT)) {
             for (String tool : SpecMcpTools.GIT) {
                 assertThat(SpecMcpTools.attach(agent, tool)).isFalse();
+                assertThat(SpecMcpTools.attach(agent, tool, List.of(tool))).isFalse();
             }
             for (String tool : SpecMcpTools.CLIENT) {
                 assertThat(SpecMcpTools.attach(agent, tool)).isEqualTo(AgentId.READINESS.equals(agent));
@@ -124,8 +131,15 @@ class SpecMcpToolsTest {
     }
 
     @Test
-    void aToolFromAnyOtherServerIsLeftAsItIs() {
-        assertThat(SpecMcpTools.attach(new AgentId("design.components"), "lookup")).isTrue();
+    void anUnknownToolIsDeniedUnlessThePackListsIt() {
+        assertThat(SpecMcpTools.attach(new AgentId("design.components"), "lookup")).isFalse();
+        assertThat(SpecMcpTools.attach(new AgentId("design.components"), "lookup", null)).isFalse();
+        assertThat(SpecMcpTools.attach(new AgentId("design.components"), "lookup", List.of("lookup"))).isTrue();
+        assertThat(SpecMcpTools.attach(new AgentId("design.components"), "lookup", List.of("other"))).isFalse();
+        assertThat(SpecMcpTools.attach(AgentId.REQUIREMENTS_CATALOG, "requirement_create",
+                List.of("requirement_create"))).isFalse();
+        assertThat(SpecMcpTools.attach(AgentId.DEVELOPMENT_IMPLEMENT, "lookup", List.of("lookup"))).isFalse();
+        assertThat(SpecMcpTools.attach(AgentId.DEVELOPMENT_VALIDATE, "lookup", List.of("lookup"))).isFalse();
     }
 
     @Test
@@ -143,6 +157,25 @@ class SpecMcpToolsTest {
         for (AgentId agent : List.of(AgentId.DEVELOPMENT_VALIDATE, AgentId.BUILD_CHECK)) {
             assertThat(reads).noneMatch(tool -> SpecMcpTools.attach(agent, tool));
             assertThat(refused).noneMatch(tool -> SpecMcpTools.attach(agent, tool));
+        }
+    }
+
+    @Test
+    void securityReviewGetsTheDeliveryReadsAndTheScanAndTheJudgesGetNone() {
+        List<String> reads = Stream.of(SpecMcpTools.SPEC_READS, SpecMcpTools.PROJECT_READS, SpecMcpTools.SOURCE_READS)
+                .flatMap(Set::stream).toList();
+        assertThat(reads).allMatch(tool -> SpecMcpTools.attach(AgentId.SECURITY_REVIEW, tool));
+        assertThat(SpecMcpTools.attach(AgentId.SECURITY_REVIEW, SpecMcpTools.SECURITY_INSPECT)).isTrue();
+        assertThat(SpecMcpTools.spec(SpecMcpTools.SECURITY_INSPECT)).isTrue();
+        for (AgentId agent : List.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, AgentId.DEVELOPMENT_IMPLEMENT,
+                AgentId.ARCHITECTURE_REVIEW, AgentId.READINESS, AgentId.QUALITY_JUDGE, AgentId.ARCHITECTURE_SELECT)) {
+            assertThat(SpecMcpTools.attach(agent, SpecMcpTools.SECURITY_INSPECT)).as(agent.value()).isFalse();
+            assertThat(SpecMcpTools.attach(agent, SpecMcpTools.SECURITY_INSPECT, List.of(SpecMcpTools.SECURITY_INSPECT)))
+                    .as(agent + " listed").isFalse();
+        }
+        for (AgentId agent : List.of(AgentId.QUALITY_JUDGE, AgentId.ARCHITECTURE_SELECT)) {
+            assertThat(reads).noneMatch(tool -> SpecMcpTools.attach(agent, tool));
+            assertThat(SpecMcpTools.attach(agent, "lookup", List.of("lookup"))).isFalse();
         }
     }
 }

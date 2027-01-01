@@ -10,11 +10,11 @@ One reactor builds and tests every module, whatever factory-app packages. Core h
 
 Parent: `org.springframework.boot:spring-boot-starter-parent:4.2.0`.
 
-Modules it builds: [factory-core](factory-core.md), [factory-test-contracts](factory-test-contracts.md), [factory-backends](factory-backends.md), [factory-app](factory-app.md), [factory-git-mcp](factory-git-mcp.md), [factory-client-mcp](factory-client-mcp.md), [factory-cli-mcp](factory-cli-mcp.md) and [factory-spec-mcp](factory-spec-mcp.md).
+Modules it builds: [factory-core](factory-core.md), [factory-test-contracts](factory-test-contracts.md), [factory-backends](factory-backends.md), [factory-app](factory-app.md), [factory-git-mcp](factory-git-mcp.md), [factory-client-mcp](factory-client-mcp.md) and [factory-spec-mcp](factory-spec-mcp.md).
 
 Libraries: `org.springframework.boot:spring-boot-starter-test` (test). Every module it builds inherits these dependencies.
 
-Versions it sets: `java.version` `25`, `spring-ai.version` `2.1.0`, `spring-ai-agent.version` `0.8.0`, `a2a-sdk.version` `1.5.1.Final`, `commonmark.version` `0.33.0`, `greenmail.version` `2.1.15`, `testcontainers-floci.version` `2.17.0`, `aws-sdk.version` `2.31.50`, `google-cloud-firestore.version` `3.43.0`, `google-auth.version` `1.48.0`, `azure-cosmos.version` `4.83.0`, `cucumber.version` `8.0.4`, `archunit.version` `1.5.1`, `datafaker.version` `3.0.0`, `spring-modulith.version` `2.2.0`, `modeljars.version` `0.1.81`, `models-spring-ai.version` `0.5.23`, `maven-compiler-plugin.version` `3.16.0`, `maven-install-plugin.version` `3.2.0`, `maven-deploy-plugin.version` `3.2.0`, `jacoco.version` `0.8.16`, `exec-maven-plugin.version` `3.7.0`, `maven-surefire.version` `3.6.1` and `maven-failsafe.version` `3.6.1`.
+Versions it sets: `java.version` `25`, `tomcat.version` `11.0.29`, `guava.version` `33.7.2-jre`, `lz4-java.version` `1.11.4`, `snappy-java.version` `1.1.10.9`, `spring-ai.version` `2.1.0`, `spring-ai-agent.version` `0.8.0`, `a2a-sdk.version` `1.5.1.Final`, `commonmark.version` `0.33.0`, `greenmail.version` `2.1.15`, `testcontainers-floci.version` `2.17.0`, `aws-sdk.version` `2.31.50`, `google-cloud-firestore.version` `3.43.0`, `google-auth.version` `1.48.0`, `azure-cosmos.version` `4.83.0`, `cucumber.version` `8.0.4`, `archunit.version` `1.5.1`, `datafaker.version` `3.0.0`, `spring-modulith.version` `2.2.0`, `modeljars.version` `0.1.81`, `models-spring-ai.version` `0.5.23`, `maven-compiler-plugin.version` `3.16.0`, `maven-install-plugin.version` `3.2.0`, `maven-deploy-plugin.version` `3.2.0`, `spotbugs-maven-plugin.version` `4.10.5.0`, `jacoco.version` `0.8.16`, `exec-maven-plugin.version` `3.7.0`, `maven-surefire.version` `3.6.1` and `maven-failsafe.version` `3.6.1`.
 
 `.java-version`, beside this POM, names the JDK: `25.0.5`.
 
@@ -28,10 +28,13 @@ Profiles:
 
 Plugins:
 
+- `maven-compiler-plugin`: javac -Xlint on every module.
 - `build-helper-maven-plugin`: Integration tests live in src/integration, apart from the unit tests in src/test, in every module.
 - `maven-surefire-plugin`: Unit tests and the Cucumber suite, from src/test.
 - `maven-failsafe-plugin`: Integration tests, from src/integration.
 - `jacoco-maven-plugin`
+- `maven-dependency-plugin`: Unused declared and used undeclared dependencies, at verify.
+- `spotbugs-maven-plugin`: SpotBugs on main classes.
 
 ## Training
 
@@ -42,5 +45,5 @@ Plugins:
 ### Answers
 
 1. Guarded LLM factory with observability.
-2. `factory-core`, `factory-test-contracts`, `factory-backends`, `factory-app`, `factory-git-mcp`, `factory-client-mcp`, `factory-cli-mcp`, `factory-spec-mcp`.
+2. `factory-core`, `factory-test-contracts`, `factory-backends`, `factory-app`, `factory-git-mcp`, `factory-client-mcp`, `factory-spec-mcp`.
 3. `unit-tests-skipped`, `e2e`, `ollama`, `modeljars`, `anthropic`.

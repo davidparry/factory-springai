@@ -18,16 +18,18 @@ import com.davidparry.factory.specmcp.catalog.SpecException;
 import com.davidparry.factory.specmcp.catalog.TddLog;
 import com.davidparry.factory.specmcp.project.RunSettings;
 import com.davidparry.factory.specmcp.project.Signatures.Run;
+import com.davidparry.factory.specmcp.project.ToolPath;
 import com.davidparry.factory.specmcp.project.Unit;
 
 /**
- * One unit's tests, run on this host with the command its ecosystem's definition gives and nothing a caller
- * wrote: started without a shell at the unit's build root, with only the environment the run settings pass,
+ * One unit's tests, run with the command its ecosystem's definition gives and nothing a caller wrote:
+ * started without a shell at the unit's build root, with only the environment the run settings pass,
  * stopped with every process it started when it passes the timeout, its JUnit XML reports read for the
  * counts and each test's outcome, and the outcome appended to the phase log. Only the reports the run
  * wrote are read: a report an earlier run left as it was, such as one for a test removed since, is not.
- * A host that lacks what the build needs, or where runs are off, runs nothing and says so, so a person
- * can run the tests and confirm.
+ * By default the build runs in a hardened container; host execution is an explicit opt-in. A host that
+ * lacks what the build needs, or where runs are off, runs nothing and says so, so a person can run the
+ * tests and confirm.
  */
 public final class TestRunner {
 
@@ -92,10 +94,34 @@ public final class TestRunner {
             left.putAll(reports(unit, run.verifyReports()));
         }
         Instant started = this.clock.instant();
+        Path work = this.root.resolve(unit.build().root()).normalize();
+        Path docker = this.settings.docker()
+                ? new ToolPath(this.settings.environment()).find("docker").orElse(Path.of("docker")) : null;
+        String container = null;
         Process process;
         try {
-            process = this.processes.start(command(unit, run, unit.build().executable(), verify),
-                    this.root.resolve(unit.build().root()).normalize(), this.settings.environment());
+            if (docker != null) {
+                String stamp = Sandbox.stamp(this.root);
+                if (!Sandbox.cached(this.root, stamp)) {
+                    String fetch = Sandbox.name();
+                    // Resolve the verification lifecycle now: a later GREEN run is offline, and the
+                    // stamp follows the build files, so a test-only fetch would leave package plugins out.
+                    List<String> resolve = run.verify().isEmpty() ? shown
+                            : command(unit, run, unit.build().launcher(), true);
+                    Map<String, Object> failed = fetch(unit, docker, work, resolve, stamp, fetch, started);
+                    if (failed != null) {
+                        return failed;
+                    }
+                }
+                container = Sandbox.name();
+                process = this.processes.start(Sandbox.launch(docker, this.root, work, Sandbox.offline(unit, shown),
+                        Sandbox.image(unit), false, container, Sandbox.user(this.root)), work,
+                        this.settings.environment());
+            }
+            else {
+                process = this.processes.start(command(unit, run, unit.build().executable(), verify), work,
+                        this.settings.environment());
+            }
         }
         catch (IOException ex) {
             throw new SpecException("The tests of unit " + unit.id() + " did not start: " + ex.getMessage());
@@ -104,15 +130,15 @@ public final class TestRunner {
         closeInput(process);
         boolean finished;
         try {
-            finished = process.waitFor(this.settings.timeout().toMillis(), TimeUnit.MILLISECONDS);
+            finished = process.waitFor(remaining(started), TimeUnit.MILLISECONDS);
         }
         catch (InterruptedException ex) {
-            kill(process);
+            stop(process, docker, container);
             Thread.currentThread().interrupt();
             throw new SpecException("The test run of unit " + unit.id() + " was interrupted and stopped.");
         }
         if (!finished) {
-            kill(process);
+            stop(process, docker, container);
         }
         output.await(DRAIN);
         Reports reports = new Reports();
@@ -262,6 +288,77 @@ public final class TestRunner {
         catch (IOException ex) {
             // The run ended before its input was closed.
         }
+    }
+
+    /**
+     * Fetch dependencies into the checkout cache. {@code null} when the fetch succeeded; otherwise the
+     * unavailable-style body of a fetch that timed out or broke, already logged.
+     */
+    private Map<String, Object> fetch(Unit unit, Path docker, Path work, List<String> shown, String stamp,
+            String container, Instant started) throws IOException {
+        Process process = this.processes.start(Sandbox.launch(docker, this.root, work,
+                Sandbox.fetch(unit, shown, stamp), Sandbox.image(unit), true, container, Sandbox.user(this.root)),
+                work, this.settings.environment());
+        Output output = Output.read(process.getInputStream(), unit.ecosystem().run().compileFailures());
+        closeInput(process);
+        boolean finished;
+        try {
+            finished = process.waitFor(remaining(started), TimeUnit.MILLISECONDS);
+        }
+        catch (InterruptedException ex) {
+            stop(process, docker, container);
+            Thread.currentThread().interrupt();
+            throw new SpecException("The test run of unit " + unit.id() + " was interrupted and stopped.");
+        }
+        if (!finished) {
+            stop(process, docker, container);
+        }
+        output.await(DRAIN);
+        if (finished && process.exitValue() == 0) {
+            return null;
+        }
+        String status = finished ? TddLog.BROKEN : TIMEOUT;
+        String phase = TddLog.record(this.root, Map.of("tests", 0, "failures", 0, "errors", 0, "skipped", 0), status,
+                this.clock.instant());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("unit", unit.id());
+        body.put("status", status);
+        body.put("runner", unit.build().launcher());
+        body.put("command", String.join(" ", shown));
+        body.put("compiled", output.compiled());
+        body.put("exitCode", finished ? process.exitValue() : null);
+        body.put("tests", 0);
+        body.put("failures", 0);
+        body.put("errors", 0);
+        body.put("skipped", 0);
+        body.put("outcomes", List.of());
+        body.put("failedTests", List.of());
+        body.put("phase", phase);
+        body.put("output", output.tail());
+        body.put("nextStep", nextStep(status, false));
+        return body;
+    }
+
+    private long remaining(Instant started) {
+        long left = this.settings.timeout().toMillis() - Duration.between(started, this.clock.instant()).toMillis();
+        return Math.max(left, 1);
+    }
+
+    private void stop(Process process, Path docker, String container) {
+        if (docker != null) {
+            try {
+                Process killer = this.processes.start(Sandbox.kill(docker, container), this.root,
+                        this.settings.environment());
+                killer.waitFor(DRAIN.toMillis(), TimeUnit.MILLISECONDS);
+            }
+            catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+            catch (IOException ex) {
+                // The container is already gone, or docker is not there to stop it.
+            }
+        }
+        kill(process);
     }
 
     private static void kill(Process process) {

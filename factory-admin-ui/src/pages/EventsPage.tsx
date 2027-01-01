@@ -16,7 +16,7 @@ function matches(event: FactoryEvent, filter: string): boolean {
 export function EventsPage() {
   const { data, error } = useLoad<FactoryEvent[]>("/api/admin/events");
   const [filter, setFilter] = useState("");
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -25,6 +25,7 @@ export function EventsPage() {
   const shown = data.filter((event) => matches(event, filter));
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="Events"
         help={fields.events}

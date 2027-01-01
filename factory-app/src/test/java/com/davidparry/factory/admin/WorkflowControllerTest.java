@@ -29,6 +29,7 @@ import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
+import com.davidparry.factory.domain.route.RouteSteps;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
 import com.davidparry.factory.domain.run.SessionIndex;
@@ -67,9 +68,9 @@ class WorkflowControllerTest {
         JsonNode nodes = listing.get("shape").get("nodes");
         assertThat(nodes.get(0).get("id").asString()).isEqualTo("start");
         assertThat(nodes.get(1).get("kind").asString()).isEqualTo("step");
-        assertThat(List.of(nodes.get(14).get("id").asString(), nodes.get(15).get("id").asString(),
-                nodes.get(16).get("id").asString(), nodes.get(17).get("id").asString())).containsExactly(
-                        "development.implement", "development.validate", "build.check", "architecture.delivery-review");
+        assertThat(List.of(nodes.get(16).get("id").asString(), nodes.get(17).get("id").asString(),
+                nodes.get(18).get("id").asString(), nodes.get(19).get("id").asString())).containsExactly(
+                        "development.implement", "build.check", "development.validate", "architecture.delivery-review");
         assertThat(listing.get("shape").get("edges").get(0).get("label").asString()).isEqualTo("requirements posted");
         JsonNode session = listing.get("workflows").get(0);
         assertThat(session.get("work").asString()).isEqualTo("REQ-7");
@@ -77,7 +78,7 @@ class WorkflowControllerTest {
         assertThat(session.get("active").asString()).isEqualTo("architecture.survey");
         assertThat(session.get("activeState").asString()).isEqualTo("active");
         assertThat(session.get("done").asInt()).isZero();
-        assertThat(session.get("steps").asInt()).isEqualTo(17);
+        assertThat(session.get("steps").asInt()).isEqualTo(RouteSteps.NAMES.size());
     }
 
     @Test
@@ -93,8 +94,7 @@ class WorkflowControllerTest {
         assertThat(workflow.get("work").asString()).isEqualTo("REQ-7");
         assertThat(workflow.get("active").asString()).isEqualTo("requirements.catalog");
         assertThat(workflow.get("checkpoints").asInt()).isZero();
-        JsonNode readiness = workflow.get("nodes").get(2);
-        assertThat(readiness.get("id").asString()).isEqualTo("readiness");
+        JsonNode readiness = node(workflow, "readiness");
         assertThat(readiness.get("state").asString()).isEqualTo("done");
         assertThat(readiness.get("attempts").get(0).get("step").asString()).isEqualTo("readiness#1");
         assertThat(readiness.get("attempts").get(0).get("result").asString()).isEqualTo("SUCCEEDED");
@@ -137,12 +137,9 @@ class WorkflowControllerTest {
     void theAgentsRouteCarriesEveryPackAndTheServersThisProcessIsConnectedTo() throws Exception {
         JsonNode directory = body(this.mvc.perform(get("/api/admin/workflows/agents")).andExpect(status().isOk()));
 
-        assertThat(directory.get("servers")).as("the session command server is listed when no shared client is connected")
-                .hasSize(1);
-        assertThat(directory.get("servers").get(0).get("name").asString()).isEqualTo("factory-cli");
-        assertThat(directory.get("servers").get(0).get("tools").get(0).asString()).isEqualTo("run_command");
+        assertThat(directory.get("servers")).as("no shared MCP client is connected in this test").isEmpty();
         JsonNode readiness = agent(directory, "readiness");
-        assertThat(readiness.get("mcpTools").get(0).asString()).isEqualTo("run_command");
+        assertThat(readiness.get("mcpTools")).isEmpty();
         assertThat(agent(directory, "improvement.triage").get("mcpTools")).isEmpty();
         assertThat(readiness.get("modelRole").asString()).isEqualTo("decision");
         assertThat(readiness.get("skills").get(0).get("id").asString()).isEqualTo("ambiguity-default");

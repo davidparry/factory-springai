@@ -19,7 +19,7 @@ export function requestsPath(work: string): string {
  */
 export function HumanRequests({ work, answerable = true }: { work: string; answerable?: boolean }) {
   const { data, error, reload } = useLoad<HumanRequestView[]>(requestsPath(work), answerable ? 0 : livePollMs);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -27,6 +27,7 @@ export function HumanRequests({ work, answerable = true }: { work: string; answe
   }
   return (
     <section className="requests" aria-label="Requests for a person">
+      {error !== "" ? <ErrorState error={error} /> : null}
       <h2 className="section-title">Requests for a person<Tip help={fields.humanRequests} /></h2>
       {data.length === 0 ? <Empty>No rule has asked a person about this work.</Empty> : data.map((request) => (
         <RequestArticle key={request.id} work={work} request={request} onAnswered={reload} answerable={answerable} />

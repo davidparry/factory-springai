@@ -104,7 +104,8 @@ class CloudFoundryProfileTest {
                 "name": "factory-admin",
                 "label": "user-provided",
                 "credentials": {
-                  "token": "admin-token-from-the-binding"
+                  "token": "admin-token-from-the-binding",
+                  "runs-token": "runs-token-from-the-binding"
                 }
               }]
             }
@@ -157,26 +158,32 @@ class CloudFoundryProfileTest {
         Environment environment = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS));
 
         assertThat(environment.getProperty("factory.admin.token")).isEqualTo("admin-token-from-the-binding");
+        assertThat(environment.getProperty("factory.runs.token")).isEqualTo("runs-token-from-the-binding");
     }
 
     /** cf set-env factory-springai FACTORY_ADMIN_TOKEN replaces the binding's token at the next restart. */
     @Test
     void factoryAdminTokenInTheEnvironmentBeatsTheBinding() {
         Environment environment = environment(Map.of("VCAP_SERVICES", CLOUD_BINDINGS),
-                Map.of("FACTORY_ADMIN_TOKEN", "admin-token-from-the-environment"));
+                Map.of("FACTORY_ADMIN_TOKEN", "admin-token-from-the-environment",
+                        "FACTORY_RUNS_TOKEN", "runs-token-from-the-environment"));
 
         assertThat(environment.getProperty("factory.admin.token")).isEqualTo("admin-token-from-the-environment");
+        assertThat(environment.getProperty("factory.runs.token")).isEqualTo("runs-token-from-the-environment");
     }
 
-    /** The laptop binds no factory-admin: ops/cloudfoundry/local/run.sh sets FACTORY_ADMIN_TOKEN instead. */
+    /** The laptop binds no factory-admin: ops/cloudfoundry/local/run.sh sets the tokens instead. */
     @Test
     void theLaptopsBindingsLeaveTheAdminTokenToTheEnvironment() throws IOException {
         Environment unset = environment(Map.of("VCAP_SERVICES", laptopBindings()));
         Environment set = environment(Map.of("VCAP_SERVICES", laptopBindings()),
-                Map.of("FACTORY_ADMIN_TOKEN", "admin-token-from-run-sh"));
+                Map.of("FACTORY_ADMIN_TOKEN", "admin-token-from-run-sh",
+                        "FACTORY_RUNS_TOKEN", "runs-token-from-run-sh"));
 
         assertThat(unset.getProperty("factory.admin.token")).isEmpty();
+        assertThat(unset.getProperty("factory.runs.token")).isEmpty();
         assertThat(set.getProperty("factory.admin.token")).isEqualTo("admin-token-from-run-sh");
+        assertThat(set.getProperty("factory.runs.token")).isEqualTo("runs-token-from-run-sh");
     }
 
     /** cf push stops on a service the space lacks, and the app on a binding the manifest leaves out. */
@@ -385,8 +392,8 @@ class CloudFoundryProfileTest {
         TestRunProperties local = Binder.get(environment(Map.of("VCAP_SERVICES", laptopBindings()), Map.of(), "local"))
                 .bind("factory.tests.run", TestRunProperties.class).get();
 
-        assertThat(cloud).isEqualTo(new TestRunProperties(false, Duration.ofMinutes(4)));
-        assertThat(local).isEqualTo(new TestRunProperties(true, Duration.ofMinutes(4)));
+        assertThat(cloud).isEqualTo(new TestRunProperties(false, Duration.ofMinutes(4), "docker"));
+        assertThat(local).isEqualTo(new TestRunProperties(true, Duration.ofMinutes(4), "docker"));
     }
 
     @Test

@@ -81,7 +81,6 @@ public class DesignReviewSteps {
             firstRound(DUPLICATE);
             this.design.respondsWith(WorkflowSteps.componentDraft("Ledger"));
             this.design.respondsWith(WorkflowSteps.TASKS);
-            this.judge.respondsWith(WorkflowSteps.TRACE);
             this.design.respondsWith(WorkflowSteps.DESIGN_APPROVED);
             this.design.respondsWith(WorkflowSteps.TECHNICAL);
         });
@@ -92,7 +91,6 @@ public class DesignReviewSteps {
         this.workflow.queueDesignRounds(() -> {
             firstRound(UNTIED);
             this.design.respondsWith(REPLANNED);
-            this.judge.respondsWith(WorkflowSteps.TRACE);
             this.design.respondsWith(WorkflowSteps.DESIGN_APPROVED);
             this.design.respondsWith(WorkflowSteps.TECHNICAL);
         });
@@ -103,7 +101,6 @@ public class DesignReviewSteps {
         this.workflow.queueDesignRounds(() -> {
             firstRound(UNTIED);
             this.design.respondsWith(REPLANNED);
-            this.judge.respondsWith(WorkflowSteps.TRACE);
             this.design.respondsWith(revise(UNTIED));
             this.design.respondsWith(WorkflowSteps.TECHNICAL);
         });
@@ -156,12 +153,11 @@ public class DesignReviewSteps {
                 "Design round 2, let stand by a person: " + UNTIED.note()));
     }
 
-    /** The first round's replies: the draft, the risks, the plan and the trace, then a review finding {@code finding}. */
+    /** The first round's replies: the draft, the risks and the plan, then a review finding {@code finding}. */
     private void firstRound(DesignReview.Finding finding) {
         this.design.respondsWith(WorkflowSteps.componentDraft("Billing"));
         this.design.respondsWith(WorkflowSteps.RISKS);
         this.design.respondsWith(WorkflowSteps.TASKS);
-        this.judge.respondsWith(WorkflowSteps.TRACE);
         this.design.respondsWith(revise(finding));
     }
 

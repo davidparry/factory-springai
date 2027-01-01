@@ -21,4 +21,14 @@ class ModelRoleTest {
     void designFallsBackToAConservativeDefault() {
         assertThat(ModelRole.DESIGN.resolveTemperature(null)).isEqualTo(ModelRole.DEFAULT_DESIGN_TEMPERATURE);
     }
+
+    @Test
+    void reviewHonoursItsConfiguredTemperatureLikeDesign() {
+        assertThat(ModelRole.REVIEW.resolveTemperature(0.7)).isEqualTo(0.7);
+    }
+
+    @Test
+    void reviewFallsBackToTheSameDefaultAsDesign() {
+        assertThat(ModelRole.REVIEW.resolveTemperature(null)).isEqualTo(ModelRole.DEFAULT_DESIGN_TEMPERATURE);
+    }
 }

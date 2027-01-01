@@ -68,6 +68,26 @@ class IntakePollerTest {
     }
 
     @Test
+    void aPollThatAcceptedWorkDoesNotPause() throws InterruptedException {
+        CountDownLatch accepted = new CountDownLatch(1);
+        when(this.pump.drain(10)).thenAnswer(invocation -> {
+            accepted.countDown();
+            return 1;
+        });
+        IntakePoller poller = new IntakePoller(this.pump, recording(new CountDownLatch(0)));
+
+        poller.start();
+        try {
+            assertThat(accepted.await(10, TimeUnit.SECONDS)).isTrue();
+        }
+        finally {
+            poller.stop();
+        }
+
+        assertThat(this.pauses).isEmpty();
+    }
+
+    @Test
     void stoppingAPollerThatNeverStartedIsHarmless() {
         IntakePoller poller = new IntakePoller(this.pump, recording(new CountDownLatch(0)));
 

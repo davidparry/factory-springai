@@ -28,4 +28,4 @@ Public surface:
 
 1. The index works that let a link's token find its request: `human-link-<sha256>` holds a `LinkTarget`, then the link's `HumanDelivery` records.
 2. `work`, `reserved`, `create`, `target`, `delivered`, `deliveries`.
-3. [HitlConfig](../../config/HitlConfig.md), [HumanDesk](HumanDesk.md), [HumanGate](HumanGate.md), [InboxNotifier](../../adapter/human/InboxNotifier.md), [IntakePump](IntakePump.md) and [MemoryStoreContract](../../contract/MemoryStoreContract.md).
+3. [ApprovalResumeJobs](ApprovalResumeJobs.md), [HitlConfig](../../config/HitlConfig.md), [HumanDesk](HumanDesk.md), [HumanGate](HumanGate.md), [InboxNotifier](../../adapter/human/InboxNotifier.md), [IntakePump](IntakePump.md) and [MemoryStoreContract](../../contract/MemoryStoreContract.md).

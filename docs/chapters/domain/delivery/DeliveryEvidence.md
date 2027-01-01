@@ -24,4 +24,4 @@ Nested record `DeliveryEvidence.Change`: A file observed on disk, with no before
 
 1. The actual before/after content of the changed Java files and the checkout snapshot it left.
 2. `DeliveryEvidence(String fingerprint, List<Change> changes)`
-3. [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliveryBrief](DeliveryBrief.md), [DeliveryChecks](DeliveryChecks.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md), [DevelopmentDraft](DevelopmentDraft.md) and [SessionRepositories](../readiness/SessionRepositories.md).
+3. [CheckoutDeliveryWork](../../adapter/agent/CheckoutDeliveryWork.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliveryBrief](DeliveryBrief.md), [DeliveryChecks](DeliveryChecks.md), [DeliverySessions](../readiness/DeliverySessions.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md) and [DevelopmentDraft](DevelopmentDraft.md).

@@ -17,8 +17,8 @@ Packages:
 - [`com.davidparry.factory.specmcp`](../specmcp/SpecMcpApplication.md), in The spec MCP server: 2 types
 - [`com.davidparry.factory.specmcp.catalog`](../specmcp/catalog/Acceptance.md), in The spec MCP server: catalog files: 18 types
 - [`com.davidparry.factory.specmcp.features`](../specmcp/features/FeatureDoc.md), in The spec MCP server: feature files: 6 types
-- [`com.davidparry.factory.specmcp.project`](../specmcp/project/Architecture.md), in The spec MCP server: project facts and test setup: 30 types
-- [`com.davidparry.factory.specmcp.project.runner`](../specmcp/project/runner/Output.md), in The spec MCP server: test runs: 4 types
+- [`com.davidparry.factory.specmcp.project`](../specmcp/project/Architecture.md), in The spec MCP server: project facts and test setup: 31 types
+- [`com.davidparry.factory.specmcp.project.runner`](../specmcp/project/runner/Output.md), in The spec MCP server: test runs: 5 types
 - [`com.davidparry.factory.specmcp.rules`](../specmcp/rules/Asks.md), in The spec MCP server: validation and review: 5 types
 - [`com.davidparry.factory.specmcp.tools`](../specmcp/tools/Arguments.md), in The spec MCP server: tools: 9 types
 
@@ -50,7 +50,7 @@ Files:
 - [`src/test/resources/recorded/existing-sequence.json`](../../../factory-spec-mcp/src/test/resources/recorded/existing-sequence.json): Read by [RecordedSequencesTest](../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/RecordedSequencesTest.java).
 - [`src/test/resources/recorded/factory-sequence.json`](../../../factory-spec-mcp/src/test/resources/recorded/factory-sequence.json): Read by [RecordedSequencesTest](../../../factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/RecordedSequencesTest.java).
 
-Test sources: 65 files under `src/test/java` and 0 under `src/integration/java`.
+Test sources: 69 files under `src/test/java` and 0 under `src/integration/java`.
 
 Plugins:
 

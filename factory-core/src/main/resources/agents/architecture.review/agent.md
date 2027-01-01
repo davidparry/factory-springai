@@ -1,6 +1,6 @@
 ---
 id: architecture.review
-model-role: design
+model-role: review
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [architecture-review-guard]
 tools:

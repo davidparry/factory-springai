@@ -1,6 +1,10 @@
 package com.davidparry.factory.e2e;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -276,7 +280,7 @@ class FactoryStackE2EIT {
         assertThat(health.getStatusCode().value()).as(health.getBody()).isEqualTo(200);
         assertThat(json(health.getBody())).containsEntry("status", "UP");
 
-        assertThat(app.prometheusScrape()).contains("cloud=\"%s\"".formatted(STACK.backends().cloud()));
+        assertThat(prometheusScrape(this.port)).contains("cloud=\"%s\"".formatted(STACK.backends().cloud()));
     }
 
     @Test
@@ -322,10 +326,11 @@ class FactoryStackE2EIT {
         await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
             String rules = prom.get("/api/v1/rules?type=alert").getBody();
             assertThat(rules).contains("GuardrailViolationsFiring", "ToolLimitHitRepeatedly", "McpCallsUnverified",
-                    "McpCallsFailing", "SchemaRetriesExhausted", "RequirementsBacklogStuck");
+                    "McpCallsFailing", "SchemaRetriesExhausted", "RequirementsBacklogStuck", "JudgeUnavailable",
+                    "SecurityReviewBlocked", "RuntimeViolationHigh");
             assertThat(Pattern.compile("\"health\":\"ok\"").matcher(rules).results().count())
                     .as("every alert has been evaluated without an error: %s", rules)
-                    .isEqualTo(6);
+                    .isEqualTo(9);
         });
     }
 
@@ -504,11 +509,12 @@ class FactoryStackE2EIT {
     /**
      * A run sent through the stack's intake, carrying a memory context: the readiness agent asks a
      * question, which the waiting notice carries, the answer resumes the run through design,
-     * traceability and a design review that approves without its model, since no checkout holds a
-     * requirement this run wrote, the test branch ends at its setup with no checkout to test and no
-     * model call, and completion leaves the answer in the context and in long-term memory. Every
-     * model call reports usage, so each writes spend rows, and on a stack that publishes board events
-     * every board write goes out but the run's checkpoints, which the completed run has hidden.
+     * traceability computed from the draft, and a design review that approves without its model,
+     * since no checkout holds a requirement this run wrote, the test branch ends at its setup with
+     * no checkout to test and no model call, and completion leaves the answer in the context and in
+     * long-term memory. Every model call reports usage, so each writes spend rows, and on a stack
+     * that publishes board events every board write goes out but the run's checkpoints, pass
+     * owners, pending evaluations and the session directory, which stay off the topic.
      */
     @Test
     void aQueuedRunWithAContextIsJudgedAnsweredAndRemembered() {
@@ -534,8 +540,7 @@ class FactoryStackE2EIT {
                     .containsExactly("currency");
 
             this.ollama.respondsWithUsage(VERDICT, 800, 50)
-                    .respondsWithUsage(CATALOG, 800, 20)
-                    .respondsWithUsage("{\"coveredRequirementIds\":[\"AC-1\"]}", 600, 20);
+                    .respondsWithUsage(CATALOG, 800, 20);
             this.anthropic.respondsWithUsage("{\"components\":[{\"id\":\"billing\",\"name\":\"Billing\","
                     + "\"responsibility\":\"charge\",\"requirementIds\":[\"AC-1\"]}],\"rationale\":\"named\"}", 1200, 300)
                     .respondsWithUsage("{\"risks\":[\"AC-1 scope\"]}", 900, 100)
@@ -598,8 +603,8 @@ class FactoryStackE2EIT {
             assertThat(this.archive.read(work)).as("a local archive keeps nothing").isEmpty();
         }
 
-        assertThat(spend().rows(DECISION_MODEL)).as("two readiness calls, the catalog and traceability")
-                .isEqualTo(decisionSpend + 4);
+        assertThat(spend().rows(DECISION_MODEL)).as("two readiness calls and the catalog")
+                .isEqualTo(decisionSpend + 3);
         assertThat(spend().rows(DESIGN_MODEL)).as("components, risks, the task plan and the technical design")
                 .isEqualTo(designSpend + 4);
         assertThat(spend().rows(AgentId.READINESS.value() + "|" + DECISION_MODEL)).isEqualTo(readinessSpend + 2);
@@ -608,7 +613,10 @@ class FactoryStackE2EIT {
 
         if (STACK.backends().events().contains("kafka")) {
             Set<Long> sequences = this.memory.history(work).stream()
-                    .filter(entry -> !entry.slice().equals(MemoryId.CHECKPOINTS))
+                    .filter(entry -> !entry.slice().equals(MemoryId.CHECKPOINTS)
+                            && !entry.slice().equals(MemoryId.PASS_LEASES)
+                            && !entry.slice().equals(MemoryId.PENDING_EVALUATION)
+                            && !entry.slice().equals(MemoryId.SESSIONS))
                     .map(MemoryEntry::sequence)
                     .collect(Collectors.toSet());
             try (KafkaBoardEvents events = new KafkaBoardEvents(StackContainers.KAFKA, this.boardEventsTopic)) {
@@ -616,8 +624,10 @@ class FactoryStackE2EIT {
                 assertThat(published).filteredOn(event -> event.kind() == BoardEvent.Kind.APPENDED)
                         .extracting(BoardEvent::slice)
                         .contains("requirements", "prior-qa", "decisions", "attempts", "run-status");
-                assertThat(published).as("the run's checkpoints are the engine's own and stay off the topic")
-                        .extracting(BoardEvent::slice).doesNotContain(MemoryId.CHECKPOINTS.value());
+                assertThat(published).as("checkpoints, pass owners, pending evaluations and sessions stay off the topic")
+                        .extracting(BoardEvent::slice).doesNotContain(MemoryId.CHECKPOINTS.value(),
+                                MemoryId.PASS_LEASES.value(), MemoryId.PENDING_EVALUATION.value(),
+                                MemoryId.SESSIONS.value());
                 assertThat(published).as("payloads stay out unless include-payload is on")
                         .allSatisfy(event -> assertThat(event.payload()).isNull());
             }
@@ -769,7 +779,6 @@ class FactoryStackE2EIT {
                             + "\"given\":\"a charge is accepted\",\"when\":\"it is stored\","
                             + "\"then\":\"the charge is recorded\"}],"
                             + "\"design\":\"Record the charge with the build already there.\"}");
-            this.ollama.respondsWith("{\"coveredRequirementIds\":[\"AC-1\"]}");
             HitlClient.Reply answered = hitl.answer(token, UUID.randomUUID().toString(), "{\"outcome\":\"proceed\"}");
             assertThat(answered.status()).as(answered.body().toString()).isEqualTo(202);
 
@@ -890,6 +899,8 @@ class FactoryStackE2EIT {
         Path renderedConfig = Files.createTempFile("prometheus", ".yml");
         Files.writeString(renderedConfig, Files.readString(configDirectory.resolve("prometheus.yml"))
                 .replace("__APP_TARGET__", "host.testcontainers.internal:" + appPort));
+        Path metricsToken = Files.createTempFile("metrics", ".token");
+        Files.writeString(metricsToken, "test-admin-token");
 
         // The Prometheus image runs as nobody, and a temp file is created 0600, so the copied
         // config needs an explicit readable mode or Prometheus exits before it can start.
@@ -897,9 +908,32 @@ class FactoryStackE2EIT {
                 .withExposedPorts(9090)
                 .withCopyFileToContainer(MountableFile.forHostPath(renderedConfig, 0644),
                         "/etc/prometheus/prometheus.yml")
+                .withCopyFileToContainer(MountableFile.forHostPath(metricsToken, 0644),
+                        "/etc/prometheus/metrics-token")
                 .withCopyFileToContainer(MountableFile.forHostPath(configDirectory.resolve("rules"), 0755),
                         "/etc/prometheus/rules")
                 .waitingFor(Wait.forHttp("/-/ready").forPort(9090).withStartupTimeout(Duration.ofSeconds(60)));
         prometheus.start();
+    }
+
+    /** Direct scrape of this process: local stacks leave it open, every other stack wants the admin token. */
+    private static String prometheusScrape(int port) {
+        try {
+            HttpRequest.Builder request = HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + port + "/actuator/prometheus"));
+            if (!STACK.local()) {
+                request.header("Authorization", "Bearer test-admin-token");
+            }
+            HttpResponse<String> response = HttpClient.newHttpClient()
+                    .send(request.GET().build(), HttpResponse.BodyHandlers.ofString());
+            return response.body();
+        }
+        catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Could not scrape /actuator/prometheus", ex);
+        }
+        catch (IOException ex) {
+            throw new IllegalStateException("Could not scrape /actuator/prometheus", ex);
+        }
     }
 }

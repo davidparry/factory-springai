@@ -30,6 +30,7 @@ Public surface:
 - `UNEXPECTED_FINISH("unexpected-finish")`
 - `TOOL_LIMIT("tool-limit")`: The model kept calling tools past the limit.
 - `TOOL_MINIMUM("tool-minimum")`: A tool the step required did not run enough times.
+- `UNKNOWN_TOOL("unknown-tool")`: A model asked to call a tool that was not offered in this request.
 - `TOOL_MAX("tool-max")`: The model asked for a pack tool more times in one call than its pack allows, so the tool did not run and the model was told why in the tool's result.
 - `MCP_UNVERIFIED("mcp-unverified")`: An MCP tool call did not carry the agent that is running the step.
 - `SCHEMA("schema")`: A guardrail: a reply failed its schema, whether or not a repair then fixed it.
@@ -63,6 +64,10 @@ Public surface:
 - `SETUP_INCOMPLETE("setup-incomplete")`: The recipes the setup step chose left a unit with a gap project_inspect still reports.
 - `SETUP_BROKE_BUILD("setup-broke-build")`: After the setup step's recipes, the unit's build no longer compiles, or a test that passed before fails.
 - `TESTS_NOT_RED("tests-not-red")`: The tests the unit step wrote did not all fail for the missing production code: one passed, failed for another reason, did not compile or did not run, a step has no definition, or a test that passed before fails.
+- `JUDGE_REJECTED("judge-rejected")`: The shared judge scored the output below its threshold in every remediation round.
+- `JUDGE_UNAVAILABLE("judge-unavailable")`: The shared judge gave no assessment, so the output is not accepted.
+- `JUDGE_BUDGET("judge-budget")`: The run spent the tokens judging may use.
+- `RUNTIME_VIOLATION("runtime-violation")`: A runtime check of a step's preconditions, postconditions or transitions failed.
 - `String code()`: The code as stored and tagged, such as `rate-limited`.
 - `static Optional<ReasonCode> of(String code)`: The reason `code` spells; empty for an `http-<status>` code or one an older build stored.
 - `String toString()`

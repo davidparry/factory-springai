@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.domain.improvement.ImprovementStore;
+import com.davidparry.factory.domain.improvement.TurnKind;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.run.RunResult;
 import com.davidparry.factory.domain.run.RunState;
@@ -85,6 +86,24 @@ class ImprovementRunObserverTest {
                 .startsWith("status: " + RunStatus.COMPLETED.code() + "\n")
                 .contains("app.ai.calls")
                 .doesNotContain("jvm.gc.pause"));
+    }
+
+    @Test
+    void theTerminalStepIsRecordedAlongsideTheUnchangedModelTurn() {
+        Replay.use(this.store);
+
+        new ImprovementRunObserver(this.store, new ImprovementSignal(), null).observeRun(new WorkId("billing"), () -> {
+            Replay.nest("development.validate");
+            Replay.model("decision", "the whole prompt", "the whole reply");
+            Replay.unnest(true);
+            return new RunResult(new RunState(RunStatus.FAILED, "schema-invalid", "development.validate",
+                    List.of(), 0L, 0L, 0L, 1), 1);
+        });
+
+        var pass = this.store.list().getFirst();
+        assertThat(pass.metrics()).contains("step: development.validate\n");
+        assertThat(this.store.turns(pass.id())).filteredOn(turn -> turn.kind() == TurnKind.MODEL).singleElement()
+                .satisfies(turn -> assertThat(turn.payload()).isEqualTo("prompt:\nthe whole prompt\nreply:\nthe whole reply"));
     }
 
     @Test

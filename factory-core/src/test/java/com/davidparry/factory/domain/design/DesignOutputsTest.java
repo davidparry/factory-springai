@@ -39,6 +39,22 @@ class DesignOutputsTest {
         assertThat(DesignOutputs.newest(board, this.codec, AgentId.DESIGN_COMPONENTS, TaskPlan.class)).isNull();
     }
 
+    @Test
+    void theGuardsReadTheOptionCodeSelectedAfterTheDraft() {
+        ComponentDraft.Component billing = new ComponentDraft.Component("billing", "Billing", "charges",
+                List.of("AC-1"));
+        ComponentDraft.Component ledger = new ComponentDraft.Component("ledger", "Ledger", "records", List.of("AC-1"));
+        ComponentDraft draft = new ComponentDraft(List.of(billing), "one",
+                List.of(new ComponentDraft.Alternative("ledger", List.of(ledger), "two")));
+        write(AgentId.DESIGN_COMPONENTS, draft);
+        write(AgentId.ARCHITECTURE_SELECT, new com.davidparry.factory.domain.assurance.Selection("ledger", List.of(),
+                false));
+        BoardView board = new BoardView(this.memory, this.codec, WORK);
+
+        assertThat(DesignOutputs.newest(board, this.codec, AgentId.DESIGN_COMPONENTS, ComponentDraft.class)
+                .components()).containsExactly(ledger);
+    }
+
     private void write(AgentId agent, Object output) {
         StepAttempt record = StepAttempt.succeeded(AttemptContext.first(StepKey.of(agent, 1)), agent,
                 this.codec.typeOf(output.getClass()), this.codec.encode(output));

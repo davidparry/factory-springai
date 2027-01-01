@@ -13,7 +13,6 @@ import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.testsupport.JsonFixtures;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class QueueRunIntakeTest {
 
@@ -83,10 +82,14 @@ class QueueRunIntakeTest {
     }
 
     @Test
-    void aBodyThatIsNotAnIntakeMessageFailsThePoll() {
+    void malformedBodiesDoNotCostTheRestOfTheClaimedBatch() {
+        IntakeMessage start = new IntakeMessage(new WorkId("REQ-1"), IntakeMessage.Kind.START, "Charge.",
+                List.of("payments"));
         this.queue.send("not an intake message");
+        this.queue.send("null");
+        this.intake.send(start);
 
-        assertThatThrownBy(() -> this.intake.poll(1)).isInstanceOf(IllegalStateException.class)
-            .hasMessage("Could not read an intake message");
+        assertThat(this.intake.poll(3)).containsExactly(start);
+        assertThat(this.intake.poll(3)).isEmpty();
     }
 }

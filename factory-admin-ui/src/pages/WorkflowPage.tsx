@@ -30,11 +30,8 @@ export function WorkflowPage() {
   const shape = useLoad<WorkflowListing>("/api/admin/workflows", 0);
   const [picked, setPicked] = useState("");
   const tab = useTab(tabs);
-  if (error !== "") {
-    return <ErrorState error={error} />;
-  }
-  if (shape.error !== "") {
-    return <ErrorState error={shape.error} />;
+  if ((data === null && error !== "") || (shape.data === null && shape.error !== "")) {
+    return <ErrorState error={error !== "" ? error : shape.error} />;
   }
   if (data === null || shape.data === null) {
     return <Loading>Loading the session.</Loading>;
@@ -44,6 +41,8 @@ export function WorkflowPage() {
   const node = data.nodes.find((item) => item.id === selected) ?? null;
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
+      {shape.error !== "" ? <ErrorState error={shape.error} /> : null}
       <PageHeader
         title={data.clientId ?? data.work}
         help={fields.workflow}
@@ -343,7 +342,7 @@ function AttemptsTable({ attempts }: { attempts: WorkflowAttempt[] }) {
 
 function WorkflowMemory({ work }: { work: string }) {
   const { data, error } = useLoad<WorkView>(`/api/admin/works/${encodeURIComponent(work)}`, livePollMs);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -351,6 +350,7 @@ function WorkflowMemory({ work }: { work: string }) {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <h2 className="section-title first">Memory</h2>
       <p className="page-lede">What this work's agents can read: the board they share now, the contexts that outlive it, and the long-term propositions drawn from both.</p>
       <Card title="Passes linked here" help={fields.links}>

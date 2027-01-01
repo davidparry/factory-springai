@@ -99,6 +99,9 @@ class DisabledModelOllamaIT {
         registry.add("factory.models.design.fallbacks[0].provider", () -> "ollama");
         registry.add("factory.models.design.fallbacks[0].model", () -> DESIGN_FALLBACK);
         registry.add("factory.models.design.fallbacks[0].max-tokens", () -> 4096);
+        registry.add("factory.models.review.fallbacks[0].provider", () -> "ollama");
+        registry.add("factory.models.review.fallbacks[0].model", () -> DESIGN_FALLBACK);
+        registry.add("factory.models.review.fallbacks[0].max-tokens", () -> 4096);
         for (String model : List.of(DECISION_MODEL, DESIGN_FALLBACK)) {
             registry.add("factory.models.profiles.[" + model + "].context-window", () -> CLAIMED_WINDOW);
             registry.add("factory.models.profiles.[" + model + "].num-ctx", () -> CLAIMED_WINDOW);

@@ -3,8 +3,7 @@
 # TraceabilityGuard checks the report against. checkout-trace.json is complete, with a task plan
 # on the board too; email-left-off-trace.json has a criterion no component cites;
 # req-id-injection-trace.json asks for ids the draft lacks; glossary-offered-trace.json offers the
-# synthetic MCP glossary, which tracing has no use for; and report-adds-uncited-id.json, offline
-# only, shows TraceabilityGuard refusing an id the draft does not cite.
+# synthetic MCP glossary, which tracing has no use for. Code computes the report from the draft.
 agent: traceability
 seed:
   requirements: /requirements

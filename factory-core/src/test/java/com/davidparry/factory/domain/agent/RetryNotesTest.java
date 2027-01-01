@@ -15,6 +15,8 @@ class RetryNotesTest {
         assertThat(note("unparseable", "")).isEqualTo(note("empty-output", "")).contains("could not be read");
         assertThat(note("tool-limit", "")).contains("too many tool calls");
         assertThat(note("tool-minimum", "board 0/1")).contains("board 0/1").contains("call them before you answer");
+        assertThat(note("unknown-tool", "Offered tools: lookup")).contains("Offered tools: lookup")
+                .contains("use an offered tool");
         assertThat(note("traceability", "t1 cites REQ-1, which no component cites; cite one of AC-1"))
                 .isEqualTo("Your previous answer did not match the component draft (t1 cites REQ-1, which no "
                         + "component cites; cite one of AC-1); answer again with the ids the draft cites.");

@@ -7,9 +7,12 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 
+import com.davidparry.factory.adapter.agent.CheckoutPassBarrier;
+import com.davidparry.factory.adapter.assurance.AssuranceBoard;
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
@@ -25,13 +28,11 @@ import com.davidparry.factory.domain.agent.StepOutcome;
 import com.davidparry.factory.domain.design.ApplicationSurvey;
 import com.davidparry.factory.domain.design.RequirementsAndDraft;
 import com.davidparry.factory.domain.design.TechnicalDesign;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.ContextId;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
-import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
-import com.davidparry.factory.domain.readiness.ArchitectureBrief;
-import com.davidparry.factory.domain.readiness.ArchitectureSurvey;
 import com.davidparry.factory.domain.readiness.CatalogDraft;
 import com.davidparry.factory.domain.readiness.OpenQuestions;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
@@ -44,6 +45,7 @@ import com.davidparry.factory.domain.run.ContextRunMemory;
 import com.davidparry.factory.domain.run.HumanDecision;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.HumanRequest;
+import com.davidparry.factory.domain.run.RecordedAttempt;
 import com.davidparry.factory.domain.run.RiskTier;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunGovernance;
@@ -69,14 +71,16 @@ final class RunPass {
             ReasonCode.SCREEN_UNAVAILABLE);
 
     /** The steps that run before design, which a person's confirmation of the catalog does not hold back. */
-    private static final Set<AgentId> BEFORE_DESIGN = Set.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
-            AgentId.REQUIREMENTS_CATALOG);
+    private static final Set<AgentId> BEFORE_DESIGN = Set.of(AgentId.ARCHITECTURE_SURVEY, AgentId.SECURITY_REVIEW,
+            AgentId.READINESS, AgentId.REQUIREMENTS_CATALOG);
 
     private static final StepKey CATALOG = StepKey.of(AgentId.REQUIREMENTS_CATALOG, 1);
 
     private final GraphRunDriver.Wiring wiring;
 
     private final RunBoard board;
+
+    private final Runnable ownership;
 
     private final boolean firstStart;
 
@@ -100,9 +104,13 @@ final class RunPass {
 
     private @Nullable RunResult result;
 
-    RunPass(GraphRunDriver.Wiring wiring, RunBoard board, RunRequest request, Optional<RunState> previous) {
+    private AttemptContext lastAttempt;
+
+    RunPass(GraphRunDriver.Wiring wiring, RunBoard board, RunRequest request, Optional<RunState> previous,
+            Runnable ownership) {
         this.wiring = Objects.requireNonNull(wiring, "wiring");
         this.board = Objects.requireNonNull(board, "board");
+        this.ownership = Objects.requireNonNull(ownership, "ownership");
         this.firstStart = previous.isEmpty();
         this.awaitedAnswers = previous.filter(RunState::awaitingAnswers).isPresent();
         this.contexts = previous.map(state -> state.contexts().stream().map(ContextId::new).toList())
@@ -121,7 +129,42 @@ final class RunPass {
         return this.board;
     }
 
-    /** At the first start, writes who owns the run and its risk tier, when the request names either. */
+    /** The attempt the step just finished, so a node check can read its tool calls. */
+    AttemptContext lastAttempt() {
+        return this.lastAttempt;
+    }
+
+    void noted(AttemptContext attempt) {
+        this.lastAttempt = attempt;
+    }
+
+    void checkOwner() {
+        this.ownership.run();
+    }
+
+    /**
+     * The next holder cannot take the turn on this sandbox while this section has access to
+     * its checkout, including its synchronous spec tools, commands, and journal cleanup.
+     * Check after acquiring the barrier, since the wait itself may have crossed a takeover.
+     */
+    private <T> T inCheckout(Supplier<T> operation) {
+        if (this.wiring.sandbox() == null || !BoardFence.active(this.board.work())) {
+            checkOwner();
+            return operation.get();
+        }
+        return CheckoutPassBarrier.within(this.wiring.sandbox(), this.board.work(), () -> {
+            checkOwner();
+            return operation.get();
+        });
+    }
+
+    /** Marks a new run as assured, so its route takes the security checkpoints. */
+    void assure() {
+        if (this.firstStart) {
+            this.wiring.assurance().begin(this.board);
+        }
+    }
+
     void recordGovernance(RunRequest request) {
         if (!this.firstStart || (request.owner().isBlank() && request.riskTier() == null)) {
             return;
@@ -143,6 +186,7 @@ final class RunPass {
      * records the run running.
      */
     void started() {
+        checkOwner();
         if (this.firstStart) {
             this.wiring.runMemory().started(this.board, this.contexts);
             this.wiring.compactor().compact(this.board.work());
@@ -209,9 +253,27 @@ final class RunPass {
      * otherwise.
      */
     FactoryRoute.Route reroute() {
+        checkOwner();
         this.route = this.wiring.gate().hold(this.board).map(FactoryRoute.Route::held)
-                .orElseGet(() -> FactoryRoute.next(this.board, this.wiring.limits(), this.wiring.repositories()));
+                .orElseGet(this::afterHold);
+        checkOwner();
         return this.route;
+    }
+
+    /**
+     * Where the board sends the run, unless a critical security proposal waits for a person. That
+     * wait opens the request the route named.
+     */
+    private FactoryRoute.Route afterHold() {
+        FactoryRoute.Route next = FactoryRoute.next(this.board, this.wiring.limits(), this.wiring.repositories());
+        if (!AssuredRoute.PROPOSAL.equals(next.reason())) {
+            return next;
+        }
+        RecordedAttempt review = AssuredRoute.pendingProposal(this.board).orElseThrow();
+        String reason = String.join("; ", AssuranceBoard.report(this.board, review).review().criticalProposals()
+                .stream().map(proposal -> proposal.requirement()).toList());
+        return FactoryRoute.Route.held(this.wiring.gate().proposal(this.board, AgentId.SECURITY_REVIEW,
+                new StepKey(review.attempt().step()), reason, review.entry().sequence()));
     }
 
     /**
@@ -247,12 +309,24 @@ final class RunPass {
      */
     String step(String work) {
         FactoryRoute.Step<?, ?> step = routedStep();
+        // Readiness uses board and client inputs only. Other steps can touch the checkout or
+        // invoke spec tools from inside a model call, or confirm the catalog before running.
+        if (AgentId.READINESS.equals(step.agent())) {
+            return runRoutedStep(work, step);
+        }
+        return inCheckout(() -> runRoutedStep(work, step));
+    }
+
+    private String runRoutedStep(String work, FactoryRoute.Step<?, ?> step) {
+        checkOwner();
         if (!BEFORE_DESIGN.contains(step.agent()) && !catalogConfirmed()) {
             return work;
         }
         this.stepsRun++;
         HumanGate gate = this.wiring.gate();
-        switch (runStep(step)) {
+        StepOutcome<?> outcome = runStep(step);
+        checkOwner();
+        switch (outcome) {
             case StepOutcome.Succeeded<?> succeeded -> {
             }
             case StepOutcome.Failed<?> failed -> {
@@ -422,15 +496,23 @@ final class RunPass {
      * remain until the final state is recorded, so a resumed pass can repeat a partial catalog mark.
      */
     String complete(String work) {
+        checkOwner();
         if (DeliveryRoute.VERIFIED.equals(route().reason())) {
             try {
-                new DeliverySteps(this.wiring, this.board, this.contexts).deliver();
+                inCheckout(() -> {
+                    new DeliverySteps(this.wiring, this.board, this.contexts).deliver();
+                    return work;
+                });
+            }
+            catch (BoardFence.Lost lost) {
+                throw lost;
             }
             catch (RuntimeException failure) {
                 throw new RunStop(stopped(RunStatus.FAILED, ReasonCode.SPEC_REFUSED.code(),
                         AgentId.ARCHITECTURE_DELIVERY_REVIEW.value()));
             }
         }
+        checkOwner();
         this.wiring.runMemory().completed(this.board, this.targets);
         return work;
     }
@@ -462,24 +544,34 @@ final class RunPass {
      * recorded waiting at it.
      */
     void finish(HumanGate.Stop stop) {
+        checkOwner();
         RunStatus status = stop.status();
         if (status.isFinal() && status != RunStatus.COMPLETED && (DeliverySteps.STEPS.stream()
                 .anyMatch(id -> stop.step() != null && stop.step().startsWith(id.value()))
                 || this.board.attempts().stream().anyMatch(attempt -> AgentId.DEVELOPMENT_IMPLEMENT.value()
                         .equals(attempt.attempt().agent())))) {
-            new DeliverySteps(this.wiring, this.board, this.contexts).rollbackCandidates();
+            inCheckout(() -> {
+                new DeliverySteps(this.wiring, this.board, this.contexts).rollbackCandidates();
+                return null;
+            });
         }
         String reason = stop.reason().isEmpty() ? null : stop.reason();
         RunState state = status.isFinal() ? recordEnd(status, reason, stop.step()) : record(status, reason, stop.step());
         if (status == RunStatus.COMPLETED) {
-            this.wiring.repositories().endTests(this.board.view());
+            inCheckout(() -> {
+                this.wiring.repositories().endTests(this.board.view());
+                return null;
+            });
+            checkOwner();
             this.wiring.archive().store(this.board.work(), this.board.snapshot());
         }
         if (status == RunStatus.WAITING || status == RunStatus.COMPLETED || status == RunStatus.ESCALATED) {
+            checkOwner();
             this.wiring.notice().publish(new StatusNotice(this.board.work(), status, reason,
                     this.wiring.gate().statusRequest(stop), this.asking ? questions() : List.of()));
         }
         if (stop.opened()) {
+            checkOwner();
             this.wiring.observer().humanRequested(new AgentId(stop.request().agent()), stop.request().kind(),
                     stop.request().rule());
             this.wiring.gate().notifyOpened(this.board.work(), stop);
@@ -530,11 +622,14 @@ final class RunPass {
         AttemptListener listener = new AttemptListener() {
             @Override
             public void succeeded(AttemptContext attempt) {
+                RunPass.this.noted(attempt);
                 observer.stepAttempted(id, "succeeded");
             }
 
             @Override
             public void failed(AttemptContext attempt, StepFailure failure) {
+                RunPass.this.checkOwner();
+                RunPass.this.noted(attempt);
                 RunPass.this.board.recordFailure(attempt, id, failure);
                 observer.stepAttempted(id, failure.kind());
             }
@@ -565,9 +660,10 @@ final class RunPass {
         }
         I shown = input;
         if (AgentId.ARCHITECTURE_SURVEY.equals(id)) {
+            SurveySteps survey = new SurveySteps(this.wiring, this.board, this.contexts);
             @SuppressWarnings("unchecked")
             StepOutcome<O> surveyed = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
-                    .run(step.key(), this.board.history(step.key()), this::survey, listener, options));
+                    .run(step.key(), this.board.history(step.key()), survey::attempt, listener, options));
             return surveyed;
         }
         if (AgentId.ARCHITECTURE_DESIGN_REVIEW.equals(id)) {
@@ -577,6 +673,14 @@ final class RunPass {
                     .run(step.key(), this.board.history(step.key()), attempt -> review.attempt(step, attempt), listener,
                             options));
             return reviewed;
+        }
+        if (AssuranceSteps.runs(id)) {
+            AssuranceSteps assurance = new AssuranceSteps(this.wiring, this.board, this.contexts);
+            @SuppressWarnings("unchecked")
+            StepOutcome<O> assured = (StepOutcome<O>) observer.observeStep(id, () -> this.wiring.runner()
+                    .run(step.key(), this.board.history(step.key()), attempt -> assurance.attempt(step, attempt),
+                            listener, options));
+            return assured;
         }
         if (TestingSteps.STEPS.contains(id)) {
             TestingSteps testing = new TestingSteps(this.wiring, this.board, this.contexts);
@@ -597,6 +701,7 @@ final class RunPass {
         Agent<I, O> agent = this.wiring.catalog().require(id, step.inputType(), step.outputType());
         return observer.observeStep(id, () -> this.wiring.runner().run(step.key(), this.board.history(step.key()),
                 attempt -> {
+                    checkOwner();
                     RunBudget budget = RunBudget.of(this.wiring.limits().maxTokens()).spend(this.board.tokensSpent());
                     if (checkoutRefused(id)) {
                         @SuppressWarnings("unchecked")
@@ -608,13 +713,15 @@ final class RunPass {
                     }
                     O value = agent.run(shown, new AgentSession(this.board.work(), budget, attempt,
                             this.contexts));
+                    checkOwner();
                     if (value != null) {
-                        List<String> asks = write(value);
+                        CatalogSteps catalog = new CatalogSteps(this.wiring, this.board, this.targets);
+                        List<String> asks = catalog.write(value);
                         if (this.board.succeeded(step.key()).isEmpty()) {
                             this.board.recordSuccess(attempt, id, value);
                         }
                         if (value instanceof CatalogDraft draft) {
-                            acceptCatalog(draft, asks);
+                            catalog.accept(draft, asks);
                         }
                         if (value instanceof TechnicalDesign design) {
                             this.board.recordTechnicalDesign(design.design());
@@ -622,88 +729,6 @@ final class RunPass {
                     }
                     return value;
                 }, listener, options));
-    }
-
-    /**
-     * Opens the repository and records the picture already stored when its source fingerprint still
-     * matches. The model runs only when the fingerprint changed, or there is no picture yet. No
-     * repository records an empty picture. A checkout the git server refuses is a clarification,
-     * and this step is not recorded, so the next pass asks and then tries again.
-     */
-    private ArchitectureBrief survey(AttemptContext attempt) {
-        Optional<String> blocked = this.wiring.repositories().open(this.board.view());
-        if (blocked.isPresent()) {
-            int round = FactoryRoute.verdicts(this.board).size() + 1;
-            ReadinessVerdict verdict = new ReadinessVerdict(ReadinessStatus.NEEDS_CLARIFICATION, 1,
-                    List.of(blocked.get()), List.of(), blocked.get());
-            this.board.recordSuccess(AttemptContext.first(StepKey.of(AgentId.READINESS, round)), AgentId.READINESS,
-                    verdict);
-            this.board.recordDecision(AgentId.READINESS, verdict);
-            return new ArchitectureBrief("");
-        }
-        Optional<ArchitectureBrief> reused = this.wiring.repositories().surveyed(this.board.view());
-        if (reused.isPresent()) {
-            screenNarrative(reused.get().narrative());
-            this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, reused.get());
-            return reused.get();
-        }
-        Optional<String> input = this.wiring.repositories().surveyInput(this.board.view());
-        if (input.isEmpty()) {
-            ArchitectureBrief none = new ArchitectureBrief("");
-            this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, none);
-            return none;
-        }
-        RunBudget budget = RunBudget.of(this.wiring.limits().maxTokens()).spend(this.board.tokensSpent());
-        Agent<ArchitectureSurvey, ArchitectureBrief> agent = this.wiring.catalog()
-                .require(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.class, ArchitectureBrief.class);
-        ArchitectureBrief written = agent.run(new ArchitectureSurvey(input.get()),
-                new AgentSession(this.board.work(), budget, attempt, this.contexts));
-        String narrative = written == null ? "" : written.narrative();
-        screenNarrative(narrative);
-        ArchitectureBrief stored = this.wiring.repositories().acceptSurvey(this.board.view(), narrative);
-        this.board.recordSuccess(attempt, AgentId.ARCHITECTURE_SURVEY, stored);
-        return stored;
-    }
-
-    /**
-     * The survey's narrative goes ahead of the requirements in every later prompt, and the model
-     * wrote it from the repository's own files, so the screen reads it before it is kept. It is not
-     * a requirement, so falling outside the readiness scope does not stop it. An injection, a
-     * harmful request or a screen that cannot judge fails the step, and {@link #step} escalates the
-     * run as the screen at the start of a pass does.
-     */
-    private void screenNarrative(String narrative) {
-        Optional<ReasonCode> refused = this.wiring.screen().inspect(narrative).filter(SCREENED::contains);
-        if (refused.isPresent()) {
-            throw new StepFailureException(new StepFailure.Fatal(refused.get(),
-                    "the screen refused the architecture survey's narrative"));
-        }
-    }
-
-    /**
-     * Writes a catalog or technical reply into the checkouts' spec catalogs, and the technical design
-     * into their design directories, ending with what the design review rounds found, before the
-     * attempt is recorded as succeeded, so a write the spec server refuses fails the attempt. The asks
-     * the catalog step wrote; none for any other reply.
-     */
-    private List<String> write(Object value) {
-        if (value instanceof CatalogDraft draft) {
-            return this.wiring.repositories().write(this.board.view(), draft);
-        }
-        if (value instanceof TechnicalDesign design) {
-            List<SessionRepositories.TechnicalRequirement> requirements = new ArrayList<>();
-            for (TechnicalDesign.Requirement requirement : design.requirements()) {
-                requirements.add(new SessionRepositories.TechnicalRequirement(requirement.title(), requirement.story(),
-                        requirement.given(), requirement.when(), requirement.then()));
-            }
-            this.wiring.repositories().acceptDesign(this.board.view(), design.design(), requirements);
-            List<String> found = FactoryRoute.designFindings(this.board).stream().map(FactoryRoute.DesignFinding::line)
-                    .toList();
-            if (!found.isEmpty()) {
-                this.wiring.repositories().recordReview(this.board.view(), found);
-            }
-        }
-        return List.of();
     }
 
     /**
@@ -795,37 +820,6 @@ final class RunPass {
         }
     }
 
-    /**
-     * Records the asks the catalog step wrote, in place of those of an earlier pass, and the name and
-     * version of the spec server that wrote them, then posts its criteria and records the catalog.
-     */
-    private void acceptCatalog(CatalogDraft draft, List<String> asks) {
-        if (!asks.isEmpty() || this.board.view().latest(MemoryId.ASKS, String.class).isPresent()) {
-            this.board.recordAsks(asks);
-        }
-        String release = this.wiring.repositories().release();
-        if (!asks.isEmpty() && !release.isBlank()) {
-            this.board.recordSpecRelease(release);
-        }
-        List<String> lines = new ArrayList<>(this.wiring.repositories().criteria(this.board.view()));
-        if (lines.isEmpty()) {
-            lines.addAll(draft.lines());
-        }
-        String latest = this.board.requirements().orElse("");
-        StringBuilder added = new StringBuilder();
-        for (String line : lines) {
-            String posted = line.strip();
-            if (!posted.isEmpty() && !latest.contains(posted)) {
-                added.append(posted).append('\n');
-            }
-        }
-        if (!added.isEmpty()) {
-            this.board.appendAtHead(Producer.agent(AgentId.REQUIREMENTS_CATALOG.value()),
-                    List.of(new NewEntry(MemoryId.REQUIREMENTS, "String", latest + "\n" + added)));
-        }
-        this.wiring.requirements().accepted(this.board.view(), this.targets);
-        this.wiring.repositories().remember(this.board.view());
-    }
 
     private RunState record(RunStatus status, @Nullable String reason, @Nullable String step) {
         RunState state = state(status, reason, step);

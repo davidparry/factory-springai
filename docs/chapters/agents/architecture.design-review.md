@@ -4,13 +4,13 @@ Project prompt pack. Files: [factory-core/src/main/resources/agents/architecture
 
 ## The type
 
-Agent id `architecture.design-review`. Model role `design`. The loader reads `agent.md`, which must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack's are below.
+Agent id `architecture.design-review`. Model role `review`. The loader reads `agent.md`, which must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack's are below.
 
 Front matter:
 
 ```yaml
 id: architecture.design-review
-model-role: design
+model-role: review
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [design-review-guard]
 # board: fetch an entry the prompt had to leave out. architecture-area: load one area of a large
@@ -18,6 +18,7 @@ required-checks: [design-review-guard]
 tools:
   - board
   - architecture-area
+mcp-tools: [lookupTerm]
 memories:
   read:
     - { slice: requirements, priority: required }
@@ -74,6 +75,6 @@ The message gives the requirements, after the survey's picture of the repository
 
 ### Answers
 
-1. `design`.
+1. `review`.
 2. The message gives the requirements, after the survey's picture of the repository, the component draft with each component's responsibility, the risks, and the task plan.
 3. `ClasspathAgentPackLoader` reads every `classpath*:agents/*/agent.md`, its sibling `system.md` and the `skills/*.md` files it lists; `AgentComposer` joins each pack to its `AgentBinding` from `AgentConfig` when the agent catalog is built at startup.

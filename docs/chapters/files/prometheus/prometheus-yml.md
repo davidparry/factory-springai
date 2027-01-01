@@ -15,6 +15,7 @@ Keys:
 - `scrape_configs`
 - `scrape_configs[].job_name` = `factory-springai`
 - `scrape_configs[].metrics_path` = `/actuator/prometheus`
+- `scrape_configs[].authorization`: Outside the local profile the scrape needs a bearer token: factory.metrics.token when set, otherwise an admin token.
 - `scrape_configs[].static_configs`
 
 ## Training

@@ -1,5 +1,7 @@
 import { Link } from "react-router-dom";
 import type { Improvement } from "../api";
+
+type Finding = { id: string; title: string; severity: string; status: string; category: string; action: string };
 import { changeHelp, fields, stateHelp, verdictHelp } from "../explain";
 import { Tip } from "../help";
 import { useLoad } from "../load";
@@ -15,7 +17,8 @@ export function suggestionPath(item: { passId: string; agent: string }): string 
 
 export function ImprovementsPage() {
   const { data, error } = useLoad<Improvement[]>("/api/admin/improvements");
-  if (error !== "") {
+  const findings = useLoad<Finding[]>("/api/admin/findings");
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -23,6 +26,7 @@ export function ImprovementsPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="Improvements"
         help={fields.improvements}
@@ -30,6 +34,19 @@ export function ImprovementsPage() {
         meta={<span>{data.length === 1 ? "1 suggestion" : `${data.length} suggestions`}</span>}
       />
       <RemoteWarnings notes={data.map((item) => item.publishNote)} />
+      {findings.data && findings.data.length > 0 ? (
+        <div className="suggestions">
+          {findings.data.map((finding) => (
+            <div className="card suggestion-card" key={finding.id}>
+              <div className="card-head">
+                <h2 className="judgment-title">{finding.title}<StatusBadge value={finding.severity} /></h2>
+                <StatusBadge value={finding.status} />
+              </div>
+              <div className="card-body"><p className="suggestion">{finding.action}</p></div>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {data.length === 0 ? <Empty>No suggestions stored.</Empty> : (
         <div className="suggestions">
           {data.map((item) => (

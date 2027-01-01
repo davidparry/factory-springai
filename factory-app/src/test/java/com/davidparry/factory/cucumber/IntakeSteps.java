@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.Then;
@@ -19,21 +20,20 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.domain.memory.MemoryCodec;
+import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.IntakeInbox;
 import com.davidparry.factory.domain.run.IntakeMessage;
-import com.davidparry.factory.domain.run.RunIntake;
-import com.davidparry.factory.domain.run.SeenDeliveries;
-import com.davidparry.factory.intake.AlertmanagerPayload;
-import com.davidparry.factory.intake.Delivery;
 import com.davidparry.factory.testsupport.ScriptedChatModel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Work that arrives as an application event or an Alertmanager webhook, posted to this application
- * on its port, through its run token's filter and its intake controller, onto its queue and board
- * store. Nothing drains the queue in the scenarios' application, so each scenario reads it itself.
+ * on its port, through its run token's filter and its intake controller, onto its board inbox.
+ * Nothing drains the inbox in the scenarios' application, so each scenario reads it itself.
  * The deployment is Grace Hopper's, so the intake takes an alert, which names no owner, as hers.
  */
 public class IntakeSteps {
@@ -42,13 +42,15 @@ public class IntakeSteps {
 
     private static final String REQUIREMENTS = "Refund a duplicate charge. AC-1: the refund is in the charge's currency.";
 
+    private static final MemoryId PENDING = new MemoryId("intake-pending");
+
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
 
     @LocalServerPort
     private int port;
 
     @Autowired
-    private RunIntake queue;
+    private MemoryCodec codec;
 
     @Autowired
     private MemoryStore memory;
@@ -74,13 +76,14 @@ public class IntakeSteps {
 
     private long headBefore;
 
+    private long inboxHeadBefore;
+
     private int modelCallsBefore;
 
     private HttpResponse<String> response;
 
     @Given("an authenticated application event for {string}")
     public void anAuthenticatedApplicationEvent(String work) {
-        this.queue.poll(100);
         this.work = new WorkId(work);
         this.path = "/api/intake/events";
         this.body = """
@@ -106,7 +109,7 @@ public class IntakeSteps {
 
     @Then("the run is enqueued")
     public void theRunIsEnqueued() {
-        assertThat(this.queue.poll(10)).singleElement().satisfies(message -> {
+        assertThat(enqueued()).singleElement().satisfies(message -> {
             assertThat(message.work()).isEqualTo(this.work);
             assertThat(message.kind()).isEqualTo(IntakeMessage.Kind.START);
             assertThat(message.text()).isEqualTo(REQUIREMENTS);
@@ -119,7 +122,7 @@ public class IntakeSteps {
         aWebhookFiring(fingerprint);
         deliver();
         theCallerGets2xx();
-        assertThat(this.queue.poll(10)).as("the first delivery was queued").singleElement()
+        assertThat(enqueued()).as("the first delivery was queued").singleElement()
                 .satisfies(message -> assertThat(message.work().value()).startsWith("alert-" + fingerprint + "-"));
     }
 
@@ -135,7 +138,7 @@ public class IntakeSteps {
 
     @Then("no second run is enqueued")
     public void noSecondRunIsEnqueued() {
-        assertThat(this.queue.poll(10)).isEmpty();
+        assertThat(enqueued()).isEmpty();
         JsonNode receipt = this.json.readTree(this.response.body());
         assertThat(receipt.path("queued").isEmpty()).isTrue();
         assertThat(receipt.path("duplicates")).hasSize(1);
@@ -159,16 +162,11 @@ public class IntakeSteps {
 
     @Then("nothing is enqueued")
     public void nothingIsEnqueued() {
-        assertThat(this.queue.poll(10)).isEmpty();
-        for (Delivery delivery : this.json.readValue(this.body, AlertmanagerPayload.class).deliveries()) {
-            assertThat(this.memory.head(SeenDeliveries.work(delivery.key()))).as("the delivery was not marked seen")
-                    .isZero();
-        }
+        assertThat(this.memory.head(IntakeInbox.WORK)).isEqualTo(this.inboxHeadBefore);
     }
 
     /** A webhook whose one alert has been firing since now, so a run of the suite never repeats it. */
     private void aWebhookFiring(String fingerprint) {
-        this.queue.poll(100);
         this.path = "/api/intake/alertmanager";
         this.body = """
                 {"version":"4","status":"firing","receiver":"factory","alerts":[{"status":"firing",
@@ -178,6 +176,7 @@ public class IntakeSteps {
     }
 
     private void deliver() {
+        this.inboxHeadBefore = this.memory.head(IntakeInbox.WORK);
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + this.port + this.path))
                 .timeout(Duration.ofSeconds(15))
                 .header("Content-Type", "application/json")
@@ -194,5 +193,11 @@ public class IntakeSteps {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted posting to " + this.path, ex);
         }
+    }
+
+    private List<IntakeMessage> enqueued() {
+        return this.memory.visible(IntakeInbox.WORK, PENDING).stream()
+                .filter(entry -> entry.sequence() > this.inboxHeadBefore)
+                .map(entry -> this.codec.decode(entry, IntakeMessage.class)).toList();
     }
 }

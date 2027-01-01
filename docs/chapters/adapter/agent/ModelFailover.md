@@ -4,13 +4,13 @@ Package `com.davidparry.factory.adapter.agent`. Source: [factory-core/src/main/j
 
 ## The type
 
-Moves one call between an agent's models. They are tried in the `ModelRouter`'s order, which its category's strategy sets from what the task would take on each, and a call moves to the next one only when its model is down, rate-limited, refusing the key, missing, disabled, or out of budget. Each model gets a prompt planned for its own window and keeps the whole tool loop; replaying a half-finished loop is safe for the board and memory tools, which only read, but an MCP tool may run again.
+Moves one call between an agent's models. They are tried in the `ModelRouter`'s order, which its category's strategy sets from what the task would take on each, and a call moves to the next one only when its model is down, rate-limited, refusing the key, missing, disabled, or out of budget, or when a delivery judge still fails evidence validation on its retry. Each model gets a prompt planned for its own window and keeps the whole tool loop; replaying a half-finished loop is safe for the board and memory tools, which only read, but an MCP tool may run again.
 
 Package-private and protected members:
 
 - `String SERVED = "served"`
 - `List<ModelCandidate> order(String taskInput)`: The agent's models in the order the router would try them now for `taskInput`.
-- `Answer<O> answer(String taskInput, AgentSession session, long head)`: The answer to `taskInput`, from a call whose memory is read from the board at `head`.
+- `Answer<O> answer(String taskInput, AgentSession session, long head, Consumer<O> evidenceCheck)`: The answer to `taskInput`, from a call whose memory is read from the board at `head`.
 
 ## Training
 

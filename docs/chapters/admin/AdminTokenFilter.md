@@ -4,7 +4,7 @@ Package `com.davidparry.factory.admin`. Source: [factory-app/src/main/java/com/d
 
 ## The type
 
-Requires an admin token as a bearer token on `/api/admin`, and names the person it stands for on the request, so a decision or an override records who sent it. Each name under `factory.admin.people` has a token of its own; `factory.admin.token`, when set, stands for . With neither, which the local profile ships, the API is open and names nobody. The presented token is compared with every token in full, so neither which one matched nor a token's length is revealed.
+Requires an admin token as a bearer token on `/api/admin`, and names the person it stands for on the request, so a decision or an override records who sent it. Each name under `factory.admin.people` has a token of its own; `factory.admin.token`, when set, stands for . With neither, which the local profile ships, the API is open and names nobody. The presented token is compared with every token in full, so neither which one matched nor a token's length is revealed. The path is the decoded, normalized one, so an encoded or path-parameter form cannot skip the check.
 
 Public surface:
 
@@ -30,4 +30,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. Requires an admin token as a bearer token on `/api/admin`, and names the person it stands for on the request, so a decision or an override records who sent it.
 2. `person`, `local`.
-3. `eachPersonsTokenNamesThemAndTheSharedTokenStandsForAdmin` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminTokenFilterTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminTokenFilterTest.java) is the first test of `AdminTokenFilter`. It exercises the behavior named by that method: each persons token names them and the shared token stands for admin. Other tests in that file: `withNoTokenTheApiIsOpenAndNamesNobody`, `aBlankTokenOrATokenTwoNamesShareCannotSayWhoSentIt`, `onlyTheAdminApiIsGuarded`.
+3. `eachPersonsTokenNamesThemAndTheSharedTokenStandsForAdmin` in [factory-app/src/test/java/com/davidparry/factory/admin/AdminTokenFilterTest.java](../../../factory-app/src/test/java/com/davidparry/factory/admin/AdminTokenFilterTest.java) is the first test of `AdminTokenFilter`. It exercises the behavior named by that method: each persons token names them and the shared token stands for admin. Other tests in that file: `withNoTokenTheApiIsOpenAndNamesNobody`, `aBlankTokenOrATokenTwoNamesShareCannotSayWhoSentIt`, `onlyTheAdminApiIsGuarded`, `anEncodedOrPathParameterFormStillRequiresTheToken`.

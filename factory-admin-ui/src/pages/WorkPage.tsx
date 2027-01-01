@@ -19,7 +19,7 @@ export function WorkPage() {
   const work = useParams()["*"] ?? "";
   const { data, error } = useLoad<WorkView>(`/api/admin/works/${encodeURIComponent(work)}`);
   const tab = useTab(tabs);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -27,6 +27,7 @@ export function WorkPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title={data.work}
         help={fields.work}

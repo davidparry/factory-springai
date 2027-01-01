@@ -107,6 +107,19 @@ class BoardEventPublisherTest {
     }
 
     @Test
+    void aPassOwnerOnTheWorkBoardIsNotSent() {
+        MemoryEntry owner = new MemoryEntry(new WorkId("REQ-1"), 2, MemoryId.PASS_LEASES, "PassOwner", "token",
+                Producer.source("run-driver"), Instant.parse("2026-12-15T12:00:00Z"), false);
+
+        BoardEventPublisher publisher = publisher(true);
+        publisher.onAppended(List.of(owner, entry("REQ-1", 1)));
+        publisher.onHidden(owner.asHidden());
+
+        assertThat(this.sent).extracting(sent -> CODEC.decode(sent.getValue()).sequence()).containsExactly(1L);
+        assertThat(count("sent")).isEqualTo(1);
+    }
+
+    @Test
     void aFailedSendIsCountedAndTheRestStillGo() {
         BoardEventPublisher flaky = new BoardEventPublisher("kafka", CODEC, false, this.registry) {
 

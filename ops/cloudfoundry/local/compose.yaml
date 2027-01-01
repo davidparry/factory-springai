@@ -55,6 +55,7 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ../../prometheus/rules:/etc/prometheus/rules:ro
+      - ${FACTORY_METRICS_TOKEN_FILE:-./metrics-token}:/etc/prometheus/metrics-token:ro
       - prometheus:/prometheus
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]

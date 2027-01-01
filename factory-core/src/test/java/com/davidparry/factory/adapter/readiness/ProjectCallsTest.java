@@ -198,6 +198,29 @@ class ProjectCallsTest {
     }
 
     @Test
+    void aSecurityScanPrefixesEachFindingWithTheRepository() {
+        answers("""
+                {"summary":"Scanned 1 files. Found 1 findings (0 critical, 1 high, 0 medium, 0 info).",
+                "findings":[{"area":"secrets","severity":"high","title":"Credential assignment in source",
+                "evidence":"application.yml: password=[redacted]","remediation":"Move the credential."}]}
+                """);
+
+        var evidence = ProjectCalls.security(this.client, "shop", AgentId.SECURITY_REVIEW, this.observer);
+
+        assertThat(evidence.summary()).contains("Scanned 1 files");
+        assertThat(evidence.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.evidence()).isEqualTo("shop: application.yml: password=[redacted]");
+            assertThat(finding.area()).isEqualTo("secrets");
+        });
+        assertThat(requests()).extracting(CallToolRequest::name, CallToolRequest::arguments)
+                .containsExactly(tuple("security_inspect", Map.of()));
+
+        answers("{\"summary\":\"Scanned 0 files. Found 0 findings (0 critical, 0 high, 0 medium, 0 info).\"}");
+        assertThat(ProjectCalls.security(this.client, "shop", AgentId.SECURITY_REVIEW, this.observer).findings())
+                .isEmpty();
+    }
+
+    @Test
     void markingDeliveryRequiresTheNamedRequirementItsImplementedStatusAndAWrite() {
         answers(
                 "{\"id\":\"REQ-WRONG\",\"status\":\"implemented\",\"written\":true}",

@@ -155,3 +155,59 @@ tests:
       - eval_time: 60m
         alertname: RequirementsBacklogStuck
         exp_alerts: []
+
+  # A judge that fails closed fires once the counter has risen for a minute. A counter that
+  # stopped rising does not.
+  - interval: 1m
+    input_series:
+      - series: 'app_ai_unjudged_total{step="architecture.survey", outcome="judge-unavailable"}'
+        values: '0+1x10'
+      - series: 'app_ai_unjudged_total{step="readiness", outcome="judge-unavailable"}'
+        values: '3x10'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: JudgeUnavailable
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: JudgeUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              step: architecture.survey
+            exp_annotations:
+              summary: 'The judge for step architecture.survey is unavailable, so the step fails closed'
+
+  # A blocked security checkpoint fires; a clear one does not.
+  - interval: 1m
+    input_series:
+      - series: 'app_ai_security_review_total{step="design", outcome="blocked"}'
+        values: '0+1x10'
+      - series: 'app_ai_security_review_total{step="baseline", outcome="clear"}'
+        values: '0+1x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: SecurityReviewBlocked
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              step: design
+            exp_annotations:
+              summary: 'A critical security finding blocks checkpoint design'
+
+  # More than one high-severity violation every ten seconds, sustained, fires. A trickle does not.
+  - interval: 1m
+    input_series:
+      - series: 'app_ai_violation_total{step="precondition", outcome="high"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: RuntimeViolationHigh
+        exp_alerts: []
+      - eval_time: 15m
+        alertname: RuntimeViolationHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              step: precondition
+            exp_annotations:
+              summary: 'Step precondition keeps recording a high-severity runtime violation'

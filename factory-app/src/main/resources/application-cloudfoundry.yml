@@ -4,11 +4,11 @@
 # instance name. All six are user-provided: factory-db (hostname, port, dbname, username, password,
 # sslmode, sslrootcert), factory-redis (uri, ssl, tls.ca), factory-kafka (bootstrap-servers, username
 # and password, or the provider's sasl-jaas-config), factory-llm (anthropic-api-key, openai-api-key),
-# factory-ollama (url) and factory-admin (token). Without the database, Redis or Kafka binding,
-# startup fails naming the missing value; without a model binding, the key falls back to the
+# factory-ollama (url) and factory-admin (token, runs-token). Without the database, Redis or Kafka
+# binding, startup fails naming the missing value; without a model binding, the key falls back to the
 # environment variable application.yml reads; without factory-admin, startup stops unless
-# FACTORY_ADMIN_TOKEN is set. ops/cloudfoundry/local runs this profile on a laptop with a local copy
-# of the bindings. docs/cloud-foundry.md covers both.
+# FACTORY_ADMIN_TOKEN and FACTORY_RUNS_TOKEN are set. ops/cloudfoundry/local runs this profile on a
+# laptop with a local copy of the bindings. docs/cloud-foundry.md covers both.
 server:
   port: ${PORT:8080}
 
@@ -62,6 +62,9 @@ factory:
   # on the laptop, where run.sh sets it and no factory-admin is bound.
   admin:
     token: ${vcap.services.factory-admin.credentials.token:}
+  # The run API's bearer token, from the same binding. FACTORY_RUNS_TOKEN beats it.
+  runs:
+    token: ${vcap.services.factory-admin.credentials.runs-token:}
   # Every instance counts spend against the same budgets, and work arrives on Kafka.
   spend:
     backend: redis

@@ -12,7 +12,7 @@ Those four reasons are the ones a reviewer can overrule. `POST /api/admin/screen
 
 ## Owner, tier, and the kill switch
 
-The owner and the tier are written once, at the first start, on the `governance` slice. A start that names no owner uses `factory.governance.owner`. When both are blank, nothing is written. Every tier may run, and `low`, `medium`, and `high` add no approval step. The tools a factory step may call are not read-only: every agent runs commands in its session folder, and the catalog and design steps write the checkout's requirements catalog. Those writes stay in the session's checkout, and nothing the run calls pushes it.
+The owner and the tier are written once, at the first start, on the `governance` slice. A start that names no owner uses `factory.governance.owner`. When both are blank, nothing is written. Every tier may run, and `low`, `medium`, and `high` add no approval step. The tools a factory step may call are not read-only: the factory writes the checkout's requirements catalog through the spec server, and a client's build runs in a hardened container unless the sandbox is the host. Those writes stay in the session's checkout, and nothing the run calls pushes it.
 
 `factory.governance.kill-switch` engages the switch when the process starts. `GET` and `POST /api/admin/governance/kill-switch` read it and flip it for this process. A restart returns to the configured value. While it is engaged, the pass is recorded `terminated` with reason `kill-switch`. A completed run stays completed.
 

@@ -2,12 +2,23 @@ package com.davidparry.factory.adapter.readiness;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.URI;
+import java.net.UnknownHostException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import com.davidparry.factory.domain.design.ApplicationRead;
@@ -17,28 +28,73 @@ import com.davidparry.factory.domain.run.ApplicationLocator;
 
 /**
  * Reads the application a run points at. A local directory is read in place and nothing is
- * written there. A session directory is the folder named by the session id under the sandbox:
- * its checkouts are the immediate child directories, and a build file in one of those is the
- * application. A public https URL is shallow-cloned into {@code cache}, which is not the
- * improvement workspace, with no token and no credential helper. A private remote, a missing
- * locator, or a tree with no recognized build file is a reason to ask a person, and the model
- * is not called.
+ * written there, and only when it sits under the sandbox or a configured root. A session
+ * directory is the folder named by the session id under the sandbox: its checkouts are the
+ * immediate child directories, and a build file in one of those is the application. A public
+ * https URL whose host resolves only to public addresses is shallow-cloned into {@code cache},
+ * which is not the improvement workspace, with no token and no credential helper. A private
+ * remote, a missing locator, a path outside the roots, a host that is not public, a symlink that
+ * leaves the tree, or a tree with no recognized build file is a reason to ask a person, and the
+ * model is not called.
  */
-public final class ApplicationSources {
+public final class ApplicationSources implements ApplicationReader {
 
-    private ApplicationSources() {
+    private static final Set<String> CLONE_ENV = Set.of("PATH", "HOME", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR", "TMP",
+            "TEMP", "USER", "LOGNAME", "SystemRoot", "PATHEXT");
+
+    private final Path cache;
+
+    private final List<Path> roots;
+
+    private final HostResolver resolver;
+
+    private final Duration cloneTimeout;
+
+    private final int cacheSize;
+
+    private final Clone clone;
+
+    /**
+     * {@code roots} are the directories a local path may sit under, besides {@code sandbox}, which
+     * is always allowed. An empty {@code roots} list also allows the process temp directory.
+     */
+    public ApplicationSources(Path cache, Path sandbox, List<Path> roots, HostResolver resolver, Duration cloneTimeout,
+            int cacheSize) {
+        this(cache, sandbox, roots, resolver, cloneTimeout, cacheSize, null);
+    }
+
+    ApplicationSources(Path cache, Path sandbox, List<Path> roots, HostResolver resolver, Duration cloneTimeout,
+            int cacheSize, Clone clone) {
+        this.cache = cache;
+        this.roots = allowed(sandbox, roots);
+        this.resolver = resolver;
+        this.cloneTimeout = cloneTimeout;
+        this.cacheSize = cacheSize;
+        this.clone = clone == null ? this::shallowClone : clone;
+    }
+
+    /** The reader a unit test uses: clones land in the process temp directory, and that directory is a root. */
+    public static ApplicationReader reader() {
+        Path cache = Path.of(System.getProperty("java.io.tmpdir"), "factory-application-sources");
+        return new ApplicationSources(cache, Path.of("target/agent-sandbox"), List.of(), ApplicationSources::resolve,
+                Duration.ofSeconds(60), 32);
+    }
+
+    @Override
+    public ApplicationRead read(String locator) {
+        return read(ApplicationLocator.parse(locator));
     }
 
     /**
      * Reads {@code locator}. {@code cache} receives a public clone and is not the improvement
      * workspace. A local directory is not copied.
      */
-    public static ApplicationRead read(ApplicationLocator locator, Path cache) {
-        return read(locator, cache, ApplicationSources::shallowClone);
+    ApplicationRead read(ApplicationLocator locator) {
+        return read(locator, this.clone);
     }
 
     /** Reads {@code locator}, cloning a public URL with {@code clone}. */
-    static ApplicationRead read(ApplicationLocator locator, Path cache, Clone clone) {
+    ApplicationRead read(ApplicationLocator locator, Clone clone) {
         if (locator == null || locator.missing()) {
             return waiting("No application was named");
         }
@@ -46,12 +102,14 @@ public final class ApplicationSources {
             return waiting("A private repository is not cloned");
         }
         if (locator.publicRemote()) {
-            Path dest = cache.resolve(safe(locator.value()));
-            if (!Files.isDirectory(dest)) {
-                String cloned = clone.copy(locator.value(), dest);
-                if (cloned != null) {
-                    return waiting(cloned);
-                }
+            String refused = publicHost(locator.value());
+            if (refused != null) {
+                return waiting(refused);
+            }
+            Path dest = this.cache.resolve(safe(locator.value()));
+            String cloned = refresh(locator.value(), dest, clone);
+            if (cloned != null) {
+                return waiting(cloned);
             }
             return survey(dest);
         }
@@ -59,14 +117,65 @@ public final class ApplicationSources {
         if (!Files.isDirectory(directory)) {
             return waiting("The application directory is not there");
         }
+        if (!insideRoots(directory)) {
+            return waiting("The application directory is outside the allowed roots");
+        }
+        if (escapes(directory)) {
+            return waiting("A symbolic link leaves the application tree");
+        }
         return survey(directory);
+    }
+
+    /**
+     * The confined directory {@code locator} names: a local tree under the allowed roots, or a public
+     * clone in the cache. Throws {@link IllegalArgumentException} with the same reason {@link #read}
+     * would wait for when the location is refused.
+     */
+    public Path directory(String locator) {
+        return directory(ApplicationLocator.parse(locator), this.clone);
+    }
+
+    Path directory(ApplicationLocator locator, Clone clone) {
+        if (locator == null || locator.missing()) {
+            throw refused("No application was named");
+        }
+        if (locator.restricted()) {
+            throw refused("A private repository is not cloned");
+        }
+        if (locator.publicRemote()) {
+            String refused = publicHost(locator.value());
+            if (refused != null) {
+                throw refused(refused);
+            }
+            Path dest = this.cache.resolve(safe(locator.value()));
+            String cloned = refresh(locator.value(), dest, clone);
+            if (cloned != null) {
+                throw refused(cloned);
+            }
+            return dest;
+        }
+        Path directory = Path.of(locator.value());
+        if (!Files.isDirectory(directory)) {
+            throw refused("The application directory is not there");
+        }
+        if (!insideRoots(directory)) {
+            throw refused("The application directory is outside the allowed roots");
+        }
+        if (escapes(directory)) {
+            throw refused("A symbolic link leaves the application tree");
+        }
+        return directory;
+    }
+
+    private static IllegalArgumentException refused(String reason) {
+        return new IllegalArgumentException(reason);
     }
 
     /**
      * Shallow-clones {@code url} into {@code dest} with no token in the environment. Returns a
      * reason when git refuses, or null when the clone is there.
      */
-    static String shallowClone(String url, Path dest) {
+    String shallowClone(String url, Path dest) {
         try {
             Files.createDirectories(dest.getParent());
         }
@@ -75,19 +184,25 @@ public final class ApplicationSources {
         }
         ProcessBuilder builder = new ProcessBuilder("git", "-c", "credential.helper=", "clone", "--depth", "1", "--",
                 url, dest.toString());
-        builder.environment().remove("GITHUB_TOKEN");
-        builder.environment().remove("GH_TOKEN");
-        builder.environment().put("GIT_TERMINAL_PROMPT", "0");
+        confine(builder.environment());
         builder.redirectErrorStream(true);
-        return launch(builder, dest);
+        return launch(builder, dest, this.cloneTimeout);
     }
 
     /** Runs a clone command. A missing program is the same failure as a clone git refuses. */
     static String launch(ProcessBuilder builder, Path dest) {
+        return launch(builder, dest, Duration.ofSeconds(60));
+    }
+
+    static String launch(ProcessBuilder builder, Path dest, Duration timeout) {
         try {
             Process process = builder.start();
+            if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                process.destroyForcibly();
+                return "The public repository could not be cloned";
+            }
             process.getInputStream().readAllBytes();
-            if (process.waitFor() != 0 || !Files.isDirectory(dest)) {
+            if (!Files.isDirectory(dest) || process.exitValue() != 0) {
                 return "The public repository could not be cloned";
             }
             return null;
@@ -99,6 +214,16 @@ public final class ApplicationSources {
             Thread.currentThread().interrupt();
             return "The public repository could not be cloned";
         }
+    }
+
+    public static InetAddress[] resolve(String host) throws UnknownHostException {
+        return InetAddress.getAllByName(host);
+    }
+
+    /** Resolves a host name. Tests supply the addresses so a unit run does not need DNS. */
+    public interface HostResolver {
+
+        InetAddress[] resolve(String host) throws UnknownHostException;
     }
 
     /**
@@ -227,12 +352,6 @@ public final class ApplicationSources {
         if (!values.contains(value)) {
             values.add(value);
         }
-    }
-
-    /** The reader a run uses. Clones land in the process temp directory, not the improvement workspace. */
-    public static ApplicationReader reader() {
-        Path cache = Path.of(System.getProperty("java.io.tmpdir"), "factory-application-sources");
-        return locator -> read(ApplicationLocator.parse(locator), cache);
     }
 
     private static ApplicationRead waiting(String reason) {
@@ -389,5 +508,188 @@ public final class ApplicationSources {
     private static String safe(String url) {
         String name = url.substring(url.lastIndexOf('/') + 1).replaceAll("[^A-Za-z0-9._-]", "_");
         return name.isEmpty() ? "application" : name.toLowerCase(Locale.ROOT);
+    }
+
+    private static List<Path> allowed(Path sandbox, List<Path> roots) {
+        List<Path> allowed = new ArrayList<>();
+        allowed.add(sandbox);
+        if (roots == null || roots.isEmpty()) {
+            allowed.add(Path.of(System.getProperty("java.io.tmpdir")));
+        }
+        else {
+            allowed.addAll(roots);
+        }
+        return List.copyOf(allowed);
+    }
+
+    boolean insideRoots(Path directory) {
+        Path real = real(directory);
+        if (real == null) {
+            return false;
+        }
+        for (Path root : this.roots) {
+            Path allowed = real(root);
+            if (allowed != null && real.startsWith(allowed)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Path real(Path path) {
+        try {
+            return path.toRealPath();
+        }
+        catch (IOException ex) {
+            return null;
+        }
+    }
+
+    /** A symlink whose target is outside {@code root} leaves the tree. */
+    static boolean escapes(Path root) {
+        Path tree = real(root);
+        if (tree == null) {
+            return true;
+        }
+        boolean[] escaped = { false };
+        try {
+            Files.walkFileTree(root, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult preVisitDirectory(Path dir, BasicFileAttributes attrs) {
+                    return visit(dir);
+                }
+
+                @Override
+                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
+                    return visit(file);
+                }
+
+                private FileVisitResult visit(Path path) {
+                    if (!Files.isSymbolicLink(path)) {
+                        return FileVisitResult.CONTINUE;
+                    }
+                    Path target = real(path);
+                    if (target == null || !target.startsWith(tree)) {
+                        escaped[0] = true;
+                        return FileVisitResult.TERMINATE;
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        }
+        catch (IOException ex) {
+            // A tree that cannot be walked is left to the survey, which already names an unreadable directory.
+            return false;
+        }
+        return escaped[0];
+    }
+
+    private String publicHost(String url) {
+        URI uri;
+        try {
+            uri = URI.create(url);
+        }
+        catch (IllegalArgumentException ex) {
+            return "The public repository host is not a public address";
+        }
+        String host = uri.getHost();
+        if (host == null) {
+            return "The public repository host is not a public address";
+        }
+        InetAddress[] addresses;
+        try {
+            addresses = this.resolver.resolve(host);
+        }
+        catch (UnknownHostException ex) {
+            return "The public repository host is not a public address";
+        }
+        if (addresses == null || addresses.length == 0) {
+            return "The public repository host is not a public address";
+        }
+        for (InetAddress address : addresses) {
+            if (!publicAddress(address)) {
+                return "The public repository host is not a public address";
+            }
+        }
+        return null;
+    }
+
+    static boolean publicAddress(InetAddress address) {
+        if (address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress() || address.isMulticastAddress()) {
+            return false;
+        }
+        byte[] bytes = address.getAddress();
+        if (bytes.length == 4) {
+            int first = bytes[0] & 0xff;
+            int second = bytes[1] & 0xff;
+            return first != 0 && first < 224 && !(first == 100 && second >= 64 && second <= 127);
+        }
+        return (bytes[0] & 0xfe) != 0xfc;
+    }
+
+    static void confine(Map<String, String> environment) {
+        Map<String, String> kept = new LinkedHashMap<>();
+        for (String key : CLONE_ENV) {
+            String value = environment.get(key);
+            if (value != null) {
+                kept.put(key, value);
+            }
+        }
+        environment.clear();
+        environment.putAll(kept);
+        environment.put("GIT_TERMINAL_PROMPT", "0");
+    }
+
+    /**
+     * Keeps a cached clone that still surveys as an application. A directory left by a failed or
+     * partial clone is removed and cloned again, so a later read does not keep reporting that the
+     * tree has no recognized build file.
+     */
+    private String refresh(String url, Path dest, Clone clone) {
+        if (usable(dest)) {
+            return null;
+        }
+        if (Files.exists(dest)) {
+            delete(dest);
+        }
+        String cloned = clone.copy(url, dest);
+        if (cloned != null) {
+            return cloned;
+        }
+        trimCache();
+        return null;
+    }
+
+    private static boolean usable(Path dest) {
+        return Files.isDirectory(dest) && survey(dest).ready();
+    }
+
+    private void trimCache() {
+        File[] listed = this.cache.toFile().listFiles(File::isDirectory);
+        if (listed == null || listed.length <= this.cacheSize) {
+            return;
+        }
+        java.util.Arrays.sort(listed, Comparator.comparingLong(File::lastModified));
+        int extra = listed.length - this.cacheSize;
+        for (int i = 0; i < extra; i++) {
+            delete(listed[i].toPath());
+        }
+    }
+
+    private static void delete(Path root) {
+        try (Stream<Path> walk = Files.walk(root)) {
+            walk.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                }
+                catch (IOException ignored) {
+                    // A cache entry that cannot be removed is left for the next trim.
+                }
+            });
+        }
+        catch (IOException ignored) {
+            // The cache stays as it is when it cannot be listed.
+        }
     }
 }

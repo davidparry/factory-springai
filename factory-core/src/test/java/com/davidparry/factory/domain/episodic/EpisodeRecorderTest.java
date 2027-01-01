@@ -230,6 +230,18 @@ class EpisodeRecorderTest {
     }
 
     @Test
+    void theNewestMatchingOutputIsTheOneTheEpisodeKeeps() {
+        write(Producer.agent(AgentId.READINESS.value()), "\"READY\"");
+        succeed(READINESS, 1, "\"READY\"", "m1");
+        end(RunStatus.COMPLETED, null);
+
+        this.recorder.finished(this.board, PUBLISH_TO, RunStatus.COMPLETED);
+
+        assertThat(episodes(AgentId.READINESS, 2)).singleElement()
+                .extracting(Episode::evidence).asList().isNotEmpty();
+    }
+
+    @Test
     void aRecorderNeedsItsRepositoryScopeAndContracts() {
         assertThatNullPointerException().isThrownBy(() -> new EpisodeRecorder(null, SCOPE, agent -> 1))
                 .withMessage("episodes");

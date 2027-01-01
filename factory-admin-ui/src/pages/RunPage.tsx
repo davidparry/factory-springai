@@ -1,5 +1,7 @@
 import { Link, useParams } from "react-router-dom";
 import type { RunDetail, RunSummary } from "../api";
+
+type SecurityRating = { score: number; grade: string; confidence: number; blocked: boolean; checkpoints: number };
 import { fields, stateHelp } from "../explain";
 import { useLoad } from "../load";
 import { Evidence, JudgmentBlock, JudgmentTitle, RemoteWarnings } from "../parts/Judgment";
@@ -18,6 +20,7 @@ export function RunPage() {
   const id = useParams().id ?? "";
   const { data, error, reload } = useLoad<RunDetail>(`/api/admin/runs/${id}`);
   const runs = useLoad<RunSummary[]>("/api/admin/runs");
+  const security = useLoad<SecurityRating>(`/api/admin/runs/${encodeURIComponent(data?.run.work ?? id)}/security`);
   const tabs: Tab[] = [
     { id: "summary", label: "Summary" },
     { id: "memory", label: "Memory" },
@@ -26,7 +29,7 @@ export function RunPage() {
   ];
   const tab = useTab(tabs);
   useHashScroll(data !== null, tab);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -35,6 +38,7 @@ export function RunPage() {
   const run = data.run;
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title={`Run ${run.id}`}
         help={fields.links}
@@ -60,6 +64,7 @@ export function RunPage() {
                   { label: "Work", help: fields.work, value: <span className="mono">{run.work}</span> },
                   { label: "Opened", help: fields.opened, value: run.opened },
                   { label: "Session tokens", help: fields.sessionTokens, value: run.memory.tokensSpent ?? "none yet" },
+                  { label: "Security rating", help: fields.metrics, value: security.data === null ? "not reviewed" : `${security.data.score} (${security.data.grade})` },
                   { label: "Metrics", help: fields.metrics, value: run.metrics === null ? <span className="muted">—</span> : <CodeBlock>{run.metrics}</CodeBlock> },
                 ]}
               />
@@ -78,9 +83,14 @@ export function RunPage() {
             </Card>
           </div>
           <Card title="Ids this run shares" help={fields.links} flush>
-            {runs.error !== "" ? <ErrorState error={runs.error} />
+            {runs.data === null && runs.error !== "" ? <ErrorState error={runs.error} />
               : runs.data === null ? <Loading>Loading runs.</Loading>
-              : <Connections runs={runs.data} only={run.id} />}
+              : (
+                <>
+                  {runs.error !== "" ? <ErrorState error={runs.error} /> : null}
+                  <Connections runs={runs.data} only={run.id} />
+                </>
+              )}
           </Card>
         </>
       ) : null}

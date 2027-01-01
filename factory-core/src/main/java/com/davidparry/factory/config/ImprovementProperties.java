@@ -49,7 +49,7 @@ public class ImprovementProperties {
 
         private String repository = "davidparry/factory-springai";
 
-        private String base = "main";
+        private String base = "trunk";
 
         private String tokenSecret = "factory-github-token";
 

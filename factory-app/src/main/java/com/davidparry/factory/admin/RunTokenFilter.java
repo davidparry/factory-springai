@@ -13,9 +13,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Requires {@code factory.runs.token} as a bearer token on {@code /api/runs}, on the intake's
- * {@code /api/intake} and on the A2A server's {@code /a2a}. An empty token leaves them open. The
- * agent card stays open, since callers read it to learn that the token is needed. The token is
- * compared without early return so its length is not revealed.
+ * {@code /api/intake} and on the A2A server's {@code /a2a}. An empty token leaves them open on the
+ * local profile; outside it the process refuses to start without one. The agent card stays open,
+ * since callers read it to learn that the token is needed. The token is compared without early
+ * return so its length is not revealed. The path is the decoded, normalized one, so an encoded or
+ * path-parameter form cannot skip the check.
  */
 public class RunTokenFilter extends OncePerRequestFilter {
 
@@ -27,9 +29,8 @@ public class RunTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return !(path.startsWith("/api/runs") || path.startsWith("/api/intake") || path.equals("/a2a")
-                || path.startsWith("/a2a/"));
+        return RequestPath.within(request).map(path -> !(path.startsWith("/api/runs") || path.startsWith("/api/intake")
+                || path.equals("/a2a") || path.startsWith("/a2a/"))).orElse(false);
     }
 
     @Override

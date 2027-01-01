@@ -14,6 +14,7 @@ import com.davidparry.factory.adapter.agent.StdioSpecClient.Runs;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,16 +36,17 @@ class StdioSpecClientTest {
                 "-jar", JAR);
         assertThat(parameters.getEnv()).containsEntry("SPEC_MCP_ROOT",
                 this.checkout.toAbsolutePath().normalize().toString())
-                .containsEntry("SPEC_MCP_RUN_ENABLED", "false").containsEntry("SPEC_MCP_RUN_TIMEOUT", "240");
+                .containsEntry("SPEC_MCP_RUN_ENABLED", "false").containsEntry("SPEC_MCP_RUN_TIMEOUT", "240")
+                .containsEntry("SPEC_MCP_RUN_SANDBOX", "docker");
     }
 
     @Test
     void theServerIsToldWhetherItMayRunTestsAndForHowLong() {
-        ServerParameters parameters = new StdioSpecClient(() -> JAR, new Runs(true, Duration.ofMinutes(5)))
+        ServerParameters parameters = new StdioSpecClient(() -> JAR, new Runs(true, Duration.ofMinutes(5), "host"))
                 .parameters(this.checkout);
 
         assertThat(parameters.getEnv()).containsEntry("SPEC_MCP_RUN_ENABLED", "true")
-                .containsEntry("SPEC_MCP_RUN_TIMEOUT", "300");
+                .containsEntry("SPEC_MCP_RUN_TIMEOUT", "300").containsEntry("SPEC_MCP_RUN_SANDBOX", "host");
     }
 
     @Test
@@ -58,6 +60,8 @@ class StdioSpecClientTest {
     void aRunLimitThatIsNotPositiveIsFourMinutes() {
         assertThat(new Runs(true, null).timeout()).isEqualTo(Duration.ofMinutes(4));
         assertThat(new Runs(true, Duration.ZERO).timeout()).isEqualTo(Duration.ofMinutes(4));
+        assertThat(new Runs(true, Duration.ofMinutes(4)).sandbox()).isEqualTo("docker");
+        assertThat(new Runs(true, Duration.ofMinutes(4), "podman").sandbox()).isEqualTo("docker");
         assertThat(Runs.OFF).isEqualTo(new Runs(false, Duration.ofMinutes(4)));
     }
 
@@ -101,5 +105,30 @@ class StdioSpecClientTest {
         assertThat(StdioSpecClient.release(server)).isEmpty();
         when(server.getServerInfo()).thenReturn(new Implementation("factory-spec-mcp", "0.0.26"));
         assertThat(StdioSpecClient.release(server)).isEqualTo("factory-spec-mcp 0.0.26");
+    }
+
+    @Test
+    void aClientThatStartsIsKeptAndAClientThatDoesNotStartIsClosed() {
+        McpSyncClient started = mock(McpSyncClient.class);
+        assertThat(StdioSpecClient.ready(started)).isSameAs(started);
+
+        McpSyncClient failed = mock(McpSyncClient.class);
+        when(failed.initialize()).thenThrow(new IllegalStateException("down"));
+        doThrow(new IllegalStateException("closed")).when(failed).close();
+        assertThatThrownBy(() -> StdioSpecClient.ready(failed)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("The spec MCP server did not start.");
+
+        McpSyncClient quiet = mock(McpSyncClient.class);
+        StdioSpecClient.close(quiet);
+        verify(quiet).close();
+    }
+
+    @Test
+    void buildingTheTransportDoesNotRequireARunningServer() {
+        ServerParameters parameters = ServerParameters.builder("/usr/bin/true").build();
+        McpSyncClient client = StdioSpecClient.connect(parameters, Duration.ofMillis(500));
+
+        assertThat(client).isNotNull();
+        client.close();
     }
 }

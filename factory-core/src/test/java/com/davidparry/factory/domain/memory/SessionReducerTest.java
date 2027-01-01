@@ -47,6 +47,11 @@ class SessionReducerTest {
 
         assertThat(projection.open()).containsExactly(new SessionProjection.Open("qa:owner", 4));
         assertThat(projection.shown()).containsExactly(3L, 4L, 5L);
+        SessionProjection two = this.reducer.reduce(MemoryId.PRIOR_QA, 4, List.of(
+                answer(1, "Q: a? A: 1"), answer(2, "Q: a? A: 2"), answer(3, "Q: later?"), answer(4, "Q: earlier?")))
+                .orElseThrow();
+        assertThat(two.open()).containsExactly(new SessionProjection.Open("qa:later", 3),
+                new SessionProjection.Open("qa:earlier", 4));
     }
 
     @Test

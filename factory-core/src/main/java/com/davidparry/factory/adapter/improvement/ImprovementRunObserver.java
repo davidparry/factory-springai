@@ -70,7 +70,7 @@ public final class ImprovementRunObserver implements RunObserver {
             wake();
         }
         catch (RuntimeException ex) {
-            log.warn("improvement pass {} could not be stored ({})", id, ex.toString());
+            log.warn("improvement pass {} could not be stored ({})", id, ex.getClass().getName());
         }
     }
 
@@ -79,7 +79,7 @@ public final class ImprovementRunObserver implements RunObserver {
             this.signal.wake();
         }
         catch (RuntimeException ex) {
-            log.warn("improvement wake failed ({})", ex.toString());
+            log.warn("improvement wake failed ({})", ex.getClass().getName());
         }
     }
 
@@ -87,6 +87,9 @@ public final class ImprovementRunObserver implements RunObserver {
         StringBuilder out = new StringBuilder();
         out.append("status: ").append(result.status().code()).append('\n');
         out.append("reason: ").append(result.reason()).append('\n');
+        if (result.state().step() != null) {
+            out.append("step: ").append(result.state().step()).append('\n');
+        }
         out.append("steps: ").append(result.stepsRun()).append('\n');
         out.append("tokens: ").append(result.state().tokensSpent()).append('\n');
         if (this.meters != null) {

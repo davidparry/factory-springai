@@ -134,6 +134,11 @@ enum E2EStack {
         return name().toLowerCase(Locale.ROOT).replace('_', '-');
     }
 
+    /** Whether this stack runs the local profile, which leaves the run API and the metrics scrape open. */
+    boolean local() {
+        return this.profiles.contains("local");
+    }
+
     Backends backends() {
         return this.backends;
     }
@@ -192,6 +197,11 @@ enum E2EStack {
      * {@link Beans} brings it. On the cloudfoundry stack the service bindings carry it all.
      */
     void register(DynamicPropertyRegistry registry) {
+        if (!this.profiles.contains("local")) {
+            registry.add("factory.runs.token", () -> "test-runs-token");
+        }
+        // Off, a new run is not marked, so the scripted stacks stay on the route those tests describe.
+        registry.add("factory.assurance.enabled", () -> "false");
         if (onCloudFoundry()) {
             return;
         }

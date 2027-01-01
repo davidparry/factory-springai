@@ -126,7 +126,7 @@ class ScenarioGuardTest {
         assertThat(rejection(() -> this.guard.verify(draft(".", PATH, scenario("REQ-1", 3, "Pay", STEPS)), board)))
             .isEqualTo("the scenario \"Pay\" cites criterion 3 of REQ-1, which has 2");
         assertThat(rejection(() -> this.guard.verify(draft(".", PATH, scenario("REQ-1", 1, "Pay", STEPS)), board)))
-            .isEqualTo("criterion 2 of REQ-1 has no scenario");
+            .isEqualTo("criterion 2 of REQ-1 has no scenario in shop");
 
         this.written.set(0, new SpecRequirement("billing", "REQ-1", "t", List.of("c")));
         assertThat(rejection(() -> this.guard.verify(draft(".", PATH, scenario("REQ-1", 1, "Pay", STEPS)), board)))
@@ -135,5 +135,14 @@ class ScenarioGuardTest {
         this.written.clear();
         assertThat(rejection(() -> this.guard.verify(both(), board)))
             .isEqualTo("this run wrote no requirement for the scenarios to cover");
+    }
+
+    @Test
+    void aRepairIsToldAboutEveryMissingCriterionAtOnce() {
+        this.written.add(requirement("REQ-2", "reject a declined payment"));
+        ScenarioDraft incomplete = draft(".", PATH, scenario("REQ-1", 1, "Pay", STEPS));
+
+        assertThat(rejection(() -> this.guard.verify(incomplete, board(TestingFixtures.shop()))))
+            .isEqualTo("criterion 2 of REQ-1 has no scenario in shop; criterion 1 of REQ-2 has no scenario in shop");
     }
 }

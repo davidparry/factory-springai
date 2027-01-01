@@ -39,7 +39,7 @@ Feature: Source reading
 
   Scenario: The conventions come first, then each source's declarations with their lines
     When the sources of unit "." are outlined
-    Then the conventions are for "java, junit-jupiter"
+    Then the conventions are for "java, junit-jupiter, dependencies"
     And the outline holds the files "src/main/java/com/shop/Cart.java"
     And the outline shows "com.shop.Cart" in "src/main/java/com/shop/Cart.java" declared as "public class Cart" on line 3 with the members:
       | 5: private final String label |

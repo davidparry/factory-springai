@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -17,16 +18,24 @@ import org.springframework.ai.agent.graph.GraphAgent;
 import org.springframework.ai.agent.graph.NodeInterceptor;
 import org.springframework.ai.agent.graph.builtins.AgentNodes;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.converter.BeanOutputConverter;
 import org.springframework.ai.graph.Graph;
 import org.springframework.ai.graph.Node;
 
 import tools.jackson.core.JacksonException;
 
 import com.davidparry.factory.adapter.agent.ClasspathAgentPackLoader;
+import com.davidparry.factory.adapter.agent.ContextSettings;
 import com.davidparry.factory.adapter.llm.GuardedChatClientFactory;
+import com.davidparry.factory.adapter.llm.ResolvedModel;
+import com.davidparry.factory.adapter.llm.TokenEstimators;
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.agent.FailureClassifier;
 import com.davidparry.factory.domain.agent.LlmOptions;
 import com.davidparry.factory.domain.agent.ModelRole;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepFailure;
+import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.improvement.ChangeKind;
 import com.davidparry.factory.domain.improvement.FileEdit;
 import com.davidparry.factory.domain.improvement.ImprovementStore;
@@ -35,6 +44,8 @@ import com.davidparry.factory.domain.improvement.Judgment;
 import com.davidparry.factory.domain.improvement.LeasedPass;
 import com.davidparry.factory.domain.improvement.ReplayTurn;
 import com.davidparry.factory.domain.improvement.Verdict;
+import com.davidparry.factory.domain.model.ContextBudget;
+import com.davidparry.factory.domain.model.TokenEstimator;
 
 /**
  * Judges a pass on a Spring AI Agent graph. Triage, draft and review are {@link ChatClientAgent}
@@ -57,7 +68,7 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
 
     private final ImprovementPrompts prompts;
 
-    private final Function<AgentId, ChatClient.Builder> clients;
+    private final Function<AgentId, StageModel> models;
 
     private final Subagent<TriageReply> triage = new Subagent<>(AgentId.IMPROVEMENT_TRIAGE, TriageReply.class);
 
@@ -68,22 +79,32 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
     private final GraphAgent<State, State> graph;
 
     public GraphImprovementWorkflow(GuardedChatClientFactory chatClients, ClasspathAgentPackLoader packs,
-            ImprovementStore store) {
-        this(packs, store, decisionModel(chatClients));
+            ImprovementStore store, TokenEstimators estimators, ContextSettings settings, FailureClassifier failures) {
+        this(packs, store, agent -> {
+            ResolvedModel model = chatClients.candidates(agent, ModelRole.DECISION, LlmOptions.none()).getFirst();
+            return new StageModel(() -> chatClients.builderFor(model), estimators.forModel(model),
+                    model.profile().usable(), model.maxTokens() + settings.safetyMarginTokens());
+        }, failures);
     }
 
     /** A workflow whose agents' chat clients come from {@code clients}, for the agent bench and tests. */
     public GraphImprovementWorkflow(ClasspathAgentPackLoader packs, ImprovementStore store,
             Function<AgentId, ChatClient.Builder> clients) {
+        this(packs, store, agent -> new StageModel(() -> clients.apply(agent), String::length,
+                ContextBudget.unbounded().usable(), 0), error -> new StepFailure.Fatal(ReasonCode.UNEXPECTED, ""));
+    }
+
+    GraphImprovementWorkflow(ClasspathAgentPackLoader packs, ImprovementStore store,
+            Function<AgentId, StageModel> models, FailureClassifier failures) {
         this.store = Objects.requireNonNull(store, "store");
         this.prompts = new ImprovementPrompts(packs);
-        this.clients = Objects.requireNonNull(clients, "clients");
-        this.graph = GraphAgent.builder(graph()).interceptor(new Fallbacks()).build();
+        this.models = Objects.requireNonNull(models, "models");
+        this.graph = GraphAgent.builder(graph()).interceptor(new Fallbacks(failures)).build();
     }
 
     @Override
     public Decision decide(LeasedPass pass, List<ReplayTurn> turns) {
-        State start = State.of(turns, ImprovementPrompts.transcript(turns, pass.metrics()));
+        State start = State.of(ImprovementReplay.of(turns, pass.metrics(), pass.status()));
         return Objects.requireNonNull(this.graph.result(start).output().decision(), "the pass was not decided");
     }
 
@@ -103,9 +124,9 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
     }
 
     private State triage(State state, ExecutionContext context) {
-        Triage triage = Triage.of(this.triage.ask(ImprovementPrompts.triage(state.replay()), context));
+        Triage triage = Triage.of(this.triage.ask(ImprovementPrompts.triage(""), state.replay(), null, context));
         if (triage == null) {
-            return state.decided(keep(ImprovementPrompts.fallback(state.turns()), Verdict.MISSED,
+            return state.decided(keep(state.replay().fallback(), Verdict.MISSED,
                     ChangeKind.INSTRUCTION, "Triage did not name an agent."));
         }
         if (!triage.kind().publishable()) {
@@ -115,10 +136,10 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
     }
 
     private State draft(State state, ExecutionContext context) {
-        String request = this.prompts.draft(state.triaged(), state.replay(), state.prior(), state.rejected());
+        String request = this.prompts.draft(state.triaged(), "", state.prior(), state.rejected());
         Draft draft;
         try {
-            draft = Draft.of(this.draft.ask(request, context));
+            draft = Draft.of(this.draft.ask(request, state.replay(), state.triaged().agent(), context));
         }
         catch (JacksonException ex) {
             draft = new Draft("The draft reply was not JSON.", List.of());
@@ -127,10 +148,10 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
     }
 
     private State review(State state, ExecutionContext context) {
-        String request = this.prompts.review(state.triaged(), state.drafted(), state.replay());
+        String request = this.prompts.review(state.triaged(), state.drafted(), "");
         Review review;
         try {
-            review = Review.of(this.review.ask(request, context));
+            review = Review.of(this.review.ask(request, state.replay(), state.triaged().agent(), context));
         }
         catch (JacksonException ex) {
             review = new Review(false, "The review reply was not JSON.");
@@ -166,12 +187,6 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
         return AgentNodes.builder(name).inputType(State.class).outputType(State.class).action(action).build();
     }
 
-    private static Function<AgentId, ChatClient.Builder> decisionModel(GuardedChatClientFactory chatClients) {
-        Objects.requireNonNull(chatClients, "chatClients");
-        return agent -> chatClients
-                .builderFor(chatClients.candidates(agent, ModelRole.DECISION, LlmOptions.none()).getFirst());
-    }
-
     private static String text(@Nullable String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value;
     }
@@ -186,6 +201,12 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
 
         private final Class<R> reply;
 
+        private final AtomicReference<StageModel> model = new AtomicReference<>();
+
+        private final AtomicReference<String> system = new AtomicReference<>();
+
+        private final AtomicReference<String> format = new AtomicReference<>();
+
         private final AtomicReference<Agent<String, R>> agent = new AtomicReference<>();
 
         Subagent(AgentId id, Class<R> reply) {
@@ -193,26 +214,57 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
             this.reply = reply;
         }
 
-        R ask(String request, ExecutionContext context) {
+        R ask(String prefix, ImprovementReplay replay, @Nullable String target, ExecutionContext context) {
+            StageModel model = this.model.updateAndGet(current ->
+                    current == null ? GraphImprovementWorkflow.this.models.apply(this.id) : current);
+            String system = this.system.updateAndGet(current ->
+                    current == null ? GraphImprovementWorkflow.this.prompts.system(this.id) : current);
+            String format = this.format.updateAndGet(current ->
+                    current == null ? new BeanOutputConverter<>(this.reply).getFormat() : current);
+            TokenEstimator estimator = model.estimator();
+            // The isolated ChatClientAgent sends a system and user message with the output format on the user message.
+            ContextBudget budget = new ContextBudget(model.usable(), 8 + estimator.estimate(system)
+                    + estimator.estimate(format), model.reserved());
+            int remaining = budget.availableForMemory(estimator.estimate(prefix));
+            if (remaining < 0) {
+                throw new ContextExhausted();
+            }
+            String compacted = replay.render(estimator, remaining, target);
+            String request = prefix + compacted;
+            if ((compacted.isEmpty() && !replay.evidence().isEmpty())
+                    || budget.availableForMemory(estimator.estimate(request)) < 0) {
+                throw new ContextExhausted();
+            }
             return this.agent.updateAndGet(built -> built != null ? built : build())
                     .nestedResult(request, context, this.id.value(), ExecutionContextPropagation.ISOLATED).output();
         }
 
         private Agent<String, R> build() {
-            ChatClient client = GraphImprovementWorkflow.this.clients.apply(this.id)
-                    .defaultSystem(GraphImprovementWorkflow.this.prompts.system(this.id))
+            ChatClient client = this.model.get().client().get()
+                    .defaultSystem(this.system.get())
                     .defaultAdvisors(new EmptyReplyAdvisor())
                     .build();
             return ChatClientAgent.of(client, this.reply);
         }
     }
 
+    record StageModel(Supplier<ChatClient.Builder> client, TokenEstimator estimator, int usable, int reserved) {
+    }
+
+    private static final class ContextExhausted extends RuntimeException {
+    }
+
     /**
-     * Decides the pass when a node fails: triage's failure keeps an instruction for the first agent
-     * that ran, and a later node's keeps one for the agent triage named. A reply that is not the JSON
-     * asked for is logged by its exception's class alone, since the message can quote the reply.
+     * Keeps a diagnostic for the terminal step or the agent triage named. Exception messages,
+     * prompts, replies, and model-supplied names are not logged here.
      */
     private static final class Fallbacks implements NodeInterceptor {
+
+        private final FailureClassifier failures;
+
+        Fallbacks(FailureClassifier failures) {
+            this.failures = Objects.requireNonNull(failures, "failures");
+        }
 
         @Override
         public Object aroundNode(Joinpoint jp, Node<Object, Object> node, Object input, ExecutionContext context) {
@@ -221,31 +273,64 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
             }
             catch (RuntimeException ex) {
                 State state = (State) input;
-                if (!node.getName().equals(TRIAGE)) {
-                    Triage triage = state.triaged();
-                    log.warn("improvement draft failed for {} ({})", triage.agent(), ex.toString());
-                    return state.decided(keep(triage.agent(), triage.verdict(), ChangeKind.INSTRUCTION,
-                            "The improvement workflow could not draft this pass: " + ex.getClass().getSimpleName()));
-                }
-                String agent = ImprovementPrompts.fallback(state.turns());
-                if (ex instanceof JacksonException) {
-                    log.warn("improvement triage reply could not be read ({})", ex.getClass().getName());
-                    return state.decided(keep(agent, Verdict.MISSED, ChangeKind.INSTRUCTION,
-                            "Triage did not name an agent."));
-                }
-                log.warn("improvement triage failed ({})", ex.toString());
-                return state.decided(keep(agent, Verdict.MISSED, ChangeKind.INSTRUCTION,
-                        "Triage could not read this pass: " + ex.getClass().getSimpleName()));
+                String stage = node.getName();
+                Diagnostic diagnostic = Diagnostic.of(ex, this.failures);
+                log.warn("improvement {}: {} ({})", stage, diagnostic, ex.getClass().getName());
+                Triage triage = state.triage();
+                String agent = triage == null ? state.replay().fallback() : triage.agent();
+                Verdict verdict = triage == null ? Verdict.MISSED : triage.verdict();
+                return state.decided(keep(agent, verdict, ChangeKind.INSTRUCTION, diagnostic.message(stage)));
             }
         }
     }
 
+    private enum Diagnostic {
+        EMPTY_REPLY, CONTEXT_EXHAUSTED, OUTPUT_TRUNCATED, INVALID_REPLY, STAGE_FAILED;
+
+        static Diagnostic of(RuntimeException error, FailureClassifier failures) {
+            Throwable cause = error;
+            for (int depth = 0; cause != null && depth < 12; depth++, cause = cause.getCause()) {
+                switch (cause) {
+                    case EmptyReplyAdvisor.EmptyReply ignored -> { return EMPTY_REPLY; }
+                    case ContextExhausted ignored -> { return CONTEXT_EXHAUSTED; }
+                    case JacksonException ignored -> { return INVALID_REPLY; }
+                    case StepFailureException step -> { return classified(step.failure()); }
+                    default -> { }
+                }
+            }
+            return classified(failures.classify(error));
+        }
+
+        private static Diagnostic classified(StepFailure failure) {
+            if (failure.is(ReasonCode.CONTEXT_BUDGET) || failure.is(ReasonCode.CONTEXT_TRUNCATED)) {
+                return CONTEXT_EXHAUSTED;
+            }
+            if (failure.is(ReasonCode.OUTPUT_TRUNCATED)) {
+                return OUTPUT_TRUNCATED;
+            }
+            return failure.is(ReasonCode.UNPARSEABLE) ? INVALID_REPLY : STAGE_FAILED;
+        }
+
+        String message(String stage) {
+            return "Improvement " + stage + " [" + name().toLowerCase(java.util.Locale.ROOT).replace('_', '-') + "]: "
+                    + switch (this) {
+                        case EMPTY_REPLY -> "The model returned no text. Check the stage model or try another model.";
+                        case CONTEXT_EXHAUSTED -> "The evidence did not fit the stage model's context. "
+                                + "Use a larger context or reduce the prompt and reserved output.";
+                        case OUTPUT_TRUNCATED -> "The model stopped at its output limit. "
+                                + "Increase the stage output limit or request a smaller change.";
+                        case INVALID_REPLY -> "The model did not return valid structured output.";
+                        case STAGE_FAILED -> "The stage could not finish. Check the stage model and worker logs.";
+                    };
+        }
+    }
+
     /** What the pass has come to: its replay, then each agent's answer, until a node decides. */
-    record State(List<ReplayTurn> turns, String replay, @Nullable Triage triage, List<Judgment> prior,
+    record State(ImprovementReplay replay, @Nullable Triage triage, List<Judgment> prior,
             @Nullable Draft draft, @Nullable Review review, @Nullable String rejected, @Nullable Decision decision) {
 
-        static State of(List<ReplayTurn> turns, String replay) {
-            return new State(List.copyOf(turns), replay, null, List.of(), null, null, null, null);
+        static State of(ImprovementReplay replay) {
+            return new State(replay, null, List.of(), null, null, null, null);
         }
 
         boolean decided() {
@@ -265,29 +350,29 @@ public final class GraphImprovementWorkflow implements ImprovementWorkflow {
         }
 
         State withTriage(Triage triage) {
-            return new State(this.turns, this.replay, triage, this.prior, null, null, null, null);
+            return new State(this.replay, triage, this.prior, null, null, null, null);
         }
 
         State withPrior(List<Judgment> prior) {
-            return new State(this.turns, this.replay, this.triage, List.copyOf(prior), null, null, null, null);
+            return new State(this.replay, this.triage, List.copyOf(prior), null, null, null, null);
         }
 
         State withDraft(Draft draft) {
-            return new State(this.turns, this.replay, this.triage, this.prior, draft, null, this.rejected, null);
+            return new State(this.replay, this.triage, this.prior, draft, null, this.rejected, null);
         }
 
         State withReview(Review review) {
-            return new State(this.turns, this.replay, this.triage, this.prior, this.draft, review, this.rejected,
+            return new State(this.replay, this.triage, this.prior, this.draft, review, this.rejected,
                     null);
         }
 
         State withRejection(String rejected) {
-            return new State(this.turns, this.replay, this.triage, this.prior, this.draft, this.review, rejected,
+            return new State(this.replay, this.triage, this.prior, this.draft, this.review, rejected,
                     null);
         }
 
         State decided(Decision decision) {
-            return new State(this.turns, this.replay, this.triage, this.prior, this.draft, this.review, this.rejected,
+            return new State(this.replay, this.triage, this.prior, this.draft, this.review, this.rejected,
                     decision);
         }
     }

@@ -1,0 +1,28 @@
+{
+  "id": "glossary-offered-options",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "text": "Option primary covers AC-1. A dormant account is defined in the glossary."
+  },
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days."
+    }
+  },
+  "expect": {
+    "output": {
+      "/scores/0/option": { "is": "primary" }
+    },
+    "noMcp": ["lookupTerm"]
+  },
+  "script": [
+    {
+      "reply": {
+        "scores": [
+          { "option": "primary", "score": 75, "reason": "It covers AC-1." }
+        ]
+      }
+    }
+  ]
+}

@@ -11,6 +11,7 @@ Front matter:
 ```yaml
 id: requirements.catalog
 model-role: decision
+mcp-tools: [lookupTerm]
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [catalog-guard]
 memories:

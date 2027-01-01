@@ -17,7 +17,7 @@
  * finding that points at nothing this run wrote, cites a requirement it did not write, or names as
  * its home a type the unit does not have.
  */
-@ApplicationModule(id = "testing", displayName = "Testing", allowedDependencies = { "agent", "design", "memory" })
+@ApplicationModule(id = "testing", displayName = "Testing", allowedDependencies = { "agent", "assurance", "design", "memory" })
 package com.davidparry.factory.domain.testing;
 
 import org.springframework.modulith.ApplicationModule;

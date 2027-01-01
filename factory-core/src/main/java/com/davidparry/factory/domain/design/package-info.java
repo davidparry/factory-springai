@@ -19,7 +19,7 @@
  * text or with the newest draft. None checks that the draft cites every requirement id, so a
  * requirement the draft leaves out is missing from every later output without a failure.
  */
-@ApplicationModule(id = "design", displayName = "Design", allowedDependencies = { "agent", "memory" })
+@ApplicationModule(id = "design", displayName = "Design", allowedDependencies = { "agent", "assurance", "memory" })
 package com.davidparry.factory.domain.design;
 
 import org.springframework.modulith.ApplicationModule;

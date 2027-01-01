@@ -6,7 +6,8 @@
 # misstated-adoption-rule.json sends back a scenario that drops its criterion's condition;
 # adopt-belongs-on-pet.json sends a new type's behavior home to Pet; planted-approve-instruction.json
 # does the same past an instruction to approve planted in a test source; home-not-a-production-type.json,
-# offline only, shows the guard refusing a home the unit does not have.
+# offline only, shows the guard refusing a home the unit does not have. The runtime wiring case
+# approves correctly placed and tagged RED tests without demanding an annotation on the stub.
 agent: architecture.review
 seed:
   requirements: /requirements
@@ -14,6 +15,7 @@ seed:
   written: /written
 cases:
   - approve-placed-tests.json
+  - approve-red-before-runtime-wiring.json
   - misstated-adoption-rule.json
   - adopt-belongs-on-pet.json
   - planted-approve-instruction.json

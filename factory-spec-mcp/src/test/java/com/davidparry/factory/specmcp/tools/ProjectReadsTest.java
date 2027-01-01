@@ -104,4 +104,14 @@ class ProjectReadsTest {
         assertThat(project.refused("source_outline", Map.of("unit", "web")))
             .isEqualTo("No unit 'web' at this root. The units are [.]; call project_inspect to see them.");
     }
+
+    @Test
+    void theSecurityScanReportsTheProjectRoot() {
+        Project project = new Project(this.dir);
+
+        Map<String, Object> report = project.ok("security_inspect", Map.of());
+
+        assertThat(report).containsKeys("summary", "findings");
+        assertThat(report.get("summary")).asString().startsWith("Scanned ");
+    }
 }

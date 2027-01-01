@@ -4,7 +4,7 @@ Package `com.davidparry.factory.config`. Source: [factory-core/src/main/java/com
 
 ## The type
 
-The queue, topic and bucket names the run's messages and archive use on any backend other than `local`: every messages module reads `factory.messages.queue` and `factory.messages.topic`, and `CloudConfig` archives into `factory.archive.bucket`. Which backend serves each is chosen by `BackendSelection`, not here. `factory.secrets.name` binds here too, but no production code reads it.
+The queue, topic and bucket names the run's messages and archive use on any backend other than `local`: every messages module reads `factory.messages.queue` and `factory.messages.topic`, and `CloudConfig` archives into `factory.archive.bucket`. Which backend serves each is chosen by `BackendSelection`, not here.
 
 Annotations: `@ConfigurationProperties("factory")`.
 
@@ -12,7 +12,6 @@ Public surface:
 
 - `Messages getMessages()`
 - `Archive getArchive()`
-- `Secrets getSecrets()`
 
 Nested class `CloudProperties.Messages`:
 
@@ -25,11 +24,6 @@ Nested class `CloudProperties.Archive`:
 
 - `String getBucket()`
 - `void setBucket(String bucket)`
-
-Nested class `CloudProperties.Secrets`:
-
-- `String getName()`
-- `void setName(String name)`
 
 ## Libraries in this chapter
 
@@ -46,5 +40,5 @@ These types belong to a library. The same explanation is repeated in every chapt
 ### Answers
 
 1. The queue, topic and bucket names the run's messages and archive use on any backend other than `local`: every messages module reads `factory.messages.queue` and `factory.messages.topic`, and `CloudConfig` archives into `factory.archive.bucket`.
-2. `getMessages`, `getArchive`, `getSecrets`.
-3. `everyBackendSharesTheSameNamesUnlessConfigured` in [factory-core/src/test/java/com/davidparry/factory/config/CloudPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/CloudPropertiesTest.java): The defaults: `factory-runs` for the queue and the bucket, `factory-run-status` for the topic, and `factory-model-key` for the secret name, which no production code reads. Other tests in that file: `theNamesBindUnderFactory`.
+2. `getMessages`, `getArchive`.
+3. `everyBackendSharesTheSameNamesUnlessConfigured` in [factory-core/src/test/java/com/davidparry/factory/config/CloudPropertiesTest.java](../../../factory-core/src/test/java/com/davidparry/factory/config/CloudPropertiesTest.java): The defaults: `factory-runs` for the queue and the bucket, and `factory-run-status` for the topic. Other tests in that file: `theNamesBindUnderFactory`.

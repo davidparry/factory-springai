@@ -10,6 +10,8 @@ import tools.jackson.databind.JsonNode;
 
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.assurance.SecurityEvidence;
+import com.davidparry.factory.domain.assurance.SecurityFinding;
 import com.davidparry.factory.domain.testing.ProjectFacts;
 import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.ScenarioDraft;
@@ -31,6 +33,21 @@ public final class ProjectCalls {
     static final String UNAVAILABLE = "unavailable";
 
     private ProjectCalls() {
+    }
+
+    /**
+     * The security evidence {@code security_inspect} reads of {@code repository}. Each finding's evidence
+     * is prefixed with the repository.
+     */
+    public static SecurityEvidence security(McpSyncClient client, String repository, AgentId step,
+            AgentObserver observer) {
+        JsonNode reply = SpecCalls.call(client, "security_inspect", Map.of(), step, observer);
+        List<SecurityFinding> findings = new ArrayList<>();
+        reply.path("findings").forEach(finding -> findings.add(new SecurityFinding(finding.path("area").asString(""),
+                finding.path("severity").asString(""), finding.path("title").asString(""),
+                repository + ": " + finding.path("evidence").asString(""), finding.path("remediation").asString(""),
+                "")));
+        return new SecurityEvidence(reply.path("summary").asString(""), findings);
     }
 
     /** The checkout of {@code repository}, cloned from {@code url}, as {@code project_inspect} reads it. */

@@ -101,6 +101,13 @@ class ProviderPromptUsageTest {
     }
 
     @Test
+    void theResponsesApiCountsCacheWritesFromSpringAisUsage() {
+        assertThat(OfflineProviders.of(ModelProvider.OPENAI)
+                .promptUsage(new DefaultUsage(10_000, 50, 10_050, new Object(), 8000L, 1500L)))
+                .isEqualTo(new PromptUsage(500, 8000, 1500, 0));
+    }
+
+    @Test
     void openAiNeverCountsMoreCachedTokensThanThePromptHeld() {
         CompletionUsage reported = CompletionUsage.builder()
                 .promptTokens(1000)

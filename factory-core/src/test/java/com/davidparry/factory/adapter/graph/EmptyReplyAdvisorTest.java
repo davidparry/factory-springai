@@ -9,12 +9,17 @@ import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.messages.AssistantMessage;
+import org.springframework.ai.chat.metadata.ChatGenerationMetadata;
+import org.springframework.ai.chat.metadata.FinishReasonCategory;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import com.davidparry.factory.domain.agent.ReasonCode;
+import com.davidparry.factory.domain.agent.StepFailureException;
+
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 /** A reply with text goes through, and one without fails the call. */
 class EmptyReplyAdvisorTest {
@@ -34,10 +39,24 @@ class EmptyReplyAdvisorTest {
     void aCallWithNoReplyOrOnlyBlankTextFails() {
         for (ChatClientResponse response : List.of(response(null), response(new ChatResponse(List.of())),
                 response(new ChatResponse(List.of(generation(" ")))),
-                response(new ChatResponse(List.of(new Generation(AssistantMessage.builder().build())))))) {
-            assertThatIllegalStateException().isThrownBy(() -> this.advisor.adviseCall(REQUEST, answering(response)))
+                response(new ChatResponse(List.of(new Generation(AssistantMessage.builder().build())))),
+                response(new ChatResponse(List.of(new Generation(null)))))) {
+            assertThatExceptionOfType(EmptyReplyAdvisor.EmptyReply.class)
+                    .isThrownBy(() -> this.advisor.adviseCall(REQUEST, answering(response)))
                     .withMessage("empty reply");
         }
+    }
+
+    @Test
+    void aProviderContextFinishIsDistinguishedFromAnEmptyReply() {
+        Generation overflow = new Generation(new AssistantMessage(""),
+                ChatGenerationMetadata.builder().finishReason("context_window_exceeded")
+                        .finishReasonCategory(FinishReasonCategory.TRUNCATED).build());
+        ChatClientResponse response = response(new ChatResponse(List.of(overflow)));
+
+        assertThatExceptionOfType(StepFailureException.class)
+                .isThrownBy(() -> this.advisor.adviseCall(REQUEST, answering(response)))
+                .satisfies(error -> assertThat(error.failure().is(ReasonCode.CONTEXT_BUDGET)).isTrue());
     }
 
     @Test

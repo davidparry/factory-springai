@@ -51,11 +51,11 @@ import com.davidparry.factory.testsupport.ScriptedScreenModel;
         FixtureHumanRules.Beans.class, ScriptedCheckout.Beans.class })
 public class CucumberSpringConfiguration {
 
-    /**
-     * The local queue's poller never starts, so nothing drains what the intake's endpoints queue and
-     * each intake scenario reads the queue itself. It would also spin on the sleeper that skips backoff.
-     */
-    @MockitoBean
+    /** Keep the HTTP inbox available for assertions and the pollers off the no-backoff sleeper. */
+    @MockitoBean(name = "httpIntakePoller")
+    private IntakePoller httpIntakePoller;
+
+    @MockitoBean(name = "localIntakePoller")
     private IntakePoller localIntakePoller;
 
     /**

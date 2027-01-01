@@ -17,8 +17,10 @@ Types in this package:
 - [AreaBrief](AreaBrief.md)
 - [CatalogDraft](CatalogDraft.md)
 - [CatalogGuard](CatalogGuard.md)
+- [CatalogSessions](CatalogSessions.md)
 - [CriteriaConflicts](CriteriaConflicts.md)
 - [DecisionProposer](DecisionProposer.md)
+- [DeliverySessions](DeliverySessions.md)
 - [DesignQuestions](DesignQuestions.md)
 - [GoldenCase](GoldenCase.md)
 - [OpenQuestions](OpenQuestions.md)
@@ -44,4 +46,4 @@ Types in this package:
 ### Answers
 
 1. Whether the requirements are ready to design from, and the picture of the repository they are designed against.
-2. `ArchitectureArea`, `ArchitectureBrief`, `ArchitectureBriefGuard`, `ArchitectureLayout`, `ArchitectureRecord`, `ArchitectureSurvey`, `AreaBrief`, `CatalogDraft`, `CatalogGuard`, `CriteriaConflicts`, `DecisionProposer`, `DesignQuestions`, `GoldenCase`, `OpenQuestions`, `ProjectCatalog`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RepositoryUrls`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`, `SessionRepositories`, `SourceFile`, `SpecCheckpoint`, `SpecDocument`.
+2. `ArchitectureArea`, `ArchitectureBrief`, `ArchitectureBriefGuard`, `ArchitectureLayout`, `ArchitectureRecord`, `ArchitectureSurvey`, `AreaBrief`, `CatalogDraft`, `CatalogGuard`, `CatalogSessions`, `CriteriaConflicts`, `DecisionProposer`, `DeliverySessions`, `DesignQuestions`, `GoldenCase`, `OpenQuestions`, `ProjectCatalog`, `ReadinessGuard`, `ReadinessStatus`, `ReadinessVerdict`, `RepositoryUrls`, `RequirementsCatalog`, `RequirementsDocument`, `RequirementsOutcome`, `RequirementsProposer`, `SessionRepositories`, `SourceFile`, `SpecCheckpoint`, `SpecDocument`.

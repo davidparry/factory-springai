@@ -8,7 +8,7 @@ import { ErrorState, Loading } from "../ui/States";
 
 export function McpServersPage() {
   const { data, error } = useLoad<AgentDirectory>(agentsPath);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -16,6 +16,7 @@ export function McpServersPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="MCP servers"
         help={fields.mcpServers}

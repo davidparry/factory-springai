@@ -68,8 +68,24 @@ class AdminTokenFilterTest {
         assertThat(this.passed).containsExactly("nobody");
     }
 
+    @Test
+    void anEncodedOrPathParameterFormStillRequiresTheToken() throws Exception {
+        AdminTokenFilter filter = new AdminTokenFilter(new MockEnvironment().withProperty("factory.admin.token", "s"));
+
+        assertThat(status(filter, "/%61pi/admin/runs", null)).isEqualTo(401);
+        assertThat(status(filter, "/api;x=1/admin/runs", null)).isEqualTo(401);
+        assertThat(status(filter, "/%61pi/admin/runs", "Bearer s")).isEqualTo(200);
+        assertThat(status(filter, "/%", null)).isEqualTo(401);
+        assertThat(this.passed).containsExactly("admin");
+    }
+
     private int status(AdminTokenFilter filter, String authorization) throws Exception {
-        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/admin/runs");
+        return status(filter, "/api/admin/runs", authorization);
+    }
+
+    private int status(AdminTokenFilter filter, String uri, String authorization) throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", uri);
+        request.setRequestURI(uri);
         if (authorization != null) {
             request.addHeader("Authorization", authorization);
         }

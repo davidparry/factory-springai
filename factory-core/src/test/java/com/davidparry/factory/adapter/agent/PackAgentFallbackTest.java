@@ -35,6 +35,7 @@ import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentSession;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
+import com.davidparry.factory.domain.agent.AttemptReport;
 import com.davidparry.factory.domain.agent.ContextPlanner;
 import com.davidparry.factory.domain.agent.ContextSelection;
 import com.davidparry.factory.domain.agent.MemorySelector;
@@ -44,6 +45,10 @@ import com.davidparry.factory.domain.agent.StepAttempt;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.delivery.DeliveryBrief;
+import com.davidparry.factory.domain.delivery.DeliveryEvidence;
+import com.davidparry.factory.domain.delivery.DeliveryReview;
+import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -51,6 +56,11 @@ import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.model.ContextBudget;
 import com.davidparry.factory.domain.model.ModelProfile;
 import com.davidparry.factory.domain.model.PromptUsage;
+import com.davidparry.factory.domain.testing.ProjectFacts;
+import com.davidparry.factory.domain.testing.RedTests;
+import com.davidparry.factory.domain.testing.ScenarioDraft;
+import com.davidparry.factory.domain.testing.SpecRequirement;
+import com.davidparry.factory.domain.testing.TestRun;
 import com.davidparry.factory.testsupport.JsonFixtures;
 import com.davidparry.factory.testsupport.MutableClock;
 import com.davidparry.factory.testsupport.OfflineProviders;
@@ -274,6 +284,67 @@ class PackAgentFallbackTest {
         assertThat(attempt.report().model()).as("the model whose answer failed").isEqualTo(CLAUDE);
         assertThat(attempt.report().routing()).containsExactly(CLAUDE + ":output-truncated");
         assertThat(this.observer.routes()).containsExactly(CLAUDE + "/failed-output-truncated");
+    }
+
+    @Test
+    void aDeliveryJudgeGetsOneTargetedRetryBeforeTheNextJudgeReviewsTheSameCandidate() {
+        String path = "src/main/java/Ledger.java";
+        String test = "LedgerTest > keepsCharge";
+        var red = new TestRun("shop", "core", TestRun.RED, TestRun.FAILED, true, 1, 1, 1, 0, 0,
+                List.of(new TestRun.Outcome(test, TestRun.FAILED, "", "", "")), "");
+        var evidence = new DeliveryEvidence("candidate-1",
+                List.of(new DeliveryEvidence.Change("shop", "core", path, null, "class Ledger {}", List.of("REQ-1"))));
+        var brief = new DeliveryBrief("Keep charges", new TechnicalDesign(List.of(), ""), new ScenarioDraft(List.of()),
+                new RedTests(List.of(), List.of(), List.of(), red, List.of(red), "red"),
+                List.of(new SpecRequirement("shop", "REQ-1", "Keep charges", List.of())),
+                new ProjectFacts(List.of()), List.of(), "red", evidence, null);
+        var approval = new DeliveryReview(true,
+                List.of(new DeliveryReview.Finding("shop", "REQ-1", path, test, "Ledger keeps the charge.")));
+        this.anthropic.respondsWith("{\"approved\":true,\"findings\":[]}").respondsWith(
+                "{\"approved\":true,\"findings\":[]}");
+        this.ollama.respondsWith(JsonFixtures.MAPPER.writeValueAsString(approval));
+        AgentId id = AgentId.DEVELOPMENT_VALIDATE;
+        var spec = AgentSpec.of(id, DeliveryBrief.class, DeliveryReview.class).modelRole(ModelRole.DESIGN)
+                .systemPrompt("Review the candidate.").userMessage(DeliveryBrief::render)
+                .options(com.davidparry.factory.domain.agent.AgentOptions.checked((candidate, review) ->
+                        com.davidparry.factory.domain.delivery.DeliveryChecks.review(candidate, candidate.evidence(),
+                                review)))
+                .build();
+        var judge = new PackAgent<>(spec,
+                List.of(candidate(PRICED_CLAUDE, budget(200_000), this.anthropic),
+                        candidate(FREE_CODER, budget(32_768), this.ollama)),
+                this.memory, this.codec, JsonFixtures.MAPPER, runtime(router(ModelGate.open(), Map.of())));
+        StepKey step = StepKey.of(id, 1);
+        assertThatThrownBy(() -> judge.run(brief, this.session.withAttempt(AttemptContext.first(step))))
+                .isInstanceOfSatisfying(StepFailureException.class,
+                        ex -> assertThat(ex.failure().detail()).contains("missing requirementIds:", "missing changed files:"));
+        assertThat(this.ollama.callCount()).isZero();
+
+        var retry = new AttemptContext(step, 2, "Supply the missing requirementIds.", null, null,
+                new AttemptReport());
+        assertThat(judge.run(brief, this.session.withAttempt(retry))).isEqualTo(approval);
+        assertThat(this.anthropic.lastPrompt().getUserMessage().getText()).contains("Supply the missing requirementIds.");
+        assertThat(this.ollama.lastPrompt().getUserMessage().getText()).contains(evidence.fingerprint());
+        assertThat(retry.report().routing()).containsExactly(CLAUDE + ":schema-invalid", CODER + ":served");
+
+        var unchecked = new PackAgent<>(spec,
+                List.of(candidate(PRICED_CLAUDE, budget(200_000), this.anthropic),
+                        candidate(FREE_CODER, budget(32_768), this.ollama)),
+                this.memory, this.codec, JsonFixtures.MAPPER, runtime(router(ModelGate.open(), Map.of())));
+        this.anthropic.respondsWith("{\"approved\":true,\"findings\":[]}");
+        assertThatThrownBy(() -> unchecked.run(brief, this.session)).isInstanceOf(StepFailureException.class);
+
+        var broken = new PackAgent<>(AgentSpec.of(id, DeliveryBrief.class, DeliveryReview.class)
+                .modelRole(ModelRole.DESIGN).systemPrompt("Review the candidate.").userMessage(DeliveryBrief::render)
+                .options(com.davidparry.factory.domain.agent.AgentOptions.checked((candidate, review) -> {
+                    throw new IllegalStateException("evidence store down");
+                })).build(),
+                List.of(candidate(PRICED_CLAUDE, budget(200_000), this.anthropic),
+                        candidate(FREE_CODER, budget(32_768), this.ollama)),
+                this.memory, this.codec, JsonFixtures.MAPPER, runtime(router(ModelGate.open(), Map.of())));
+        this.anthropic.respondsWith(JsonFixtures.MAPPER.writeValueAsString(approval));
+        assertThatThrownBy(() -> broken.run(brief, this.session.withAttempt(AttemptContext.first(step))))
+                .isInstanceOf(IllegalStateException.class).hasMessage("evidence store down");
     }
 
     @Test

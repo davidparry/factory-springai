@@ -8,6 +8,13 @@ import java.util.List;
  */
 public final class AttemptReport {
 
+    /** The most tool calls kept for a judge, and the most characters of each. */
+    public static final int TOOL_CALLS = 12;
+
+    public static final int TOOL_CALL_CHARS = 800;
+
+    private final List<String> toolCalls = new java.util.ArrayList<>();
+
     private long promptTokens;
 
     private long completionTokens;
@@ -133,6 +140,24 @@ public final class AttemptReport {
         if (matched) {
             this.mcpMatched++;
         }
+    }
+
+    /** Keeps one tool call and what it returned, cut short, for the judge of this attempt. */
+    public synchronized void toolCall(String tool, String input, String result) {
+        String call = tool + " " + input + " -> " + result;
+        if (this.toolCalls.size() < TOOL_CALLS) {
+            this.toolCalls.add(call.substring(0, Math.min(call.length(), TOOL_CALL_CHARS)));
+        }
+    }
+
+    public synchronized List<String> toolCalls() {
+        return List.copyOf(this.toolCalls);
+    }
+
+    /** Adds what {@code other} cost to this attempt. */
+    public void add(AttemptReport other) {
+        usage(this.promptTokens + other.promptTokens, this.completionTokens + other.completionTokens,
+                this.modelCalls + other.modelCalls, this.repairs + other.repairs, this.costMicros + other.costMicros);
     }
 
     public int mcpCalls() {

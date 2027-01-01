@@ -33,6 +33,10 @@ Public surface:
 - `String HUMAN_NOTICE = PREFIX + "human.notice"`: Notices about requests, by type (the inbox's: slack, teams, email, webhook, status-topic or memory), outcome (`delivered` or `failed`) and error, such as `http-429`.
 - `String HUMAN_WAIT = PREFIX + "human.wait"`: How long each request waited for its decision, by type and outcome.
 - `String CANARY = PREFIX + "canary"`: Canary checks of readiness's models, by model and outcome: `passed`, `failed`, `error` or `skipped`.
+- `String JUDGED = PREFIX + "judged"`: Outputs a judge scored, by step and outcome: `accepted` or `rejected`.
+- `String UNJUDGED = PREFIX + "unjudged"`: Outputs a judge could not score, by step and the reason code.
+- `String SECURITY_REVIEW = PREFIX + "security.review"`: Security reviews, by the checkpoint and whether a critical finding blocks the run.
+- `String VIOLATION = PREFIX + "violation"`: Runtime checks that failed, by their class and severity.
 - `Set<String> ALLOWED_TAG_KEYS`: Tag keys allowed on `PREFIX` meters.
 - `String NONE = "none"`: The value of a tag that does not apply to the event, such as the step of a model-limits check or the model of an unverified MCP call.
 - `String REFUSED = "refused"`: The `GUARDRAIL_VIOLATION` outcome when the rule stopped a call, rejected its reply or stopped a run.

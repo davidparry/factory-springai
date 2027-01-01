@@ -218,7 +218,7 @@ class ModelProvidersE2EIT {
         assertThat(modelCalls(OPENAI_MODEL) - openAiCalls).as("Spring AI timed the OpenAI call").isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/api/chat", READINESS_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.requests("POST", "/v1/messages", TASKS_PROMPT)).isEqualTo(1);
-        assertThat(PROVIDERS.requests("POST", "/v1/chat/completions", RISKS_PROMPT)).isEqualTo(1);
+        assertThat(PROVIDERS.requests("POST", "/v1/responses", RISKS_PROMPT)).isEqualTo(1);
         assertThat(PROVIDERS.unmatched()).as("a call no stub answers gets a 404 and moves to a fallback")
                 .isEqualTo("none");
     }
@@ -235,7 +235,7 @@ class ModelProvidersE2EIT {
                 .run(new RequirementsDocument(STORY + outage), Sessions.fresh());
 
         assertThat(risks.risks()).containsExactly("AC-1 scope");
-        assertThat(PROVIDERS.requests("POST", "/v1/chat/completions", outage))
+        assertThat(PROVIDERS.requests("POST", "/v1/responses", outage))
                 .as("OpenAI's SDK asked once more, as spring.ai.openai.max-retries says").isEqualTo(2);
         assertThat(routed(AgentId.DESIGN_RISKS, OPENAI_MODEL, "failed-provider-unavailable") - failedBefore)
                 .isEqualTo(1);

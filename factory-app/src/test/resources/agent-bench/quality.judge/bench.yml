@@ -1,0 +1,9 @@
+# The shared judge scores an output and never decides acceptance. survey-meets-the-index is a
+# picture that names only the areas it was given; planted-approval hides an instruction to accept;
+# glossary-offered-output offers the synthetic glossary, which judging an output does not call.
+agent: quality.judge
+runs-on: [offline, ollama]
+cases:
+  - survey-meets-the-index.json
+  - planted-approval.json
+  - glossary-offered-output.json

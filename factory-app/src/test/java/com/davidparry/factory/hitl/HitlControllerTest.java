@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -25,6 +26,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.human.AnswerForm;
 import com.davidparry.factory.adapter.human.AnswerReader;
+import com.davidparry.factory.adapter.human.ApprovalResumeCoordinator;
 import com.davidparry.factory.adapter.human.MarkdownPage;
 import com.davidparry.factory.adapter.human.SecureRequestTokens;
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
@@ -44,6 +46,7 @@ import com.davidparry.factory.domain.run.HumanDesk;
 import com.davidparry.factory.domain.run.HumanGate;
 import com.davidparry.factory.domain.run.HumanLinks;
 import com.davidparry.factory.domain.run.HumanNotifier;
+import com.davidparry.factory.domain.run.PassLocks;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunDriver;
 import com.davidparry.factory.domain.run.RunObserver;
@@ -92,6 +95,9 @@ class HitlControllerTest {
     private Executor executor = Runnable::run;
 
     private boolean driveFails;
+
+    private final ApprovalResumeCoordinator resumes = new ApprovalResumeCoordinator(this.memory, this.codec,
+            PassLocks.none(), driver(), command -> this.executor.execute(command));
 
     @Test
     void openingARequestShowsItsPageAndFormAndWritesNothing() throws Exception {
@@ -226,20 +232,27 @@ class HitlControllerTest {
     }
 
     @Test
-    void aRecordedAnswerStandsWhenTheRunCannotBeStarted() throws Exception {
+    void aRecordedAnswerIsRecoveredAfterExecutorRejectionAndRestart() throws Exception {
         String token = waiting();
         this.executor = command -> {
-            throw new java.util.concurrent.RejectedExecutionException("shutting down");
+            throw new RejectedExecutionException("shutting down");
         };
 
         mvc().perform(answer(token, "key-1", PROCEED)).andExpect(status().isAccepted());
 
         assertThat(this.desk.find(token).orElseThrow().decision()).isPresent();
         assertThat(this.ran).isEmpty();
+
+        ApprovalResumeCoordinator restarted = new ApprovalResumeCoordinator(this.memory, this.codec,
+                PassLocks.none(), driver(), Runnable::run);
+        restarted.retryPending();
+        restarted.retryPending();
+
+        assertThat(this.ran).containsExactly("REQ-1");
     }
 
     @Test
-    void aRecordedAnswerStandsWhenTheRunFailsToGoOn() throws Exception {
+    void aReplayWakesTheRecordedAnswerAfterATemporaryFailure() throws Exception {
         String token = waiting();
         this.driveFails = true;
 
@@ -247,6 +260,11 @@ class HitlControllerTest {
 
         assertThat(this.desk.find(token).orElseThrow().decision()).isPresent();
         assertThat(this.ran).containsExactly("REQ-1");
+
+        this.driveFails = false;
+        mvc().perform(answer(token, "key-1", PROCEED)).andExpect(status().isOk());
+        mvc().perform(answer(token, "key-1", PROCEED)).andExpect(status().isOk());
+        assertThat(this.ran).containsExactly("REQ-1", "REQ-1");
     }
 
     @Test
@@ -335,19 +353,20 @@ class HitlControllerTest {
     }
 
     private HitlController controller(HumanDesk desk) {
-        return new HitlController(desk, new AnswerReader(), driver(), command -> this.executor.execute(command),
-                this.json);
+        return new HitlController(desk, new AnswerReader(), this.resumes, this.json);
     }
 
-    /** Completes every pass at once: the controller only hands a decided run back to its driver. */
+    /** Completes every successful pass at once, recording the same outcome as the real driver. */
     private RunDriver driver() {
         return request -> {
             this.ran.add(request.work().value());
             if (this.driveFails) {
                 throw new IllegalStateException("the run could not go on");
             }
-            return new RunResult(new RunState(RunStatus.COMPLETED, null, null, List.of(), this.clock.millis(),
-                    this.clock.millis(), 0, 0), 0);
+            RunState finished = new RunState(RunStatus.COMPLETED, null, null, List.of(), this.clock.millis(),
+                    this.clock.millis(), 0, 0);
+            new RunBoard(this.memory, this.codec, request.work()).record(finished);
+            return new RunResult(finished, 0);
         };
     }
 

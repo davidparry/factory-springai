@@ -28,8 +28,8 @@ class DomainModulesTest {
 
     @Test
     void theDomainContainsTheDeclaredModules() {
-        assertThat(MODULES.stream().map(DomainModulesTest::id)).containsExactlyInAnyOrder("agent", "delivery", "design",
-                "episodic", "improvement", "longterm", "memory", "model", "readiness", "run", "testing");
+        assertThat(MODULES.stream().map(DomainModulesTest::id)).containsExactlyInAnyOrder("agent", "assurance", "delivery", "design",
+                "episodic", "improvement", "longterm", "memory", "model", "readiness", "route", "run", "testing");
     }
 
     @Test

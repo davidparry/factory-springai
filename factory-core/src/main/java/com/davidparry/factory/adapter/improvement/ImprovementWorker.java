@@ -36,6 +36,8 @@ public final class ImprovementWorker implements SmartLifecycle {
     /** Stored when review still rejects the draft after one redraft. */
     static final String REVIEW_REJECTED = "review rejected the draft";
 
+    static final String CHANGE_REFUSED = "the draft is outside the publication allowlist";
+
     private final ImprovementStore store;
 
     private final ImprovementWorkflow workflow;
@@ -112,6 +114,11 @@ public final class ImprovementWorker implements SmartLifecycle {
                     judged.edits(), null);
             diff = this.local.preview(judged.edits());
         }
+        else if (judged.changeKind().publishable() && !GitHubChangePublisher.allowed(judged)) {
+            note = CHANGE_REFUSED;
+            judged = new Judgment(judged.agent(), judged.verdict(), ChangeKind.INSTRUCTION, judged.suggestion(),
+                    judged.edits(), null);
+        }
         else if (judged.changeKind().publishable()) {
             LocalChanges.Prepared prepared = this.local.prepare(pass.work().value(), judged.agent(), judged.edits());
             branch = prepared.branch();
@@ -120,7 +127,7 @@ public final class ImprovementWorker implements SmartLifecycle {
             pull = published.url();
             note = combine(published.note(), prepared.note());
         }
-        else {
+        else if (!judged.edits().isEmpty()) {
             diff = this.local.preview(judged.edits());
         }
         this.store.saveJudgment(pass.id(), judged.withPublish(pull, note).withLocal(branch, diff));
@@ -142,7 +149,7 @@ public final class ImprovementWorker implements SmartLifecycle {
             return this.publisher.open(pass.work().value(), judged);
         }
         catch (RuntimeException ex) {
-            log.warn("improvement pull request for pass {} was not opened ({})", pass.id(), ex.toString());
+            log.warn("improvement pull request for pass {} was not opened ({})", pass.id(), ex.getClass().getName());
             return PublishResult.skipped("the pull request was not opened: " + ex.getClass().getSimpleName());
         }
     }
@@ -190,7 +197,7 @@ public final class ImprovementWorker implements SmartLifecycle {
                 if (!this.running) {
                     return;
                 }
-                log.warn("improvement pass failed ({})", ex.toString());
+                log.warn("improvement pass failed ({})", ex.getClass().getName());
                 this.signal.await(POLL);
             }
         }

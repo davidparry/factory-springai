@@ -19,6 +19,7 @@ class MemoryContextTest {
         this.context.bind(" currency ", first).bind("currency", second);
 
         assertThat(this.context.get("currency")).contains(second);
+        assertThat(this.context.bindings()).containsEntry("currency", second);
         assertThatIllegalArgumentException().isThrownBy(() -> this.context.bind(" ", first))
                 .withMessageContaining("needs a name");
         assertThatIllegalArgumentException().isThrownBy(() -> this.context.bind(null, first))

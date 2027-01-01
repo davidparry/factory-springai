@@ -44,7 +44,7 @@ final class DeliveryCheckout {
     private static final Set<String> OUTPUTS = Set.of("target", "build", ".gradle", "node_modules");
 
     private static final Set<Path> STATE = Set.of(Path.of(".git"), Path.of(".spec/state.json"),
-            Path.of(".spec/memory.json"));
+            Path.of(".spec/memory.json"), Path.of(".spec/deps"));
 
     private DeliveryCheckout() {
     }
@@ -183,6 +183,7 @@ final class DeliveryCheckout {
         }
     }
 
+    /** Hashes working inputs, not build outputs, factory state or regular Finder metadata files. */
     static String fingerprint(Map<String, Path> roots, ProjectFacts facts) throws IOException {
         MessageDigest snapshot = digest();
         for (ProjectFacts.Checkout checkout : facts.checkouts().stream()
@@ -198,7 +199,8 @@ final class DeliveryCheckout {
                 field(snapshot, path.toString());
                 if (input.getValue().isSymbolicLink()) {
                     Path resolved = file.toRealPath();
-                    if (!resolved.startsWith(root) || ignored(root.relativize(resolved), excluded)) {
+                    if (!resolved.startsWith(root) || ignored(root.relativize(resolved), excluded)
+                            || (finderMetadata(resolved) && Files.isRegularFile(resolved, NOFOLLOW_LINKS))) {
                         throw invalid("a delivery input links outside the working inputs");
                     }
                     field(snapshot, "link");
@@ -231,13 +233,17 @@ final class DeliveryCheckout {
             @Override
             public FileVisitResult visitFile(Path file, BasicFileAttributes attributes) {
                 Path path = root.relativize(file);
-                if (!ignored(path, excluded)) {
+                if (!ignored(path, excluded) && !(attributes.isRegularFile() && finderMetadata(path))) {
                     paths.put(path, attributes);
                 }
                 return FileVisitResult.CONTINUE;
             }
         });
         return paths;
+    }
+
+    private static boolean finderMetadata(Path path) {
+        return path.getFileName() != null && ".DS_Store".equals(path.getFileName().toString());
     }
 
     private static Set<Path> exclusions(ProjectFacts.Checkout checkout) {

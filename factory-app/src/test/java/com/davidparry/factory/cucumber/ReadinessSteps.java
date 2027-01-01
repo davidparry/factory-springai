@@ -385,7 +385,6 @@ public class ReadinessSteps {
         this.design.respondsWith(WorkflowSteps.componentDraft("Billing"))
                 .respondsWith(WorkflowSteps.RISKS)
                 .respondsWith(WorkflowSteps.TASKS);
-        this.judge.respondsWith(WorkflowSteps.TRACE);
         this.design.respondsWith(WorkflowSteps.TECHNICAL);
     }
 

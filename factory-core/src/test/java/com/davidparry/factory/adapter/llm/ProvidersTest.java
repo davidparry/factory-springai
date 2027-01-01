@@ -79,6 +79,26 @@ class ProvidersTest {
         assertThat(anthropic.cutsLongPrompts()).isFalse();
         assertThat(anthropic.cachesByItself()).as("Anthropic caches only the prompts it is told to").isFalse();
         assertThat(new OpenAiSupport(null).missingCapabilities(null, Set.of())).isEmpty();
+        assertThat(new OpenAiSupport(org.mockito.Mockito.mock(org.springframework.ai.openai.OpenAiChatModel.class))
+                .chatModel()).isPresent();
+        assertThat(new OllamaSupport(org.mockito.Mockito.mock(org.springframework.ai.ollama.OllamaChatModel.class), null)
+                .chatModel()).isPresent();
+        assertThat(new OllamaLimitsSource(org.mockito.Mockito.mock(org.springframework.ai.ollama.api.OllamaApi.class))
+                .provider()).isEqualTo(com.davidparry.factory.adapter.llm.ModelProvider.OLLAMA);
+    }
+
+    @Test
+    void ollamaThinkFollowsTheResolvedModel() {
+        ModelProfile profile = ModelProfile.builder("tiny:1b").contextWindow(8192).maxOutputTokens(1024).build();
+        ResolvedModel thinking = new ResolvedModel(ModelRole.DESIGN, ModelProvider.OLLAMA, "tiny:1b", profile, 512, null,
+                null, null, null, null, true, null, null);
+        ResolvedModel quiet = new ResolvedModel(ModelRole.DESIGN, ModelProvider.OLLAMA, "tiny:1b", profile, 512, null,
+                null, null, null, null, false, null, null);
+
+        assertThat(((OllamaChatOptions) new OllamaSupport(null, null).options(thinking).build()).getThinkOption())
+                .isNotNull();
+        assertThat(((OllamaChatOptions) new OllamaSupport(null, null).options(quiet).build()).getThinkOption())
+                .isNotNull();
     }
 
     @Test

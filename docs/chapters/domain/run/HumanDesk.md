@@ -69,6 +69,12 @@ Nested record `HumanDesk.Overview`: A request with where it stands, its decision
 
 - `Overview(HumanRequest request, HumanRequestStatus status, Optional<HumanDecision> decision, List<HumanDelivery> deliveries)`
 
+## Libraries in this chapter
+
+These types belong to a library. The same explanation is repeated in every chapter that calls them.
+
+- **SLF4J.** The logging API. Adapters log. The domain does not. HumanDesk uses `Logger` in this file.
+
 ## Training
 
 1. What is `HumanDesk` responsible for?
@@ -79,4 +85,4 @@ Nested record `HumanDesk.Overview`: A request with where it stands, its decision
 
 1. Where a person's answer meets the board: finds the request a link's token opens, records the person's decision once, and issues a request new links.
 2. `find`, `decide`, `answer`, `reissue`, `requests`.
-3. [HitlConfig](../../config/HitlConfig.md), [HitlController](../../hitl/HitlController.md) and [HumanRequestController](../../admin/HumanRequestController.md).
+3. [ApprovalResumeCoordinator](../../adapter/human/ApprovalResumeCoordinator.md), [HitlConfig](../../config/HitlConfig.md), [HitlController](../../hitl/HitlController.md) and [HumanRequestController](../../admin/HumanRequestController.md).

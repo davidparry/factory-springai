@@ -18,7 +18,7 @@ ops/cloudfoundry/create-services.sh staging
 
 The model keys are not ANTHROPIC\_API\_KEY and OPENAI\_API\_KEY, so the keys a shell holds for running the app locally never end up in a binding by accident. Kafka speaks SASL\_SSL with PLAIN unless KAFKA\_SECURITY\_PROTOCOL and KAFKA\_SASL\_MECHANISM say otherwise; for SCRAM, set KAFKA\_SASL\_JAAS\_CONFIG to the provider's whole sasl.jaas.config line instead of the username and password. Postgres defaults to port 5432 and sslmode verify-full. Set DB\_SSLMODE=disable only where the server has no TLS, as the laptop's containers do.
 
-factory-admin holds the admin API's token. The script makes one the first time and never prints it; cf env factory-springai shows it to Space Developers. ADMIN\_TOKEN replaces it. It is not FACTORY\_ADMIN\_TOKEN, for the reason the model keys are not ANTHROPIC\_API\_KEY.
+factory-admin holds the admin API's token and the run API's token. The script makes each the first time and never prints them; cf env factory-springai shows them to Space Developers. ADMIN\_TOKEN and RUNS\_TOKEN replace them, and replacing the service needs both, because a user-provided service is replaced whole. They are not FACTORY\_ADMIN\_TOKEN and FACTORY\_RUNS\_TOKEN, for the reason the model keys are not ANTHROPIC\_API\_KEY.
 
 ## Training
 

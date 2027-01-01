@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.core.io.DefaultResourceLoader;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -43,11 +44,18 @@ import com.davidparry.factory.testsupport.ImprovementModels;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 /** A finished pass is pending when the factory returns, and judged only when the worker runs. */
 class ImprovementWorkerTest {
 
     private static final Instant NOON = Instant.parse("2026-11-23T12:00:00Z");
+
+    private static final String DESIGN_PACK = "factory-core/src/main/resources/agents/design-components/system.md";
+
+    private static final String FACTORY_CODE = "factory-core/src/main/java/com/davidparry/factory/Example.java";
 
     private final InMemoryImprovementStore store = new InMemoryImprovementStore();
 
@@ -135,7 +143,7 @@ class ImprovementWorkerTest {
         Replay.use(this.store);
         ImprovementWorker worker = worker((pass, turns) -> new ImprovementWorkflow.Decision(
                 new Judgment("readiness", Verdict.MISSED, ChangeKind.CODE, "narrow the pack",
-                        List.of(new FileEdit("agents/readiness/system.md", "narrower")), null),
+                        List.of(new FileEdit(FACTORY_CODE, "package com.davidparry.factory; class Example {}")), null),
                 true),
                 (work, judgment) -> PublishResult.skipped(GitHubChangePublisher.GIT_OFF));
         var pass = this.store.open(new WorkId("billing"), NOON);
@@ -154,7 +162,7 @@ class ImprovementWorkerTest {
             assertThat(judgment.pullRequest()).isNull();
             assertThat(judgment.publishNote()).isEqualTo(GitHubChangePublisher.GIT_OFF);
             assertThat(judgment.edits()).singleElement()
-                    .satisfies(edit -> assertThat(edit.path()).isEqualTo("agents/readiness/system.md"));
+                    .satisfies(edit -> assertThat(edit.path()).isEqualTo(FACTORY_CODE));
         });
     }
 
@@ -164,9 +172,9 @@ class ImprovementWorkerTest {
         List<Judgment> published = new ArrayList<>();
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/readiness/system.md", "no"),
+                draft("factory-core/src/main/resources/agents/readiness/system.md", "no"),
                 review(true, "looks fine"),
-                draft("agents/design.components/system.md", "only real ids"),
+                draft(DESIGN_PACK, "only real ids"),
                 review(true, "the pack now refuses invented ids"))),
                 (work, judgment) -> {
                     published.add(judgment);
@@ -176,13 +184,13 @@ class ImprovementWorkerTest {
         worker.judgeOne(NOON);
 
         assertThat(published).singleElement().satisfies(judgment -> assertThat(judgment.edits()).singleElement()
-                .satisfies(edit -> assertThat(edit.path()).isEqualTo("agents/design.components/system.md")));
+                .satisfies(edit -> assertThat(edit.path()).isEqualTo(DESIGN_PACK)));
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.agent()).isEqualTo("design.components");
             assertThat(judgment.changeKind()).isEqualTo(ChangeKind.PACK);
             assertThat(judgment.pullRequest()).contains("/pull/9");
             assertThat(judgment.publishNote()).isNull();
-            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly("agents/design.components/system.md");
+            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly(DESIGN_PACK);
         });
     }
 
@@ -190,14 +198,14 @@ class ImprovementWorkerTest {
     void anAcceptedPackEditWithGitDisabledStoresTheReason() {
         var pass = failedDesignPass();
         List<String> calls = new ArrayList<>();
-        GitHubChangePublisher publisher = new GitHubChangePublisher(false, "davidparry/factory-springai", "main",
+        GitHubChangePublisher publisher = new GitHubChangePublisher(false, "davidparry/factory-springai", "trunk",
                 "factory-github-token", name -> "token", (method, path, body, token) -> {
                     calls.add(method);
                     return "";
                 }, this.json);
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/design.components/system.md", "only real ids"),
+                draft(DESIGN_PACK, "only real ids"),
                 review(true, "the pack now refuses invented ids"))), publisher);
 
         worker.judgeOne(NOON);
@@ -206,7 +214,7 @@ class ImprovementWorkerTest {
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.pullRequest()).isNull();
             assertThat(judgment.publishNote()).isEqualTo(GitHubChangePublisher.GIT_OFF);
-            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly("agents/design.components/system.md");
+            assertThat(judgment.edits()).extracting(FileEdit::path).containsExactly(DESIGN_PACK);
         });
     }
 
@@ -216,9 +224,9 @@ class ImprovementWorkerTest {
         AtomicBoolean called = new AtomicBoolean();
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/design.components/system.md", "still invents ids"),
+                draft(DESIGN_PACK, "still invents ids"),
                 review(false, "does not refuse invented ids"),
-                draft("agents/design.components/system.md", "still invents ids"),
+                draft(DESIGN_PACK, "still invents ids"),
                 review(false, "still wrong"))),
                 (work, judgment) -> {
                     called.set(true);
@@ -231,6 +239,38 @@ class ImprovementWorkerTest {
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.changeKind()).isEqualTo(ChangeKind.INSTRUCTION);
             assertThat(judgment.publishNote()).isEqualTo(ImprovementWorker.REVIEW_REJECTED);
+            assertThat(judgment.pullRequest()).isNull();
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "pack, agents/design-components/system.md, product instructions",
+            "pack, factory-core/src/main/resources/agents/design-components/skills/new.md, product instructions",
+            "pack, factory-core/src/main/resources/agents/readiness/system.md, wrong pack",
+            "pack, factory-core/src/main/resources/agents/design-components/system.md, public class PetCatalog {}",
+            "code, factory-core/src/main/java/com/example/petstore/Pet.java, package com.example.petstore; class Pet {}",
+            "code, factory-core/src/main/java/com/davidparry/factory/Pet.java, package com.example.petstore; class Pet {}",
+            "code, factory-core/src/main/java/com/davidparry/factory/domain/run/HumanGate.java, package com.davidparry.factory.domain.run; class HumanGate {}"
+    })
+    void aSupposedlyAcceptedOutOfScopeChangeDoesNotReachTheLocalOrRemotePublisher(String kind, String path,
+            String content) {
+        var pass = failedDesignPass();
+        var local = mock(LocalChanges.class);
+        var publisher = mock(ImprovementWorker.ChangePublisher.class);
+        var edit = new FileEdit(path, content);
+        ImprovementWorker worker = worker((leased, turns) -> new ImprovementWorkflow.Decision(
+                new Judgment("design.components", Verdict.MISSED, ChangeKind.parse(kind), "the proposal",
+                        List.of(edit), null), true), publisher, local);
+
+        assertThat(worker.judgeOne(NOON)).isEqualTo(1);
+
+        verifyNoInteractions(local, publisher);
+        assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
+            assertThat(judgment.changeKind()).isEqualTo(ChangeKind.INSTRUCTION);
+            assertThat(judgment.publishNote()).isEqualTo(ImprovementWorker.CHANGE_REFUSED);
+            assertThat(judgment.edits()).containsExactly(edit);
+            assertThat(judgment.branch()).isNull();
             assertThat(judgment.pullRequest()).isNull();
         });
     }
@@ -258,37 +298,54 @@ class ImprovementWorkerTest {
 
     @Test
     void anAcceptedEditIsBranchedLocallyWhenTheRemoteCannotTakeAPullRequest(@TempDir Path repository) throws Exception {
-        git(repository, "init", "-b", "main");
+        git(repository, "init", "-b", "trunk");
         Files.writeString(repository.resolve("README"), "start\n");
-        git(repository, "add", "README");
+        Path pack = repository.resolve(DESIGN_PACK);
+        Files.createDirectories(pack.getParent());
+        Files.writeString(pack, "original design prompt\n");
+        git(repository, "add", "README", DESIGN_PACK);
         git(repository, "commit", "-m", "start");
         String head = gitOut(repository, "rev-parse", "HEAD");
         Files.writeString(repository.resolve("README"), "start\ndirty\n");
         var pass = failedDesignPass();
         List<String> calls = new ArrayList<>();
-        GitHubChangePublisher publisher = new GitHubChangePublisher(false, "davidparry/factory-springai", "main",
+        GitHubChangePublisher publisher = new GitHubChangePublisher(false, "davidparry/factory-springai", "trunk",
                 "factory-github-token", name -> "token", (method, path, body, token) -> {
                     calls.add(method);
                     return "";
                 }, this.json);
         ImprovementWorker worker = worker(scripted(List.of(
                 triage("design.components", "pack", "invented requirement ids"),
-                draft("agents/design.components/system.md", "only real ids"),
+                draft(DESIGN_PACK, "only real ids"),
                 review(true, "the pack now refuses invented ids"))), publisher, new LocalChangeBranch(repository));
 
         worker.judgeOne(NOON);
 
         assertThat(calls).isEmpty();
         assertThat(gitOut(repository, "rev-parse", "HEAD")).isEqualTo(head);
-        assertThat(gitOut(repository, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/main");
+        assertThat(gitOut(repository, "symbolic-ref", "HEAD")).isEqualTo("refs/heads/trunk");
         assertThat(Files.readString(repository.resolve("README"))).isEqualTo("start\ndirty\n");
-        assertThat(Files.exists(repository.resolve("agents/design.components/system.md"))).isFalse();
+        assertThat(Files.readString(pack)).isEqualTo("original design prompt\n");
         assertThat(this.store.judgments(pass)).singleElement().satisfies(judgment -> {
             assertThat(judgment.pullRequest()).isNull();
             assertThat(judgment.publishNote()).isEqualTo(GitHubChangePublisher.GIT_OFF);
             assertThat(judgment.branch()).isEqualTo("improve/smoke-20261129194737/design-components");
             assertThat(judgment.diff()).contains("only real ids");
         });
+    }
+
+    @Test
+    void anAcceptedInstructionWithEditsKeepsAPreview() {
+        var pass = failedDesignPass();
+        var local = mock(LocalChanges.class);
+        when(local.preview(org.mockito.ArgumentMatchers.any())).thenReturn("preview");
+        var edit = new FileEdit("notes.md", "follow this");
+        ImprovementWorker worker = worker((leased, turns) -> new ImprovementWorkflow.Decision(
+                new Judgment("design.components", Verdict.PARTIAL, ChangeKind.INSTRUCTION, "read the note",
+                        List.of(edit), null), true), mock(ImprovementWorker.ChangePublisher.class), local);
+
+        assertThat(worker.judgeOne(NOON)).isEqualTo(1);
+        assertThat(this.store.judgments(pass)).singleElement().extracting(Judgment::diff).isEqualTo("preview");
     }
 
     @Test
@@ -427,7 +484,7 @@ class ImprovementWorkerTest {
     private static ImprovementWorkflow acceptedPackEdit() {
         return (pass, turns) -> new ImprovementWorkflow.Decision(new Judgment("design.components", Verdict.MISSED,
                 ChangeKind.PACK, "name only real ids",
-                List.of(new FileEdit("agents/design.components/system.md", "only real ids")), null), true);
+                List.of(new FileEdit(DESIGN_PACK, "only real ids")), null), true);
     }
 
     private static void git(Path repository, String... args) throws Exception {

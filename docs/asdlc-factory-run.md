@@ -19,7 +19,7 @@ Succeeded steps are not run again. A step that was failing keeps its attempt cou
 
 A `waiting`, `completed`, or `escalated` pass publishes a status notice: the work id, the status, and the reason. The notice carries no requirement text. A `failed` or `terminated` pass is on the board and on `app.ai.run.status`, and it does not publish that notice. Only a `completed` pass is archived, as the board snapshot.
 
-The pass stops itself when it crosses a limit in [application.yml](../factory-app/src/main/resources/application.yml): a step budget, 600000 tokens, 30 minutes from the first start less the time the run waited for a person's decision, 3 clarification rounds, or 3 failures in a row. A limit records `terminated` with the limit's reason, except the clarification-round limit and the consecutive-failure limit, which escalate.
+The pass stops itself when it crosses a limit in [application.yml](../factory-app/src/main/resources/application.yml): a step budget, 1200000 tokens, 30 minutes from the first start less the time the run waited for a person's decision, 3 clarification rounds, or 3 failures in a row. A limit records `terminated` with the limit's reason, except the clarification-round limit and the consecutive-failure limit, which escalate.
 
 ## What you see
 

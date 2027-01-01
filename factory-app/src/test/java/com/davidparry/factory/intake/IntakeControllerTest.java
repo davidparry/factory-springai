@@ -15,18 +15,27 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.adapter.memory.JsonMemoryCodec;
 import com.davidparry.factory.adapter.messages.InMemoryRunIntake;
 import com.davidparry.factory.admin.RunTokenFilter;
+import com.davidparry.factory.domain.memory.MemoryId;
+import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.run.IntakeInbox;
 import com.davidparry.factory.domain.run.IntakeMessage;
 import com.davidparry.factory.domain.run.IntakePump;
+import com.davidparry.factory.domain.run.PassLocks;
 import com.davidparry.factory.domain.run.RiskTier;
 import com.davidparry.factory.domain.run.RunDriver;
-import com.davidparry.factory.domain.run.RunIntake;
-import com.davidparry.factory.domain.run.SeenDeliveries;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.spy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /** Events and webhooks queued behind the run token, each delivery once, with no pass on the caller's thread. */
@@ -59,11 +68,15 @@ class IntakeControllerTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
+    private static final JsonMemoryCodec CODEC = new JsonMemoryCodec(JSON);
+
+    private static final MemoryId PENDING = new MemoryId("intake-pending");
+
     private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
 
     private final InMemoryRunIntake queue = new InMemoryRunIntake();
 
-    private final MockMvc mvc = mvc(this.queue, "Grace Hopper");
+    private final MockMvc mvc = mvc(this.memory, "Grace Hopper");
 
     @Test
     void anEventIsQueuedAndAnswered202WithoutAPassAndOnlyOnce() throws Exception {
@@ -72,7 +85,8 @@ class IntakeControllerTest {
         assertThat(first.getStatus()).isEqualTo(202);
         assertThat(receipt(first).path("queued").get(0).asString()).isEqualTo("REQ-1");
         assertThat(first.getContentAsString()).doesNotContain("Charge the card");
-        assertThat(this.queue.poll(10)).containsExactly(new IntakeMessage(new WorkId("REQ-1"),
+        assertThat(this.queue.poll(10)).isEmpty();
+        assertThat(pending(this.memory)).containsExactly(new IntakeMessage(new WorkId("REQ-1"),
                 IntakeMessage.Kind.START, "Charge the card. AC-1: the charge is in EUR.", List.of("billing"),
                 "Ada Lovelace", RiskTier.MEDIUM));
 
@@ -81,7 +95,7 @@ class IntakeControllerTest {
         assertThat(again.getStatus()).isEqualTo(202);
         assertThat(receipt(again).path("queued").isEmpty()).isTrue();
         assertThat(receipt(again).path("duplicates").get(0).asString()).isEqualTo("REQ-1");
-        assertThat(this.queue.poll(10)).isEmpty();
+        assertThat(pending(this.memory)).hasSize(1);
     }
 
     @Test
@@ -90,8 +104,9 @@ class IntakeControllerTest {
                 WEBHOOK);
 
         assertThat(first.getStatus()).isEqualTo(202);
-        assertThat(this.queue.poll(10)).extracting(message -> message.work().value())
+        assertThat(pending(this.memory)).extracting(message -> message.work().value())
                 .containsExactly("alert-abc123-20261204T100000Z", "alert-def456-20261204T093000Z");
+        assertThat(pending(this.memory)).extracting(IntakeMessage::owner).containsOnly("Grace Hopper");
 
         MockHttpServletResponse again = send(this.mvc, "/api/intake/alertmanager", MediaType.APPLICATION_JSON_VALUE,
                 WEBHOOK);
@@ -99,12 +114,12 @@ class IntakeControllerTest {
         assertThat(again.getStatus()).isEqualTo(202);
         assertThat(receipt(again).path("duplicates").valueStream().map(JsonNode::asString).toList())
                 .containsExactly("alert-abc123-20261204T100000Z", "alert-def456-20261204T093000Z");
-        assertThat(this.queue.poll(10)).isEmpty();
+        assertThat(pending(this.memory)).hasSize(2);
     }
 
     @Test
     void aRequestThePumpWouldRefuseQueuesAndMarksNothing() throws Exception {
-        MockMvc unowned = mvc(this.queue, "");
+        MockMvc unowned = mvc(this.memory, "");
 
         MockHttpServletResponse alerts = send(unowned, "/api/intake/alertmanager", MediaType.APPLICATION_JSON_VALUE,
                 WEBHOOK);
@@ -117,8 +132,7 @@ class IntakeControllerTest {
         assertThat(reserved.getStatus()).isEqualTo(400);
         assertThat(receipt(reserved).path("detail").asString())
                 .isEqualTo("Work ids starting with intake-seen- are reserved");
-        assertThat(this.queue.poll(10)).isEmpty();
-        assertThat(this.memory.head(SeenDeliveries.work("alert\nalert-abc123-20261204T100000Z"))).isZero();
+        assertThat(this.memory.head(IntakeInbox.WORK)).isZero();
         assertThat(send(unowned, "/api/intake/events", MediaType.APPLICATION_JSON_VALUE, START).getStatus())
                 .as("an event that names its owner needs none from the deployment")
                 .isEqualTo(202);
@@ -138,36 +152,34 @@ class IntakeControllerTest {
                 .isEqualTo(400);
         assertThat(send(this.mvc, "/api/intake/events", MediaType.TEXT_PLAIN_VALUE, START).getStatus())
                 .isEqualTo(415);
-        assertThat(this.queue.poll(10)).isEmpty();
+        assertThat(this.memory.head(IntakeInbox.WORK)).isZero();
     }
 
     @Test
-    void aDeliveryTheQueueCouldNotTakeIsTakenWhenItComesAgain() throws Exception {
-        RunIntake flaky = new RunIntake() {
-            private boolean failed;
-
-            @Override
-            public void send(IntakeMessage message) {
-                if (!this.failed) {
-                    this.failed = true;
-                    throw new IllegalStateException("queue down");
-                }
-                IntakeControllerTest.this.queue.send(message);
-            }
-
-            @Override
-            public List<IntakeMessage> poll(int max) {
-                return IntakeControllerTest.this.queue.poll(max);
-            }
-        };
-        MockMvc mvc = mvc(flaky, "Grace Hopper");
+    void aDeliveryTheBoardCouldNotStoreIsTakenWhenItComesAgain() throws Exception {
+        MemoryStore boards = spy(this.memory);
+        doThrow(new IllegalStateException("board down")).doCallRealMethod()
+                .when(boards).append(eq(IntakeInbox.WORK), anyLong(), any(), anyList());
+        MockMvc mvc = mvc(boards, "Grace Hopper");
 
         assertThatThrownBy(() -> send(mvc, "/api/intake/events", MediaType.APPLICATION_JSON_VALUE, START))
-                .hasRootCauseMessage("queue down");
+                .hasRootCauseMessage("board down");
+        assertThat(boards.head(IntakeInbox.WORK)).isZero();
         MockHttpServletResponse retried = send(mvc, "/api/intake/events", MediaType.APPLICATION_JSON_VALUE, START);
 
         assertThat(retried.getStatus()).isEqualTo(202);
-        assertThat(this.queue.poll(10)).extracting(message -> message.work().value()).containsExactly("REQ-1");
+        assertThat(pending(boards)).extracting(message -> message.work().value()).containsExactly("REQ-1");
+    }
+
+    @Test
+    void aDeliveryTooLargeToPersistIsRefusedWithoutTakingItsKey() throws Exception {
+        String text = "é".repeat(MemoryStore.MAX_PAYLOAD_BYTES / 2);
+        MockHttpServletResponse response = send(this.mvc, "/api/intake/events", MediaType.APPLICATION_JSON_VALUE,
+                START.replace("Charge the card.", text));
+
+        assertThat(response.getStatus()).isEqualTo(400);
+        assertThat(receipt(response).path("detail").asString()).isEqualTo("The intake message is too large to store");
+        assertThat(this.memory.head(IntakeInbox.WORK)).isZero();
     }
 
     @Test
@@ -180,20 +192,26 @@ class IntakeControllerTest {
 
         assertThat(missing.getStatus()).isEqualTo(401);
         assertThat(wrong.getStatus()).isEqualTo(401);
-        assertThat(this.queue.poll(10)).isEmpty();
+        assertThat(this.memory.head(IntakeInbox.WORK)).isZero();
         assertThat(send(this.mvc, "/api/intake/events", MediaType.APPLICATION_JSON_VALUE, START).getStatus())
                 .as("a refused request left no marker behind")
                 .isEqualTo(202);
     }
 
-    private MockMvc mvc(RunIntake intake, String deploymentOwner) {
+    private MockMvc mvc(MemoryStore boards, String deploymentOwner) {
         MockEnvironment environment = new MockEnvironment();
         environment.setProperty("factory.runs.token", TOKEN);
-        IntakePump pump = new IntakePump(intake, this.memory, NO_PASS, deploymentOwner);
-        return MockMvcBuilders.standaloneSetup(new IntakeController(pump, new SeenDeliveries(this.memory), intake))
+        IntakePump pump = new IntakePump(this.queue, boards, NO_PASS, deploymentOwner);
+        IntakeInbox inbox = new IntakeInbox(boards, CODEC, pump, PassLocks.none());
+        return MockMvcBuilders.standaloneSetup(new IntakeController(inbox))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(JSON))
                 .addFilters(new RunTokenFilter(environment))
                 .build();
+    }
+
+    private static List<IntakeMessage> pending(MemoryStore boards) {
+        return boards.visible(IntakeInbox.WORK, PENDING).stream().map(entry -> CODEC.decode(entry, IntakeMessage.class))
+            .toList();
     }
 
     private static MockHttpServletResponse send(MockMvc mvc, String path, String type, String body) throws Exception {

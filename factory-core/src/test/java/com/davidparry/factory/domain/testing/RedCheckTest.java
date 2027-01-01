@@ -73,6 +73,9 @@ class RedCheckTest {
 
     @Test
     void aRunThatEndedWithoutTestResultsIsNotRed() {
+        assertThat(RedCheck.judge(null, new TestRun("shop", ".", TestRun.RED, TestRun.FAILED, false, 1, 0, 0, 0, 0,
+                List.of(), "error: cannot find symbol"), EXPECTED))
+            .isEqualTo(new RedCheck.Verdict(RedCheck.Status.NOT_RED, List.of("the build did not compile")));
         assertThat(RedCheck.judge(null, new TestRun("shop", ".", TestRun.RED, TestRun.BROKEN, false, 1, 0, 0, 0, 0,
                 List.of(), "error: cannot find symbol"), EXPECTED))
             .isEqualTo(new RedCheck.Verdict(RedCheck.Status.NOT_RED, List.of("the build did not compile, so no test ran")));

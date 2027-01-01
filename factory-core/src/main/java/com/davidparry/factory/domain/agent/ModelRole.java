@@ -10,6 +10,13 @@ public enum ModelRole {
     DESIGN,
 
     /**
+     * Reviewers and judges of architecture: the design review, the architecture review and the
+     * delivery review. Temperature is left to the model, as {@link #DESIGN} leaves it: a configured
+     * value is honoured, and none is pinned.
+     */
+    REVIEW,
+
+    /**
      * The judge: produces the readiness verdict, the traceability check and the memory selector's
      * choices. Must be reproducible, so its temperature is pinned to zero and configuration cannot
      * raise it.

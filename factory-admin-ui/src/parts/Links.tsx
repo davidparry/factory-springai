@@ -8,13 +8,18 @@ import { StatusBadge } from "../ui/StatusBadge";
 
 export function RunConnections() {
   const { data, error } = useLoad<RunSummary[]>("/api/admin/runs");
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
     return <Loading>Loading runs.</Loading>;
   }
-  return <Connections runs={data} />;
+  return (
+    <>
+      {error !== "" ? <ErrorState error={error} /> : null}
+      <Connections runs={data} />
+    </>
+  );
 }
 
 type Connection = {

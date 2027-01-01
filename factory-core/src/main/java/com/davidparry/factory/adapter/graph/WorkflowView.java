@@ -101,11 +101,14 @@ public final class WorkflowView {
         nodes.add(new Node(FactoryRoute.ESCALATE, "control", "Escalated"));
         nodes.add(new Node(FactoryRoute.COMPLETE, "control", "Complete"));
         String survey = AgentId.ARCHITECTURE_SURVEY.value();
+        String security = AgentId.SECURITY_REVIEW.value();
         String readiness = AgentId.READINESS.value();
         List<Edge> edges = new ArrayList<>();
         edges.add(new Edge(START, survey, "requirements posted"));
         edges.add(new Edge(START, FactoryRoute.ESCALATE, "no requirements"));
-        edges.add(new Edge(survey, readiness, "survey recorded"));
+        edges.add(new Edge(survey, security, "survey recorded"));
+        edges.add(new Edge(security, readiness, "baseline accepted"));
+        edges.add(new Edge(security, FactoryRoute.ESCALATE, "a critical finding"));
         edges.add(new Edge(readiness, FactoryRoute.AWAIT_ANSWERS, "needs clarification"));
         edges.add(new Edge(FactoryRoute.AWAIT_ANSWERS, readiness, "answer posted"));
         edges.add(new Edge(readiness, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
@@ -116,8 +119,16 @@ public final class WorkflowView {
         for (int index = FactoryRoute.STEPS.indexOf(catalog); index < FactoryRoute.STEPS.indexOf(review); index++) {
             edges.add(new Edge(FactoryRoute.STEPS.get(index), FactoryRoute.STEPS.get(index + 1), ""));
         }
-        edges.add(new Edge(AgentId.TESTS_SETUP.value(), FactoryRoute.COMPLETE, "no unit to test"));
+        edges.add(new Edge(AgentId.TESTS_SETUP.value(), security, "no unit to test"));
+        edges.add(new Edge(security, FactoryRoute.COMPLETE, "acceptance passed"));
         String designReview = AgentId.ARCHITECTURE_DESIGN_REVIEW.value();
+        String select = AgentId.ARCHITECTURE_SELECT.value();
+        edges.add(new Edge(AgentId.DESIGN_COMPONENTS.value(), select, "options proposed"));
+        edges.add(new Edge(select, AgentId.DESIGN_RISKS.value(), "option chosen"));
+        edges.add(new Edge(select, FactoryRoute.AWAIT_PERSON, "a high risk tier confirms"));
+        edges.add(new Edge(select, FactoryRoute.ESCALATE, "no acceptable option"));
+        edges.add(new Edge(designReview, security, "design approved"));
+        edges.add(new Edge(security, AgentId.DESIGN_TECHNICAL.value(), "design checkpoint passed"));
         edges.add(new Edge(AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_TASK_PLAN.value(), "later rounds"));
         edges.add(new Edge(designReview, AgentId.DESIGN_COMPONENTS.value(), "a component finding"));
         edges.add(new Edge(designReview, AgentId.DESIGN_TASK_PLAN.value(), "task findings only"));
@@ -125,7 +136,7 @@ public final class WorkflowView {
         edges.add(new Edge(review, AgentId.TESTS_SCENARIOS.value(), "a scenario finding"));
         edges.add(new Edge(review, AgentId.TESTS_UNIT.value(), "code findings"));
         edges.add(new Edge(review, FactoryRoute.ROUNDS_EXHAUSTED, "rounds spent"));
-        deliveryEdges(edges, review);
+        deliveryEdges(edges, review, security);
         for (String step : FactoryRoute.STEPS) {
             String ask = step.equals(catalog) ? "asks a person"
                     : step.equals(AgentId.DEVELOPMENT_IMPLEMENT.value()) ? "requirement needs a decision" : "";
@@ -136,17 +147,18 @@ public final class WorkflowView {
         return new Shape(List.copyOf(nodes), List.copyOf(edges));
     }
 
-    private static void deliveryEdges(List<Edge> edges, String testReview) {
+    private static void deliveryEdges(List<Edge> edges, String testReview, String security) {
         String implement = AgentId.DEVELOPMENT_IMPLEMENT.value();
         String validate = AgentId.DEVELOPMENT_VALIDATE.value();
         String build = AgentId.BUILD_CHECK.value();
         String review = AgentId.ARCHITECTURE_DELIVERY_REVIEW.value();
         edges.add(new Edge(testReview, implement, "tests approved"));
-        edges.add(new Edge(implement, validate, ""));
-        edges.add(new Edge(validate, build, ""));
-        edges.add(new Edge(build, review, "tests passed"));
-        edges.add(new Edge(review, FactoryRoute.COMPLETE, "delivery approved"));
-        edges.add(new Edge(testReview, FactoryRoute.COMPLETE, "no requirement to implement"));
+        edges.add(new Edge(implement, build, ""));
+        edges.add(new Edge(build, validate, "tests passed"));
+        edges.add(new Edge(validate, review, ""));
+        edges.add(new Edge(review, security, "delivery approved"));
+        edges.add(new Edge(AgentId.BUILD_CHECK.value(), security, "code written"));
+        edges.add(new Edge(testReview, security, "no requirement to implement"));
         edges.add(new Edge(testReview, FactoryRoute.ESCALATE, "failing tests not verified"));
         edges.add(new Edge(implement, AgentId.TESTS_SCENARIOS.value(), "scenario defect"));
         edges.add(new Edge(implement, AgentId.TESTS_UNIT.value(), "unit test defect"));

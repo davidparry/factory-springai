@@ -23,6 +23,11 @@ class AgentPackTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> pack("You judge.", List.of(), List.of(new ToolId("board"), new ToolId("board"))))
                 .withMessageContaining("lists a tool more than once");
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new AgentPack(AgentId.READINESS, ModelRole.DECISION, "You judge.", List.of(),
+                        List.of(), List.of(), List.of(), null, null, null, null, null, null, null, null,
+                        List.of("lookup", "lookup")))
+                .withMessageContaining("lists a mcp tool more than once");
     }
 
     @Test
@@ -32,6 +37,7 @@ class AgentPackTest {
         assertThat(pack.composedSystemPrompt()).isEqualTo("You judge.");
         assertThat(pack.skills()).isEmpty();
         assertThat(pack.tools()).isEmpty();
+        assertThat(pack.mcpTools()).isEmpty();
         assertThat(pack.reads()).isEmpty();
         assertThat(pack.writeMemories()).isEmpty();
         assertThat(pack.scope()).isNull();
@@ -39,6 +45,7 @@ class AgentPackTest {
         assertThat(pack.episodes()).isNull();
         assertThat(pack.profile()).isEqualTo(CompiledProfile.empty());
         assertThat(pack.requiredChecks()).isEmpty();
+        assertThat(pack.autoApprove()).isTrue();
     }
 
     @Test

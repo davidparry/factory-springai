@@ -149,7 +149,7 @@ public final class SessionProjector implements Compactor {
         if (payload.getBytes(StandardCharsets.UTF_8).length > this.maxBytes) {
             return Outcome.TOO_LARGE;
         }
-        this.memory.append(work, head, PRODUCER,
+        BoardFence.append(this.memory, work, head, PRODUCER,
                 List.of(new NewEntry(MemoryId.SESSION_VIEW, this.codec.typeOf(SessionProjection.class), payload)));
         return Outcome.PUBLISHED;
     }

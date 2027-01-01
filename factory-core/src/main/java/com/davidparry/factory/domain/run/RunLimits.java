@@ -56,12 +56,12 @@ public record RunLimits(int maxSteps, long maxTokens, Duration maxDuration, int 
     }
 
     /**
-     * The limits any {@code factory.runs} setting left out falls back to: 40 steps, 600_000 tokens,
+     * The limits any {@code factory.runs} setting left out falls back to: 40 steps, 1_200_000 tokens,
      * 30 minutes, 3 clarification rounds, 5 questions a round, {@code prior-qa} promoted to the run's
      * contexts, 2 architecture review rounds and 2 design review rounds.
      */
     public static RunLimits defaults() {
-        return new RunLimits(40, 600_000, Duration.ofMinutes(30), 3, 5, List.of("prior-qa"), REVIEW_ROUNDS,
+        return new RunLimits(40, 1_200_000, Duration.ofMinutes(30), 3, 5, List.of("prior-qa"), REVIEW_ROUNDS,
                 DESIGN_REVIEW_ROUNDS);
     }
 }

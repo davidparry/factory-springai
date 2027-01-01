@@ -11,14 +11,16 @@ Public surface:
 - `ApplicationRead read(String locator)`
 - `ApplicationReader NONE = locator -> ApplicationRead.waiting("The application was not read")`: A reader that never opens a tree.
 
+Implemented by [ApplicationSources](../../adapter/readiness/ApplicationSources.md).
+
 ## Training
 
 1. What is `ApplicationReader` responsible for?
 2. Which methods does `ApplicationReader` expose?
-3. Which project types use `ApplicationReader`?
+3. Which classes implement `ApplicationReader`?
 
 ### Answers
 
 1. Reads the application a run points at.
 2. `read`.
-3. [ApplicationSources](../../adapter/readiness/ApplicationSources.md) and [GraphRunDriver](../../adapter/graph/GraphRunDriver.md).
+3. `ApplicationSources`.

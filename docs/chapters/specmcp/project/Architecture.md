@@ -4,11 +4,11 @@ Package `com.davidparry.factory.specmcp.project`. Source: [factory-spec-mcp/src/
 
 ## The type
 
-How code is organized in each language and test framework, read from `project/architecture.json`: per language the conventions for where a type, a function or a method belongs, and the patterns whose first group names a declaration in a language the server has no scanner for; per framework, keyed by its id in `project/signatures.json`, the conventions for its layers and its tests. `source_outline` reports these beside a unit's code, so a reviewer measures new code against them.
+How code is organized in each language and test framework, read from `project/architecture.json`: per language the conventions for where a type, a function or a method belongs, and the patterns whose first group names a declaration in a language the server has no scanner for; per framework, keyed by its id in `project/signatures.json`, the conventions for its layers and its tests. `forbidden` lists the dependency rules production code keeps. `source_outline` reports these beside a unit's code, so a reviewer measures new code against them.
 
 Public surface:
 
-- `Architecture(List<Language> languages, List<Framework> frameworks)`
+- `Architecture(List<Language> languages, List<Framework> frameworks, List<String> forbidden)`
 - `static Architecture load()`: The definitions the server was built with.
 - `Optional<Language> language(String id)`: The language with `id`.
 - `Optional<Framework> framework(String id)`: The framework with `id`.

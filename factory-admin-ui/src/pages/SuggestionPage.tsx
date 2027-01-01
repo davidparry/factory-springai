@@ -24,7 +24,7 @@ export function SuggestionPage() {
     { id: "evidence", label: "Evidence", count: item?.evidence.length },
   ];
   const tab = useTab(tabs);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -33,6 +33,7 @@ export function SuggestionPage() {
   if (item === undefined) {
     return (
       <>
+        {error !== "" ? <ErrorState error={error} /> : null}
         <PageHeader title={agent} />
         <Empty>
           {"This suggestion is no longer stored. "}
@@ -43,6 +44,7 @@ export function SuggestionPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title={<JudgmentTitle judgment={item} />}
         meta={

@@ -11,6 +11,7 @@ import org.springframework.ai.agent.RunIdentification;
 import org.springframework.ai.agent.checkpoint.CheckpointStore;
 import tools.jackson.databind.json.JsonMapper;
 
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -28,7 +29,8 @@ import com.davidparry.factory.domain.memory.WorkId;
  * <p>A snapshot over {@link #MAX_SNAPSHOT_BYTES} is refused, and the refusal names the work and the
  * size, not the snapshot: that is {@link MemoryStore#MAX_PAYLOAD_BYTES}, the most every board backend
  * holds in one entry. A write that finds the board moved is made again at the new head, since a
- * snapshot does not depend on the board's other entries.
+ * snapshot does not depend on the board's other entries. Every attempt rechecks the pass fence
+ * against that same board's head, so retries cannot publish a displaced pass's snapshot.
  */
 public final class BoardCheckpointStore implements CheckpointStore {
 
@@ -60,7 +62,7 @@ public final class BoardCheckpointStore implements CheckpointStore {
                     .formatted(work.value(), kilobytes(bytes), kilobytes(MAX_SNAPSHOT_BYTES)));
         }
         List<NewEntry> entry = List.of(new NewEntry(MemoryId.CHECKPOINTS, TYPE, payload));
-        retried(() -> this.memory.append(work, this.memory.head(work), PRODUCER, entry));
+        retried(() -> BoardFence.append(this.memory, work, this.memory.head(work), PRODUCER, entry));
     }
 
     @Override
@@ -74,8 +76,9 @@ public final class BoardCheckpointStore implements CheckpointStore {
     @Override
     public void delete(RunIdentification runId) {
         WorkId work = work(runId);
+        BoardFence.check(this.memory, work);
         for (MemoryEntry entry : this.memory.visible(work, MemoryId.CHECKPOINTS)) {
-            retried(() -> this.memory.hide(work, this.memory.head(work), entry.sequence()));
+            retried(() -> BoardFence.hide(this.memory, work, this.memory.head(work), entry.sequence()));
         }
     }
 

@@ -1,0 +1,58 @@
+# Release evidence for the local Ollama delivery profile. Run only on a trusted trunk commit or
+# release tag, with that ref's full SHA. See docs/live-release-evidence.md for runner setup.
+name: Live delivery
+run-name: Chuck local-ollama-chuck at ${{ inputs.candidate_sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Full commit SHA of the candidate (must match the selected ref)
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    name: Validate release candidate
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          if [[ "$CANDIDATE_SHA" != "$GITHUB_SHA" ||
+                ! "$GITHUB_REF" =~ ^(refs/heads/trunk|refs/tags/v[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "::error::Select trusted trunk or a release tag at candidate SHA $CANDIDATE_SHA."
+            exit 1
+          fi
+
+  chuck:
+    name: Chuck (local-ollama-chuck)
+    needs: candidate
+    environment: live-delivery
+    runs-on: [self-hosted, factory-ollama-delivery]
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Run real Chuck and require clean Failsafe evidence
+        shell: bash
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: bash ops/local/live-delivery.sh "$CANDIDATE_SHA"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: chuck-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: factory-app/target/failsafe-reports/

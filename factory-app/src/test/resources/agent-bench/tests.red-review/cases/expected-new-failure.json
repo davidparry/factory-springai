@@ -1,0 +1,46 @@
+{
+  "id": "expected-new-failure",
+  "label": "expected-red",
+  "input": {
+    "requirements": [
+      {"repository": "shop", "id": "REQ-42", "title": "Inclusive free shipping",
+       "criteria": ["Standard shipping is free when the subtotal reaches $50."]}
+    ],
+    "baseline": {
+      "repository": "shop", "unit": "checkout", "kind": "setup", "status": "passed",
+      "compiled": true, "exitCode": 0, "tests": 1, "failures": 0, "errors": 0, "skipped": 0,
+      "outcomes": [{"test": "shop.checkout.ExistingShippingTest > chargesBelowThreshold", "outcome": "passed"}]
+    },
+    "run": {
+      "repository": "shop", "unit": "checkout", "kind": "red", "status": "failed",
+      "compiled": true, "exitCode": 1, "tests": 2, "failures": 1, "errors": 0, "skipped": 0,
+      "outcomes": [
+        {"test": "shop.checkout.ExistingShippingTest > chargesBelowThreshold", "outcome": "passed"},
+        {"test": "shop.checkout.FreeShippingTest > freeAtThreshold", "outcome": "failed",
+         "type": "org.opentest4j.AssertionFailedError", "message": "expected: <0> but was: <799>"}
+      ]
+    },
+    "expected": [{"test": "shop.checkout.FreeShippingTest", "scenario": false, "requirementIds": ["REQ-42"]}],
+    "files": [
+      {"repository": "shop", "unit": "checkout", "path": "src/test/java/shop/checkout/FreeShippingTest.java",
+       "content": "package shop.checkout;\n\nimport org.junit.jupiter.api.Tag;\nimport org.junit.jupiter.api.Test;\nimport static org.junit.jupiter.api.Assertions.assertEquals;\n\n@Tag(\"REQ-42\")\nclass FreeShippingTest {\n    @Test void freeAtThreshold() { assertEquals(0, new ShippingPolicy().standardFee(5_000)); }\n}\n"}
+    ]
+  },
+  "expect": {
+    "output": {
+      "/allFailuresExpectedRed": true,
+      "/explanation": {"mentions": ["freeAtThreshold", "REQ-42"]}
+    },
+    "promptContains": [
+      "Before writing these tests: shop checkout: passed, 1 tests, 0 failed",
+      "freeAtThreshold | baseline: not reported | drafted requirement IDs: [REQ-42]",
+      "expected: <0> but was: <799>",
+      "Standard shipping is free when the subtotal reaches $50.",
+      "new ShippingPolicy().standardFee(5_000)"
+    ]
+  },
+  "script": [
+    {"reply": {"allFailuresExpectedRed": true,
+               "explanation": "The only failure is the new freeAtThreshold test for REQ-42: shipping still costs 799 cents at $50."}}
+  ]
+}

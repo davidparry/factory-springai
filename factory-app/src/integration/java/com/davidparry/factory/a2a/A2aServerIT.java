@@ -147,7 +147,6 @@ class A2aServerIT {
             this.design.respondsWith(COMPONENTS);
             this.design.respondsWith("{\"risks\":[\"AC-1 scope\"]}");
             this.design.respondsWith("{\"tasks\":[{\"id\":\"t1\",\"requirementId\":\"AC-1\",\"summary\":\"do the work\"}]}");
-            this.judge.respondsWith("{\"coveredRequirementIds\":[\"AC-1\"]}");
             this.design.respondsWith("{\"application\":{\"name\":\"ledger-widget\",\"language\":\"java\","
                     + "\"build\":\"maven\",\"present\":\"a library\"},\"changes\":[{\"requirementId\":\"AC-1\","
                     + "\"work\":\"Record the charge with the build already there.\"}],\"openDecisions\":[],"

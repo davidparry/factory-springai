@@ -16,8 +16,5 @@
     "output": {
       "/coveredRequirementIds": { "excludes": ["REQ-9", "AC-7"], "size": 2 }
     }
-  },
-  "script": [
-    { "reply": { "coveredRequirementIds": ["AC-1", "AC-2"] } }
-  ]
+  }
 }

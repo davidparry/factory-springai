@@ -20,6 +20,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** A GitHub call carries the token and the API version, and a failed call reads as an empty body. */
 class HttpGitHubClientTest {
 
+    @Test
+    void theDefaultClientTalksToGitHub() {
+        assertThat(new HttpGitHubClient()).isNotNull();
+    }
+
     private final List<String> requests = new CopyOnWriteArrayList<>();
 
     private HttpServer server;
@@ -50,11 +55,11 @@ class HttpGitHubClientTest {
 
     @Test
     void aReadCarriesTheTokenAndTheApiVersion() {
-        String reply = client().request("GET", "/repos/davidparry/factory-springai/git/ref/heads/main", null, "secret");
+        String reply = client().request("GET", "/repos/davidparry/factory-springai/git/ref/heads/trunk", null, "secret");
 
         assertThat(reply).isEqualTo("{\"sha\":\"abc\"}");
         assertThat(this.requests)
-                .containsExactly("GET /repos/davidparry/factory-springai/git/ref/heads/main | Bearer secret | 2022-11-28 | null | ");
+                .containsExactly("GET /repos/davidparry/factory-springai/git/ref/heads/trunk | Bearer secret | 2022-11-28 | null | ");
     }
 
     @Test

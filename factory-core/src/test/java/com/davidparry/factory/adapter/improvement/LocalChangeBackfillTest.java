@@ -30,10 +30,11 @@ class LocalChangeBackfillTest {
         var pass = store.open(new WorkId("billing"), Instant.parse("2026-11-23T12:00:00Z"));
         store.finish(pass, RunStatus.FAILED, "tokens=1");
         store.saveJudgment(pass, new Judgment("design.components", Verdict.MISSED, ChangeKind.PACK, "cite real ids",
-                List.of(new FileEdit("agents/design-components/system.md", "only real ids")), null,
+                List.of(new FileEdit("factory-core/src/main/resources/agents/design-components/system.md",
+                        "only real ids")), null,
                 "git publishing is off"));
         store.saveJudgment(pass, new Judgment("readiness", Verdict.PARTIAL, ChangeKind.INSTRUCTION, "ask one question",
-                List.of(new FileEdit("agents/readiness/system.md", "ask")), null));
+                List.of(new FileEdit("agents/design-components/system.md", "ask")), null));
         int turns = store.turns(pass).size();
 
         new LocalChangeBackfill(store, new LocalChanges() {
@@ -58,7 +59,7 @@ class LocalChangeBackfillTest {
             assertThat(pack.diff()).isEqualTo("diff design.components");
         }, instruction -> {
             assertThat(instruction.branch()).isNull();
-            assertThat(instruction.diff()).isEqualTo("preview agents/readiness/system.md");
+            assertThat(instruction.diff()).isEqualTo("preview agents/design-components/system.md");
             assertThat(instruction.publishNote()).isNull();
         });
     }
@@ -71,12 +72,14 @@ class LocalChangeBackfillTest {
         Judgment filled = new Judgment("design.components", Verdict.MISSED, ChangeKind.PACK, "cite real ids",
                 List.of(new FileEdit("agents/design-components/system.md", "only real ids")), null)
                 .withLocal("improve/billing/design-components", "diff design.components");
-        Judgment failing = new Judgment("readiness", Verdict.MISSED, ChangeKind.PACK, "ask one question",
-                List.of(new FileEdit("agents/readiness/system.md", "ask")), null);
+        Judgment failing = new Judgment("design.risks", Verdict.MISSED, ChangeKind.PACK, "ask one question",
+                List.of(new FileEdit("factory-core/src/main/resources/agents/design.risks/system.md", "ask")),
+                null);
         Judgment noFiles = new Judgment("design.flows", Verdict.MISSED, ChangeKind.CODE, "split the flow", List.of(),
                 null);
-        Judgment branchOnly = new Judgment("design.api", Verdict.MISSED, ChangeKind.PACK, "name the routes",
-                List.of(new FileEdit("agents/design-api/system.md", "routes")), null);
+        Judgment branchOnly = new Judgment("design.technical", Verdict.MISSED, ChangeKind.PACK, "name the routes",
+                List.of(new FileEdit("factory-core/src/main/resources/agents/design.technical/system.md", "routes")),
+                null);
         for (Judgment judgment : List.of(filled, failing, noFiles, branchOnly)) {
             store.saveJudgment(pass, judgment);
         }
@@ -85,7 +88,7 @@ class LocalChangeBackfillTest {
 
             @Override
             public Prepared prepare(String work, String agent, List<FileEdit> edits) {
-                if (agent.equals("readiness")) {
+                if (agent.equals("design.risks") && edits.getFirst().content().equals("ask")) {
                     throw new IllegalStateException("git down");
                 }
                 return new Prepared("improve/" + work + "/" + agent, null, null);
@@ -103,8 +106,9 @@ class LocalChangeBackfillTest {
                 judgment -> assertThat(judgment).isEqualTo(failing),
                 judgment -> assertThat(judgment).isEqualTo(noFiles),
                 judgment -> {
-                    assertThat(judgment.branch()).isEqualTo("improve/billing/design.api");
-                    assertThat(judgment.diff()).as("the branch gave none").isEqualTo("preview agents/design-api/system.md");
+                    assertThat(judgment.branch()).isEqualTo("improve/billing/design.technical");
+                    assertThat(judgment.diff()).as("the branch gave none")
+                            .isEqualTo("preview factory-core/src/main/resources/agents/design.technical/system.md");
                 });
     }
 }

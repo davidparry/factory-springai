@@ -9,6 +9,7 @@ The board agents share for one piece of work, and the memory contexts that outli
 Types in this package:
 
 - [BoardCompactor](BoardCompactor.md)
+- [BoardFence](BoardFence.md)
 - [BoardView](BoardView.md)
 - [CompactSettings](CompactSettings.md)
 - [Compactor](Compactor.md)
@@ -51,4 +52,4 @@ Types in this package:
 ### Answers
 
 1. The board agents share for one piece of work, and the memory contexts that outlive it.
-2. `BoardCompactor`, `BoardView`, `CompactSettings`, `Compactor`, `ContextEdit`, `ContextEntry`, `ContextId`, `ContextLineage`, `ContextLocks`, `ContextRepository`, `EntryRef`, `MemoryCodec`, `MemoryConflictException`, `MemoryContext`, `MemoryEntry`, `MemoryId`, `MemoryListener`, `MemoryRead`, `MemoryScope`, `MemoryStore`, `NewEntry`, `Producer`, `ProtectedSlices`, `Questions`, `ReadMode`, `ReadOrder`, `ReadPriority`, `RequirementIds`, `SessionProjection`, `SessionProjector`, `SessionReducer`, `SessionView`, `TextDigest`, `WorkId`.
+2. `BoardCompactor`, `BoardFence`, `BoardView`, `CompactSettings`, `Compactor`, `ContextEdit`, `ContextEntry`, `ContextId`, `ContextLineage`, `ContextLocks`, `ContextRepository`, `EntryRef`, `MemoryCodec`, `MemoryConflictException`, `MemoryContext`, `MemoryEntry`, `MemoryId`, `MemoryListener`, `MemoryRead`, `MemoryScope`, `MemoryStore`, `NewEntry`, `Producer`, `ProtectedSlices`, `Questions`, `ReadMode`, `ReadOrder`, `ReadPriority`, `RequirementIds`, `SessionProjection`, `SessionProjector`, `SessionReducer`, `SessionView`, `TextDigest`, `WorkId`.

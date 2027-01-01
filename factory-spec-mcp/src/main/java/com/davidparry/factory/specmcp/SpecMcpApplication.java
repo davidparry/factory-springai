@@ -14,9 +14,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Starts the spec MCP server on standard input and output for the project named by {@code SPEC_MCP_ROOT}.
- * {@code SPEC_MCP_RUN_ENABLED} and {@code SPEC_MCP_RUN_TIMEOUT} say whether and for how long it may run
- * the project's tests. Standard output carries the protocol alone; logging goes to standard error. The
- * server stops when its client closes standard input.
+ * {@code SPEC_MCP_RUN_ENABLED}, {@code SPEC_MCP_RUN_TIMEOUT} and {@code SPEC_MCP_RUN_SANDBOX} say whether,
+ * for how long, and whether in a container or on this host it may run the project's tests. Standard
+ * output carries the protocol alone; logging goes to standard error. The server stops when its client
+ * closes standard input.
  */
 public final class SpecMcpApplication {
 
@@ -36,6 +37,7 @@ public final class SpecMcpApplication {
         SpecServer.start(project,
                 new StdioServerTransportProvider(new JacksonMcpJsonMapper(JsonMapper.builder().build())), settings);
         log.info("{} {} serves the spec catalog of {}, test runs {}", SpecServer.NAME, SpecServer.version(), project,
-                settings.enabled() ? "on for up to " + settings.timeout().toSeconds() + "s" : "off");
+                settings.enabled() ? "on in " + settings.sandbox() + " for up to " + settings.timeout().toSeconds()
+                        + "s" : "off");
     }
 }

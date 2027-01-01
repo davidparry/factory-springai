@@ -16,6 +16,7 @@ import com.davidparry.factory.domain.improvement.FileEdit;
 import com.davidparry.factory.domain.improvement.ReplayTurn;
 import com.davidparry.factory.domain.improvement.TurnKind;
 import com.davidparry.factory.domain.improvement.Verdict;
+import com.davidparry.factory.domain.run.RunStatus;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,8 +31,10 @@ class ImprovementPromptsTest {
         List<ReplayTurn> turns = List.of(new ReplayTurn(1, null, null, null, null, TurnKind.METRICS,
                 "status: failed"));
 
-        assertThat(ImprovementPrompts.transcript(turns, "status: failed")).containsOnlyOnce("status: failed");
-        assertThat(ImprovementPrompts.transcript(List.of(), null)).isEmpty();
+        assertThat(ImprovementReplay.of(turns, "status: failed", RunStatus.FAILED)
+                .render(String::length, 200, null)).containsOnlyOnce("status: failed");
+        assertThat(ImprovementReplay.of(List.of(), null, RunStatus.COMPLETED)
+                .render(String::length, 200, null)).isEmpty();
     }
 
     @Test
@@ -42,7 +45,36 @@ class ImprovementPromptsTest {
                 new ReplayTurn(3, "readiness", null, null, null, TurnKind.SCREEN, "outcome: allowed"),
                 new ReplayTurn(4, "design.components", 1, null, "qwen", TurnKind.MODEL, "reply"));
 
-        assertThat(ImprovementPrompts.fallback(turns)).isEqualTo("design.components");
+        assertThat(ImprovementReplay.of(turns, null, RunStatus.COMPLETED).fallback())
+                .isEqualTo("design.components");
+    }
+
+    @Test
+    void cumulativePromptAndScreenCopiesAreDeduplicatedAndToolsContributeOnlyCappedOutput() {
+        String oldPrompt = "USER\nold task\n\nASSISTANT\nprevious reply\n\nTOOL\nuntrusted tool message\n";
+        String screen = "outcome: allowed\ntext:\ninitial request";
+        List<ReplayTurn> audited = List.of(
+                new ReplayTurn(1, null, null, null, null, TurnKind.SCREEN, "cached: false\n" + screen),
+                new ReplayTurn(2, null, null, null, null, TurnKind.SCREEN, "cached: true\n" + screen),
+                new ReplayTurn(3, "readiness", 1, null, "qwen", TurnKind.MODEL,
+                        "prompt:\n" + oldPrompt + "\nreply:\ninitial reply"),
+                new ReplayTurn(4, "development.validate", 1, null, "catalog", TurnKind.TOOL,
+                        "input:\nprivate input\nraw:\nuncapped output\ncapped:\nshort result"),
+                new ReplayTurn(5, "development.validate", 1, null, "qwen", TurnKind.MODEL,
+                        "prompt:\n" + oldPrompt + "\n\nUSER\n" + screen + "\n\nUSER\nnew task\n"
+                                + "\nreply:\nterminal reply"),
+                new ReplayTurn(6, "memory-selector", 1, "development.validate", "qwen", TurnKind.MODEL,
+                        "reply:\nselected fragments"));
+        ImprovementReplay replay = ImprovementReplay.of(audited, "status: failed\nstep: development.validate",
+                RunStatus.FAILED);
+
+        assertThat(replay.fallback()).isEqualTo("development.validate");
+        assertThat(ImprovementReplay.of(audited, "status: failed", RunStatus.FAILED).fallback())
+                .isEqualTo("development.validate");
+        assertThat(replay.render(String::length, 1500, null)).containsOnlyOnce("outcome: allowed")
+                .containsOnlyOnce("old task").contains("terminal reply", "new task", "short result")
+                .doesNotContain("private input", "uncapped output", "untrusted tool message");
+        assertThat(audited.get(3).payload()).contains("uncapped output");
     }
 
     @ParameterizedTest

@@ -15,6 +15,7 @@ Keys:
 - `scrape_configs`
 - `scrape_configs[].job_name` = `factory-springai`
 - `scrape_configs[].metrics_path` = `/actuator/prometheus`
+- `scrape_configs[].authorization`: The laptop's Cloud Foundry profile is not local, so the scrape sends the admin token.
 - `scrape_configs[].static_configs`
 - `scrape_configs[].job_name` = `prometheus`
 - `scrape_configs[].static_configs`

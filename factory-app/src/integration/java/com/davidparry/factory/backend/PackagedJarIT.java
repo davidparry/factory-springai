@@ -35,7 +35,8 @@ import static org.awaitility.Awaitility.await;
  * runs this test on the Cloud Foundry jar too. The model check asks the provider of every model the
  * configuration names, Claude's among them, so it answers only when each provider's client loads;
  * LocalLimitsCheckIT runs the same check on the test classpath. The providers point at a port
- * nothing listens on, so no call leaves the machine and every check comes back unverified.
+ * nothing listens on, so no call leaves the machine. Anthropic and Ollama come back unverified;
+ * OpenAI publishes no limits, so its check is profile-only.
  */
 @Timeout(value = 2, unit = TimeUnit.MINUTES)
 class PackagedJarIT {
@@ -74,7 +75,9 @@ class PackagedJarIT {
                 .propertyStream()
                 .collect(Collectors.toMap(Map.Entry::getKey, (role) -> role.getValue().path("status").asString()));
             assertThat(check.path("status").asString()).isEqualTo("UP");
-            assertThat(statuses.values()).as("each model's check: %s", statuses).isNotEmpty().containsOnly("unverified");
+            assertThat(statuses.values()).as("each model's check: %s", statuses).isNotEmpty()
+                    .allMatch(status -> status.equals("unverified") || status.equals("profile_only"));
+            assertThat(statuses).containsValue("unverified").containsEntry("review", "profile_only");
         }
         finally {
             app.destroy();

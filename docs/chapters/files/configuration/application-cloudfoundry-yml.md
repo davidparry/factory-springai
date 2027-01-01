@@ -4,7 +4,7 @@ Spring Boot configuration in `factory-app`. Source: [factory-app/src/main/resour
 
 ## The file
 
-The app on Cloud Foundry, on GCP, Azure, AWS, or the laptop. Activate it after jdbc and redis (SPRING\_PROFILES\_ACTIVE=jdbc,redis,cloudfoundry) so its connections replace theirs. Spring Boot reads the service bindings from VCAP\_SERVICES into vcap.services.\<instance>.credentials.\*, by instance name. All six are user-provided: factory-db (hostname, port, dbname, username, password, sslmode, sslrootcert), factory-redis (uri, ssl, tls.ca), factory-kafka (bootstrap-servers, username and password, or the provider's sasl-jaas-config), factory-llm (anthropic-api-key, openai-api-key), factory-ollama (url) and factory-admin (token). Without the database, Redis or Kafka binding, startup fails naming the missing value; without a model binding, the key falls back to the environment variable application.yml reads; without factory-admin, startup stops unless FACTORY\_ADMIN\_TOKEN is set. ops/cloudfoundry/local runs this profile on a laptop with a local copy of the bindings. docs/cloud-foundry.md covers both.
+The app on Cloud Foundry, on GCP, Azure, AWS, or the laptop. Activate it after jdbc and redis (SPRING\_PROFILES\_ACTIVE=jdbc,redis,cloudfoundry) so its connections replace theirs. Spring Boot reads the service bindings from VCAP\_SERVICES into vcap.services.\<instance>.credentials.\*, by instance name. All six are user-provided: factory-db (hostname, port, dbname, username, password, sslmode, sslrootcert), factory-redis (uri, ssl, tls.ca), factory-kafka (bootstrap-servers, username and password, or the provider's sasl-jaas-config), factory-llm (anthropic-api-key, openai-api-key), factory-ollama (url) and factory-admin (token, runs-token). Without the database, Redis or Kafka binding, startup fails naming the missing value; without a model binding, the key falls back to the environment variable application.yml reads; without factory-admin, startup stops unless FACTORY\_ADMIN\_TOKEN and FACTORY\_RUNS\_TOKEN are set. ops/cloudfoundry/local runs this profile on a laptop with a local copy of the bindings. docs/cloud-foundry.md covers both.
 
 Settings:
 
@@ -21,6 +21,7 @@ Settings:
 - `spring.lifecycle.timeout-per-shutdown-phase` = `8s`: Cloud Foundry kills the process 10 seconds after asking it to stop.
 - `factory`: bound to [CloudProperties](../../config/CloudProperties.md).
 - `factory.admin`: The admin API's bearer token, which create-services.sh makes.
+- `factory.runs`: The run API's bearer token, from the same binding. Bound to [RunProperties](../../config/RunProperties.md).
 - `factory.spend`: Every instance counts spend against the same budgets, and work arrives on Kafka.
 - `factory.messages`
 - `factory.models`: bound to [ModelsProperties](../../config/ModelsProperties.md).
@@ -43,5 +44,5 @@ Settings:
 ### Answers
 
 1. The app on Cloud Foundry, on GCP, Azure, AWS, or the laptop.
-2. `server.port`, `spring.datasource`, `spring.data`, `spring.ssl`, `spring.kafka`, `spring.ai`, `spring.lifecycle`, `factory.admin`, `factory.spend`, `factory.messages`, `factory.models`, `factory.screen`, `factory.hitl`, `factory.tests`, `management.endpoint`, `logging.structured`.
+2. `server.port`, `spring.datasource`, `spring.data`, `spring.ssl`, `spring.kafka`, `spring.ai`, `spring.lifecycle`, `factory.admin`, `factory.runs`, `factory.spend`, `factory.messages`, `factory.models`, `factory.screen`, `factory.hitl`, `factory.tests`, `management.endpoint` and 1 more.
 3. [BackendBootIT](../suites/BackendBootIT.md), [CloudFoundryProfileTest](../../../../factory-app/src/test/java/com/davidparry/factory/config/CloudFoundryProfileTest.java) and [E2EStack](../../../../factory-app/src/integration/java/com/davidparry/factory/e2e/E2EStack.java) name it.

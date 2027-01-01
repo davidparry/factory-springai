@@ -10,7 +10,7 @@ import { Empty, ErrorState, Loading } from "../ui/States";
 export function AgentPage() {
   const id = useParams()["*"] ?? "";
   const { data, error } = useLoad<AgentDirectory>(agentsPath);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -20,6 +20,7 @@ export function AgentPage() {
   if (agent === undefined) {
     return (
       <>
+        {error !== "" ? <ErrorState error={error} /> : null}
         <PageHeader title={id} />
         <Empty>
           {"No agent in the packs has this id. "}
@@ -30,6 +31,7 @@ export function AgentPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title={agent.id}
         help={agentHelp(agent.id)}

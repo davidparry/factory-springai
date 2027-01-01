@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * {@code local}: every messages module reads {@code factory.messages.queue} and
  * {@code factory.messages.topic}, and {@link CloudConfig} archives into
  * {@code factory.archive.bucket}. Which backend serves each is chosen by {@code BackendSelection},
- * not here. {@code factory.secrets.name} binds here too, but no production code reads it.
+ * not here.
  */
 @ConfigurationProperties("factory")
 public class CloudProperties {
@@ -16,18 +16,12 @@ public class CloudProperties {
 
     private final Archive archive = new Archive();
 
-    private final Secrets secrets = new Secrets();
-
     public Messages getMessages() {
         return this.messages;
     }
 
     public Archive getArchive() {
         return this.archive;
-    }
-
-    public Secrets getSecrets() {
-        return this.secrets;
     }
 
     public static class Messages {
@@ -63,19 +57,6 @@ public class CloudProperties {
 
         public void setBucket(String bucket) {
             this.bucket = bucket;
-        }
-    }
-
-    public static class Secrets {
-
-        private String name = "factory-model-key";
-
-        public String getName() {
-            return this.name;
-        }
-
-        public void setName(String name) {
-            this.name = name;
         }
     }
 }

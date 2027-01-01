@@ -21,4 +21,4 @@ Package-private and protected members:
 
 1. What the design guards read from the board: a step's newest successful output, and a draft's ids.
 2. `newest`, `cited`.
-3. `anAnswerOfAnotherTypeFromTheSameAgentIsPassedOver` in [factory-core/src/test/java/com/davidparry/factory/domain/design/DesignOutputsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignOutputsTest.java) is the first test of `DesignOutputs`. It exercises the behavior named by that method: an answer of another type from the same agent is passed over.
+3. `anAnswerOfAnotherTypeFromTheSameAgentIsPassedOver` in [factory-core/src/test/java/com/davidparry/factory/domain/design/DesignOutputsTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/design/DesignOutputsTest.java) is the first test of `DesignOutputs`. It exercises the behavior named by that method: an answer of another type from the same agent is passed over. Other tests in that file: `theGuardsReadTheOptionCodeSelectedAfterTheDraft`.

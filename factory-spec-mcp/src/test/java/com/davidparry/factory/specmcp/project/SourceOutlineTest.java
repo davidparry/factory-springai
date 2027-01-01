@@ -25,9 +25,11 @@ class SourceOutlineTest {
 
         assertThat(outline).containsEntry("unit", ".").containsEntry("omitted", 0).containsEntry("nextStep",
                 "Call source_read with a file's path and a line range to read a declaration in full.");
-        assertThat(conventions(outline).keySet()).containsExactly("java", "spring-boot", "junit-jupiter");
+        assertThat(conventions(outline).keySet()).containsExactly("java", "spring-boot", "junit-jupiter",
+                "dependencies");
         assertThat(conventions(outline).get("java")).isEqualTo(
                 Architecture.load().language("java").orElseThrow().conventions());
+        assertThat(conventions(outline).get("dependencies")).isEqualTo(Architecture.load().forbidden());
         assertThat(files(outline)).containsExactly(Map.of("path", "src/main/java/com/shop/ShopApplication.java",
                 "language", "java", "types", List.of(Map.of("type", "com.shop.ShopApplication", "kind", "class",
                         "line", 3, "declaration", "@SpringBootApplication public class ShopApplication", "methods",
@@ -93,7 +95,8 @@ class SourceOutlineTest {
             .file("src/main/groovy/com/shop/Util.groovy", "class Util {}\n")
             .file("src/main/kotlin/com/shop/Price.kt", "class Price\nobject Prices\n");
         Architecture optional = new Architecture(List.of(new Language("kotlin", List.of(),
-                List.of(new Declaration("type", "^(?:class[ \\t]+([A-Z]\\w*)|object[ \\t]+\\w+)")))), List.of());
+                List.of(new Declaration("type", "^(?:class[ \\t]+([A-Z]\\w*)|object[ \\t]+\\w+)")))), List.of(),
+                List.of());
 
         Map<String, Object> outline = new SourceOutline(disk.root, optional, SourceOutline.LIMIT).outline(unit(disk),
                 List.of(), List.of("Price", "Prices", "Util"));

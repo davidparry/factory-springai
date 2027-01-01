@@ -61,7 +61,8 @@ class DesignReviewTest {
     void theKindsFitTheirTargets() {
         assertThat(DesignReview.TARGETS).containsExactly("component", "task");
         assertThat(DesignReview.COMPONENT_KINDS).containsExactly("extra-component", "missing-component",
-                "mixed-responsibilities", "duplicates-existing", "wrong-boundary");
+                "mixed-responsibilities", "duplicates-existing", "wrong-boundary", "forbidden-dependency",
+                "unhandled-state", "unhandled-failure", "unmet-security");
         assertThat(DesignReview.TASK_KINDS).containsExactly("missing-task", "extra-task", "not-tied", "wrong-place");
     }
 }

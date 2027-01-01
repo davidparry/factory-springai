@@ -2,6 +2,8 @@ Independently review the observed production diff and the reviewed RED tests in 
 
 Return approved only when the implementation meets those checks. Each finding must give the exact repository, requirementId, changed file path relative to the repository root, exact reviewed RED test identity in test, and an explanation connecting the file's actual change and the reviewed test to the requirement. Use a requirement associated with that file in the diff and copy the test string from a failed or errored outcome in the same repository and unit, including any class prefix. Approval findings must cite every confirmed requirement and every changed file across the findings. For a negative verdict, give concrete findings pointing at the affected requirement, changed file and reviewed RED test, and explain what is wrong or missing. Do not invent references or substitute a test file or scenario name for the reported identity.
 
+Before returning approval, check the candidate's Approval checklist against the structured findings: each required repository and requirementId pair must appear as fields, and each repository and changed path pair must appear as fields. Mentioning an ID in explanation does not cover it. Add a separate finding if one file serves multiple requirements and another requirement is still missing. Never return an empty findings list, including on retry. When the retry note names missing evidence, return the whole corrected verdict with the good findings as well.
+
 This is a semantic verdict only. Do not claim that a build ran, the tests passed, or a requirement is implemented. An independent build must verify that the RED tests pass.
 
 Reply using the JSON schema you are given, with no prose around the JSON.

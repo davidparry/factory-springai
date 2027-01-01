@@ -41,6 +41,7 @@ import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.ContextId;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.NewEntry;
 import com.davidparry.factory.domain.memory.Producer;
@@ -136,9 +137,10 @@ class DeliveryStepsTest {
                 }),
                 judge(AgentId.DEVELOPMENT_VALIDATE, (input, session) -> {
                     int round = session.attempt().step().round();
-                    assertThat(input.evidence().changes()).containsExactly(observed(round == 1 ? FIRST : SECOND));
+                    assertThat(round).isEqualTo(2);
+                    assertThat(input.evidence().changes()).containsExactly(observed(SECOND));
                     assertThat(input.evidence().fingerprint()).isEqualTo("candidate-" + round);
-                    assertThat(input.build()).isNull();
+                    assertThat(input.build()).isNotNull();
                     assertThat(this.checkout.state.delivered()).isEmpty();
                     return APPROVED;
                 }),
@@ -151,14 +153,13 @@ class DeliveryStepsTest {
 
         assertThat(advance(steps, reviewed, IMPLEMENT, DevelopmentDraft.class).evidence())
                 .isEqualTo(new DeliveryEvidence("candidate-1", List.of(observed(FIRST))));
-        advance(steps, reviewed, VALIDATE, DeliveryReview.class);
         assertThat(advance(steps, reviewed, BUILD, DeliveryBuild.class)).isEqualTo(new DeliveryBuild("candidate-1",
                 DeliveryBuild.Status.REVISE, List.of(missingReviewedTest), List.of(MISSING_TEST)));
         assertThat(this.checkout.state.delivered()).isEmpty();
 
         advance(steps, reviewed, StepKey.of(AgentId.DEVELOPMENT_IMPLEMENT, 2), DevelopmentDraft.class);
-        advance(steps, reviewed, StepKey.of(AgentId.DEVELOPMENT_VALIDATE, 2), DeliveryReview.class);
         advance(steps, reviewed, StepKey.of(AgentId.BUILD_CHECK, 2), DeliveryBuild.class);
+        advance(steps, reviewed, StepKey.of(AgentId.DEVELOPMENT_VALIDATE, 2), DeliveryReview.class);
         advance(steps, reviewed, StepKey.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 2), DeliveryReview.class);
 
         assertThat(DeliveryRoute.next(this.board, LIMITS, reviewed, BRIEF).route())
@@ -263,6 +264,19 @@ class DeliveryStepsTest {
                 ReasonCode.SCHEMA_INVALID, "reviewed RED test");
 
         assertThat(this.board.succeeded(VALIDATE)).isEmpty();
+    }
+
+    @Test
+    void aReviewUsingDottedJavaPackageSegmentsRecordsTheActualCheckoutPath() {
+        this.checkout.changeTree(CANDIDATE.fingerprint());
+        var finding = APPROVED.findings().getFirst();
+        var dotted = new DeliveryReview(true, List.of(new DeliveryReview.Finding(finding.repository(),
+                finding.requirementId(), "src/main/java/com.shop/Ledger.java", finding.test(), finding.explanation())));
+        DeliverySteps steps = steps(judge(AgentId.DEVELOPMENT_VALIDATE, (input, session) -> dotted));
+
+        assertThat(attempt(steps, AgentId.DEVELOPMENT_VALIDATE, candidate(), DeliveryReview.class)).isEqualTo(APPROVED);
+        assertThat(this.board.output(this.board.succeeded(VALIDATE).orElseThrow(), DeliveryReview.class))
+                .isEqualTo(APPROVED);
     }
 
     @Test
@@ -455,6 +469,21 @@ class DeliveryStepsTest {
     }
 
     @Test
+    void lostOwnershipDuringFinalizationIsNotRecordedAsACatalogRefusal() {
+        recordApprovedRedTests();
+        this.checkout.runs = List.of(PASSING);
+        BoardFence.Lost lost = new BoardFence.Lost(this.board.work());
+        this.checkout.markFailure = lost;
+
+        assertThatThrownBy(this::driveDelivery).isSameAs(lost);
+        assertThat(this.board.state()).hasValueSatisfying(state -> {
+            assertThat(state.status()).isEqualTo(RunStatus.RUNNING);
+            assertThat(state.reason()).isNotEqualTo(ReasonCode.SPEC_REFUSED.code());
+        });
+        assertThat(this.checkout.state.delivered()).isEmpty();
+    }
+
+    @Test
     void theGraphCompletesOnlyAfterMarkingTheCatalogForTheReviewedGreenCandidate() {
         recordApprovedRedTests();
         this.checkout.runs = List.of(PASSING);
@@ -470,9 +499,34 @@ class DeliveryStepsTest {
                 "mark delivered");
     }
 
+    @Test
+    void aCorrectedApprovalVerifiesTheSameCandidateWithoutReapplyingIt() {
+        recordApprovedRedTests();
+        this.checkout.runs = List.of(PASSING);
+        var result = driveDelivery((input, session) -> {
+            assertThat(input.evidence().fingerprint()).isEqualTo("candidate-1");
+            assertThat(input.render()).contains("Approval checklist", "path=" + PATH, ID, TEST);
+            if (session.attempt().number() == 1) {
+                return new DeliveryReview(true, List.of());
+            }
+            assertThat(session.attempt().retryNote()).contains("missing requirementIds:", REPO + ":" + ID,
+                    "missing changed files:");
+            return APPROVED;
+        });
+
+        assertThat(result.status()).isEqualTo(RunStatus.COMPLETED);
+        assertThat(this.checkout.calls).filteredOn(call -> call.startsWith("apply ")).containsExactly("apply candidate-1");
+        assertThat(this.board.attempts(VALIDATE)).hasSize(2);
+        assertThat(this.checkout.state.delivered()).containsExactly(REQUIREMENT);
+    }
+
     private RunResult driveDelivery() {
+        return driveDelivery((input, session) -> APPROVED);
+    }
+
+    private RunResult driveDelivery(BiFunction<DeliveryBrief, AgentSession, DeliveryReview> validate) {
         var catalog = new DefaultAgentCatalog(List.of(developer((input, session) -> draft(FIRST)),
-                judge(AgentId.DEVELOPMENT_VALIDATE, (input, session) -> APPROVED),
+                judge(AgentId.DEVELOPMENT_VALIDATE, validate),
                 judge(AgentId.ARCHITECTURE_DELIVERY_REVIEW, (input, session) -> APPROVED)));
         var driver = new GraphRunDriver(catalog, this.memory, JsonFixtures.codec(), runner(), LIMITS, CLOCK,
                 new RunObserver() { }, RunMemory.none(), work -> { }, new PromptScreen(), RunNotice.none(),
@@ -507,12 +561,14 @@ class DeliveryStepsTest {
         var wiring = new GraphRunDriver.Wiring(new DefaultAgentCatalog(List.of(agents)), runner(), LIMITS, CLOCK,
                 new RunObserver() { }, RunMemory.none(), work -> { }, new PromptScreen(), RunNotice.none(),
                 RunArchive.none(), new KillSwitch(false), HumanGate.none(CLOCK), RequirementsOutcome.none(),
-                this.checkout, ApplicationReader.NONE, null, PublicationPolicy.everyContext(), MemoryJobs.none());
+                this.checkout, ApplicationReader.NONE, null, PublicationPolicy.everyContext(), MemoryJobs.none(),
+                null);
         return new DeliverySteps(wiring, this.board, CONTEXTS);
     }
 
     private static StepRunner runner() {
-        return new StepRunner(failure -> new StepFailure.Fatal("unexpected", ""), RetryPolicy.defaults(),
+        return new StepRunner(failure -> failure instanceof StepFailureException step ? step.failure()
+                : new StepFailure.Fatal("unexpected", ""), RetryPolicy.defaults(),
                 CLOCK, pause -> { });
     }
 

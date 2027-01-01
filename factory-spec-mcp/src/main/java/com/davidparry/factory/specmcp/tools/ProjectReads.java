@@ -10,6 +10,7 @@ import com.davidparry.factory.specmcp.catalog.TddLog;
 import com.davidparry.factory.specmcp.features.ProjectFeatures;
 import com.davidparry.factory.specmcp.project.Inspection;
 import com.davidparry.factory.specmcp.project.ProjectInspector;
+import com.davidparry.factory.specmcp.project.SecurityInspector;
 import com.davidparry.factory.specmcp.project.SourceOutline;
 import com.davidparry.factory.specmcp.project.SourceReader;
 import com.davidparry.factory.specmcp.project.StepMatcher;
@@ -32,12 +33,15 @@ final class ProjectReads {
 
     private final SourceReader reader;
 
+    private final SecurityInspector security;
+
     ProjectReads(Path root, ProjectInspector inspector, ProjectFeatures features) {
         this.root = root;
         this.inspector = inspector;
         this.features = features;
         this.outline = new SourceOutline(root);
         this.reader = new SourceReader(root);
+        this.security = new SecurityInspector(root);
     }
 
     /** The root every path is relative to. */
@@ -76,6 +80,11 @@ final class ProjectReads {
     Map<String, Object> read(Arguments arguments) {
         return this.reader.read(this.inspector.inspect().unit(arguments.required("unit")), arguments.required("path"),
                 arguments.optionalNumber("from"), arguments.optionalNumber("to"));
+    }
+
+    /** Deterministic security evidence of the project root. */
+    Map<String, Object> security(Arguments arguments) {
+        return this.security.inspect();
     }
 
     private static Unit cucumberUnit(Inspection inspection) {

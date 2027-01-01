@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.testing`. Source: [factory-core/src/main/
 
 ## The type
 
-Checks the scenario draft. Every feature file ends in `.feature` and holds at least one scenario, each named once, with a Given, a When and a Then, every step one Gherkin line. Against the board, each feature is in the features directory of a unit the factory tests, each scenario cites a requirement this run wrote and one of its criteria by number, and every criterion of those requirements has a scenario. A draft that breaks a rule fails the attempt as `schema-invalid`.
+Checks the scenario draft. Every feature file ends in `.feature` and holds at least one scenario, each named once, with a Given, a When and a Then, every step one Gherkin line. Against the board, each feature is in the features directory of a unit the factory tests, each scenario cites a requirement this run wrote and one of its criteria by number, and every criterion of those requirements has a scenario. All missing criteria are reported together so one repair can address them. A draft that breaks a rule fails the attempt as `schema-invalid`.
 
 Public surface:
 
@@ -24,4 +24,4 @@ Public surface:
 
 1. Checks the scenario draft.
 2. `checks`, `verify`.
-3. `aDraftThatCoversEveryCriterionInTheFeaturesDirectoryPasses` in [factory-core/src/test/java/com/davidparry/factory/domain/testing/ScenarioGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/testing/ScenarioGuardTest.java) is the first test of `ScenarioGuard`. It exercises the behavior named by that method: a draft that covers every criterion in the features directory passes. Other tests in that file: `requirementsInACheckoutWithNoTestableUnitNeedNoScenario`, `theShapeOfTheDraftIsCheckedWithoutTheBoard`, `eachScenarioNeedsANameItsRequirementAndCriterionAndAGivenAWhenAndAThen`, `eachFeatureSitsInTheFeaturesDirectoryOfATestableUnit`, `eachScenarioCitesACriterionOfARequirementThisRunWroteAndEveryCriterionIsCovered`.
+3. `aDraftThatCoversEveryCriterionInTheFeaturesDirectoryPasses` in [factory-core/src/test/java/com/davidparry/factory/domain/testing/ScenarioGuardTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/domain/testing/ScenarioGuardTest.java) is the first test of `ScenarioGuard`. It exercises the behavior named by that method: a draft that covers every criterion in the features directory passes. Other tests in that file: `requirementsInACheckoutWithNoTestableUnitNeedNoScenario`, `theShapeOfTheDraftIsCheckedWithoutTheBoard`, `eachScenarioNeedsANameItsRequirementAndCriterionAndAGivenAWhenAndAThen`, `eachFeatureSitsInTheFeaturesDirectoryOfATestableUnit`, `eachScenarioCitesACriterionOfARequirementThisRunWroteAndEveryCriterionIsCovered`, `aRepairIsToldAboutEveryMissingCriterionAtOnce`.

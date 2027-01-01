@@ -1,6 +1,6 @@
 ---
 id: architecture.design-review
-model-role: design
+model-role: review
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [design-review-guard]
 # board: fetch an entry the prompt had to leave out. architecture-area: load one area of a large
@@ -8,6 +8,7 @@ required-checks: [design-review-guard]
 tools:
   - board
   - architecture-area
+mcp-tools: [lookupTerm]
 memories:
   read:
     - { slice: requirements, priority: required }

@@ -62,14 +62,16 @@ class DeliveryRouteTest {
 
         this.board.replaceSuccess(AttemptContext.first(StepKey.of(AgentId.DEVELOPMENT_IMPLEMENT, 1)),
                 AgentId.DEVELOPMENT_IMPLEMENT, CANDIDATE);
+        DeliveryBrief built = step(next(reviewed), AgentId.BUILD_CHECK, 1, DeliveryBuild.class);
+        assertThat(built.evidence()).isEqualTo(APPLIED);
+        assertThat(built.build()).isNull();
+
+        record(AgentId.BUILD_CHECK, 1, GREEN);
         DeliveryBrief judge = step(next(reviewed), AgentId.DEVELOPMENT_VALIDATE, 1, DeliveryReview.class);
         assertThat(judge.evidence()).isEqualTo(APPLIED);
         assertThat(judge.build()).isNull();
 
         record(AgentId.DEVELOPMENT_VALIDATE, 1, APPROVED);
-        assertThat(step(next(reviewed), AgentId.BUILD_CHECK, 1, DeliveryBuild.class)).isEqualTo(judge);
-
-        record(AgentId.BUILD_CHECK, 1, GREEN);
         DeliveryBrief architect = step(next(reviewed), AgentId.ARCHITECTURE_DELIVERY_REVIEW, 1, DeliveryReview.class);
         assertThat(architect.evidence()).isEqualTo(APPLIED);
         assertThat(architect.build()).isEqualTo(GREEN);
@@ -78,6 +80,28 @@ class DeliveryRouteTest {
         assertThat(next(reviewed).route()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.COMPLETE,
                 "verified-delivery"));
         assertThat(DeliveryRoute.testFeedback(this.board, 1)).isEmpty();
+    }
+
+    @Test
+    void anAssuredGreenBuildIsHeldAtTheCodeCheckpoint() {
+        long reviewed = approvedTests(this.board, 1);
+        com.davidparry.factory.adapter.assurance.AssuranceBoard.record(this.board,
+                com.davidparry.factory.testsupport.JsonFixtures.codec(),
+                com.davidparry.factory.domain.assurance.Assured.CURRENT);
+        record(AgentId.DEVELOPMENT_IMPLEMENT, 1, CANDIDATE);
+        record(AgentId.BUILD_CHECK, 1, GREEN);
+
+        assertThat(next(reviewed).route().step().key())
+                .isEqualTo(AssuredRoute.key(com.davidparry.factory.domain.assurance.SecurityReport.CODE, 1));
+
+        this.board.recordSuccess(AttemptContext.first(AssuredRoute.key(
+                com.davidparry.factory.domain.assurance.SecurityReport.CODE, 1)), AgentId.SECURITY_REVIEW,
+                com.davidparry.factory.domain.assurance.SecurityReport.of(
+                        com.davidparry.factory.domain.assurance.SecurityReport.CODE,
+                        new com.davidparry.factory.domain.assurance.SecurityReview("clear", 0.9, List.of(), List.of(),
+                                List.of())));
+        assertThat(step(next(reviewed), AgentId.DEVELOPMENT_VALIDATE, 1, DeliveryReview.class).evidence())
+                .isEqualTo(APPLIED);
     }
 
     @ParameterizedTest
@@ -102,7 +126,6 @@ class DeliveryRouteTest {
     void unavailableBuildEscalatesEvenWhenTheJudgeApproves() {
         long reviewed = approvedTests(this.board, 1);
         record(AgentId.DEVELOPMENT_IMPLEMENT, 1, CANDIDATE);
-        record(AgentId.DEVELOPMENT_VALIDATE, 1, APPROVED);
         record(AgentId.BUILD_CHECK, 1, DeliveryBuild.check(APPLIED.fingerprint(), List.of(RED),
                 List.of(TestRun.unverified(REPO, UNIT, TestRun.BUILD, List.of("JDK unavailable")))));
 
@@ -114,8 +137,8 @@ class DeliveryRouteTest {
     void architectAndJudgeFindingsEachSpendARoundAndTheArchitectFindingReachesTheNextDeveloper() {
         long reviewed = approvedTests(this.board, 1);
         record(AgentId.DEVELOPMENT_IMPLEMENT, 1, CANDIDATE);
-        record(AgentId.DEVELOPMENT_VALIDATE, 1, APPROVED);
         record(AgentId.BUILD_CHECK, 1, GREEN);
+        record(AgentId.DEVELOPMENT_VALIDATE, 1, APPROVED);
         DeliveryReview architect = review(false, "Store the charge on the existing ledger.");
         record(AgentId.ARCHITECTURE_DELIVERY_REVIEW, 1, architect);
 
@@ -125,6 +148,7 @@ class DeliveryRouteTest {
         assertThat(retry.build()).isNull();
 
         record(AgentId.DEVELOPMENT_IMPLEMENT, 2, CANDIDATE);
+        record(AgentId.BUILD_CHECK, 2, GREEN);
         record(AgentId.DEVELOPMENT_VALIDATE, 2, review(false, "The charge is still lost."));
         assertThat(next(reviewed).route()).isEqualTo(FactoryRoute.Route.to(FactoryRoute.ROUNDS_EXHAUSTED,
                 "delivery-rounds"));
@@ -134,6 +158,7 @@ class DeliveryRouteTest {
     void judgeFindingsAndTheHumanRerunNoteReachTheDeveloperInTheSameSecondRound() {
         long reviewed = approvedTests(this.board, 1);
         record(AgentId.DEVELOPMENT_IMPLEMENT, 1, CANDIDATE);
+        record(AgentId.BUILD_CHECK, 1, GREEN);
         DeliveryReview judge = review(false, "Do not accept an empty amount.");
         record(AgentId.DEVELOPMENT_VALIDATE, 1, judge);
         record(AgentId.DEVELOPMENT_IMPLEMENT, 2, CANDIDATE);

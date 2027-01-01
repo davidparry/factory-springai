@@ -33,4 +33,4 @@ Nested enum `CandidateTraits.Effect`: What a prompt may use a memory for.
 
 1. What the `EligibilityPolicy` knows about a memory before it competes for room in a prompt: whose it is, whether it still holds, what a prompt may use it for, and the contract it was written under.
 2. `board`, `fact`.
-3. [BoardCandidates](BoardCandidates.md), [EligibilityPolicy](EligibilityPolicy.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md) and [OfferedCandidate](OfferedCandidate.md).
+3. [BoardCandidates](BoardCandidates.md), [EligibilityPolicy](EligibilityPolicy.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md), [FindingCandidates](../improvement/FindingCandidates.md) and [OfferedCandidate](OfferedCandidate.md).

@@ -4,11 +4,12 @@ Package `com.davidparry.factory.adapter.messages`. Source: [factory-core/src/mai
 
 ## The type
 
-Keeps the intake pump draining the run intake, at most 10 messages at a time, on one daemon thread until the context stops. An empty drain waits 200 ms before the next, and a failed one is logged and waits 500 ms.
+Drains an intake source on one daemon thread until the context stops. An empty drain waits 200 ms before the next, and a failed one is logged and waits 500 ms.
 
 Public surface:
 
 - `IntakePoller(IntakePump pump, Sleeper sleeper)`
+- `IntakePoller(String name, IntUnaryOperator drain, Sleeper sleeper)`
 - `void start()`
 - `void stop()`
 - `boolean isRunning()`
@@ -28,6 +29,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. Keeps the intake pump draining the run intake, at most 10 messages at a time, on one daemon thread until the context stops.
+1. Drains an intake source on one daemon thread until the context stops.
 2. `start`, `stop`, `isRunning`.
-3. `aFailedPollWaitsLongerThanAnEmptyOne` in [factory-core/src/test/java/com/davidparry/factory/adapter/messages/IntakePollerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/messages/IntakePollerTest.java) is the first test of `IntakePoller`. It exercises the behavior named by that method: a failed poll waits longer than an empty one. Other tests in that file: `aPollCutShortByStoppingEndsTheLoopWithoutAPause`, `stoppingAPollerThatNeverStartedIsHarmless`.
+3. `aFailedPollWaitsLongerThanAnEmptyOne` in [factory-core/src/test/java/com/davidparry/factory/adapter/messages/IntakePollerTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/messages/IntakePollerTest.java) is the first test of `IntakePoller`. It exercises the behavior named by that method: a failed poll waits longer than an empty one. Other tests in that file: `aPollCutShortByStoppingEndsTheLoopWithoutAPause`, `aPollThatAcceptedWorkDoesNotPause`, `stoppingAPollerThatNeverStartedIsHarmless`.

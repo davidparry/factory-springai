@@ -49,7 +49,10 @@ public final class RunBoard {
             AgentId.DESIGN_RISKS.value(), AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(),
             AgentId.ARCHITECTURE_DESIGN_REVIEW.value(), AgentId.DESIGN_TECHNICAL.value(), AgentId.TESTS_SCENARIOS.value(),
             AgentId.TESTS_UNIT.value(), AgentId.ARCHITECTURE_REVIEW.value(), AgentId.DEVELOPMENT_IMPLEMENT.value(),
-            AgentId.DEVELOPMENT_VALIDATE.value(), AgentId.BUILD_CHECK.value(), AgentId.ARCHITECTURE_DELIVERY_REVIEW.value());
+            AgentId.DEVELOPMENT_VALIDATE.value(), AgentId.BUILD_CHECK.value(),
+            AgentId.ARCHITECTURE_DELIVERY_REVIEW.value(), AgentId.ARCHITECTURE_SELECT.value(),
+            AgentId.SECURITY_REVIEW.value() + ".design", AgentId.SECURITY_REVIEW.value() + ".code",
+            AgentId.SECURITY_REVIEW.value() + ".acceptance");
 
     private final MemoryStore memory;
 

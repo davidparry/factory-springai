@@ -11,13 +11,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import io.modelcontextprotocol.client.McpSyncClient;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -59,6 +58,7 @@ import com.davidparry.factory.domain.design.TraceabilityReport;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.WorkId;
+import com.davidparry.factory.domain.route.RouteSteps;
 import com.davidparry.factory.domain.readiness.ArchitectureBrief;
 import com.davidparry.factory.domain.readiness.ReadinessStatus;
 import com.davidparry.factory.domain.readiness.ReadinessVerdict;
@@ -75,6 +75,7 @@ import com.davidparry.factory.domain.testing.RedTests;
 import com.davidparry.factory.domain.testing.ScenarioDraft;
 import com.davidparry.factory.domain.testing.TestRun;
 import com.davidparry.factory.testsupport.LocalOllama;
+import com.davidparry.factory.testsupport.Unreachable;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -106,13 +107,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * for changes waits for a person, and Chuck approves that unread too. After development the same
  * approved tests must pass verification, the judge and final architecture review must agree, and
  * the catalog must mark the requirements implemented. The test asks its own spec server to validate
- * that catalog. It is skipped when Ollama or
- * the git and client MCP jars are absent, so the stack suite can still run without them. Each run
+ * that catalog. It runs only with {@code -Dlive.delivery.profile=local-ollama-chuck}; once selected,
+ * missing models or MCP jars fail the test. Each run
  * gets an application and a sandbox of its own: the factory remembers the catalog it wrote for
  * petstore-factory, so a run again in the same application would find that catalog drifted.
  */
 @SpringBootTest
 @ActiveProfiles({ "local", "ollama-judge", "git-mcp", "client-mcp" })
+@EnabledIfSystemProperty(named = "live.delivery.profile", matches = "local-ollama-chuck")
 @Timeout(value = 30, unit = TimeUnit.MINUTES)
 class ChuckSmokeE2EIT {
 
@@ -123,6 +125,10 @@ class ChuckSmokeE2EIT {
     private static final String OWNER = "chuck";
 
     private static final String TOKEN = "chuck-smoke-token";
+
+    private static final String JUDGE = "qwen3:8b-q4_K_M";
+
+    private static final String CODER = "qwen3.6:35b-a3b-coding-mtp-q4_K_M";
 
     private static final String REQUIREMENT = "As a customer, I want to adopt a pet that is already in the catalog, so "
             + "that the store records that adoption.\n\n"
@@ -135,13 +141,17 @@ class ChuckSmokeE2EIT {
 
     private static final int ROUNDS = 3;
 
-    /** Every step of the graph, in the order a run reaches them. */
-    private static final List<String> STEPS = Stream.of(AgentId.ARCHITECTURE_SURVEY, AgentId.READINESS,
-            AgentId.REQUIREMENTS_CATALOG, AgentId.DESIGN_COMPONENTS, AgentId.DESIGN_RISKS, AgentId.DESIGN_TASK_PLAN,
-            AgentId.TRACEABILITY, AgentId.ARCHITECTURE_DESIGN_REVIEW, AgentId.DESIGN_TECHNICAL, AgentId.TESTS_SETUP,
-            AgentId.TESTS_SCENARIOS, AgentId.TESTS_UNIT, AgentId.ARCHITECTURE_REVIEW, AgentId.DEVELOPMENT_IMPLEMENT,
-            AgentId.DEVELOPMENT_VALIDATE, AgentId.BUILD_CHECK, AgentId.ARCHITECTURE_DELIVERY_REVIEW)
-            .map(AgentId::value).toList();
+    /** Every step of the graph, in the order a run first reaches them. */
+    private static final List<String> STEPS = RouteSteps.NAMES;
+
+    /**
+     * The steps this smoke walks. The test configuration leaves assurance off, so the security
+     * checkpoints and the option selection stay on the graph and are not run.
+     */
+    private static final List<String> WALKED = STEPS.stream()
+            .filter(step -> !step.equals(AgentId.SECURITY_REVIEW.value())
+                    && !step.equals(AgentId.ARCHITECTURE_SELECT.value()))
+            .toList();
 
     private static final List<String> ENDED = List.of("completed", "failed", "escalated", "terminated");
 
@@ -174,19 +184,10 @@ class ChuckSmokeE2EIT {
     private String sandboxRoot;
 
     @BeforeAll
-    static void theJudgeIsPulled() {
-        Assumptions.assumeTrue(judgeIsReady(),
-                "Ollama with qwen3:8b-q4_K_M and the git and client MCP jars are required");
-    }
-
-    private static boolean judgeIsReady() {
-        try {
-            LocalOllama.fromEnvironment().requirePulled("qwen3:8b-q4_K_M");
-            return Files.isRegularFile(jar(repo(), "factory-git-mcp"))
-                    && Files.isRegularFile(jar(repo(), "factory-client-mcp"));
-        }
-        catch (RuntimeException ex) {
-            return false;
+    static void deliveryPrerequisitesArePresent() {
+        LocalOllama.fromEnvironment().requirePulled(JUDGE, CODER);
+        for (String module : List.of("factory-git-mcp", "factory-client-mcp")) {
+            assertThat(jar(repo(), module)).isRegularFile();
         }
     }
 
@@ -202,11 +203,34 @@ class ChuckSmokeE2EIT {
         registry.add("CLIENT_MCP_JAR", () -> jar(repo, "factory-client-mcp").toString());
         registry.add("factory.governance.owner", () -> OWNER);
         registry.add("factory.admin.people." + OWNER, () -> TOKEN);
+        registry.add("spring.ai.ollama.base-url", () -> LocalOllama.fromEnvironment().baseUrl());
+        registry.add("spring.ai.anthropic.base-url", Unreachable::baseUrl);
+        registry.add("spring.ai.anthropic.api-key", () -> "not-set");
+        registry.add("spring.ai.openai.base-url", Unreachable::baseUrl);
+        registry.add("spring.ai.openai.api-key", () -> "not-set");
+        registry.add("factory.models.allowed", () -> JUDGE + "," + CODER);
+        registry.add("factory.models.design.provider", () -> "ollama");
+        registry.add("factory.models.design.model", () -> CODER);
+        registry.add("factory.models.design.effort", () -> "");
+        registry.add("factory.models.design.prompt-cache", () -> "off");
+        registry.add("factory.models.design.max-tokens", () -> 4096);
+        registry.add("factory.models.review.provider", () -> "ollama");
+        registry.add("factory.models.review.model", () -> CODER);
+        registry.add("factory.models.review.effort", () -> "");
+        registry.add("factory.models.review.prompt-cache", () -> "off");
+        registry.add("factory.models.review.max-tokens", () -> 4096);
+        registry.add("factory.models.review.fallbacks", () -> "");
+        // Full test sources and Cucumber glue need more than 8K of output and enough context
+        // to retain the prompt after reserving that reply and the tool results.
+        registry.add("factory.models.agents.[tests.unit].max-tokens", () -> 16384);
+        registry.add("factory.models.agents.[tests.unit].num-ctx", () -> 65536);
     }
 
     @Test
     @DirtiesContext
     void anAdoptionRequestRunsEveryStepAndItsOwnerConfirmsTheCatalogBeforeDesign() throws Exception {
+        assertThat(this.environment.getActiveProfiles())
+                .containsExactlyInAnyOrder("local", "ollama-judge", "git-mcp", "client-mcp");
         SessionView session = this.sessions.start(new StartRequest(CLIENT, null, REQUIREMENT, List.of(), OWNER, "low",
                 PETSTORE, null));
         String work = session.serverSessionId();
@@ -272,6 +296,11 @@ class ChuckSmokeE2EIT {
                 .containsOnly("person:" + OWNER);
         everyStepIsDone(work);
         everyStepLeftItsOutput(work);
+        assertThat(board(work).attempts().stream().map(RecordedAttempt::attempt)
+                .filter(StepAttempt::succeeded).filter(attempt -> attempt.modelCalls() > 0)
+                .map(StepAttempt::model).toList())
+                .as("the model-backed steps used the real local judge and coder")
+                .containsOnly(JUDGE, CODER);
         ask = ask(catalog);
         assertThat(ask.path("decomposition").path("confirmed").asBoolean()).as("the person confirmed it").isTrue();
         assertThat(ask.path("decomposition").path("ready").asBoolean()).as("its proposals are settled").isTrue();
@@ -324,7 +353,7 @@ class ChuckSmokeE2EIT {
         assertThat(workflow.clientId()).isEqualTo(CLIENT);
         assertThat(workflow.status()).isEqualTo("completed");
         assertThat(workflow.active()).isEqualTo("complete");
-        assertThat(workflow.nodes()).filteredOn(node -> STEPS.contains(node.id())).hasSameSizeAs(STEPS)
+        assertThat(workflow.nodes()).filteredOn(node -> WALKED.contains(node.id())).hasSameSizeAs(WALKED)
                 .allSatisfy(node -> {
                     assertThat(node.state()).as("%s after %s", node.id(), node.attempts()).isEqualTo("done");
                     assertThat(node.attempts()).extracting(WorkflowView.Attempt::result).as(node.id())

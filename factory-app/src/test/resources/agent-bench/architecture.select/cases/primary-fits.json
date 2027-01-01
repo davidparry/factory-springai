@@ -1,0 +1,23 @@
+{
+  "id": "primary-fits",
+  "label": "complete",
+  "input": {
+    "text": "Option primary: one billing component covering AC-1.\nOption split: billing and ledger, and the ledger covers nothing."
+  },
+  "expect": {
+    "output": {
+      "/scores/0/option": { "is": "primary" },
+      "/scores/0/score": { "is": 80 }
+    }
+  },
+  "script": [
+    {
+      "reply": {
+        "scores": [
+          { "option": "primary", "score": 80, "reason": "It covers AC-1 in one component." },
+          { "option": "split", "score": 40, "reason": "The ledger covers no criterion." }
+        ]
+      }
+    }
+  ]
+}

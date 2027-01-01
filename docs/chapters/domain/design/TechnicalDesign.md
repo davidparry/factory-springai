@@ -10,6 +10,7 @@ Public surface:
 
 - `TechnicalDesign(Application application, List<Change> changes, List<Decision> openDecisions, List<Requirement> requirements, String design)`
 - `TechnicalDesign(List<Requirement> requirements, String design)`: A design that names technical requirements and a narrative, with no survey fields yet.
+- `static String criterion(String given, String when, String then)`: Formats a criterion without repeating a clause's keyword when the draft supplied it.
 
 Nested record `TechnicalDesign.Application`: The application the survey found: its name, language, build, and what is already there.
 
@@ -30,11 +31,11 @@ Nested record `TechnicalDesign.Requirement`: One technical requirement: the stor
 ## Training
 
 1. What is `TechnicalDesign` responsible for?
-2. How is a `TechnicalDesign` constructed?
+2. Which methods does `TechnicalDesign` expose?
 3. Which project types use `TechnicalDesign`?
 
 ### Answers
 
 1. Structured output of the design-technical agent.
-2. `TechnicalDesign(Application application, List<Change> changes, List<Decision> openDecisions, List<Requirement> requirements, String design)`
-3. [AgentConfig](../../config/AgentConfig.md), [DeliveryBrief](../delivery/DeliveryBrief.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ReviewBrief](../testing/ReviewBrief.md), [RunPass](../../adapter/graph/RunPass.md), [TechnicalDesignGuard](TechnicalDesignGuard.md), [TestingBrief](../testing/TestingBrief.md) and [WorkAgent](../../a2a/WorkAgent.md).
+2. `criterion`.
+3. [AgentConfig](../../config/AgentConfig.md), [CatalogSteps](../../adapter/graph/CatalogSteps.md), [DeliveryBrief](../delivery/DeliveryBrief.md), [FactoryRoute](../../adapter/graph/FactoryRoute.md), [ReviewBrief](../testing/ReviewBrief.md), [RunPass](../../adapter/graph/RunPass.md), [SessionRepositories](../readiness/SessionRepositories.md), [TechnicalDesignGuard](TechnicalDesignGuard.md) and 2 more.

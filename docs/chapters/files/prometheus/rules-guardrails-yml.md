@@ -14,6 +14,9 @@ Alerts:
 - `McpCallsFailing`: More than a fifth of the calls that reached an MCP server failed, for five minutes.
 - `SchemaRetriesExhausted`, summarized as `Structured output is failing schema validation repeatedly`
 - `RequirementsBacklogStuck`, summarized as `Requirements have been pending evaluation for 30 minutes`
+- `JudgeUnavailable`: A judge that cannot score fails the step closed.
+- `SecurityReviewBlocked`: An open critical finding holds the run.
+- `RuntimeViolationHigh`: A high-severity runtime check that keeps firing means a step is leaving its contract.
 
 ## Training
 
@@ -24,5 +27,5 @@ Alerts:
 ### Answers
 
 1. The alert rules Prometheus evaluates on the factory's meters: guardrail violations, a tool cap hit again and again, MCP calls refused or failing, schema retries, and requirements left pending.
-2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `McpCallsUnverified`, `McpCallsFailing`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`.
+2. `GuardrailViolationsFiring`, `ToolLimitHitRepeatedly`, `McpCallsUnverified`, `McpCallsFailing`, `SchemaRetriesExhausted`, `RequirementsBacklogStuck`, `JudgeUnavailable`, `SecurityReviewBlocked`, `RuntimeViolationHigh`.
 3. [rules/guardrails.test.yml](rules-guardrails-test-yml.md), [local/prometheus.yml](../cloudfoundry/local-prometheus-yml.md) and [prometheus.yml](prometheus-yml.md).

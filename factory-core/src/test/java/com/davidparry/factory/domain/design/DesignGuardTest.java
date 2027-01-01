@@ -97,6 +97,22 @@ class DesignGuardTest {
                 "AC-1, AC-2 are cited by no component; every criterion needs a component that covers it");
     }
 
+    @Test
+    void eachAlternativeNeedsAnIdOfItsOwnAndIsCheckedAsADraft() {
+        ComponentDraft.Component billing = new ComponentDraft.Component("billing", "Billing", "charges",
+                List.of("AC-1"));
+        ComponentDraft valid = new ComponentDraft(List.of(billing), "one",
+                List.of(new ComponentDraft.Alternative("ledger", List.of(billing), "two")));
+        assertThat(this.guard.verify(valid)).isSameAs(valid);
+
+        refused(() -> this.guard.verify(new ComponentDraft(List.of(billing), "one",
+                List.of(new ComponentDraft.Alternative("primary", List.of(billing), "dup")))),
+                "each alternative needs an id of its own, not \"primary\"");
+        refused(() -> this.guard.verify(new ComponentDraft(List.of(billing), "one",
+                List.of(new ComponentDraft.Alternative("empty", List.of(), "none")))),
+                "a draft needs a component");
+    }
+
     private BoardView board() {
         return new BoardView(this.memory, this.codec, WORK);
     }

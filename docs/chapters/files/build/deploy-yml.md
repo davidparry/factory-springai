@@ -4,7 +4,7 @@ GitHub Actions workflow in `.github/workflows`. Source: [.github/workflows/deplo
 
 ## The file
 
-Every commit CI passes on trunk goes to staging. A release tag vX.Y.Z goes to staging, then to production once a reviewer of the production environment approves it, then becomes a GitHub Release with the jar. CI's release job increments the patch version after the tests pass and pushes that commit; this workflow builds the commit it is given and does not increment again. A production tag has to name that POM version. Run it by hand to redeploy a ref to staging, or a release tag to production. Each environment, staging and production, holds the variables CF\_API, CF\_ORG, CF\_SPACE and CF\_ORIGIN, and the secrets CF\_USERNAME and CF\_PASSWORD of the technical user that deploys. Nothing runs until the repository variable CF\_DEPLOY is true, so until then every run shows as skipped.
+Every commit CI passes on trunk goes to staging. A release tag vX.Y.Z goes to staging, then to production once a reviewer of the production environment approves it, then becomes a GitHub Release with the jar. CI's release job increments the patch version after the tests pass and pushes that commit; this workflow builds the commit it is given and does not increment again. A production tag has to name that POM version and have same-SHA ModelJars and live Chuck evidence. Run it by hand to redeploy a ref to staging, or a release tag to production. Each environment, staging and production, holds the variables CF\_API, CF\_ORG, CF\_SPACE and CF\_ORIGIN, and the secrets CF\_USERNAME and CF\_PASSWORD of the technical user that deploys. Nothing runs until the repository variable CF\_DEPLOY is true, so until then every run shows as skipped.
 
 Keys:
 

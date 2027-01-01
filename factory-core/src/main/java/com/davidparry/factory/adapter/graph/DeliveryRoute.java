@@ -15,6 +15,8 @@ import com.davidparry.factory.domain.delivery.DevelopmentDraft;
 import com.davidparry.factory.domain.delivery.DevelopmentDraft.Blocker;
 import com.davidparry.factory.domain.run.RunBoard;
 import com.davidparry.factory.domain.run.RunLimits;
+import com.davidparry.factory.domain.assurance.SecurityReport;
+import com.davidparry.factory.domain.route.RouteRules;
 import com.davidparry.factory.domain.testing.TestRun;
 
 /** Deterministic redirects after the tests are approved; the models return findings, never node names. */
@@ -34,10 +36,7 @@ final class DeliveryRoute {
             if (usedBefore(board, developer, reviewed)) {
                 continue;
             }
-            if (brief.redFingerprint().isBlank() || brief.tests().runs().isEmpty() || brief.tests().runs().stream()
-                    .anyMatch(run -> !TestRun.FAILED.equals(run.status()) || !run.compiled()
-                            || run.outcomes().stream().filter(TestRun.Outcome::failed).count()
-                                    != (long) run.failures() + run.errors())) {
+            if (!RouteRules.deliverable(brief)) {
                 return Next.stop(FactoryRoute.ESCALATE, UNVERIFIED);
             }
             Optional<DevelopmentDraft> proposal = output(board, developer, DevelopmentDraft.class);
@@ -54,15 +53,6 @@ final class DeliveryRoute {
             var evidence = proposal.get().evidence();
             DeliveryBrief candidate = new DeliveryBrief(brief.story(), brief.design(), brief.scenarios(), brief.tests(),
                     List.of(), brief.project(), List.copyOf(notes), brief.redFingerprint(), evidence, null);
-            Optional<DeliveryReview> judged = output(board, StepKey.of(AgentId.DEVELOPMENT_VALIDATE, round),
-                    DeliveryReview.class);
-            if (judged.isEmpty()) {
-                return Next.step(AgentId.DEVELOPMENT_VALIDATE, round, candidate, DeliveryReview.class);
-            }
-            if (!judged.get().approved()) {
-                notes.add("The implementation judge found: " + judged.get().findings());
-                continue;
-            }
             Optional<DeliveryBuild> build = output(board, StepKey.of(AgentId.BUILD_CHECK, round), DeliveryBuild.class);
             if (build.isEmpty()) {
                 return Next.step(AgentId.BUILD_CHECK, round, candidate, DeliveryBuild.class);
@@ -76,6 +66,22 @@ final class DeliveryRoute {
                 case GREEN:
                     break;
             }
+            if (AssuredRoute.on(board)) {
+                Optional<FactoryRoute.Route> code = AssuredRoute.gate(board, SecurityReport.CODE, round,
+                        "The change proposed:\n" + evidence + "\n\nThe build:\n" + build.get());
+                if (code.isPresent()) {
+                    return new Next(code.get(), null);
+                }
+            }
+            Optional<DeliveryReview> judged = output(board, StepKey.of(AgentId.DEVELOPMENT_VALIDATE, round),
+                    DeliveryReview.class);
+            if (judged.isEmpty()) {
+                return Next.step(AgentId.DEVELOPMENT_VALIDATE, round, candidate, DeliveryReview.class);
+            }
+            if (!judged.get().approved()) {
+                notes.add("The implementation judge found: " + judged.get().findings());
+                continue;
+            }
             Optional<DeliveryReview> finalReview = output(board, StepKey.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, round),
                     DeliveryReview.class);
             if (finalReview.isEmpty()) {
@@ -85,7 +91,8 @@ final class DeliveryRoute {
                         DeliveryReview.class);
             }
             if (finalReview.get().approved()) {
-                return Next.stop(FactoryRoute.COMPLETE, VERIFIED);
+                return new Next(AssuredRoute.accept(board, VERIFIED, "The delivery review approved the change."),
+                        null);
             }
             notes.add("The delivery architect found: " + finalReview.get().findings());
         }

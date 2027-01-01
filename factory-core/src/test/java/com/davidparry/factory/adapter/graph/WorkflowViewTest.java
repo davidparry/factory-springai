@@ -49,7 +49,7 @@ class WorkflowViewTest {
 
     private static final String STORY = "Must do X. AC-1: X happens.";
 
-    private static final List<String> DELIVERY = List.of("development.implement", "development.validate",
+    private static final List<String> DELIVERY = List.of("development.implement", "build.check", "development.validate",
             "build.check", "architecture.delivery-review");
 
     private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
@@ -65,17 +65,19 @@ class WorkflowViewTest {
         WorkflowView.Shape shape = WorkflowView.shape();
 
         assertThat(shape.nodes()).extracting(WorkflowView.Node::id)
-                .containsExactly("start", "architecture.survey", "readiness", "requirements.catalog", "design.components",
-                        "design.risks", "design.task-plan", "traceability", "architecture.design-review",
-                        "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review",
-                        "development.implement", "development.validate", "build.check", "architecture.delivery-review",
-                        "await-answers", "await-person", "rounds-exhausted", "escalate", "complete");
+                .containsExactly("start", "architecture.survey", "security.review", "readiness", "requirements.catalog",
+                        "design.components", "architecture.select", "design.risks", "design.task-plan", "traceability",
+                        "architecture.design-review", "design.technical", "tests.setup", "tests.scenarios", "tests.unit",
+                        "architecture.review", "development.implement", "build.check", "development.validate",
+                        "architecture.delivery-review", "await-answers", "await-person", "rounds-exhausted", "escalate",
+                        "complete");
         assertThat(shape.nodes()).filteredOn(node -> node.kind().equals("step"))
                 .extracting(WorkflowView.Node::id)
                 .containsExactlyElementsOf(FactoryRoute.STEPS);
         assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to, WorkflowView.Edge::label)
                 .contains(tuple("start", "architecture.survey", "requirements posted"),
-                        tuple("architecture.survey", "readiness", "survey recorded"),
+                        tuple("architecture.survey", "security.review", "survey recorded"),
+                        tuple("security.review", "readiness", "baseline accepted"),
                         tuple("start", "escalate", "no requirements"),
                         tuple("readiness", "await-answers", "needs clarification"),
                         tuple("await-answers", "readiness", "answer posted"),
@@ -88,10 +90,11 @@ class WorkflowViewTest {
                         tuple("architecture.design-review", "design.technical", ""),
                         tuple("design.technical", "tests.setup", ""),
                         tuple("tests.setup", "tests.scenarios", ""),
-                        tuple("tests.setup", "complete", "no unit to test"),
+                        tuple("tests.setup", "security.review", "no unit to test"),
+                        tuple("security.review", "complete", "acceptance passed"),
                         tuple("tests.scenarios", "tests.unit", ""),
                         tuple("tests.unit", "architecture.review", ""),
-                        tuple("architecture.review", "complete", "no requirement to implement"),
+                        tuple("architecture.review", "security.review", "no requirement to implement"),
                         tuple("architecture.review", "tests.scenarios", "a scenario finding"),
                         tuple("architecture.review", "tests.unit", "code findings"),
                         tuple("architecture.review", "rounds-exhausted", "rounds spent"),
@@ -116,13 +119,14 @@ class WorkflowViewTest {
         WorkflowView.Shape shape = WorkflowView.shape();
 
         assertThat(shape.nodes()).filteredOn(node -> DELIVERY.contains(node.id())).extracting(WorkflowView.Node::title)
-                .containsExactly("Implement change", "Validate change", "Check build", "Delivery review");
+                .containsExactly("Implement change", "Check build", "Validate change", "Delivery review");
         assertThat(shape.edges()).extracting(WorkflowView.Edge::from, WorkflowView.Edge::to, WorkflowView.Edge::label)
                 .contains(tuple("architecture.review", "development.implement", "tests approved"),
-                        tuple("development.implement", "development.validate", ""),
-                        tuple("development.validate", "build.check", ""),
-                        tuple("build.check", "architecture.delivery-review", "tests passed"),
-                        tuple("architecture.delivery-review", "complete", "delivery approved"),
+                        tuple("development.implement", "build.check", ""),
+                        tuple("build.check", "security.review", "code written"),
+                        tuple("build.check", "development.validate", "tests passed"),
+                        tuple("development.validate", "architecture.delivery-review", ""),
+                        tuple("architecture.delivery-review", "security.review", "delivery approved"),
                         tuple("architecture.review", "escalate", "failing tests not verified"),
                         tuple("development.implement", "tests.scenarios", "scenario defect"),
                         tuple("development.implement", "tests.unit", "unit test defect"),
@@ -483,7 +487,7 @@ class WorkflowViewTest {
 
         this.board.record(new RunState(RunStatus.COMPLETED, "complete", null, List.of(), 10L, 20L, 900L, 5));
         assertThat(this.view.list()).singleElement().satisfies(summary -> {
-            assertThat(summary.done()).isEqualTo(FactoryRoute.STEPS.size() - DELIVERY.size());
+            assertThat(summary.done()).isEqualTo(13);
             assertThat(summary.steps()).isEqualTo(FactoryRoute.STEPS.size());
         });
     }

@@ -171,6 +171,7 @@ class BackendBootIT {
         @DynamicPropertySource
         static void onPostgresAndRedis(DynamicPropertyRegistry registry) {
             BackendBootIT.onPostgresAndRedis(registry);
+            registry.add("factory.runs.token", () -> "test-runs-token");
         }
 
         @Test
@@ -224,6 +225,7 @@ class BackendBootIT {
             onRedisServer(registry);
             registry.add("factory.obsidian.vault", VAULT::toString);
             registry.add("factory.improvement.backend", () -> "memory");
+            registry.add("factory.runs.token", () -> "test-runs-token");
         }
 
         @Test
@@ -324,6 +326,12 @@ class BackendBootIT {
             assertThat(app.getEnvironment().getProperty("factory.admin.token")).isEqualTo("admin-token-from-the-binding");
         }
 
+        /** Without a run token the app does not start, and the same binding gives it one. */
+        @Test
+        void theRunTokenIsTheFactoryAdminBindings() {
+            assertThat(app.getEnvironment().getProperty("factory.runs.token")).isEqualTo("runs-token-from-the-binding");
+        }
+
         /** The paths ops/cloudfoundry/manifest.yml gives Cloud Foundry's liveness and readiness checks. */
         @Test
         void theManifestsHealthChecksAnswerUp() throws IOException, InterruptedException {
@@ -373,7 +381,8 @@ class BackendBootIT {
                           "bootstrap-servers": "%s", "security-protocol": "PLAINTEXT"}},
                         {"name": "factory-ollama", "label": "user-provided", "credentials": {"url": "%s"}},
                         {"name": "factory-admin", "label": "user-provided", "credentials": {
-                          "token": "admin-token-from-the-binding"}}]
+                          "token": "admin-token-from-the-binding",
+                          "runs-token": "runs-token-from-the-binding"}}]
                     }
                     """.formatted(POSTGRES.getHost(), POSTGRES.getFirstMappedPort(), POSTGRES.getDatabaseName(),
                     POSTGRES.getUsername(), POSTGRES.getPassword(), REDIS.getHost(), REDIS.getMappedPort(REDIS_PORT),

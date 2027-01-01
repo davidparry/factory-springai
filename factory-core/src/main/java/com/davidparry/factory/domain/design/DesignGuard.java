@@ -71,6 +71,13 @@ public final class DesignGuard implements OutputGuard<ComponentDraft> {
             throw rejected(String.join(", ", uncited) + (uncited.size() == 1 ? " is" : " are")
                     + " cited by no component; every criterion needs a component that covers it");
         }
+        Set<String> options = new HashSet<>(Set.of(ComponentDraft.PRIMARY, ""));
+        for (ComponentDraft.Alternative option : output.alternatives()) {
+            if (!options.add(option.id())) {
+                throw rejected("each alternative needs an id of its own, not \"" + option.id() + "\"");
+            }
+            verify(option.draft(), board);
+        }
         return output;
     }
 

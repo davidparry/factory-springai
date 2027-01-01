@@ -160,7 +160,7 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
       setPosting(false);
     }
   }
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <p className="error">{error}</p>;
   }
   if (data === null) {
@@ -170,6 +170,7 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
   if (matches.length > 1) {
     return (
       <section className="conversation matches" aria-label="Matching conversations">
+        {error !== "" ? <p className="error">{error}</p> : null}
         <p>This client id matches more than one conversation. The server session id is unique. Open one of these.</p>
         <div className="sessions">
           {matches.map((session) => (
@@ -195,6 +196,7 @@ function SessionThread({ id, onOpen }: { id: string; onOpen: (serverSessionId: s
   const status = session.status ?? "no status";
   return (
     <section className="conversation" aria-label="Conversation">
+      {error !== "" ? <p className="error">{error}</p> : null}
       <p className="session-meta">
         <span className="conversation-name">{session.clientId ?? "no client id"}</span>
         <span className={`status status-${status}`}><Tip help={statusHelp(session.status)}>{status}</Tip></span>

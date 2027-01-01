@@ -21,4 +21,4 @@ Public surface:
 
 1. One calibrated estimator per model, shared by every agent on that model so that each call's reported usage improves the estimates of all of them.
 2. `forModel`.
-3. [ChatModelConfig](../../config/ChatModelConfig.md) and [PackAgentFactory](../agent/PackAgentFactory.md).
+3. [ChatModelConfig](../../config/ChatModelConfig.md), [GraphImprovementWorkflow](../graph/GraphImprovementWorkflow.md), [ImprovementConfig](../../config/ImprovementConfig.md) and [PackAgentFactory](../agent/PackAgentFactory.md).

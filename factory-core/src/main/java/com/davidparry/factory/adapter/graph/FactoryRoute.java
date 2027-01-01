@@ -8,6 +8,8 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 import com.davidparry.factory.domain.agent.AgentId;
+import com.davidparry.factory.domain.assurance.SecurityReport;
+import com.davidparry.factory.domain.route.RouteRules;
 import com.davidparry.factory.domain.agent.HumanOutcome;
 import com.davidparry.factory.domain.agent.StepKey;
 import com.davidparry.factory.domain.delivery.DeliveryBrief;
@@ -105,14 +107,11 @@ final class FactoryRoute {
 
     static final String COMPLETE = "complete";
 
-    /** The step nodes, one per agent, in the order a run reaches them. */
-    static final List<String> STEPS = List.of(AgentId.ARCHITECTURE_SURVEY.value(), AgentId.READINESS.value(),
-            AgentId.REQUIREMENTS_CATALOG.value(), AgentId.DESIGN_COMPONENTS.value(), AgentId.DESIGN_RISKS.value(),
-            AgentId.DESIGN_TASK_PLAN.value(), AgentId.TRACEABILITY.value(), AgentId.ARCHITECTURE_DESIGN_REVIEW.value(),
-            AgentId.DESIGN_TECHNICAL.value(), AgentId.TESTS_SETUP.value(), AgentId.TESTS_SCENARIOS.value(),
-            AgentId.TESTS_UNIT.value(), AgentId.ARCHITECTURE_REVIEW.value(), AgentId.DEVELOPMENT_IMPLEMENT.value(),
-            AgentId.DEVELOPMENT_VALIDATE.value(), AgentId.BUILD_CHECK.value(),
-            AgentId.ARCHITECTURE_DELIVERY_REVIEW.value());
+    /**
+     * The step nodes, one per agent, in the order a run reaches them. The security checkpoints share
+     * {@code security.review} and the selection shares {@code architecture.select}.
+     */
+    static final List<String> STEPS = com.davidparry.factory.domain.route.RouteSteps.NAMES;
 
     private FactoryRoute() {
     }
@@ -132,6 +131,13 @@ final class FactoryRoute {
             }
             return step(AgentId.ARCHITECTURE_SURVEY, ArchitectureSurvey.WHEN_THE_STEP_RUNS, ArchitectureSurvey.class,
                     ArchitectureBrief.class);
+        }
+        if (AssuredRoute.on(board)) {
+            Optional<Route> baseline = AssuredRoute.gate(board, SecurityReport.BASELINE, 1,
+                    "The architecture survey of this repository:\n" + architecture(board).orElse("(none recorded)"));
+            if (baseline.isPresent()) {
+                return baseline.get();
+            }
         }
         if (verdicts.isEmpty()) {
             return readiness(board, 1, requirements.get(), projects);
@@ -250,8 +256,15 @@ final class FactoryRoute {
                     CatalogDraft.class);
         }
         if (board.succeeded(StepKey.of(AgentId.DESIGN_COMPONENTS, 1)).isEmpty()) {
-            return step(AgentId.DESIGN_COMPONENTS, new ComponentBrief(story), ComponentBrief.class,
+            String asked = AssuredRoute.on(board) ? story + "\n\n" + AssuredRoute.ASK_OPTIONS : story;
+            return step(AgentId.DESIGN_COMPONENTS, new ComponentBrief(asked), ComponentBrief.class,
                     ComponentDraft.class);
+        }
+        if (AssuredRoute.on(board)) {
+            Optional<Route> selecting = AssuredRoute.selection(board, story, draft(board, 1));
+            if (selecting.isPresent()) {
+                return selecting.get();
+            }
         }
         Optional<RecordedAttempt> risks = board.succeeded(StepKey.of(AgentId.DESIGN_RISKS, 1));
         if (risks.isEmpty()) {
@@ -269,10 +282,10 @@ final class FactoryRoute {
                 review.isPresent(); review = board.succeeded(StepKey.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, ++round))) {
             sentBack = board.output(review.get(), DesignReview.class);
             if (sentBack.approved()) {
-                return technical(board, story, round);
+                return assuredDesign(board, story, round);
             }
             if (sentBack.last() || round >= limits.maxDesignReviewRounds()) {
-                return approved(board, review.get()) ? technical(board, story, round)
+                return approved(board, review.get()) ? assuredDesign(board, story, round)
                         : Route.to(ROUNDS_EXHAUSTED, DESIGN_REVIEW_ROUNDS);
             }
         }
@@ -300,6 +313,22 @@ final class FactoryRoute {
                 DesignReview.class);
     }
 
+    /** The design checkpoint, then {@code onward}; a run that is not assured goes straight on. */
+    private static Route assuredDesign(RunBoard board, String story, int round) {
+        Route onward = technical(board, story, round);
+        if (!AssuredRoute.on(board)) {
+            return onward;
+        }
+        ComponentDraft draft = draft(board, round);
+        TaskPlan plan = board.output(board.succeeded(StepKey.of(AgentId.DESIGN_TASK_PLAN, round)).orElseThrow(),
+                TaskPlan.class);
+        return AssuredRoute.gate(board, SecurityReport.DESIGN, round, designSubject(story, draft, plan)).orElse(onward);
+    }
+
+    private static String designSubject(String story, ComponentDraft draft, TaskPlan plan) {
+        return new DesignReviewBrief(story, draft, new RiskList(List.of()), plan, List.of()).render();
+    }
+
     /** The technical design, on the draft of the round whose review closed the design, and told every design finding. */
     private static Route technical(RunBoard board, String story, int round) {
         return step(AgentId.DESIGN_TECHNICAL, new RequirementsAndDraft(story, draft(board, round),
@@ -309,7 +338,9 @@ final class FactoryRoute {
 
     /** The newest component draft up to {@code round}, since a round the review sent back to the task plan drafts none. */
     private static ComponentDraft draft(RunBoard board, int round) {
-        return board.output(newest(board, AgentId.DESIGN_COMPONENTS, round).orElseThrow(), ComponentDraft.class);
+        ComponentDraft written = board.output(newest(board, AgentId.DESIGN_COMPONENTS, round).orElseThrow(),
+                ComponentDraft.class);
+        return AssuredRoute.on(board) ? AssuredRoute.chosen(board, written) : written;
     }
 
     /**
@@ -382,7 +413,7 @@ final class FactoryRoute {
                     null, List.of()), TestingBrief.class, TestSetupPlan.class);
         }
         if (ProjectFacts.newest(board.view()).testable().isEmpty()) {
-            return Route.to(COMPLETE, "");
+            return AssuredRoute.accept(board, "", "No unit the factory tests.");
         }
         int round = 1;
         AgentId sentBack = AgentId.TESTS_SCENARIOS;
@@ -395,7 +426,7 @@ final class FactoryRoute {
                 RedTests tests = board.output(board.succeeded(StepKey.of(AgentId.TESTS_UNIT, round)).orElseThrow(),
                         RedTests.class);
                 if (scenarios.features().isEmpty() && tests.files().isEmpty()) {
-                    return Route.to(COMPLETE, "");
+                    return AssuredRoute.accept(board, "", "Nothing was written to implement.");
                 }
                 DeliveryRoute.Next next = DeliveryRoute.next(board, limits, review.get().entry().sequence(),
                         new DeliveryBrief(requirements, design, scenarios, tests, List.of(),
@@ -446,7 +477,7 @@ final class FactoryRoute {
     }
 
     /** Whether a person approved the review at {@code review}, which its pack's rule asked them about. */
-    private static boolean approved(RunBoard board, RecordedAttempt review) {
+    static boolean approved(RunBoard board, RecordedAttempt review) {
         long sequence = review.entry().sequence();
         return board.humanRequests().stream().filter(request -> request.attempt() == sequence)
                 .reduce((older, newer) -> newer)

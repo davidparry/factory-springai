@@ -3,6 +3,8 @@ package com.davidparry.factory.adapter.graph;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
+
+import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 
 import org.springframework.ai.agent.InteractionRequiredException;
@@ -17,6 +19,7 @@ import org.springframework.ai.agent.graph.GraphWalker;
 import com.davidparry.factory.domain.agent.AgentCatalog;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepRunner;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.Compactor;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
@@ -140,10 +143,22 @@ public final class GraphRunDriver implements RunDriver {
             PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
             RequirementsOutcome requirements, SessionRepositories repositories, ApplicationReader applications,
             Path sandbox, PublicationPolicy publication, MemoryJobs jobs) {
+        this(catalog, memory, codec, runner, limits, clock, observer, runMemory, compactor, screen, notice, archive,
+                killSwitch, gate, requirements, repositories, applications, sandbox, publication, jobs, null);
+    }
+
+    /** The same driver, and {@code assurance} marks new runs and reviews their checkpoints. */
+    public GraphRunDriver(AgentCatalog catalog, MemoryStore memory, MemoryCodec codec, StepRunner runner,
+            RunLimits limits, Clock clock, RunObserver observer, RunMemory runMemory, Compactor compactor,
+            PromptScreen screen, RunNotice notice, RunArchive archive, KillSwitch killSwitch, HumanGate gate,
+            RequirementsOutcome requirements, SessionRepositories repositories, ApplicationReader applications,
+            Path sandbox, PublicationPolicy publication, MemoryJobs jobs,
+            com.davidparry.factory.adapter.assurance.Assurance assurance) {
         this.memory = Objects.requireNonNull(memory, "memory");
         this.codec = Objects.requireNonNull(codec, "codec");
         this.wiring = new Wiring(catalog, runner, limits, clock, observer, runMemory, compactor, screen, notice,
-                archive, killSwitch, gate, requirements, repositories, applications, sandbox, publication, jobs);
+                archive, killSwitch, gate, requirements, repositories, applications, sandbox, publication, jobs,
+                assurance);
         this.checkpoints = new BoardCheckpointStore(memory);
     }
 
@@ -157,25 +172,32 @@ public final class GraphRunDriver implements RunDriver {
     }
 
     private RunResult pass(RunRequest request) {
-        RunBoard board = new RunBoard(this.memory, this.codec, request.work());
+        BoardFence.check(this.memory, request.work());
+        RunIdentification run = new RunIdentification(request.work().value(), request.work().value());
+        RunBoard board = new RunBoard(BoardFence.writes(this.memory), this.codec, request.work());
         Optional<RunState> previous = board.state();
         if (previous.isPresent() && previous.get().status().isFinal() && !screenEscalation(previous.get())) {
+            this.checkpoints.delete(run);
+            BoardFence.check(this.memory, request.work());
             return new RunResult(previous.get(), 0);
         }
-        RunPass pass = new RunPass(this.wiring, board, request, previous);
+        RunPass pass = new RunPass(this.wiring, board, request, previous,
+                () -> BoardFence.check(this.memory, request.work()));
         pass.recordGovernance(request);
         pass.recordApplication(request);
-        RunIdentification run = new RunIdentification(request.work().value(), request.work().value());
+        pass.assure();
         if (this.wiring.killSwitch().engaged()) {
             pass.finish(RunPass.stopped(RunStatus.TERMINATED, ReasonCode.KILL_SWITCH.code(), null));
         }
         else {
             walk(pass, run, request.work().value());
         }
+        pass.checkOwner();
         RunResult result = pass.result();
         if (result.status().isFinal()) {
             this.checkpoints.delete(run);
         }
+        pass.checkOwner();
         return result;
     }
 
@@ -194,6 +216,7 @@ public final class GraphRunDriver implements RunDriver {
             // RunLifecycleHook has recorded the run waiting at the stop the pass holds.
         }
         catch (RunException failed) {
+            pass.checkOwner();
             if (!(failed.getCause() instanceof RunStop stop)) {
                 // Spring AI Agent wraps only a RuntimeException a node or hook threw.
                 throw (RuntimeException) failed.getCause();
@@ -214,6 +237,7 @@ public final class GraphRunDriver implements RunDriver {
                 .hook(new RunLifecycleHook(pass))
                 .hook(new ScreenHook(pass))
                 .interceptor(new PassInterceptors.Compaction(pass))
+                .interceptor(new PassInterceptors.NodeChecks(pass))
                 .interceptor(new PassInterceptors.StepLimits(pass))
                 .interceptor(new PassInterceptors.KillSwitch(pass))
                 .attribute(GraphWalker.MAX_ITERATIONS, context -> MAX_NODES)
@@ -232,7 +256,8 @@ public final class GraphRunDriver implements RunDriver {
     record Wiring(AgentCatalog catalog, StepRunner runner, RunLimits limits, Clock clock, RunObserver observer,
             RunMemory runMemory, Compactor compactor, PromptScreen screen, RunNotice notice, RunArchive archive,
             KillSwitch killSwitch, HumanGate gate, RequirementsOutcome requirements, SessionRepositories repositories,
-            ApplicationReader applications, Path sandbox, PublicationPolicy publication, MemoryJobs jobs) {
+            ApplicationReader applications, Path sandbox, PublicationPolicy publication, MemoryJobs jobs,
+            com.davidparry.factory.adapter.assurance.@Nullable Assurance assurance) {
 
         Wiring {
             Objects.requireNonNull(publication, "publication");
@@ -252,6 +277,7 @@ public final class GraphRunDriver implements RunDriver {
             Objects.requireNonNull(requirements, "requirements");
             Objects.requireNonNull(repositories, "repositories");
             Objects.requireNonNull(applications, "applications");
+            assurance = assurance == null ? com.davidparry.factory.adapter.assurance.Assurance.NONE : assurance;
         }
     }
 }

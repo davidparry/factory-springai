@@ -1,9 +1,13 @@
 # Test fixtures, not secrets: base64 of KEY_THAT_MUST_NOT_LEAK and KEY_IN_YAML, which the Cosmos tests
 # check never reach a log or an error, and the key the E2E model stub expects.
 backends/factory-azure/src/test/java/com/davidparry/factory/adapter/azure/CosmosAccountTest.java:generic-api-key:13
-backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:77
-backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:78
-backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:88
+backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:90
+backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:91
+backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:101
+# Release 0.0.13 held the same fixtures at 77, 78 and 88, so history needs those.
+ea7c0a7f96746ed04364523c5517b3892de81dff:backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:77
+ea7c0a7f96746ed04364523c5517b3892de81dff:backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:78
+ea7c0a7f96746ed04364523c5517b3892de81dff:backends/factory-azure/src/integration/java/com/davidparry/factory/adapter/azure/CosmosMemoryAutoConfigurationIT.java:generic-api-key:88
 factory-app/src/integration/java/com/davidparry/factory/e2e/ModelProviderStub.java:generic-api-key:31
 
 # Test fixtures, not secrets: a secret the human-inbox tests configure an inbox with, the key they sign
@@ -16,3 +20,7 @@ factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.
 ea7c0a7f96746ed04364523c5517b3892de81dff:factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.java:generic-api-key:190
 ea7c0a7f96746ed04364523c5517b3892de81dff:factory-core/src/test/java/com/davidparry/factory/adapter/human/HttpInboxesTest.java:generic-api-key:209
 factory-hitl-ui/tests/factory.ts:generic-api-key:3
+
+# Test fixture, not a secret: the private-key header SecurityInspectorTest writes so the inspector
+# can prove it reports and redacts one.
+factory-spec-mcp/src/test/java/com/davidparry/factory/specmcp/project/SecurityInspectorTest.java:private-key:31

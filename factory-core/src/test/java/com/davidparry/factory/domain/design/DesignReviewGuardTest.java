@@ -84,7 +84,8 @@ class DesignReviewGuardTest {
                 .isEqualTo("a finding is about one of component, task, not \"stub\"");
         assertThat(rejection(() -> this.guard.verify(revise(finding("component", "billing", "AC-1", "extra-task")))))
                 .isEqualTo("a finding about a component is one of extra-component, missing-component,"
-                        + " mixed-responsibilities, duplicates-existing, wrong-boundary, not \"extra-task\"");
+                        + " mixed-responsibilities, duplicates-existing, wrong-boundary, forbidden-dependency,"
+                        + " unhandled-state, unhandled-failure, unmet-security, not \"extra-task\"");
         assertThat(rejection(() -> this.guard.verify(revise(finding("task", "t1", "AC-1", "wrong-boundary")))))
                 .isEqualTo("a finding about a task is one of missing-task, extra-task, not-tied, wrong-place, not"
                         + " \"wrong-boundary\"");

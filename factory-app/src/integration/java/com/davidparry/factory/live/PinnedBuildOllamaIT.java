@@ -94,6 +94,9 @@ class PinnedBuildOllamaIT {
         registry.add("factory.models.design.fallbacks[0].provider", () -> "ollama");
         registry.add("factory.models.design.fallbacks[0].model", () -> DESIGN_FALLBACK);
         registry.add("factory.models.design.fallbacks[0].max-tokens", () -> 4096);
+        registry.add("factory.models.review.fallbacks[0].provider", () -> "ollama");
+        registry.add("factory.models.review.fallbacks[0].model", () -> DESIGN_FALLBACK);
+        registry.add("factory.models.review.fallbacks[0].max-tokens", () -> 4096);
         registry.add("factory.models.profiles.[" + DECISION_MODEL + "].digest", () -> NEVER_BUILT);
     }
 

@@ -4,13 +4,14 @@ Package `com.davidparry.factory.intake`. Source: [factory-app/src/main/java/com/
 
 ## The type
 
-What the intake endpoints need when `factory.intake.enabled` is true: the deliveries they have taken, kept on the board store so instances that share it share them, and, when messages stay in this process, a poller that drains the queue the endpoints fill. Any other messages backend already has its poller.
+The HTTP inbox and its recovery poller run when `factory.intake.enabled` is true, independent of the messages backend. Local broker intake keeps its own poller when the endpoints are enabled; nonlocal broker intake already has a poller.
 
 Annotations: `@Configuration(proxyBeanMethods = false)`, `@ConditionalOnBooleanProperty("factory.intake.enabled")`.
 
 Beans:
 
-- `SeenDeliveries seenDeliveries(MemoryStore memory)`
+- `IntakeInbox intakeInbox(MemoryStore memory, MemoryCodec codec, IntakePump pump, PassLocks locks)`
+- `IntakePoller httpIntakePoller(IntakeInbox inbox, Sleeper sleeper)`
 - `IntakePoller localIntakePoller(IntakePump pump, Sleeper sleeper)` when `@ConditionalOnBackend(component = BackendComponent.MESSAGES, value = "local")`
 
 ## Libraries in this chapter
@@ -28,6 +29,6 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 ### Answers
 
-1. What the intake endpoints need when `factory.intake.enabled` is true: the deliveries they have taken, kept on the board store so instances that share it share them, and, when messages stay in this process, a poller that drains the queue the endpoints fill.
-2. `seenDeliveries`, `localIntakePoller`.
-3. `theIntakeIsOffUnlessEnabled` in [factory-app/src/test/java/com/davidparry/factory/intake/IntakeConfigTest.java](../../../factory-app/src/test/java/com/davidparry/factory/intake/IntakeConfigTest.java) is the first test of `IntakeConfig`. It exercises the behavior named by that method: the intake is off unless enabled. Other tests in that file: `anEnabledIntakeOnLocalMessagesDrainsTheQueueItFills`, `anotherMessagesBackendDrainsItsQueueWithItsOwnPoller`.
+1. The HTTP inbox and its recovery poller run when `factory.intake.enabled` is true, independent of the messages backend.
+2. `intakeInbox`, `httpIntakePoller`, `localIntakePoller`.
+3. `theIntakeIsOffUnlessEnabled` in [factory-app/src/test/java/com/davidparry/factory/intake/IntakeConfigTest.java](../../../factory-app/src/test/java/com/davidparry/factory/intake/IntakeConfigTest.java) is the first test of `IntakeConfig`. It exercises the behavior named by that method: the intake is off unless enabled. Other tests in that file: `localBrokerIntakeStillHasItsOwnPoller`, `startupRecoversPendingHttpWorkEvenWithANonlocalMessagesBackend`.

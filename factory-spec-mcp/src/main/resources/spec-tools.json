@@ -941,7 +941,7 @@
   },
   {
     "name": "source_outline",
-    "description": "Outline how one unit's code is organized, without running anything: the conventions for its languages and for the frameworks found in it, then each source file under its production and test roots with the declarations it holds and the line each starts on. A Java file gives, for each top-level type, its declaration (annotations, modifiers, kind, type parameters and supertypes), its enum constants, fields, constructors and method signatures, and the types nested in it by name; a file in another language gives the lines its declaration patterns match. Name packages or types to outline only the files that hold them. The reply stops at a size limit and says how many matching files it left out.",
+    "description": "Outline how one unit's code is organized, without running anything: the conventions for its languages and for the frameworks found in it, the dependency rules production code keeps, then each source file under its production and test roots with the declarations it holds and the line each starts on. A Java file gives, for each top-level type, its declaration (annotations, modifiers, kind, type parameters and supertypes), its enum constants, fields, constructors and method signatures, and the types nested in it by name; a file in another language gives the lines its declaration patterns match. Name packages or types to outline only the files that hold them. The reply stops at a size limit and says how many matching files it left out.",
     "inputSchema": {
       "$schema": "https://json-schema.org/draft/2020-12/schema",
       "properties": {
@@ -1111,6 +1111,14 @@
         "type",
         "methods"
       ],
+      "type": "object"
+    }
+  },
+  {
+    "name": "security_inspect",
+    "description": "Scan the project root for deterministic security evidence without running anything. The reply is JSON with a summary and findings, each with area (dependencies, configuration, auth, secrets, logging, exposure), severity (critical, high, medium, low, info), title, evidence and remediation. Secret values are redacted. critical is reserved for an unambiguous private key block or an AWS-style access key in tracked config or source. Build output, .git, node_modules and symbolic links are skipped, and the scan stops at a file, size and finding limit.",
+    "inputSchema": {
+      "properties": {},
       "type": "object"
     }
   }

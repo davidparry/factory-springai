@@ -14,7 +14,7 @@ Nested record `ImprovementWorkflow.Decision`: The judgment to store, and whether
 
 - `Decision(Judgment judgment, boolean accepted)`
 
-Implemented by [GraphImprovementWorkflow](../../adapter/graph/GraphImprovementWorkflow.md).
+Implemented by [AssuredImprovement](../../adapter/assurance/AssuredImprovement.md) and [GraphImprovementWorkflow](../../adapter/graph/GraphImprovementWorkflow.md).
 
 ## Training
 
@@ -26,4 +26,4 @@ Implemented by [GraphImprovementWorkflow](../../adapter/graph/GraphImprovementWo
 
 1. The improvement workflow for one stopped pass: triage, draft, and review.
 2. `decide`.
-3. `GraphImprovementWorkflow`.
+3. `AssuredImprovement`, `GraphImprovementWorkflow`.

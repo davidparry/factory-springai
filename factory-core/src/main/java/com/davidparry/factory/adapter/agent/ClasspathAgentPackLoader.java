@@ -3,6 +3,7 @@ package com.davidparry.factory.adapter.agent;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -48,7 +49,8 @@ import com.davidparry.factory.domain.model.PromptCache;
 /**
  * Loads every agent pack on the classpath, each {@code agents/<pack>/agent.md} with its sibling
  * {@code system.md} and the {@code skills/*.md} files it lists, as an {@link AgentPack} composed
- * with the factory's {@link CompiledProfile}. A pack without an {@code id}, a {@code model-role} or
+ * with the factory's {@link CompiledProfile}. Optional {@code mcp-tools} names MCP tools from a
+ * server other than the factory's own. A pack without an {@code id}, a {@code model-role} or
  * a non-blank {@code system.md}, a pack whose {@code scope} is blank, a listed skill without its
  * file, a skill file the pack does not list, a profile rule for an agent no pack defines, and a
  * classpath without any pack all fail startup.
@@ -82,7 +84,8 @@ public class ClasspathAgentPackLoader {
     /** What {@code agent.md}'s front matter may set. */
     record Manifest(String id, ModelRole modelRole, String scope, List<String> skills, List<String> tools,
             Map<String, Integer> toolMinimums, Map<String, Integer> toolMaximums, Memories memories,
-            LongTerm longTerm, Llm llm, Integer contractVersion, List<String> requiredChecks, Episodes episodes) {
+            LongTerm longTerm, Llm llm, Integer contractVersion, List<String> requiredChecks, Episodes episodes,
+            List<String> mcpTools, Boolean autoApprove) {
     }
 
     record Episodes(Integer limit, Boolean staged) {
@@ -144,15 +147,33 @@ public class ClasspathAgentPackLoader {
      * empty when no pack has that id.
      */
     public Optional<String> packDirectory(AgentId id) {
+        return findManifest(id).map(manifest -> directoryOf(manifest).substring(CLASSPATH.length()));
+    }
+
+    private Optional<Resource> findManifest(AgentId id) {
         Objects.requireNonNull(id, "id");
         for (Resource manifest : manifests()) {
             FrontMatter.Parsed parsed = FrontMatter.parse(read(manifest));
             Object named = parsed.attributes().get("id");
             if (named != null && id.value().equals(named.toString().strip())) {
-                return Optional.of(directoryOf(manifest).substring(CLASSPATH.length()));
+                return Optional.of(manifest);
             }
         }
         return Optional.empty();
+    }
+
+    /** The existing, editable classpath files of a pack, including the original skill front matter. */
+    public Map<String, String> packSources(AgentId id) {
+        Map<String, String> sources = new LinkedHashMap<>();
+        findManifest(id).ifPresent(manifest -> {
+            String directory = directoryOf(manifest).substring(CLASSPATH.length());
+            AgentPack pack = loadPack(manifest);
+            List<String> paths = new ArrayList<>();
+            paths.add(directory + "system.md");
+            pack.skills().forEach(skill -> paths.add(directory + "skills/" + skill.id().value() + ".md"));
+            paths.forEach(path -> sources.put(path, read(this.resolver.getResource(CLASSPATH + path))));
+        });
+        return Collections.unmodifiableMap(sources);
     }
 
     /** Every pack on the classpath, sorted by agent id, each composed with the profile. */
@@ -189,7 +210,7 @@ public class ClasspathAgentPackLoader {
         Object human = attributes.remove(HUMAN);
         Manifest declared = bind(subject, attributes, "", Manifest.class)
                 .orElseGet(() -> new Manifest(null, null, null, null, null, null, null, null, null, null, null, null,
-                        null));
+                        null, null, null));
 
         AgentId id = new AgentId(required(text(declared.id()), "id", directory));
         ModelRole role = required(declared.modelRole(), "model-role", directory);
@@ -220,7 +241,8 @@ public class ClasspathAgentPackLoader {
         EpisodesReference episodes = attributes.containsKey(EPISODES) ? episodes(subject, declared.episodes()) : null;
 
         return new AgentPack(id, role, systemPrompt, skills, tools, reads, write, longTerm, llm, toolContract,
-                text(declared.scope()), rules, contract, episodes, this.profile);
+                text(declared.scope()), rules, contract, episodes, this.profile, names(declared.mcpTools()),
+                declared.autoApprove() == null || declared.autoApprove());
     }
 
     /**

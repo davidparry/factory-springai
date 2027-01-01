@@ -15,7 +15,7 @@ A part's own key wins over the shared one, so `redis` and `obsidian` override `j
 ## Before you start
 
 - You need JDK 25, Maven 3.9 and Docker.
-- Name every profile you want, starting with `local`. `local` is the default profile only while no profile is named, so `--spring.profiles.active=jdbc` on its own runs without it.
+- Name every profile you want, starting with `local`. `local` is the default profile only while no profile is named, so `--spring.profiles.active=jdbc` on its own runs without it, and then needs `factory.admin.token` (or a person under `factory.admin.people`) and `factory.runs.token`. `/actuator/metrics` and `/actuator/prometheus` then take the admin token, or `factory.metrics.token` when that is set.
 - The application starts without model keys or Ollama, and every configuration below was started that way. Runs need models; see [Giving it work](#giving-it-work).
 - The judge runs inside the JVM, so every `java` command below passes `--add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED`. The README's [The judge inside the JVM](../README.md#the-judge-inside-the-jvm) explains why.
 

@@ -81,6 +81,15 @@ public record AgentId(String value) {
     /** Reviews the applied change and its build evidence against the approved design. */
     public static final AgentId ARCHITECTURE_DELIVERY_REVIEW = new AgentId("architecture.delivery-review");
 
+    /** Scores one output against its pack's rubric, inside that output's attempt. */
+    public static final AgentId QUALITY_JUDGE = new AgentId("quality.judge");
+
+    /** Assesses security at each checkpoint of an assured run, and on its own for an admin. */
+    public static final AgentId SECURITY_REVIEW = new AgentId("security.review");
+
+    /** Scores the proposed design alternatives; code then selects one. */
+    public static final AgentId ARCHITECTURE_SELECT = new AgentId("architecture.select");
+
     /** Chooses which overflowing memory goes into another agent's prompt. */
     public static final AgentId MEMORY_SELECTOR = new AgentId("memory-selector");
 
@@ -98,6 +107,21 @@ public record AgentId(String value) {
             throw new IllegalArgumentException("An agent needs an id");
         }
         value = value.trim();
+    }
+
+    /** Every agent the factory names. */
+    public static java.util.stream.Stream<AgentId> ids() {
+        return java.util.stream.Stream.of(READINESS, ARCHITECTURE_SURVEY, REQUIREMENTS_CATALOG, CLARIFICATION,
+                DESIGN_COMPONENTS, DESIGN_RISKS, DESIGN_TASK_PLAN, TRACEABILITY, ARCHITECTURE_DESIGN_REVIEW,
+                DESIGN_TECHNICAL, TESTS_SETUP, TESTS_SCENARIOS, TESTS_UNIT, TESTS_RED_REVIEW, ARCHITECTURE_REVIEW,
+                DEVELOPMENT_IMPLEMENT, DEVELOPMENT_VALIDATE, BUILD_CHECK, ARCHITECTURE_DELIVERY_REVIEW,
+                QUALITY_JUDGE, SECURITY_REVIEW, ARCHITECTURE_SELECT, MEMORY_SELECTOR, IMPROVEMENT_TRIAGE,
+                IMPROVEMENT_DRAFT, IMPROVEMENT_REVIEW);
+    }
+
+    /** The agent {@code value} names, when the factory knows it. */
+    public static java.util.Optional<AgentId> named(String value) {
+        return ids().filter(id -> id.value().equals(value)).findFirst();
     }
 
     /** An improvement-workflow agent. The factory catalog does not compose it. */

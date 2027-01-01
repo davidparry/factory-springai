@@ -57,7 +57,8 @@ final class ServiceBindings {
                 .put("name", "factory-admin")
                 .put("label", "user-provided")
                 .putObject("credentials")
-                .put("token", "test-admin-token");
+                .put("token", "test-admin-token")
+                .put("runs-token", "test-runs-token");
         return JsonFixtures.MAPPER.writeValueAsString(bindings);
     }
 

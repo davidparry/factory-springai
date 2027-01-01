@@ -281,7 +281,7 @@ export const fields = {
     chapter: "domain/agent/Skill",
   },
   mcpServers: {
-    text: "The MCP servers this process is connected to and the tools each one offers. On an agent, the list is the servers and tools that agent is given. Which agent is given which tool is decided in code, not in a pack.",
+    text: "The MCP servers this process is connected to and the tools each one offers. On an agent, the list is the servers and tools that agent is given. SpecMcpTools decides the factory's own tools; a pack may list an unknown tool under mcp-tools.",
     chapter: "adapter/agent/SpecMcpTools",
   },
   attempts: {

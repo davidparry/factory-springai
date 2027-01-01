@@ -20,4 +20,4 @@ Public surface:
 
 1. A candidate a `CandidateSource` offers, with the traits the `EligibilityPolicy` reads.
 2. `OfferedCandidate(ContextCandidate candidate, CandidateTraits traits)`
-3. [BoardCandidates](BoardCandidates.md), [CandidateOffer](CandidateOffer.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md) and [MemoryComposer](MemoryComposer.md).
+3. [BoardCandidates](BoardCandidates.md), [CandidateOffer](CandidateOffer.md), [EpisodeCandidates](../episodic/EpisodeCandidates.md), [FactCandidates](FactCandidates.md), [FindingCandidates](../improvement/FindingCandidates.md) and [MemoryComposer](MemoryComposer.md).

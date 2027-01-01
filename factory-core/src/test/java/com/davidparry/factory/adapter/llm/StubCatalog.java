@@ -42,6 +42,7 @@ final class StubCatalog implements ModelRoleCatalog {
 
     private StubCatalog(ModelSettings design, ModelSettings decision) {
         this.categories.put(ModelRole.DESIGN, design);
+        this.categories.put(ModelRole.REVIEW, design);
         this.categories.put(ModelRole.DECISION, decision);
     }
 

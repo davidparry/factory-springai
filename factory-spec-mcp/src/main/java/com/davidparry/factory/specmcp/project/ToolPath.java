@@ -12,11 +12,11 @@ import java.util.Optional;
  * Where a command a build needs is installed: on the {@code PATH} a run gets, or in the {@code bin} of the
  * JDK its {@code JAVA_HOME} names. Only an executable regular file counts, and nothing is started to find it.
  */
-final class ToolPath {
+public final class ToolPath {
 
     private final List<Path> directories = new ArrayList<>();
 
-    ToolPath(Map<String, String> environment) {
+    public ToolPath(Map<String, String> environment) {
         for (String entry : environment.getOrDefault("PATH", "").split(File.pathSeparator)) {
             if (!entry.isBlank()) {
                 this.directories.add(Path.of(entry));
@@ -26,7 +26,7 @@ final class ToolPath {
     }
 
     /** The executable {@code name}, the first one found. */
-    Optional<Path> find(String name) {
+    public Optional<Path> find(String name) {
         return this.directories.stream().map(directory -> directory.resolve(name)).filter(ToolPath::executable)
             .findFirst();
     }

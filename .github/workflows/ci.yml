@@ -1,9 +1,12 @@
 # Runs on every push to trunk and every pull request, and a newer run on the same ref cancels the
 # one in progress. verify builds and tests every module and checks that the committed docs match
-# the code, two jobs run the Redis module's tests again on Valkey and on Redis 7.0, cloudfoundry jar
-# starts the jar Cloud Foundry runs, and once verify passes, e2e runs the E2E suite once per stack.
+# the code, gitleaks scans the history for secrets, trivy scans the tree for HIGH and CRITICAL
+# vulnerabilities that have a fix, two jobs run the Redis module's tests again on Valkey and on
+# Redis 7.0, cloudfoundry jar starts the jar Cloud Foundry runs, and once verify passes, e2e runs
+# the E2E suite once per stack.
 # When those jobs pass on a push to trunk, release increments the patch version, pushes that
 # commit and starts Pages on it, unless the commit message already starts with "Release ".
+# If Cloud Foundry deploy is enabled, it also schedules CI and ModelJars on the new candidate SHA.
 # ops/ci.sh runs the same jobs locally and increments when they pass. CODEOWNERS names who reviews
 # a change to a guard, a golden case, a bench expectation or a workflow, but GitHub requires that
 # review only when branch protection on trunk asks for code-owner review.
@@ -14,9 +17,15 @@ on:
   push:
     branches: [trunk]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      candidate_sha:
+        description: Full commit SHA of the candidate (must match the selected ref)
+        type: string
+        required: true
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,6 +35,16 @@ jobs:
     name: verify
     runs-on: ubuntu-latest
     steps:
+      - name: Require the dispatched candidate
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+        run: |
+          if [[ "$CANDIDATE_SHA" != "$GITHUB_SHA" ]]; then
+            echo "::error::Select a ref at candidate SHA $CANDIDATE_SHA, not $GITHUB_SHA."
+            exit 1
+          fi
+
       - uses: actions/checkout@v5
 
       - uses: actions/setup-java@v5
@@ -59,6 +78,37 @@ jobs:
             **/target/surefire-reports/
             **/target/failsafe-reports/
             **/target/site/jacoco*/
+
+  # History scan for committed secrets. Fixture keys the tests use on purpose are listed in
+  # .gitleaksignore.
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Scan the history
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz \
+            | tar -xz gitleaks
+          ./gitleaks detect --source . --verbose --redact --exit-code 1
+
+  # HIGH and CRITICAL findings that already have a fix. Unfixed advisories stay visible in the log
+  # of a local scan and do not fail this job.
+  trivy:
+    name: trivy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Scan for fixable HIGH and CRITICAL vulnerabilities
+        run: |
+          curl -sSfL https://github.com/aquasecurity/trivy/releases/download/v0.69.3/trivy_0.69.3_Linux-64bit.tar.gz \
+            | tar -xz trivy
+          ./trivy fs --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --skip-dirs '**/target' --skip-dirs '**/node_modules' .
 
   # The Redis module's tests again on Valkey, the BSD-licensed fork of Redis, which verify does not
   # run them on. The first step installs what the module builds on.
@@ -279,11 +329,11 @@ jobs:
   # After every test job passes on a push to trunk, increment the patch version and push it.
   # A commit whose message starts with "Release " is that push, so it does not increment again.
   # A push made with the workflow's token starts no workflow, but a dispatch made with it does, so
-  # the job then starts Pages on the release commit. ops/ci.sh runs the jobs locally and increments
-  # the same way when they pass. deploy.yml builds the commit and does not increment a second time.
+  # the job then starts Pages and schedules candidate checks explicitly. The dispatched CI run
+  # cannot bump the version again. The operator dispatches Chuck on a provisioned runner.
   release:
     name: release
-    needs: [verify, redis-on-valkey, redis-on-redis-7, cloudfoundry-jar, e2e, admin-ui, hitl-ui]
+    needs: [verify, gitleaks, trivy, redis-on-valkey, redis-on-redis-7, cloudfoundry-jar, e2e, admin-ui, hitl-ui]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/trunk' &&
       !startsWith(github.event.head_commit.message, 'Release ')
@@ -321,3 +371,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run pages.yml --ref trunk
+
+      - name: Schedule evidence on the version-bump commit
+        if: vars.CF_DEPLOY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          candidate=$(git rev-parse HEAD)
+          gh workflow run ci.yml --ref trunk -f candidate_sha="$candidate"
+          gh workflow run live.yml --ref trunk -f candidate_sha="$candidate"

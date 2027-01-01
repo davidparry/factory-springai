@@ -28,4 +28,4 @@ These types belong to a library. The same explanation is repeated in every chapt
 
 1. `factory.spec`: the factory-spec-mcp jar each checkout's spec server runs, the one bundled in the application unless `jar` names another, and how long a server may go without a call before it is closed, ten minutes unless `idle` names a positive duration.
 2. `SpecProperties(String jar, Duration idle)`
-3. [SpecConfig](SpecConfig.md).
+3. [SecurityScanConfig](SecurityScanConfig.md) and [SpecConfig](SpecConfig.md).

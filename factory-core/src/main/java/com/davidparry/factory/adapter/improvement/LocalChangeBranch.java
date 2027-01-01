@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.davidparry.factory.domain.improvement.ChangeKind;
 import com.davidparry.factory.domain.improvement.FileEdit;
 
 /**
@@ -64,27 +66,32 @@ public final class LocalChangeBranch implements LocalChanges {
 
     @Override
     public Prepared prepare(String work, String agent, List<FileEdit> edits) {
-        if (!GitHubChangePublisher.allowed(edits)) {
+        if (!GitHubChangePublisher.allowed(edits) || (edits.stream()
+                .anyMatch(edit -> GitHubChangePublisher.packPath(edit.path()))
+                && !GitHubChangePublisher.allowed(agent, ChangeKind.PACK, edits,
+                        GitHubChangePublisher.installedPackPaths(agent)))
+                || edits.stream().anyMatch(edit -> !GitHubChangePublisher.configurationEdit(edit))) {
             return Prepared.none();
         }
         try {
             return commit(work, agent, edits);
         }
         catch (InterruptedException ex) {
-            log.warn("local improvement branch was not created ({})", ex.toString());
+            log.warn("local improvement branch was not created ({})", ex.getClass().getName());
             Prepared failed = failed(edits);
             Thread.currentThread().interrupt();
             return failed;
         }
         catch (IOException | RuntimeException ex) {
-            log.warn("local improvement branch was not created ({})", ex.toString());
+            log.warn("local improvement branch was not created ({})", ex.getClass().getName());
             return failed(edits);
         }
     }
 
     @Override
     public String preview(List<FileEdit> edits) {
-        if (edits == null || edits.isEmpty() || !GitHubChangePublisher.allowed(edits)) {
+        if (edits == null || edits.isEmpty() || !GitHubChangePublisher.allowed(edits)
+                || edits.stream().anyMatch(edit -> !GitHubChangePublisher.configurationEdit(edit))) {
             return null;
         }
         StringBuilder diff = new StringBuilder();
@@ -102,6 +109,10 @@ public final class LocalChangeBranch implements LocalChanges {
             return new Prepared(null, preview(edits), LOCAL_FAILED + " " + branch + " is checked out.");
         }
         Map<String, String> entries = entries(git(null, Set.of(0), "ls-tree", "-r", "--full-tree", head));
+        if (edits.stream().anyMatch(edit -> GitHubChangePublisher.packPath(edit.path())
+                && !entries.getOrDefault(edit.path(), "").startsWith("100644 blob "))) {
+            return new Prepared(null, null, "The pack file is missing from the local base commit.");
+        }
         for (FileEdit edit : edits) {
             String sha = git(edit.content().getBytes(StandardCharsets.UTF_8), Set.of(0), "hash-object", "-w", "--stdin")
                     .strip();
@@ -187,10 +198,14 @@ public final class LocalChangeBranch implements LocalChanges {
     private String read(String path) {
         try {
             Path file = this.repository.resolve(path).normalize();
-            if (!Files.isRegularFile(file) || Files.size(file) > 100_000) {
+            if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
                 return "";
             }
-            return Files.readString(file);
+            Path real = file.toRealPath();
+            if (!real.startsWith(this.repository.toRealPath()) || Files.size(real) > 100_000) {
+                return "";
+            }
+            return Files.readString(real);
         }
         catch (IOException ex) {
             return "";

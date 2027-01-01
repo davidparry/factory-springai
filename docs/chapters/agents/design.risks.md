@@ -11,6 +11,7 @@ Front matter:
 ```yaml
 id: design.risks
 model-role: design
+mcp-tools: [lookupTerm]
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [risk-guard]
 memories:

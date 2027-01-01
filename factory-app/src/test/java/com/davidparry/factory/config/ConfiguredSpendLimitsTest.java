@@ -52,7 +52,7 @@ class ConfiguredSpendLimitsTest {
 
     /**
      * {@code factory.runs} in {@code application.yml}, bound to {@link RunProperties}, gives a run
-     * 40 steps, 600000 tokens, 2 RED/delivery review rounds and 2 design review rounds, the same
+     * 40 steps, 1200000 tokens, 2 RED/delivery review rounds and 2 design review rounds, the same
      * limits as {@code RunLimits.defaults()}.
      */
     @Test
@@ -61,8 +61,8 @@ class ConfiguredSpendLimitsTest {
 
         assertThat(limits.maxSteps()).as("22 through RED review, 3 delivery rounds and 2 rounds of test rework")
                 .isEqualTo(22 + 3 * 4 + 2 * 3);
-        assertThat(limits.maxTokens()).as("that loop with one semantic retry is about 400000 tokens")
-                .isEqualTo(600_000);
+        assertThat(limits.maxTokens()).as("an assured live run spent 599041 tokens before implementation")
+                .isEqualTo(1_200_000);
         assertThat(limits.maxReviewRounds()).as("one send-back at the review-round limit").isEqualTo(2);
         assertThat(limits.maxDesignReviewRounds()).as("one design send-back before a person decides").isEqualTo(2);
         assertThat(limits).isEqualTo(RunLimits.defaults());

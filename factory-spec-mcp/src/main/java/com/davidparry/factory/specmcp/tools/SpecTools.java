@@ -93,7 +93,8 @@ public final class SpecTools {
                 Map.entry("run_tests", changes::runTests),
                 Map.entry("source_outline", project::outline),
                 Map.entry("source_read", project::read),
-                Map.entry("stub_methods_add", changes::stubMethodsAdd));
+                Map.entry("stub_methods_add", changes::stubMethodsAdd),
+                Map.entry("security_inspect", project::security));
     }
 
     /** The tool definitions, in the order they are served. */

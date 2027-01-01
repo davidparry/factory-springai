@@ -13,7 +13,7 @@
 
     <groupId>com.davidparry</groupId>
     <artifactId>factory-springai</artifactId>
-    <version>0.1.2</version>
+    <version>0.1.3</version>
     <packaging>pom</packaging>
     <name>factory-springai</name>
     <description>Guarded LLM factory with observability</description>
@@ -29,13 +29,20 @@
         <module>factory-app</module>
         <module>factory-git-mcp</module>
         <module>factory-client-mcp</module>
-        <module>factory-cli-mcp</module>
         <module>factory-spec-mcp</module>
     </modules>
 
     <properties>
         <java.version>25</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <!-- CVE-2026-118028. Spring Boot 4.2.0 ships Tomcat 11.0.27; 11.0.29 is the first fix. -->
+        <tomcat.version>11.0.29</tomcat.version>
+        <!-- Trivy: google-cloud-firestore brings guava 33.5.0-jre; 33.7.2-jre is the first fix. -->
+        <guava.version>33.7.2-jre</guava.version>
+        <!-- Trivy: Kafka clients bring lz4-java 1.11.2; 1.11.4 is the first fix. -->
+        <lz4-java.version>1.11.4</lz4-java.version>
+        <!-- Trivy: Kafka clients bring snappy-java 1.1.10.7; 1.1.10.9 is the first fix. -->
+        <snappy-java.version>1.1.10.9</snappy-java.version>
 
         <spring-ai.version>2.1.0</spring-ai.version>
         <!-- Spring AI Agent's modules are released together, each built on the Spring AI above; move the two together. -->
@@ -65,6 +72,8 @@
         <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
         <maven-install-plugin.version>3.2.0</maven-install-plugin.version>
         <maven-deploy-plugin.version>3.2.0</maven-deploy-plugin.version>
+        <!-- SpotBugs 4.10.5 reads Java 25 class files; the Maven plugin 4.10.5.0 ships that engine. -->
+        <spotbugs-maven-plugin.version>4.10.5.0</spotbugs-maven-plugin.version>
 
         <jacoco.version>0.8.16</jacoco.version>
         <exec-maven-plugin.version>3.7.0</exec-maven-plugin.version>
@@ -299,6 +308,21 @@
                 <version>${azure-cosmos.version}</version>
             </dependency>
             <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>at.yawk.lz4</groupId>
+                <artifactId>lz4-java</artifactId>
+                <version>${lz4-java.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.xerial.snappy</groupId>
+                <artifactId>snappy-java</artifactId>
+                <version>${snappy-java.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
@@ -384,6 +408,11 @@
                     </dependencies>
                 </plugin>
                 <plugin>
+                    <groupId>com.github.spotbugs</groupId>
+                    <artifactId>spotbugs-maven-plugin</artifactId>
+                    <version>${spotbugs-maven-plugin.version}</version>
+                </plugin>
+                <plugin>
                     <groupId>org.jacoco</groupId>
                     <artifactId>jacoco-maven-plugin</artifactId>
                     <dependencies>
@@ -425,6 +454,24 @@
         </pluginManagement>
 
         <plugins>
+            <!--
+                javac -Xlint on every module. processing is off because annotation processors warn
+                about options they do not claim; serial is off because records and DTOs that
+                implement Serializable are not written with Java serialization. failOnWarning stays
+                false so a pre-existing warning, including deprecation of a library type, does not
+                fail the build.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <compilerArgs>
+                        <arg>-Xlint:all,-processing,-serial</arg>
+                    </compilerArgs>
+                    <failOnWarning>false</failOnWarning>
+                </configuration>
+            </plugin>
+
             <!--
                 Integration tests live in src/integration, apart from the unit tests in src/test, in every
                 module. Maven has one test source directory, so this adds the second. Both compile into
@@ -557,6 +604,56 @@
                                 </rule>
                             </rules>
                         </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                Unused declared and used undeclared dependencies, at verify. Runtime and provided
+                artifacts are left out: JDBC drivers, logging bindings and the like are on the
+                classpath without a compile-time reference. failOnWarning stays false because
+                Spring Boot starters are declared as starters while the bytecode names the
+                libraries those starters bring in.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <configuration>
+                    <failOnWarning>false</failOnWarning>
+                    <ignoreNonCompile>true</ignoreNonCompile>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>analyze-dependencies</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>analyze-only</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!--
+                SpotBugs on main classes. The check goal fails the build on High findings.
+                spotbugs-exclude.xml names any false positive that is left unmatched by a source fix.
+            -->
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <configuration>
+                    <effort>Default</effort>
+                    <threshold>High</threshold>
+                    <failOnError>true</failOnError>
+                    <xmlOutput>true</xmlOutput>
+                    <excludeFilterFile>${maven.multiModuleProjectDirectory}/spotbugs-exclude.xml</excludeFilterFile>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>spotbugs-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
                     </execution>
                 </executions>
             </plugin>

@@ -9,6 +9,7 @@ target/
 .DS_Store
 
 *.log
+ops/cloudfoundry/local/metrics-token
 /.qodo/
 /_site/
 /Agent_Review_Driver.md

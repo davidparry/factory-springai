@@ -16,6 +16,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 
 import com.davidparry.factory.adapter.agent.ArchitectureTools;
 import com.davidparry.factory.adapter.graph.WorkflowView;
+import com.davidparry.factory.domain.route.RouteSteps;
 import com.davidparry.factory.adapter.llm.ModelLimitsSource;
 import com.davidparry.factory.adapter.llm.ProviderSupport;
 import com.davidparry.factory.config.ProviderConfig;
@@ -173,10 +174,7 @@ class ArchitectureTest {
      * review reads the design before the technical design is written. The tests are set up, written
      * as scenarios and written as failing unit tests after the technical design.
      */
-    private static final List<String> RUN_STEPS = List.of("architecture.survey", "readiness", "requirements.catalog",
-            "design.components", "design.risks", "design.task-plan", "traceability", "architecture.design-review",
-            "design.technical", "tests.setup", "tests.scenarios", "tests.unit", "architecture.review",
-            "development.implement", "development.validate", "build.check", "architecture.delivery-review");
+    private static final List<String> RUN_STEPS = RouteSteps.NAMES;
 
     @ArchTest
     static final ArchRule theRepositoryPictureLivesWithReadiness = classes()
@@ -252,11 +250,93 @@ class ArchitectureTest {
             .because("the repository picture is recorded before requirements are refined, and the later steps stay in order");
 
     @ArchTest
+    static final ArchRule onlyNamedAdaptersStartAProcess = noClasses()
+            .that()
+            .resideInAnyPackage("com.davidparry.factory..")
+            .and()
+            .resideOutsideOfPackages("..adapter.readiness..", "..adapter.improvement..", "..domain.readiness..",
+                    "..specmcp.project.runner..", "..arch..")
+            .should()
+            .dependOnClassesThat()
+            .haveFullyQualifiedName("java.lang.ProcessBuilder")
+            .because("a process is started only by the checkout, the change branch, the spec checkpoint and the build sandbox");
+
+    @ArchTest
+    static final ArchRule onlyNamedAdaptersWriteAFile = noClasses()
+            .that()
+            .resideInAnyPackage("com.davidparry.factory..")
+            .and()
+            .resideOutsideOfPackage("..arch..")
+            .and()
+            .haveSimpleNameNotEndingWith("CheckoutJournal")
+            .and()
+            .haveSimpleNameNotEndingWith("DeliveryCheckout")
+            .and()
+            .haveSimpleNameNotEndingWith("CheckoutSessions")
+            .and()
+            .haveSimpleNameNotEndingWith("CheckoutCatalog")
+            .and()
+            .haveSimpleNameNotEndingWith("CheckoutTesting")
+            .and()
+            .haveSimpleNameNotEndingWith("FolderRequirements")
+            .and()
+            .haveSimpleNameNotEndingWith("ProjectFiles")
+            .should()
+            .callMethod(java.nio.file.Files.class, "writeString", java.nio.file.Path.class,
+                    java.lang.CharSequence.class, java.nio.file.OpenOption[].class)
+            .because("a file is written only by the checkout journal, the delivery checkout, the catalog, the folder requirements and the project files");
+
+    @ArchTest
+    static final ArchRule everyGeneratingAgentDeclaresAJudge = classes()
+            .that()
+            .haveFullyQualifiedName("com.davidparry.factory.domain.agent.AgentId")
+            .should(declaresAJudge())
+            .because("a generating agent whose output is kept declares who judges it");
+
+    @ArchTest
     static final ArchRule theWorkflowShapeStartsAtTheSurvey = classes()
             .that()
             .haveFullyQualifiedName("com.davidparry.factory.adapter.graph.WorkflowView")
             .should(shapeStartsAtTheSurvey())
-            .because("the admin graph shows the survey before readiness, on the edge the run actually takes");
+            .because("the admin graph shows the survey before the baseline, on the edge the run actually takes");
+
+    /** The agent packs, found from this class so the rule holds wherever the tests run. */
+    private static java.nio.file.Path agents() {
+        java.nio.file.Path dir = java.nio.file.Path.of("").toAbsolutePath();
+        while (dir != null && !java.nio.file.Files.isDirectory(dir.resolve("factory-core/src/main/resources/agents"))) {
+            dir = dir.getParent();
+        }
+        return dir == null ? java.nio.file.Path.of("src/main/resources/agents")
+                : dir.resolve("factory-core/src/main/resources/agents");
+    }
+
+    private static ArchCondition<JavaClass> declaresAJudge() {
+        return new ArchCondition<>("name a rubric for every agent that writes") {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                java.util.Set<String> declared = new java.util.HashSet<>();
+                try {
+                    java.nio.file.Path root = agents();
+                    try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(root)) {
+                        files.filter(path -> path.getFileName().toString().equals("rubric.json"))
+                                .forEach(path -> declared.add(path.getParent().getFileName().toString()));
+                    }
+                }
+                catch (java.io.IOException ex) {
+                    events.add(SimpleConditionEvent.violated(item, "the rubrics could not be read: " + ex));
+                    return;
+                }
+                java.util.List<String> missing = java.util.List.of("architecture.survey", "readiness",
+                        "requirements.catalog", "design-components", "design.risks", "design.task-plan",
+                        "design.technical", "tests.setup", "tests.scenarios", "tests.unit",
+                        "development.implement", "memory-selector", "improvement.triage").stream()
+                        .filter(agent -> !declared.contains(agent)).toList();
+                if (!missing.isEmpty()) {
+                    events.add(SimpleConditionEvent.violated(item, "these agents declare no judge: " + missing));
+                }
+            }
+        };
+    }
 
     private static ArchCondition<JavaClass> surveyFirst() {
         return new ArchCondition<>("list architecture.survey before readiness and the design steps") {
@@ -290,7 +370,7 @@ class ArchitectureTest {
                 List<String> ids = shape.nodes().stream().map(node -> node.id()).toList();
                 boolean order = ids.size() > RUN_STEPS.size() && ids.subList(1, 1 + RUN_STEPS.size()).equals(RUN_STEPS);
                 boolean recorded = shape.edges().stream()
-                        .anyMatch(edge -> edge.from().equals("architecture.survey") && edge.to().equals("readiness")
+                        .anyMatch(edge -> edge.from().equals("architecture.survey") && edge.to().equals("security.review")
                                 && edge.label().equals("survey recorded"));
                 if (order && recorded) {
                     events.add(SimpleConditionEvent.satisfied(item, "the workflow shape surveys the repository first"));

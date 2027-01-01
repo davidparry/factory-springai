@@ -77,6 +77,9 @@ final class TestingSteps {
     /** How much of the end of a broken build's output a failure quotes. */
     static final int OUTPUT_TAIL = 600;
 
+    /** Room for compiler diagnostics and the build tool's footer in the RED retry. */
+    private static final int RED_OUTPUT_TAIL = 2000;
+
     /** How many failing tests a failure names; the rest are counted. */
     static final int NAMED = 10;
 
@@ -219,7 +222,8 @@ final class TestingSteps {
                 List<RedCheck.Expected> expected = RedCheck.expected(facts, target, tests, draft);
                 RedCheck.Verdict verdict = RedCheck.judge(baseline, run, expected);
                 if (verdict.status() == RedCheck.Status.NOT_RED) {
-                    problems.add(name(target) + ": " + String.join("; ", verdict.problems()));
+                    String diagnostics = buildBroke(run) ? buildOutput(run, RED_OUTPUT_TAIL) : "";
+                    problems.add(name(target) + ": " + String.join("; ", verdict.problems()) + diagnostics);
                 }
                 else if (verdict.red()) {
                     if (baseline == null || !baseline.compiled() || TestRun.BROKEN.equals(baseline.status())
@@ -469,16 +473,24 @@ final class TestingSteps {
         if (TestRun.UNVERIFIED.equals(run.status()) || before.filter(baseline -> !baseline.compiled()).isPresent()) {
             return Optional.empty();
         }
-        if (!run.compiled() || TestRun.BROKEN.equals(run.status()) || TestRun.TIMEOUT.equals(run.status())) {
-            String output = run.output().strip();
-            return Optional.of(name(target) + ": " + run.summary() + (output.isEmpty() ? ""
-                    : "; the build ended with: " + output.substring(Math.max(0, output.length() - OUTPUT_TAIL))));
+        if (buildBroke(run)) {
+            return Optional.of(name(target) + ": " + run.summary() + buildOutput(run, OUTPUT_TAIL));
         }
         List<String> failing = run.newFailures(before.orElse(null)).stream().map(TestRun.Outcome::test).toList();
         if (failing.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(name(target) + ": " + named(failing) + " fail now and did not before setup");
+    }
+
+    private static boolean buildBroke(TestRun run) {
+        return !run.compiled() || TestRun.BROKEN.equals(run.status()) || TestRun.TIMEOUT.equals(run.status());
+    }
+
+    private static String buildOutput(TestRun run, int limit) {
+        String output = run.output().strip();
+        return output.isEmpty() ? "" : "; the build ended with: "
+                + output.substring(Math.max(0, output.length() - limit));
     }
 
     /** The units the test files and the scenarios are in, in the order the facts list them. */

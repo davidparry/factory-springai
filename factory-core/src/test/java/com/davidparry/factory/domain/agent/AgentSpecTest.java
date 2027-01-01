@@ -76,6 +76,7 @@ class AgentSpecTest {
 
         assertThat(spec.skills()).isEmpty();
         assertThat(spec.tools()).isEmpty();
+        assertThat(spec.mcpTools()).isEmpty();
         assertThat(spec.reads()).isEmpty();
         assertThat(spec.writeMemories()).isEmpty();
         assertThat(spec.llm()).isEqualTo(LlmOptions.none());
@@ -126,6 +127,20 @@ class AgentSpecTest {
                 null, null);
 
         assertThat(probe().llm(llm).build().llm()).isEqualTo(llm);
+    }
+
+    @Test
+    void composeAndTheBuilderCarryThePacksMcpTools() {
+        AgentPack pack = new AgentPack(AgentId.READINESS, ModelRole.DECISION, "You are the judge.", List.of(), List.of(),
+                List.of(), List.of(), null, null, null, null, null, null, null, null, List.of("lookup"));
+
+        AgentSpec<String, String> spec = AgentSpec.compose(pack,
+                AgentBinding.of(AgentId.READINESS, String.class, String.class, in -> in));
+
+        assertThat(spec.mcpTools()).containsExactly("lookup");
+        assertThat(probe().mcpTools("lookup").build().mcpTools()).containsExactly("lookup");
+        assertThatIllegalArgumentException().isThrownBy(() -> probe().mcpTools("lookup", "lookup").build())
+                .withMessageContaining("mcp tool");
     }
 
     @Test

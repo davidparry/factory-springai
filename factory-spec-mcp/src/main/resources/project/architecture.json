@@ -343,5 +343,10 @@
         "Feature files live under Features/; step definitions live in [Binding] classes, one per area of the domain."
       ]
     }
+  ],
+  "forbidden": [
+    "Domain code does not import web or persistence frameworks such as Spring MVC, Servlet, JPA, JDBC or a database driver.",
+    "Production code under src/main does not import test frameworks such as JUnit, Mockito, AssertJ or Cucumber.",
+    "A test framework stays on the test classpath; production code calls the types it owns, not the runner that checks them."
   ]
 }

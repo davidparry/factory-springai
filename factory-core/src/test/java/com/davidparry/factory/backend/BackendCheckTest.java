@@ -106,6 +106,20 @@ class BackendCheckTest {
         assertThat(analysis.getCause()).isSameAs(failure);
     }
 
+    @Test
+    void theBeanFactoryCheckReadsTheEnvironmentAndTheClassLoader() {
+        BackendCheck check = new BackendCheck();
+        MockEnvironment environment = new MockEnvironment();
+        environment.setProperty("factory.memory.backend", "memory");
+        check.setEnvironment(environment);
+        check.setBeanClassLoader(BackendCheckTest.class.getClassLoader());
+
+        assertThatCode(() -> check.postProcessBeanFactory(
+                new org.springframework.beans.factory.support.DefaultListableBeanFactory()))
+                .doesNotThrowAnyException();
+        assertThat(check.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE);
+    }
+
     private static BackendSelection selection(String... properties) {
         MockEnvironment environment = new MockEnvironment();
         for (int i = 0; i < properties.length; i += 2) {

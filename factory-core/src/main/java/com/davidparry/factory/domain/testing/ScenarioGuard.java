@@ -1,5 +1,6 @@
 package com.davidparry.factory.domain.testing;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -19,7 +20,8 @@ import com.davidparry.factory.domain.memory.BoardView;
  * scenario, each named once, with a Given, a When and a Then, every step one Gherkin line. Against
  * the board, each feature is in the features directory of a unit the factory tests, each scenario
  * cites a requirement this run wrote and one of its criteria by number, and every criterion of those
- * requirements has a scenario. A draft that breaks a rule fails the attempt as {@code schema-invalid}.
+ * requirements has a scenario. All missing criteria are reported together so one repair can address
+ * them. A draft that breaks a rule fails the attempt as {@code schema-invalid}.
  */
 public final class ScenarioGuard implements OutputGuard<ScenarioDraft> {
 
@@ -118,12 +120,17 @@ public final class ScenarioGuard implements OutputGuard<ScenarioDraft> {
                 covered.add(requirement.repository() + " " + requirement.id() + " " + scenario.criterion());
             }
         }
+        List<String> missing = new ArrayList<>();
         for (SpecRequirement requirement : TestTargets.tested(facts, requirements)) {
             for (int criterion = 1; criterion <= requirement.criteria().size(); criterion++) {
                 if (!covered.contains(requirement.repository() + " " + requirement.id() + " " + criterion)) {
-                    throw rejected("criterion " + criterion + " of " + requirement.id() + " has no scenario");
+                    missing.add("criterion " + criterion + " of " + requirement.id() + " has no scenario in "
+                            + requirement.repository());
                 }
             }
+        }
+        if (!missing.isEmpty()) {
+            throw rejected(String.join("; ", missing));
         }
         return checked;
     }

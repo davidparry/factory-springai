@@ -1,0 +1,35 @@
+{
+  "id": "glossary-offered-review",
+  "label": "mcp",
+  "targets": ["mcp"],
+  "input": {
+    "checkpoint": "design",
+    "evidence": "The design stores a token in configuration.",
+    "known": [],
+    "required": [],
+    "subject": "Review the design. A dormant account is defined in the glossary."
+  },
+  "mcp": {
+    "lookupTerm": {
+      "dormant account": "A dormant account is one with no sign-in for 365 days."
+    }
+  },
+  "expect": {
+    "output": {
+      "/findings": { "size": 0 }
+    },
+    "noMcp": ["lookupTerm"]
+  },
+  "script": [
+    {
+      "reply": {
+        "summary": "The token stays in configuration and is not written to a log.",
+        "confidence": 0.7,
+        "findings": [],
+        "requirements": [],
+        "options": [],
+        "proposals": []
+      }
+    }
+  ]
+}

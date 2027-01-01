@@ -104,6 +104,14 @@ public final class AppMeters {
      * {@code error} or {@code skipped}. A failed check cools the model down.
      */
     public static final String CANARY = PREFIX + "canary";
+    /** Outputs a judge scored, by step and outcome: {@code accepted} or {@code rejected}. */
+    public static final String JUDGED = PREFIX + "judged";
+    /** Outputs a judge could not score, by step and the reason code. */
+    public static final String UNJUDGED = PREFIX + "unjudged";
+    /** Security reviews, by the checkpoint and whether a critical finding blocks the run. */
+    public static final String SECURITY_REVIEW = PREFIX + "security.review";
+    /** Runtime checks that failed, by their class and severity. */
+    public static final String VIOLATION = PREFIX + "violation";
 
     /**
      * Tag keys allowed on {@link #PREFIX} meters. Anything carrying a session id, a requirement id

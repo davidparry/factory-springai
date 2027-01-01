@@ -1,5 +1,6 @@
 package com.davidparry.factory.adapter.graph;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -12,14 +13,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.ai.agent.ResumeState;
 import org.springframework.ai.agent.RunIdentification;
 import org.springframework.ai.agent.graph.NodeResumeState;
@@ -54,6 +59,7 @@ import com.davidparry.factory.domain.design.RiskList;
 import com.davidparry.factory.domain.design.TaskPlan;
 import com.davidparry.factory.domain.design.TechnicalDesign;
 import com.davidparry.factory.domain.design.TraceabilityReport;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.MemoryEntry;
 import com.davidparry.factory.domain.memory.MemoryId;
@@ -469,6 +475,100 @@ class GraphRunDriverTest {
             passes.shutdownNow();
         }
         assertThat(this.calls).containsEntry(AgentId.READINESS, 1).containsEntry(AgentId.DESIGN_COMPONENTS, 1);
+    }
+
+    @Test
+    void aReplacedDriverCannotWriteOrRunAnotherNodeAfterItsModelReturns(@TempDir Path sandbox) throws Exception {
+        postRequirements();
+        CountDownLatch oldModel = new CountDownLatch(1);
+        CountDownLatch resumeOld = new CountDownLatch(1);
+        this.readiness.add(session -> {
+            oldModel.countDown();
+            await(resumeOld);
+            return READY;
+        });
+        this.readiness.add(session -> UNCLEAR);
+        try (ExecutorService passes = Executors.newFixedThreadPool(2);
+                BoardPassLocks first = checkoutLocks(sandbox);
+                BoardPassLocks next = checkoutLocks(sandbox)) {
+            Future<RunResult> old = passes.submit(() -> new LeasedRunDriver(driver(SessionRepositories.NONE, sandbox),
+                    first).run(RunRequest.of(WORK)));
+            try {
+                await(oldModel);
+                first.close();
+                this.clock.advance(Duration.ofSeconds(31));
+                Future<RunResult> replacement = passes.submit(() -> new LeasedRunDriver(
+                        driver(SessionRepositories.NONE, sandbox), next).run(RunRequest.of(WORK)));
+
+                assertThat(replacement.get(10, TimeUnit.SECONDS).status()).isEqualTo(RunStatus.WAITING);
+                List<MemoryEntry> winnerHistory = this.memory.history(WORK);
+                resumeOld.countDown();
+
+                assertThatThrownBy(() -> old.get(10, TimeUnit.SECONDS)).isInstanceOf(ExecutionException.class)
+                        .hasCauseInstanceOf(BoardFence.Lost.class);
+                assertThat(this.memory.history(WORK)).containsExactlyElementsOf(winnerHistory);
+                assertThat(this.checkpoints.getLatestSnapshot(RUN).getName()).isEqualTo(FactoryGraph.ASK_ANSWERS);
+                assertThat(this.calls).containsEntry(AgentId.READINESS, 2).doesNotContainKey(AgentId.REQUIREMENTS_CATALOG);
+            }
+            finally {
+                resumeOld.countDown();
+            }
+        }
+    }
+
+    @Test
+    void aSuccessorWaitsToTakeOwnershipUntilAnInFlightCheckoutExits(@TempDir Path sandbox) throws Exception {
+        postRequirements();
+        this.readiness.add(session -> UNCLEAR);
+        CountDownLatch checkoutEntered = new CountDownLatch(1);
+        CountDownLatch finishCheckout = new CountDownLatch(1);
+        CountDownLatch contenderStarted = new CountDownLatch(1);
+        AtomicInteger opens = new AtomicInteger();
+        SessionRepositories repositories = new SessionRepositories() {
+            @Override
+            public Optional<String> open(BoardView board) {
+                if (opens.incrementAndGet() == 1) {
+                    checkoutEntered.countDown();
+                    await(finishCheckout);
+                    throw new Crash();
+                }
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<String> prepare(BoardView board) {
+                return Optional.empty();
+            }
+        };
+        try (ExecutorService passes = Executors.newFixedThreadPool(2);
+                BoardPassLocks first = checkoutLocks(sandbox);
+                BoardPassLocks next = checkoutLocks(sandbox)) {
+            Future<RunResult> old = passes.submit(() -> new LeasedRunDriver(driver(repositories, sandbox), first)
+                    .run(RunRequest.of(WORK)));
+            try {
+                await(checkoutEntered);
+                first.close();
+                this.clock.advance(Duration.ofSeconds(31));
+                Future<RunResult> replacement = passes.submit(() -> {
+                    contenderStarted.countDown();
+                    return new LeasedRunDriver(driver(repositories, sandbox), next).run(RunRequest.of(WORK));
+                });
+                await(contenderStarted);
+
+                assertThatThrownBy(() -> replacement.get(200, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                assertThat(this.memory.visible(WORK, BoardFence.OWNER)).hasSize(1);
+                assertThat(opens).hasValue(1);
+                finishCheckout.countDown();
+
+                assertThatThrownBy(() -> old.get(10, TimeUnit.SECONDS)).hasCauseInstanceOf(Crash.class);
+                assertThat(replacement.get(10, TimeUnit.SECONDS).status()).isEqualTo(RunStatus.WAITING);
+                assertThat(this.memory.visible(WORK, BoardFence.OWNER)).hasSize(2);
+                assertThat(opens).hasValue(2);
+            }
+            finally {
+                finishCheckout.countDown();
+            }
+        }
     }
 
     @Test
@@ -974,6 +1074,19 @@ class GraphRunDriverTest {
                 }, screen, RunNotice.none(), this.archive, new KillSwitch(false),
                 HumanGate.none(this.clock), com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
                 repositories);
+    }
+
+    private RunDriver driver(SessionRepositories repositories, Path sandbox) {
+        return new GraphRunDriver(catalog(), this.memory, this.codec, runner(), RunLimits.defaults(), this.clock,
+                this.observer, RunMemory.none(), work -> {
+                }, new PromptScreen(), RunNotice.none(), this.archive, new KillSwitch(false),
+                HumanGate.none(this.clock), com.davidparry.factory.domain.readiness.RequirementsOutcome.none(),
+                repositories, ApplicationSources.reader(), sandbox);
+    }
+
+    private BoardPassLocks checkoutLocks(Path sandbox) {
+        return new BoardPassLocks(this.memory, this.codec, this.clock, pause -> LockSupport.parkNanos(pause.toNanos()),
+                Duration.ofSeconds(30), sandbox);
     }
 
     private StepRunner runner() {

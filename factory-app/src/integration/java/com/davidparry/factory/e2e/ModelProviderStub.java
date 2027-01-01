@@ -95,18 +95,20 @@ final class ModelProviderStub {
                 "jsonBody", object("type", "error", "error", object("type", "rate_limit_error", "message", "slow down"))));
     }
 
-    /** OpenAI's Chat Completions API answering the agent whose system prompt holds {@code agentPhrase} on {@code model}. */
+    /** OpenAI's Responses API answering the agent whose system prompt holds {@code agentPhrase} on {@code model}. */
     void openAiReplies(String model, String agentPhrase, String text) {
-        stub(REPLY, request("POST", "/v1/chat/completions", openAiKey(), List.of(modelIs(model), contains(agentPhrase))),
-                json(200, object("id", "chatcmpl-e2e", "object", "chat.completion", "created", 1767225600, "model", model,
-                        "choices", List.of(object("index", 0, "finish_reason", "stop",
-                                "message", object("role", "assistant", "content", text))),
-                        "usage", object("prompt_tokens", 900, "completion_tokens", 100, "total_tokens", 1000))));
+        stub(REPLY, request("POST", "/v1/responses", openAiKey(), List.of(modelIs(model), contains(agentPhrase))),
+                json(200, object("id", "resp_e2e", "object", "response", "created_at", 1767225600, "status", "completed",
+                        "model", model, "output", List.of(object("type", "message", "id", "msg_e2e", "status",
+                                "completed", "role", "assistant", "content", List.of(object("type", "output_text",
+                                        "text", text, "annotations", List.of())))),
+                        "usage", object("input_tokens", 900, "output_tokens", 100, "total_tokens", 1000,
+                                "input_tokens_details", object("cached_tokens", 0, "cache_write_tokens", 0)))));
     }
 
     /** OpenAI answering {@code status} to every request that carries {@code marker}. */
     void openAiFails(String marker, int status) {
-        stub(FAILURE, request("POST", "/v1/chat/completions", openAiKey(), List.of(contains(marker))), json(status,
+        stub(FAILURE, request("POST", "/v1/responses", openAiKey(), List.of(contains(marker))), json(status,
                 object("error", object("message", "the server is overloaded", "type", "server_error"))));
     }
 

@@ -23,6 +23,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.stereotype.Component;
 
 import com.davidparry.factory.adapter.readiness.ArchitectureMemory;
@@ -36,13 +37,16 @@ import com.davidparry.factory.adapter.readiness.SpecCalls;
 import com.davidparry.factory.adapter.readiness.SpecMemory;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
+import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.ReasonCode;
 import com.davidparry.factory.domain.agent.StepFailure;
 import com.davidparry.factory.domain.agent.StepFailureException;
 import com.davidparry.factory.domain.agent.StepKey;
+import com.davidparry.factory.domain.assurance.SecurityEvidence;
 import com.davidparry.factory.domain.delivery.DeliveryEvidence;
 import com.davidparry.factory.domain.delivery.RequirementRevision;
 import com.davidparry.factory.domain.delivery.DevelopmentDraft;
+import com.davidparry.factory.domain.design.TechnicalDesignGuard;
 import com.davidparry.factory.domain.longterm.MemoryAdmissionService;
 import com.davidparry.factory.domain.longterm.PropositionRepository;
 import com.davidparry.factory.domain.memory.BoardView;
@@ -65,7 +69,6 @@ import com.davidparry.factory.domain.testing.TestRun;
 import com.davidparry.factory.domain.testing.TestSetupPlan;
 
 import io.modelcontextprotocol.client.McpSyncClient;
-import io.modelcontextprotocol.spec.McpSchema.Tool;
 
 import org.springframework.ai.tool.ToolCallback;
 
@@ -81,7 +84,7 @@ import org.springframework.ai.tool.ToolCallback;
  * step does not run when a checkout's server is not configured, does not start, or finds the
  * catalog invalid. Before each catalog attempt the factory records the person's request there as
  * an ask; the catalog and design agents are given the server's requirement and spec tools, with
- * {@code by} pinned to automatic, and may write under it. What a reply holds that its agent did not
+ * {@code by} pinned to automatic, for reading. What a reply holds that its agent did not
  * write, the factory writes through the same server ({@link SpecCalls}), and the server validates
  * the catalog after each step; a refusal or an invalid catalog takes back what the attempt wrote and
  * fails it. A person confirms each ask before design, and only that confirmation is sent
@@ -102,13 +105,13 @@ import org.springframework.ai.tool.ToolCallback;
 public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     /** The file, relative to a checkout, its technical requirements go in. */
-    private static final String TECHNICAL = "requirements/" + SpecDocument.TECHNICAL;
+    static final String TECHNICAL = "requirements/" + SpecDocument.TECHNICAL;
 
     /** Why a proposal a failed attempt left pending is set aside. */
-    private static final String UNDONE = "the attempt that wrote it failed";
+    static final String UNDONE = "the attempt that wrote it failed";
 
     /** Why a checkout was not inspected, written to or tested, when its spec server gave no reason. */
-    private static final String NO_SERVER = "its spec server did not start";
+    static final String NO_SERVER = "its spec server did not start";
 
     /** The folder, beside a work's checkouts, its testing steps keep their journals in. */
     static final String JOURNALS = ".journals";
@@ -118,9 +121,9 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     private final List<McpSyncClient> clients;
 
-    private final String sandbox;
+    final String sandbox;
 
-    private final SpecMemory memory;
+    final SpecMemory memory;
 
     private final ArchitectureSurveys surveys;
 
@@ -128,54 +131,60 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     private final MemoryStore directory;
 
     /** How many requirements a catalog file holds before it takes no new ask. */
-    private final int maxPerFile;
+    final int maxPerFile;
 
-    private final Map<String, List<Given>> tools = new ConcurrentHashMap<>();
+    final Map<String, List<Given>> tools = new ConcurrentHashMap<>();
 
-    private final Map<String, List<Path>> checkouts = new ConcurrentHashMap<>();
+    final Map<String, List<Path>> checkouts = new ConcurrentHashMap<>();
 
     /** Per session and checkout, the requirements its catalog held when the catalog step first opened it. */
-    private final Map<String, Map<Path, List<SpecDocument.Entry>>> snapshots = new ConcurrentHashMap<>();
+    final Map<String, Map<Path, List<SpecDocument.Entry>>> snapshots = new ConcurrentHashMap<>();
 
     /** Per checkout, the ask the catalog attempt running there writes under, and what the catalog held before it. */
-    private final Map<Path, Attempt> catalogs = new ConcurrentHashMap<>();
+    final Map<Path, Attempt> catalogs = new ConcurrentHashMap<>();
 
     /** Per checkout, what its catalog held as the technical design attempt running there began. */
-    private final Map<Path, Snapshot> designs = new ConcurrentHashMap<>();
+    final Map<Path, Snapshot> designs = new ConcurrentHashMap<>();
 
-    private McpSyncClient git;
-
-    private boolean gitLookedUp;
-
-    private McpSyncClient clientServer;
-
-    private boolean clientLookedUp;
+    private final CheckoutDiscovery discovery;
 
     /** Hears each call this class makes on an MCP server, under the step it serves. */
-    private final AgentObserver observer;
+    final AgentObserver observer;
 
     /** The spec server of each checkout, which the agents' requirement and spec tools call. */
-    private final SpecSessions spec;
+    final SpecSessions spec;
 
     /** How each checkout builds and tests, pinned in long-term memory per repository. */
-    private final ProjectMemory projects;
+    final ProjectMemory projects;
 
     /** Per session, the testing step and round whose writes are noted now. */
-    private final Map<String, StepKey> steps = new ConcurrentHashMap<>();
+    final Map<String, StepKey> steps = new ConcurrentHashMap<>();
 
     /** The journals open now, by the folder each is kept in. */
-    private final Map<Path, CheckoutJournal> journals = new ConcurrentHashMap<>();
+    final Map<Path, CheckoutJournal> journals = new ConcurrentHashMap<>();
+
+    /** Loads the packs whose {@code mcp-tools} name an unknown MCP tool. */
+    private final ClasspathAgentPackLoader packs;
+
+    /** The MCP tools each pack lists under {@code mcp-tools}, filled on the first {@link #forAgent}. */
+    private Map<AgentId, List<String>> listedMcpTools;
+
+    private final CheckoutCatalog catalog;
+
+    private final CheckoutTesting testing;
+
+    private final CheckoutDeliveryWork delivery;
 
     @Autowired
     public CheckoutSessions(ObjectProvider<List<McpSyncClient>> clients,
             @Value("${factory.sandbox.root:target/agent-sandbox}") String sandbox,
             @Value("${factory.catalog.max-per-file:20}") int maxPerFile, PropositionRepository propositions,
             MemoryAdmissionService admissions, Clock clock, MemoryStore directory,
-            ObjectProvider<AgentObserver> observers, SpecSessions spec) {
+            ObjectProvider<AgentObserver> observers, SpecSessions spec, ClasspathAgentPackLoader packs) {
         this(flatten(clients), sandbox, new SpecMemory(propositions, admissions, clock), directory,
                 new ArchitectureMemory(propositions, admissions, clock),
                 AgentObserver.all(observers.orderedStream().toList()), maxPerFile, spec,
-                new ProjectMemory(propositions, admissions, clock));
+                new ProjectMemory(propositions, admissions, clock), packs);
     }
 
     CheckoutSessions(List<McpSyncClient> clients, String sandbox) {
@@ -214,7 +223,15 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     CheckoutSessions(List<McpSyncClient> clients, String sandbox, SpecMemory memory, MemoryStore directory,
             ArchitectureMemory architectures, AgentObserver observer, int maxPerFile, SpecSessions spec,
             ProjectMemory projects) {
+        this(clients, sandbox, memory, directory, architectures, observer, maxPerFile, spec, projects,
+                new ClasspathAgentPackLoader(new DefaultResourceLoader()));
+    }
+
+    CheckoutSessions(List<McpSyncClient> clients, String sandbox, SpecMemory memory, MemoryStore directory,
+            ArchitectureMemory architectures, AgentObserver observer, int maxPerFile, SpecSessions spec,
+            ProjectMemory projects, ClasspathAgentPackLoader packs) {
         this.clients = List.copyOf(Objects.requireNonNull(clients, "clients"));
+        this.discovery = new CheckoutDiscovery(this.clients);
         if (sandbox == null || sandbox.isBlank()) {
             throw new IllegalArgumentException("A sandbox directory is required.");
         }
@@ -229,6 +246,10 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         this.maxPerFile = maxPerFile;
         this.spec = Objects.requireNonNull(spec, "spec");
         this.projects = Objects.requireNonNull(projects, "projects");
+        this.packs = Objects.requireNonNull(packs, "packs");
+        this.catalog = new CheckoutCatalog(this);
+        this.testing = new CheckoutTesting(this);
+        this.delivery = new CheckoutDeliveryWork(this);
     }
 
     @Override
@@ -259,6 +280,11 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
                 Path.of(this.sandbox), board.work().value(), narrative);
     }
 
+    @Override
+    public SecurityEvidence securityEvidence(BoardView board) {
+        return CheckoutSecurity.of(destinations(board, AgentId.SECURITY_REVIEW), this.spec, this.observer);
+    }
+
     /**
      * The stored brief of one area of {@code url}, or a fresh excerpt of that area when its files
      * changed. The path is the checkout {@link #open} made for this work.
@@ -272,7 +298,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         return this.surveys.area(board, checkout, found.getFirst().url(), areaId == null ? "" : areaId.strip());
     }
 
-    private Optional<String> checkout(BoardView board, boolean catalog) {
+    Optional<String> checkout(BoardView board, boolean catalog) {
         sandbox();
         AgentId step = catalog ? AgentId.REQUIREMENTS_CATALOG : AgentId.ARCHITECTURE_SURVEY;
         List<Found> repositories = repositories(board, step);
@@ -394,14 +420,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     @Override
     public List<String> write(BoardView board, CatalogDraft draft) {
-        List<String> written = new ArrayList<>();
-        for (Path checkout : destinations(board, AgentId.REQUIREMENTS_CATALOG)) {
-            Attempt attempt = this.catalogs.get(checkout);
-            if (attempt != null && writeCatalog(checkout, attempt, draft)) {
-                written.add(checkout.getFileName() + " " + attempt.ask());
-            }
-        }
-        return List.copyOf(written);
+        return this.catalog.write(board, draft);
     }
 
     /**
@@ -410,7 +429,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
      * one that holds none is taken back, and so is everything a refused attempt wrote. The checkout's
      * server is asked for again, because one that went idle during the step has been closed since.
      */
-    private boolean writeCatalog(Path checkout, Attempt attempt, CatalogDraft draft) {
+    boolean writeCatalog(Path checkout, Attempt attempt, CatalogDraft draft) {
         AgentId step = AgentId.REQUIREMENTS_CATALOG;
         Optional<McpSyncClient> started = this.spec.client(checkout);
         if (started.isEmpty()) {
@@ -446,22 +465,26 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     @Override
     public void beginDesign(BoardView board) {
-        for (Path checkout : destinations(board, AgentId.DESIGN_TECHNICAL)) {
-            if (this.spec.client(checkout).isPresent()) {
-                this.designs.put(checkout, Snapshot.of(document(checkout)));
-            }
-        }
+        this.catalog.beginDesign(board);
     }
 
     @Override
     public void acceptDesign(BoardView board, String narrative, List<TechnicalRequirement> requirements) {
-        Objects.requireNonNull(board, "board");
-        for (Path checkout : destinations(board, AgentId.DESIGN_TECHNICAL)) {
-            Optional<McpSyncClient> server = this.spec.client(checkout);
-            List<String> ids = server.isPresent() ? technical(server.get(), board, checkout, requirements) : List.of();
-            writeDesign(checkout, narrative,
-                    document(checkout).entries().stream().filter(entry -> ids.contains(entry.id())).toList());
+        this.catalog.acceptDesign(board, narrative, requirements);
+    }
+
+    static void checkTechnicalCriteria(TechnicalWrite write, List<String> proposed) {
+        List<String> written = write.written().stream().flatMap(entry -> entry.criteria().stream()).toList();
+        if (proposed.isEmpty() && written.isEmpty()) {
+            return;
         }
+        Set<String> writtenIds = write.written().stream().map(SpecDocument.Entry::id).collect(Collectors.toSet());
+        Map<String, String> existing = new LinkedHashMap<>();
+        write.current().entries().stream().filter(entry -> !entry.ask() && !writtenIds.contains(entry.id()))
+                .forEach(entry -> entry.criteria().forEach(criterion -> existing.putIfAbsent(criterion, entry.id())));
+        // The reply may describe the same additions made through tools. Neither may duplicate the catalog.
+        TechnicalDesignGuard.verifyDistinctCriteria(proposed, existing);
+        TechnicalDesignGuard.verifyDistinctCriteria(written, existing);
     }
 
     /**
@@ -471,19 +494,16 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
      * that file during the attempt; then validates the catalog. The ids of the attempt's technical
      * requirements.
      */
-    private List<String> technical(McpSyncClient server, BoardView board, Path checkout,
+    List<String> technical(TechnicalWrite write, BoardView board, Path checkout,
             List<TechnicalRequirement> requirements) {
         AgentId step = AgentId.DESIGN_TECHNICAL;
-        Snapshot begun = this.designs.remove(checkout);
-        Snapshot before = begun != null ? begun : Snapshot.of(document(checkout));
-        List<String> ids = new ArrayList<>();
+        McpSyncClient server = write.server();
+        List<String> ids = new ArrayList<>(write.written().stream().map(SpecDocument.Entry::id).toList());
         String refusal;
         try {
-            SpecDocument document = document(checkout);
-            document.entries().stream().filter(entry -> !before.ids().contains(entry.id())
-                    && TECHNICAL.equals(entry.file())).forEach(entry -> ids.add(entry.id()));
-            if (ids.isEmpty()) {
-                if (!requirements.isEmpty() && !document.includes(SpecDocument.TECHNICAL)) {
+            if (ids.isEmpty() && !requirements.isEmpty()) {
+                SpecDocument document = write.current();
+                if (!document.includes(SpecDocument.TECHNICAL)) {
                     SpecCalls.include(server, TECHNICAL, step, this.observer);
                 }
                 String parent = parent(board, checkout, document);
@@ -498,21 +518,25 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
             refusal = ex.getMessage();
         }
         if (refusal != null) {
-            undo(server, checkout, before, step);
+            undo(server, checkout, write.before(), step);
             throw refused(checkout, refusal);
         }
         return ids;
     }
 
+    record TechnicalWrite(McpSyncClient server, Snapshot before, SpecDocument current,
+            List<SpecDocument.Entry> written) {
+    }
+
     /** The ask the catalog step recorded in {@code checkout}, the newest ask when that one is gone, or none. */
-    private static String parent(BoardView board, Path checkout, SpecDocument document) {
+    static String parent(BoardView board, Path checkout, SpecDocument document) {
         Set<String> asks = asks(document);
         String repository = checkout.getFileName().toString();
         return lines(board).stream().filter(line -> line.repository().equals(repository) && asks.contains(line.ask()))
                 .map(Line::ask).findFirst().or(document::latestAsk).orElse("");
     }
 
-    private static void writeDesign(Path checkout, String narrative, List<SpecDocument.Entry> requirements) {
+    static void writeDesign(Path checkout, String narrative, List<SpecDocument.Entry> requirements) {
         Path file = checkout.resolve("design").resolve("technical-design.md");
         StringBuilder text = new StringBuilder("# Technical design\n\n");
         if (narrative != null && !narrative.isBlank()) {
@@ -533,36 +557,12 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     @Override
     public Optional<String> unconfirmed(BoardView board) {
-        List<String> outlines = new ArrayList<>();
-        for (Recorded recorded : unconfirmedAsks(board)) {
-            outlines.add(recorded.repository() + ":\n" + document(recorded.checkout()).outline(recorded.ask()));
-        }
-        return outlines.isEmpty() ? Optional.empty() : Optional.of(String.join("\n\n", outlines));
+        return this.catalog.unconfirmed(board);
     }
 
     @Override
     public Optional<String> confirm(BoardView board) {
-        List<String> reasons = new ArrayList<>();
-        for (Recorded recorded : unconfirmedAsks(board)) {
-            String named = recorded.repository() + " " + recorded.ask();
-            Optional<McpSyncClient> server = this.spec.client(recorded.checkout());
-            if (server.isEmpty()) {
-                reasons.add(named + ": its spec server did not start");
-                continue;
-            }
-            try {
-                SpecCalls.Standing standing = SpecCalls.confirm(server.get(), recorded.ask(),
-                        document(recorded.checkout()).approvable(recorded.ask()), AgentId.REQUIREMENTS_CATALOG,
-                        this.observer);
-                if (!standing.ready()) {
-                    reasons.add(named + " is not ready: " + String.join("; ", standing.reasons()));
-                }
-            }
-            catch (SpecCalls.Refused ex) {
-                reasons.add(named + ": " + ex.getMessage());
-            }
-        }
-        return reasons.isEmpty() ? Optional.empty() : Optional.of(String.join("\n", reasons));
+        return this.catalog.confirm(board);
     }
 
     @Override
@@ -602,7 +602,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
      * Each ask the catalog step recorded on {@code board} that its checkout's catalog holds, and does
      * not hold both confirmed and ready.
      */
-    private List<Recorded> unconfirmedAsks(BoardView board) {
+    List<Recorded> unconfirmedAsks(BoardView board) {
         List<Recorded> found = new ArrayList<>();
         for (Line line : lines(board)) {
             Path checkout = Path.of(this.sandbox).resolve(board.work().value()).resolve(line.repository());
@@ -616,7 +616,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** The asks the catalog step recorded on {@code board}, each line a repository and an ask id. */
-    private static List<Line> lines(BoardView board) {
+    static List<Line> lines(BoardView board) {
         List<Line> lines = new ArrayList<>();
         for (String line : board.latest(MemoryId.ASKS, String.class).orElse("").split("\n")) {
             int cut = line.lastIndexOf(' ');
@@ -632,7 +632,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
      * before, an ask with everything derived from it, then sets aside each proposal the deletions
      * left pending on an ask that was there before.
      */
-    private void undo(McpSyncClient server, Path checkout, Snapshot before, AgentId step) {
+    void undo(McpSyncClient server, Path checkout, Snapshot before, AgentId step) {
         SpecDocument document = document(checkout);
         Set<String> gone = new HashSet<>(before.ids());
         for (SpecDocument.Entry entry : document.entries()) {
@@ -651,19 +651,19 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** What {@code validate_spec} finds wrong with the catalog, or {@code null} when it is valid. */
-    private String invalid(McpSyncClient server, AgentId step) {
+    String invalid(McpSyncClient server, AgentId step) {
         List<String> issues = SpecCalls.validate(server, step, this.observer);
         return issues.isEmpty() ? null : "validate_spec found " + String.join("; ", issues);
     }
 
     /** The attempt's failure. What the server quoted from the reply is left out, as a failure's detail must. */
-    private static StepFailureException refused(Path checkout, String refusal) {
+    static StepFailureException refused(Path checkout, String refusal) {
         return new StepFailureException(new StepFailure.Semantic(ReasonCode.SPEC_REFUSED,
                 "the spec server refused what the attempt wrote in " + checkout.getFileName() + ": "
                         + refusal.replaceAll("\"[^\"]*\"", "\"...\"")));
     }
 
-    private SpecDocument document(Path checkout) {
+    SpecDocument document(Path checkout) {
         try {
             return SpecDocument.load(catalog(checkout), this.maxPerFile);
         }
@@ -672,25 +672,19 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         }
     }
 
-    private static Set<String> asks(SpecDocument document) {
+    static Set<String> asks(SpecDocument document) {
         return document.entries().stream().filter(SpecDocument.Entry::ask).map(SpecDocument.Entry::id)
                 .collect(Collectors.toUnmodifiableSet());
     }
 
-    private static String fileOf(SpecDocument document, String id) {
+    static String fileOf(SpecDocument document, String id) {
         return document.entries().stream().filter(entry -> entry.id().equals(id)).map(SpecDocument.Entry::file)
                 .findFirst().orElse("");
     }
 
     @Override
     public List<String> criteria(BoardView board) {
-        String session = board.work().value();
-        Map<Path, List<SpecDocument.Entry>> before = this.snapshots.getOrDefault(session, Map.of());
-        List<String> lines = new ArrayList<>();
-        for (Path checkout : this.checkouts.getOrDefault(session, List.of())) {
-            lines.addAll(SpecCheckpoint.lines(catalog(checkout), before.getOrDefault(checkout, List.of())));
-        }
-        return List.copyOf(lines);
+        return this.catalog.criteria(board);
     }
 
     /**
@@ -699,131 +693,81 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
      */
     @Override
     public List<SpecDocument.Entry> existing(BoardView board) {
-        String session = board.work().value();
-        Map<Path, List<SpecDocument.Entry>> before = this.snapshots.getOrDefault(session, Map.of());
-        List<Path> opened = this.checkouts.getOrDefault(session, List.of());
-        List<SpecDocument.Entry> entries = new ArrayList<>();
-        for (Path checkout : opened) {
-            String repository = checkout.getFileName().toString();
-            for (SpecDocument.Entry entry : before.getOrDefault(checkout, List.of())) {
-                entries.add(opened.size() == 1 ? entry : new SpecDocument.Entry(entry.id(), entry.title(),
-                        repository + "/" + entry.file(), entry.ask(), entry.wording(), entry.criteria()));
-            }
-        }
-        return List.copyOf(entries);
+        return this.catalog.existing(board);
     }
 
     @Override
     public String release() {
-        return this.spec.release();
+        return this.catalog.release();
     }
 
     @Override
     public void remember(BoardView board) {
-        for (Found repository : repositories(board, AgentId.REQUIREMENTS_CATALOG)) {
-            Path checkout = Path.of(this.sandbox).resolve(board.work().value()).resolve(repository.name());
-            this.memory.pin(board, checkout, repository.url(), repository.name());
-        }
+        this.catalog.remember(board);
     }
 
     /**
-     * The spec tools {@link SpecMcpTools} gives {@code agent}: the catalog and design agents read and
-     * write the requirements, the testing agents read them and the project, and the survey and the
-     * judge get none.
+     * The spec tools {@link SpecMcpTools} gives {@code agent}: the catalog and design agents read the
+     * requirements, the testing agents read them and the project, and the survey and the judge get
+     * none. An unknown tool is given only when the pack lists it under {@code mcp-tools}.
      */
     @Override
     public List<ToolCallback> forAgent(AgentId agent, WorkId work) {
+        List<String> listed = listedMcpTools().getOrDefault(agent, List.of());
         return this.tools.getOrDefault(work.value(), List.of()).stream()
-                .filter(given -> SpecMcpTools.attach(agent, given.tool())).map(Given::callback).toList();
+                .filter(given -> SpecMcpTools.attach(agent, given.tool(), listed)).map(Given::callback).toList();
+    }
+
+    private Map<AgentId, List<String>> listedMcpTools() {
+        Map<AgentId, List<String>> listed = this.listedMcpTools;
+        if (listed == null) {
+            listed = listed(this.packs);
+            this.listedMcpTools = listed;
+        }
+        return listed;
+    }
+
+    private static Map<AgentId, List<String>> listed(ClasspathAgentPackLoader packs) {
+        Map<AgentId, List<String>> listed = new LinkedHashMap<>();
+        for (AgentPack pack : packs.load()) {
+            listed.put(pack.id(), pack.mcpTools());
+        }
+        return Map.copyOf(listed);
     }
 
     @Override
     public ProjectFacts inspect(BoardView board) {
-        AgentId step = AgentId.TESTS_SETUP;
-        Map<String, String> urls = new HashMap<>();
-        repositories(board, step).forEach(found -> urls.putIfAbsent(found.name(), found.url()));
-        List<ProjectFacts.Checkout> inspected = new ArrayList<>();
-        for (Path checkout : destinations(board, step)) {
-            String repository = checkout.getFileName().toString();
-            String url = urls.getOrDefault(repository, "");
-            Optional<McpSyncClient> server = this.spec.client(checkout);
-            try {
-                inspected.add(server.isPresent()
-                        ? ProjectCalls.inspect(server.get(), repository, url, step, this.observer)
-                        : uninspected(repository, url, this.spec.require(checkout).orElse(NO_SERVER)));
-            }
-            catch (SpecCalls.Refused ex) {
-                inspected.add(uninspected(repository, url, ex.getMessage()));
-            }
-        }
-        return new ProjectFacts(inspected);
+        return this.testing.inspect(board);
     }
 
-    private static ProjectFacts.Checkout uninspected(String repository, String url, String reason) {
+    static ProjectFacts.Checkout uninspected(String repository, String url, String reason) {
         return new ProjectFacts.Checkout(repository, url, "", List.of(), "Not inspected: " + reason);
     }
 
     @Override
     public void rememberFacts(BoardView board, ProjectFacts facts) {
-        facts.checkouts().forEach(checkout -> this.projects.remember(board, checkout.url(), checkout));
+        this.testing.rememberFacts(board, facts);
     }
 
     @Override
     public List<SpecRequirement> written(BoardView board) {
-        List<SpecRequirement> found = new ArrayList<>();
-        for (Line line : lines(board)) {
-            Path checkout = checkout(board, line.repository());
-            if (Files.isRegularFile(catalog(checkout))) {
-                SpecDocument document = document(checkout);
-                List<String> derived = document.derived(line.ask());
-                document.entries().stream().filter(entry -> derived.contains(entry.id()))
-                        .forEach(entry -> found.add(new SpecRequirement(line.repository(), entry.id(), entry.title(),
-                                entry.criteria())));
-            }
-        }
-        return List.copyOf(found);
+        return this.testing.written(board);
     }
 
     @Override
     public void beginTests(BoardView board, StepKey step) {
-        takeBack(board, step);
-        this.steps.put(board.work().value(), step);
+        this.testing.beginTests(board, step);
     }
 
     /** Restores the journal {@code step} keeps for each checkout the run's facts name, then removes its folder. */
     @Override
     public void takeBack(BoardView board, StepKey step) {
-        Path folder = journalDirectory(board, journals(board, step));
-        RuntimeException failure = null;
-        for (ProjectFacts.Checkout checkout : ProjectFacts.newest(board).checkouts()) {
-            try {
-                Path kept = journalDirectory(board, folder.resolve(DeliveryCheckout.segment(checkout.repository())));
-                this.journals.remove(kept);
-                if (Files.isDirectory(kept)) {
-                    CheckoutJournal.open(checkout(board, checkout.repository()), kept).undo();
-                }
-            }
-            catch (RuntimeException ex) {
-                if (failure == null) {
-                    failure = ex;
-                }
-                else {
-                    failure.addSuppressed(ex);
-                }
-            }
-        }
-        if (failure != null) {
-            throw failure;
-        }
-        CheckoutJournal.drop(folder);
+        this.testing.takeBack(board, step);
     }
 
     @Override
     public void endTests(BoardView board) {
-        Path folder = journalDirectory(board, journals(board));
-        this.steps.remove(board.work().value());
-        this.journals.keySet().removeIf(kept -> kept.startsWith(folder));
-        CheckoutJournal.drop(folder);
+        this.testing.endTests(board);
     }
 
     /**
@@ -832,154 +776,36 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
      */
     @Override
     public List<String> applySetup(BoardView board, TestSetupPlan plan) {
-        AgentId step = AgentId.TESTS_SETUP;
-        ProjectFacts facts = ProjectFacts.newest(board);
-        List<String> applied = new ArrayList<>();
-        for (TestSetupPlan.Choice choice : plan.choices()) {
-            ProjectFacts.Target target = target(facts, choice.repository(), choice.unit());
-            Path checkout = checkout(board, target.repository());
-            CheckoutJournal journal = journal(board, checkout);
-            journal.note(target.unit().build().file());
-            target.unit().layout().testResources().forEach(journal::noteTree);
-            ProjectCalls.Applied done = write(board, checkout,
-                    server -> ProjectCalls.apply(server, choice, step, this.observer));
-            done.changed().forEach(journal::changed);
-            applied.add(target.repository() + " " + target.unit().id() + ": " + choice.recipe()
-                    + (done.added().isEmpty() ? "" : " added " + String.join(", ", done.added()))
-                    + (done.changed().isEmpty() ? "; nothing changed" : "; wrote " + String.join(", ", done.changed())));
-        }
-        return List.copyOf(applied);
+        return this.testing.applySetup(board, plan);
     }
 
     @Override
     public void writeScenarios(BoardView board, ScenarioDraft draft) {
-        AgentId step = AgentId.TESTS_SCENARIOS;
-        ProjectFacts facts = ProjectFacts.newest(board);
-        Set<Path> written = new LinkedHashSet<>();
-        for (ScenarioDraft.Feature feature : draft.features()) {
-            Path checkout = checkout(board, target(facts, feature.repository(), feature.unit()).repository());
-            CheckoutJournal journal = journal(board, checkout);
-            boolean exists = Files.exists(checkout.resolve(feature.path()));
-            journal.note(feature.path());
-            write(board, checkout, server -> {
-                if (!exists) {
-                    ProjectCalls.feature(server, feature.path(), feature.name(), step, this.observer);
-                }
-                for (ScenarioDraft.Scenario scenario : feature.scenarios()) {
-                    ProjectCalls.scenario(server, feature.path(), scenario, step, this.observer);
-                }
-                return feature.path();
-            });
-            written.add(checkout);
-        }
-        for (Path checkout : written) {
-            String refusal = write(board, checkout, server -> Objects.requireNonNullElse(invalid(server, step), ""));
-            if (!refusal.isEmpty()) {
-                takeBack(board);
-                throw refused(checkout, refusal);
-            }
-        }
+        this.testing.writeScenarios(board, draft);
     }
 
     @Override
     public void writeTests(BoardView board, RedTests tests) {
-        AgentId step = AgentId.TESTS_UNIT;
-        ProjectFacts facts = ProjectFacts.newest(board);
-        for (RedTests.Stub stub : tests.stubs()) {
-            ProjectFacts.Target target = target(facts, stub.repository(), stub.unit());
-            Path checkout = checkout(board, target.repository());
-            CheckoutJournal journal = journal(board, checkout);
-            journal.changed(write(board, checkout,
-                    server -> ProjectCalls.stub(server, target.unit().id(), stub, step, this.observer)));
-        }
-        for (RedTests.Members members : tests.members()) {
-            ProjectFacts.Target target = target(facts, members.repository(), members.unit());
-            Path checkout = checkout(board, target.repository());
-            CheckoutJournal journal = journal(board, checkout);
-            target.unit().layout().production().stream().filter(root -> root.endsWith("java"))
-                    .forEach(root -> journal.note(root + "/" + members.type().replace('.', '/') + ".java"));
-            journal.changed(write(board, checkout,
-                    server -> ProjectCalls.members(server, target.unit().id(), members, step, this.observer)));
-        }
-        for (RedTests.TestFile file : tests.files()) {
-            ProjectFacts.Target target = target(facts, file.repository(), file.unit());
-            Path checkout = checkout(board, target.repository());
-            journal(board, checkout).note(file.path());
-            write(board, checkout, server -> {
-                ProjectCalls.source(server, target.unit().id(), file.path(), file.content(), step, this.observer);
-                return file.path();
-            });
-        }
+        this.testing.writeTests(board, tests);
     }
 
     @Override
     public List<String> undefinedSteps(BoardView board, ScenarioDraft draft) {
-        AgentId step = AgentId.TESTS_UNIT;
-        ProjectFacts facts = ProjectFacts.newest(board);
-        Map<ProjectFacts.Target, Set<String>> features = new LinkedHashMap<>();
-        for (ScenarioDraft.Feature feature : draft.features()) {
-            facts.target(feature.repository(), feature.unit()).ifPresent(target -> features
-                    .computeIfAbsent(target, key -> new LinkedHashSet<>()).add(feature.path()));
-        }
-        List<String> undefined = new ArrayList<>();
-        for (Map.Entry<ProjectFacts.Target, Set<String>> entry : features.entrySet()) {
-            ProjectFacts.Target target = entry.getKey();
-            Path checkout = checkout(board, target.repository());
-            Optional<McpSyncClient> server = this.spec.client(checkout);
-            List<String> found;
-            try {
-                found = server.isPresent() ? ProjectCalls.undefined(server.get(), target.unit().id(),
-                        List.copyOf(entry.getValue()), step, this.observer)
-                        : List.of(this.spec.require(checkout).orElse(NO_SERVER));
-            }
-            catch (SpecCalls.Refused ex) {
-                found = List.of(ex.getMessage());
-            }
-            found.forEach(line -> undefined.add(target.repository() + " " + target.unit().id() + ": " + line));
-        }
-        return List.copyOf(undefined);
+        return this.testing.undefinedSteps(board, draft);
     }
 
     /** A refused run takes back what the attempt wrote, as a refused write does. */
     @Override
     public TestRun runTests(BoardView board, ProjectFacts.Target target, String kind) {
-        AgentId step = TestRun.RED.equals(kind) ? AgentId.TESTS_UNIT : AgentId.TESTS_SETUP;
-        Path checkout = checkout(board, target.repository());
-        if (this.spec.client(checkout).isEmpty()) {
-            return TestRun.unverified(target.repository(), target.unit().id(), kind,
-                    List.of(this.spec.require(checkout).orElse(NO_SERVER)));
-        }
-        return write(board, checkout,
-                server -> ProjectCalls.run(server, target.repository(), target.unit().id(), kind, step, this.observer));
+        return this.testing.runTests(board, target, kind);
     }
 
     @Override
     public DeliveryEvidence applyDelivery(BoardView board, DevelopmentDraft draft) {
-        return deliveryWrite(board, () -> {
-            ProjectFacts facts = ProjectFacts.newest(board);
-            Map<String, Path> roots = deliveryRoots(board, facts);
-            List<PreparedEdit> prepared = prepareEdits(draft, facts, roots, TestRun.recorded(board));
-            for (PreparedEdit edit : prepared) {
-                if (!Objects.equals(edit.before(), DeliveryCheckout.content(edit.root(), edit.path()))) {
-                    throw DeliveryCheckout.invalid("a delivery file no longer has its original content");
-                }
-                journal(board, edit.root()).noteDelivery(edit.path());
-                DeliveryCheckout.replace(edit.root(), edit.path(), edit.draft().content());
-            }
-            List<DeliveryEvidence.Change> changes = new ArrayList<>();
-            for (PreparedEdit edit : prepared) {
-                String after = DeliveryCheckout.content(edit.root(), edit.path());
-                if (!edit.draft().content().equals(after)) {
-                    throw DeliveryCheckout.invalid("a delivery file does not contain its proposed replacement");
-                }
-                changes.add(new DeliveryEvidence.Change(edit.draft().repository(), edit.draft().unit(),
-                        edit.path().toString(), edit.before(), after, edit.draft().requirementIds()));
-            }
-            return new DeliveryEvidence(DeliveryCheckout.fingerprint(roots, facts), changes);
-        });
+        return this.delivery.applyDelivery(board, draft);
     }
 
-    private static List<PreparedEdit> prepareEdits(DevelopmentDraft draft, ProjectFacts facts, Map<String, Path> roots,
+    static List<PreparedEdit> prepareEdits(DevelopmentDraft draft, ProjectFacts facts, Map<String, Path> roots,
             List<TestRun> runs) throws IOException {
         if (draft.blocker() != null) {
             throw DeliveryCheckout.invalid("a blocked delivery cannot apply production edits");
@@ -1014,76 +840,20 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
 
     @Override
     public String deliveryFingerprint(BoardView board) {
-        ProjectFacts facts = ProjectFacts.newest(board);
-        try {
-            return DeliveryCheckout.fingerprint(deliveryRoots(board, facts), facts);
-        }
-        catch (IOException ex) {
-            throw new UncheckedIOException("Could not fingerprint the delivery checkouts", ex);
-        }
+        return this.delivery.deliveryFingerprint(board);
     }
 
     @Override
     public TestRun verifyDelivery(BoardView board, ProjectFacts.Target target) {
-        ProjectFacts.Target known = deliveryTarget(ProjectFacts.newest(board), target.repository(), target.unit().id());
-        Path checkout = checkout(board, known.repository());
-        // Check the working root before starting a process in it.
-        try {
-            deliveryRoot(board, known.repository());
-        }
-        catch (IOException ex) {
-            throw new UncheckedIOException("Could not open the checkout for delivery verification", ex);
-        }
-        Optional<McpSyncClient> server = this.spec.client(checkout);
-        if (server.isEmpty()) {
-            return TestRun.unverified(known.repository(), known.unit().id(), TestRun.BUILD,
-                    List.of(this.spec.require(checkout).orElse(NO_SERVER)));
-        }
-        try {
-            return ProjectCalls.run(server.get(), known.repository(), known.unit().id(), TestRun.BUILD,
-                    AgentId.BUILD_CHECK, this.observer);
-        }
-        catch (SpecCalls.Refused ex) {
-            throw refused(checkout, ex.getMessage());
-        }
+        return this.delivery.verifyDelivery(board, target);
     }
 
     @Override
     public void markDelivered(BoardView board, List<SpecRequirement> requirements) {
-        deliveryWrite(board, () -> {
-            Map<String, Path> roots = deliveryRoots(board, ProjectFacts.newest(board));
-            Map<String, Set<String>> marks = new LinkedHashMap<>();
-            for (SpecRequirement requirement : requirements) {
-                if (!roots.containsKey(requirement.repository())) {
-                    throw DeliveryCheckout.invalid("no inspected checkout has the requirement to deliver");
-                }
-                marks.computeIfAbsent(requirement.repository(), unused -> new LinkedHashSet<>()).add(requirement.id());
-            }
-            // Snapshot every catalog, including files without requirements, before the first server writes.
-            for (Map.Entry<String, Set<String>> entry : marks.entrySet()) {
-                Path root = roots.get(entry.getKey());
-                DeliveryCheckout.checkedFile(root, Path.of("requirements/requirements.json"));
-                SpecDocument catalog = document(root);
-                Set<String> actionable = catalog.entries().stream().filter(found -> !found.ask())
-                        .map(SpecDocument.Entry::id).collect(Collectors.toSet());
-                if (!actionable.containsAll(entry.getValue())) {
-                    throw DeliveryCheckout.invalid("the catalog does not have an actionable requirement to deliver");
-                }
-                CheckoutJournal journal = journal(board, root);
-                for (String file : catalog.files()) {
-                    journal.noteDelivery(DeliveryCheckout.relative("requirements/" + file));
-                }
-            }
-            for (Map.Entry<String, Set<String>> entry : marks.entrySet()) {
-                // Use the ordinary spec-session key; a relative sandbox path may already have a live server.
-                Path checkout = checkout(board, entry.getKey());
-                markDelivered(checkout, entry.getValue());
-            }
-            return null;
-        });
+        this.delivery.markDelivered(board, requirements);
     }
 
-    private void markDelivered(Path checkout, Set<String> requirements) {
+    void markDelivered(Path checkout, Set<String> requirements) {
         AgentId step = AgentId.ARCHITECTURE_DELIVERY_REVIEW;
         Optional<McpSyncClient> server = this.spec.client(checkout);
         if (server.isEmpty()) {
@@ -1101,7 +871,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         }
     }
 
-    private Map<String, Path> deliveryRoots(BoardView board, ProjectFacts facts) throws IOException {
+    Map<String, Path> deliveryRoots(BoardView board, ProjectFacts facts) throws IOException {
         Map<String, Path> roots = new HashMap<>();
         Set<Path> seenRoots = new HashSet<>();
         for (ProjectFacts.Checkout checkout : facts.checkouts()) {
@@ -1113,17 +883,17 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         return roots;
     }
 
-    private Path deliveryRoot(BoardView board, String repository) throws IOException {
+    Path deliveryRoot(BoardView board, String repository) throws IOException {
         return DeliveryCheckout.root(Path.of(this.sandbox), board.work().value(), repository);
     }
 
-    private static ProjectFacts.Target deliveryTarget(ProjectFacts facts, String repository, String unit) {
+    static ProjectFacts.Target deliveryTarget(ProjectFacts facts, String repository, String unit) {
         return facts.target(repository, unit)
                 .filter(known -> known.repository().equals(repository) && known.unit().id().equals(unit))
                 .orElseThrow(() -> DeliveryCheckout.invalid("no inspected checkout has the unit the delivery names"));
     }
 
-    private <T> T deliveryWrite(BoardView board, DeliveryWrite<T> action) {
+    <T> T deliveryWrite(BoardView board, DeliveryWrite<T> action) {
         activeStep(board);
         try {
             return action.run();
@@ -1146,70 +916,37 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         return failure;
     }
 
-    private record PreparedEdit(DevelopmentDraft.Edit draft, Path root, Path path, @Nullable String before) {
+    record PreparedEdit(DevelopmentDraft.Edit draft, Path root, Path path, @Nullable String before) {
     }
 
     @FunctionalInterface
-    private interface DeliveryWrite<T> {
+    interface DeliveryWrite<T> {
         T run() throws IOException;
     }
 
     /** Whether the type's Java source is under one of the unit's production roots, in its checkout as it is now. */
     @Override
     public boolean typeExists(BoardView board, ProjectFacts.Target target, String type) {
-        Path checkout = checkout(board, target.repository()).toAbsolutePath().normalize();
-        String source = type.replace('.', '/') + ".java";
-        return target.unit().layout().production().stream()
-                .map(root -> checkout.resolve(root).resolve(source).normalize())
-                .anyMatch(file -> file.startsWith(checkout) && Files.isRegularFile(file));
+        return this.testing.typeExists(board, target, type);
     }
 
     /** The spec server's outline of the unit, as the JSON it replies with, or why it gave none. */
     @Override
     public String outline(BoardView board, ProjectFacts.Target target, List<String> packages, List<String> types) {
-        Path checkout = checkout(board, target.repository());
-        Optional<McpSyncClient> server = this.spec.client(checkout);
-        if (server.isEmpty()) {
-            return this.spec.require(checkout).orElse(NO_SERVER);
-        }
-        try {
-            return ProjectCalls.outline(server.get(), target.unit().id(), packages, types, AgentId.ARCHITECTURE_REVIEW,
-                    this.observer);
-        }
-        catch (SpecCalls.Refused ex) {
-            return ex.getMessage();
-        }
+        return this.testing.outline(board, target, packages, types);
     }
 
     /** Rewrites the end of each design checkout's technical design, which the design step wrote, if it is there. */
     @Override
     public void recordReview(BoardView board, List<String> resolved) {
-        StringBuilder section = new StringBuilder(REVIEW).append("\n\nWhat the architecture reviews found before they"
-                + " approved the design and the tests. Each finding was changed in the round that followed, unless a"
-                + " person let it stand:\n\n");
-        resolved.forEach(line -> section.append("- ").append(line).append('\n'));
-        for (Path checkout : destinations(board, AgentId.DESIGN_TECHNICAL)) {
-            Path file = checkout.resolve("design").resolve("technical-design.md");
-            if (!Files.isRegularFile(file)) {
-                continue;
-            }
-            try {
-                String text = Files.readString(file);
-                int earlier = text.indexOf("\n" + REVIEW + "\n");
-                Files.writeString(file, (earlier < 0 ? text : text.substring(0, earlier)).stripTrailing() + "\n\n"
-                        + section);
-            }
-            catch (IOException ex) {
-                throw new IllegalStateException("Could not write the architecture review into " + file, ex);
-            }
-        }
+        this.testing.recordReview(board, resolved);
     }
 
     /**
      * What {@code call} returns from {@code checkout}'s spec server. A refusal, or a server that did not
      * start, takes back what the attempt wrote and fails it.
      */
-    private <T> T write(BoardView board, Path checkout, Function<McpSyncClient, T> call) {
+    <T> T write(BoardView board, Path checkout, Function<McpSyncClient, T> call) {
         Optional<McpSyncClient> server = this.spec.client(checkout);
         String refusal;
         if (server.isPresent()) {
@@ -1228,7 +965,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** Takes back the testing step whose writes are noted now, if one began. */
-    private void takeBack(BoardView board) {
+    void takeBack(BoardView board) {
         StepKey step = this.steps.get(board.work().value());
         if (step != null) {
             takeBack(board, step);
@@ -1236,13 +973,13 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** The journal of {@code checkout} for the testing step whose writes are noted now. */
-    private CheckoutJournal journal(BoardView board, Path checkout) {
+    CheckoutJournal journal(BoardView board, Path checkout) {
         StepKey step = activeStep(board);
         Path kept = journalDirectory(board, journals(board, step).resolve(checkout.getFileName().toString()));
         return this.journals.computeIfAbsent(kept, folder -> CheckoutJournal.open(checkout, folder));
     }
 
-    private StepKey activeStep(BoardView board) {
+    StepKey activeStep(BoardView board) {
         StepKey step = this.steps.get(board.work().value());
         if (step == null) {
             throw new IllegalStateException("No testing step began on " + board.work().value()
@@ -1252,16 +989,16 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** Where the testing steps of the work on {@code board} keep their journals, beside its checkouts. */
-    private Path journals(BoardView board) {
+    Path journals(BoardView board) {
         return Path.of(this.sandbox).resolve(DeliveryCheckout.segment(board.work().value())).resolve(JOURNALS);
     }
 
     /** Where {@code step} keeps a journal for each checkout it writes in. */
-    private Path journals(BoardView board, StepKey step) {
+    Path journals(BoardView board, StepKey step) {
         return journals(board).resolve(step.value().replaceAll("[^A-Za-z0-9._-]", "_"));
     }
 
-    private Path journalDirectory(BoardView board, Path folder) {
+    Path journalDirectory(BoardView board, Path folder) {
         Path work = journals(board).toAbsolutePath().normalize().getParent();
         try {
             DeliveryCheckout.checkParents(work, folder.toAbsolutePath().normalize().resolve(CheckoutJournal.INDEX));
@@ -1272,12 +1009,12 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         }
     }
 
-    private Path checkout(BoardView board, String repository) {
+    Path checkout(BoardView board, String repository) {
         return Path.of(this.sandbox).resolve(board.work().value()).resolve(repository);
     }
 
     /** The unit an output names, which its guard found among the facts. */
-    private static ProjectFacts.Target target(ProjectFacts facts, String repository, String unit) {
+    static ProjectFacts.Target target(ProjectFacts facts, String repository, String unit) {
         return facts.target(repository, unit).orElseThrow(() -> new StepFailureException(new StepFailure.Semantic(
                 ReasonCode.SCHEMA_INVALID, "no inspected checkout has the unit the output names")));
     }
@@ -1325,7 +1062,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         }
     }
 
-    private static Path catalog(Path checkout) {
+    static Path catalog(Path checkout) {
         return checkout.resolve("requirements").resolve("requirements.json");
     }
 
@@ -1387,7 +1124,7 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         return new SessionIndex(this.directory).find(board.work().value()).map(ref -> ref.clientId()).orElse("");
     }
 
-    private List<Path> destinations(BoardView board, AgentId step) {
+    List<Path> destinations(BoardView board, AgentId step) {
         List<Path> opened = this.checkouts.getOrDefault(board.work().value(), List.of());
         if (!opened.isEmpty()) {
             return opened;
@@ -1402,51 +1139,17 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
         return found;
     }
 
-    private List<Found> repositories(BoardView board, AgentId step) {
+    List<Found> repositories(BoardView board, AgentId step) {
         List<Found> mapped = projects(board, step);
         return mapped.isEmpty() ? RepositoryUrls.in(board) : mapped;
     }
 
     private McpSyncClient git() {
-        if (this.gitLookedUp) {
-            return this.git;
-        }
-        this.gitLookedUp = true;
-        for (McpSyncClient client : this.clients) {
-            try {
-                boolean clones = client.listTools().tools().stream().map(Tool::name)
-                        .anyMatch("clone_repository"::equals);
-                if (clones) {
-                    this.git = client;
-                    return client;
-                }
-            }
-            catch (RuntimeException ex) {
-                // A client that is not the git server, or one that is not up, is skipped.
-            }
-        }
-        return null;
+        return this.discovery.git();
     }
 
     private McpSyncClient client() {
-        if (this.clientLookedUp) {
-            return this.clientServer;
-        }
-        this.clientLookedUp = true;
-        for (McpSyncClient candidate : this.clients) {
-            try {
-                boolean maps = candidate.listTools().tools().stream().map(Tool::name)
-                        .anyMatch("repositories_for_client"::equals);
-                if (maps) {
-                    this.clientServer = candidate;
-                    return candidate;
-                }
-            }
-            catch (RuntimeException ex) {
-                // A client that is not the client server, or one that is not up, is skipped.
-            }
-        }
-        return null;
+        return this.discovery.client();
     }
 
     private static List<McpSyncClient> flatten(ObjectProvider<List<McpSyncClient>> clients) {
@@ -1460,11 +1163,11 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** A catalog attempt: the ask it writes under, and what the catalog held before. */
-    private record Attempt(String ask, Snapshot before) {
+    record Attempt(String ask, Snapshot before) {
     }
 
     /** What a catalog held: its requirement ids, and each ask's proposals still pending. */
-    private record Snapshot(Set<String> ids, Map<String, List<Integer>> pending) {
+    record Snapshot(Set<String> ids, Map<String, List<Integer>> pending) {
 
         static Snapshot of(SpecDocument document) {
             return new Snapshot(document.entries().stream().map(SpecDocument.Entry::id)
@@ -1480,11 +1183,11 @@ public final class CheckoutSessions implements SessionRepositories, SpecTools {
     }
 
     /** One line of the asks the catalog step recorded on a board: a repository and an ask id. */
-    private record Line(String repository, String ask) {
+    record Line(String repository, String ask) {
     }
 
     /** An ask the catalog step recorded, with the checkout whose catalog holds it. */
-    private record Recorded(String repository, Path checkout, String ask) {
+    record Recorded(String repository, Path checkout, String ask) {
     }
 
     /** A spec tool given on a catalog pass: the name its server lists it by, and the callback an agent calls. */

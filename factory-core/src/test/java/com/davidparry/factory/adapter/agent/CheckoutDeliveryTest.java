@@ -263,6 +263,7 @@ class CheckoutDeliveryTest {
         assertThat(pristine).matches("[a-f0-9]{64}");
         put("shop", ".spec/state.json", "GREEN");
         put("shop", ".spec/memory.json", "{}");
+        put("shop", ".spec/deps/stamp", "cache");
         put("shop", ".git/config", "private Git state");
         put("shop", "target/classes/Cart.class", "build product");
         put("shop", "module/target/failsafe-reports/TEST-example.xml", "test output");
@@ -300,9 +301,10 @@ class CheckoutDeliveryTest {
     @Test
     void cannotFingerprintIfTheRequiredDigestIsUnavailable() {
         NoSuchAlgorithmException unavailable = new NoSuchAlgorithmException("unavailable in this test");
+        CheckoutSessions sessions = sessions();
         try (var digests = mockStatic(MessageDigest.class)) {
             digests.when(() -> MessageDigest.getInstance("SHA-256")).thenThrow(unavailable);
-            assertThatThrownBy(() -> sessions().deliveryFingerprint(board()))
+            assertThatThrownBy(() -> sessions.deliveryFingerprint(board()))
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessage("SHA-256 is required for delivery fingerprints")
                     .hasCause(unavailable);

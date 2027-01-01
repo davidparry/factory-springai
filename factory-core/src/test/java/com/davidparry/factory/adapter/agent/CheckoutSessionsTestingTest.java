@@ -548,9 +548,44 @@ class CheckoutSessionsTestingTest {
         assertThat(sessions.forAgent(AgentId.TESTS_SCENARIOS, WORK)).extracting(tool -> tool.getToolDefinition().name())
                 .doesNotContain("source_outline", "source_read", "stub_methods_add");
         assertThat(sessions.forAgent(AgentId.DESIGN_TECHNICAL, WORK)).extracting(tool -> tool.getToolDefinition().name())
-                .contains("requirement_create").doesNotContain("project_inspect", "step_definitions_find",
-                        "source_outline");
+                .contains("list_requirements").doesNotContain("requirement_create", "project_inspect",
+                        "step_definitions_find", "source_outline");
         assertThat(sessions.forAgent(AgentId.ARCHITECTURE_SURVEY, WORK)).isEmpty();
+        assertThat(sessions.forAgent(AgentId.SECURITY_REVIEW, WORK)).extracting(tool -> tool.getToolDefinition().name())
+                .contains("list_requirements", "project_inspect", "source_outline", "source_read", "security_inspect");
+        assertThat(sessions.forAgent(AgentId.ARCHITECTURE_DELIVERY_REVIEW, WORK))
+                .extracting(tool -> tool.getToolDefinition().name()).doesNotContain("security_inspect");
+        assertThat(sessions.forAgent(AgentId.QUALITY_JUDGE, WORK)).isEmpty();
+        assertThat(sessions.forAgent(AgentId.ARCHITECTURE_SELECT, WORK)).isEmpty();
+    }
+
+    @Test
+    void securityEvidenceReadsEachCheckoutAndNotesAMissingServerOrARefusal() {
+        CheckoutSessions sessions = sessions();
+        server().security("""
+                {"summary":"Scanned 2 files. Found 1 findings (1 critical, 0 high, 0 medium, 0 info).",
+                "findings":[{"area":"secrets","severity":"critical","title":"Private key in source",
+                "evidence":"id_rsa","remediation":"Remove the private key from the repository and rotate it."}]}
+                """);
+
+        var evidence = sessions.securityEvidence(board());
+
+        assertThat(evidence.summary()).contains(REPOSITORY).contains("Scanned 2 files");
+        assertThat(evidence.findings()).singleElement().satisfies(finding -> {
+            assertThat(finding.area()).isEqualTo("secrets");
+            assertThat(finding.severity()).isEqualTo("critical");
+            assertThat(finding.evidence()).isEqualTo(REPOSITORY + ": id_rsa");
+        });
+        assertThat(this.observer.mcpCalls()).contains("security.review/security_inspect/traced");
+
+        server().refuse("security_inspect", "The scan was refused.");
+        assertThat(sessions.securityEvidence(board()).summary()).contains("Not scanned: The scan was refused.");
+        assertThat(sessions(SpecSessions.opening(root -> null, true)).securityEvidence(board()).summary())
+                .contains("Not scanned:");
+        assertThat(sessions(SpecSessions.opening(root -> null, false)).securityEvidence(board()).summary())
+                .contains("its spec server did not start");
+        assertThat(sessions.securityEvidence(new BoardView(this.memory, JsonFixtures.codec(), new WorkId("no-repository")))
+                .findings()).isEmpty();
     }
 
     private static ScenarioDraft draft() {

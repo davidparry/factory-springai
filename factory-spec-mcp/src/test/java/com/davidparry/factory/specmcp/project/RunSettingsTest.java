@@ -21,10 +21,20 @@ class RunSettingsTest {
         assertThat(settings.enabled()).isTrue();
         assertThat(settings.timeout()).isEqualTo(Duration.ofSeconds(90));
         assertThat(settings.environment()).containsOnlyKeys("PATH", "JAVA_HOME");
+        assertThat(settings.sandbox()).isEqualTo(RunSettings.DOCKER);
+        assertThat(settings.docker()).isTrue();
         RunSettings defaults = RunSettings.from(Map.of("SPEC_MCP_RUN_ENABLED", "yes"));
         assertThat(defaults.enabled()).isFalse();
         assertThat(defaults.timeout()).isEqualTo(Duration.ofSeconds(240));
         assertThat(defaults.environment()).isEmpty();
+        assertThat(defaults.sandbox()).isEqualTo(RunSettings.DOCKER);
+        RunSettings host = RunSettings.from(Map.of("SPEC_MCP_RUN_SANDBOX", "host", "DOCKER_HOST",
+                "unix:///var/run/docker.sock"));
+        assertThat(host.sandbox()).isEqualTo(RunSettings.HOST);
+        assertThat(host.docker()).isFalse();
+        assertThat(host.environment()).containsOnlyKeys("DOCKER_HOST");
+        assertThat(RunSettings.from(Map.of("SPEC_MCP_RUN_SANDBOX", "podman")).sandbox()).isEqualTo(RunSettings.DOCKER);
+        assertThat(new RunSettings(true, Duration.ofSeconds(30), Map.of()).sandbox()).isEqualTo(RunSettings.HOST);
         assertThat(RunSettings.OFF.enabled()).isFalse();
     }
 

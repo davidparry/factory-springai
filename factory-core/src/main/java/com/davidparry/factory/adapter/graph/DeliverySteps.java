@@ -65,9 +65,15 @@ final class DeliverySteps {
         if (AgentId.BUILD_CHECK.equals(step.agent())) {
             return build(brief, evidence, attempt);
         }
+        if (AgentId.DEVELOPMENT_VALIDATE.equals(step.agent())) {
+            brief = new DeliveryBrief(brief.story(), brief.design(), brief.scenarios(), brief.tests(),
+                    brief.requirements(), brief.project(), brief.notes(), brief.redFingerprint(), evidence,
+                    DeliveryRoute.output(this.board, StepKey.of(AgentId.BUILD_CHECK, step.key().round()),
+                            DeliveryBuild.class).orElse(null));
+        }
         DeliveryReview review = call(step.agent(), brief, DeliveryReview.class, attempt);
         if (review != null) {
-            DeliveryChecks.review(brief, evidence, review);
+            review = DeliveryChecks.review(brief, evidence, review);
             screen(review.toString());
             sameCheckout(evidence.fingerprint());
             this.board.recordSuccess(attempt, step.agent(), review);

@@ -7,6 +7,7 @@ import java.util.Objects;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.AttemptContext;
 import com.davidparry.factory.domain.agent.StepAttempt;
+import com.davidparry.factory.domain.memory.BoardFence;
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryStore;
 import com.davidparry.factory.domain.memory.NewEntry;
@@ -38,17 +39,22 @@ final class BoardWriter {
 
     /** A step's record of success lands in the same append as its output, or neither lands. */
     void write(Object output, WorkId work, long head, AttemptContext attempt) {
+        write(output, work, head, attempt, List.of());
+    }
+
+    /** The same write, with {@code records} ahead of the output in the same append. */
+    void write(Object output, WorkId work, long head, AttemptContext attempt, List<NewEntry> records) {
         if (this.spec.writeMemories().isEmpty() && attempt == null) {
             return;
         }
         String type = this.codec.typeOf(this.spec.outputType());
         String payload = this.codec.encode(output);
-        List<NewEntry> entries = new ArrayList<>();
+        List<NewEntry> entries = new ArrayList<>(records);
         this.spec.writeMemories().forEach(slice -> entries.add(new NewEntry(slice, type, payload)));
         if (attempt != null) {
             entries.addAll(StepAttempt.succeeded(attempt, this.spec.id(), type, payload).entries(this.codec,
                     attempt.report().pack()));
         }
-        this.memory.append(work, head, this.producer, entries);
+        BoardFence.append(this.memory, work, head, this.producer, entries);
     }
 }

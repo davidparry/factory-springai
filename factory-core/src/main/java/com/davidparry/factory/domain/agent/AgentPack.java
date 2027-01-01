@@ -30,24 +30,28 @@ import com.davidparry.factory.domain.memory.MemoryRead;
  *        when the pack says nothing
  * @param episodes how many earlier steps like this one the agent may be shown, or {@code null} for none
  * @param profile the profile the pack is composed with; empty for none
+ * @param mcpTools MCP tools from a server other than the factory's own that this pack lists; empty
+ *        when the pack names none
+ * @param autoApprove whether this pack accepts a critical security proposal without a person; true
+ *        when the pack omits {@code auto-approve}
  */
 public record AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
         List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm,
         ToolContract toolContract, String scope, HumanRules human, AgentContract contract, EpisodesReference episodes,
-        CompiledProfile profile) {
+        CompiledProfile profile, List<String> mcpTools, boolean autoApprove) {
 
     /** A pack without long-term memory, model settings, a tool contract or a scope. */
     public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
             List<MemoryRead> reads, List<MemoryId> writeMemories) {
         this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, null, null, null, null, null, null, null,
-                null);
+                null, null);
     }
 
     /** A pack without a tool contract or a scope. */
     public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
             List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm) {
         this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, null, null, null, null,
-                null, null);
+                null, null, null);
     }
 
     /** A pack without {@code human} rules, a contract, episodes or a profile. */
@@ -55,7 +59,25 @@ public record AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, Li
             List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm,
             ToolContract toolContract, String scope) {
         this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, toolContract, scope,
-                null, null, null, null);
+                null, null, null, null, null);
+    }
+
+    /** A pack without {@code mcp-tools}. */
+    public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
+            List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm,
+            ToolContract toolContract, String scope, HumanRules human, AgentContract contract,
+            EpisodesReference episodes, CompiledProfile profile) {
+        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, toolContract, scope,
+                human, contract, episodes, profile, null);
+    }
+
+    /** A pack that auto-approves a critical security proposal. */
+    public AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
+            List<MemoryRead> reads, List<MemoryId> writeMemories, LongTermReference longTerm, LlmOptions llm,
+            ToolContract toolContract, String scope, HumanRules human, AgentContract contract,
+            EpisodesReference episodes, CompiledProfile profile, List<String> mcpTools) {
+        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, longTerm, llm, toolContract, scope,
+                human, contract, episodes, profile, mcpTools, true);
     }
 
     public AgentPack {
@@ -77,9 +99,11 @@ public record AgentPack(AgentId id, ModelRole modelRole, String systemPrompt, Li
         tools = tools == null ? List.of() : List.copyOf(tools);
         reads = reads == null ? List.of() : List.copyOf(reads);
         writeMemories = writeMemories == null ? List.of() : List.copyOf(writeMemories);
+        mcpTools = mcpTools == null ? List.of() : List.copyOf(mcpTools);
         toolContract = (toolContract == null ? ToolContract.none() : toolContract).checkedAgainst(tools);
         requireDistinct(id, "skill", skills.stream().map(Skill::id).toList());
         requireDistinct(id, "tool", tools);
+        requireDistinct(id, "mcp tool", mcpTools);
         requireDistinct(id, "read memory", reads.stream().map(MemoryRead::slice).toList());
         requireDistinct(id, "write memory", writeMemories);
     }

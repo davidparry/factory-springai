@@ -95,6 +95,11 @@ class ObservedWorkflowObserverTest {
     void aTerminatedStepAndACallWithABlankModelAreNamedToo() {
         this.observer.observeStep(AgentId.READINESS,
                 () -> new StepOutcome.Terminated<>(new StepFailure.Fatal("step-deadline", "the deadline passed"), 2));
+        this.observer.observeStep(AgentId.READINESS, () -> new StepOutcome.Failed<>(
+                new StepFailure.Fatal("step-deadline", "failed"), 2));
+        this.observer.observeStep(AgentId.READINESS, () -> new StepOutcome.Paused<>(
+                new StepFailure.Fatal("tries", "paused"), 1, 1));
+        this.observer.guardrailViolated(AgentId.READINESS, "probe-model", ReasonCode.SCHEMA_INVALID);
         this.observer.observeCall(AgentId.READINESS, " ", () -> "text");
 
         assertThat(stopped(AppMeters.STEP).getLowCardinalityKeyValue("outcome").getValue()).isEqualTo("terminated");

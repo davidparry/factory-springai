@@ -2,7 +2,7 @@
 
 The lessons before this one decide a status, a refusal, a verdict, a design step, a memory, or a judgment. This lesson is where you look to see that decision, and which settings change it. The admin UI is [factory-admin-ui](../factory-admin-ui/src). [App.tsx](../factory-admin-ui/src/App.tsx) maps each address to a screen in [pages](../factory-admin-ui/src/pages), the pieces several screens share are in [parts](../factory-admin-ui/src/parts), the sidebar and top bar are in [shell](../factory-admin-ui/src/shell), and the cards, tables, and badges are in [ui](../factory-admin-ui/src/ui). It has no generated chapter: the generator covers Java, packs, and project files, and this client is TypeScript. The API it calls is [AdminController](chapters/admin/AdminController.md), [RunController](chapters/admin/RunController.md), and [PrometheusController](chapters/admin/PrometheusController.md).
 
-Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`, for `/a2a` when the A2A server is on, and for `/api/intake` when the intake is on.
+Leave the token box empty while the `local` profile is active. Outside that profile, set `factory.admin.token` and type the same value. `factory.runs.token` is the separate bearer token for `POST /api/runs`, for `/a2a` when the A2A server is on, and for `/api/intake` when the intake is on. Outside `local` the factory does not start without it. `/actuator/metrics` and `/actuator/prometheus` take the admin token, or `factory.metrics.token` when that is set; `/actuator/health` and `/actuator/info` stay open.
 
 ## Where each decision shows up
 
@@ -33,7 +33,8 @@ For delivery, open the run's `development.implement`, `development.validate`, `b
 These are the switches the earlier lessons depend on. The shipped values are in [application.yml](../factory-app/src/main/resources/application.yml).
 
 - `factory.screen.backend` is `phrases`. The screen lesson's malware text reaches `readiness` until this is `modeljars`.
-- `factory.improvement.git.enabled` is false. An accepted, allowlisted judgment still gets a local `improve/` ref, and the publish note says the remote pull request was not opened. `true` asks GitHub, and only when `factory-github-token` resolves. The publisher still never merges.
+- `factory.improvement.git.enabled` is false. An accepted, allowlisted judgment still gets a local `improve/` ref, and the publish note says the remote pull request was not opened. `true` asks GitHub, and only when `factory-github-token` resolves. The publisher still never merges. The default base branch is `trunk`.
+- `factory.applications.roots` is empty, which lets a run name a directory under the process temp directory. A non-empty list confines local paths to those roots. The sandbox is always allowed. A public clone is refused unless the host resolves only to public addresses, and it stops after `factory.applications.clone-timeout` (60s). The cache keeps `factory.applications.cache-size` trees (32).
 - `factory.improvement.enabled` is true. `false` leaves the daemon thread off, and pending rows wait.
 - The `jdbc` profile sets `factory.improvement.backend` to `jdbc`, so the replay survives a restart. Without it the replay is in the process, including when Redis or the vault holds the board.
 - `factory.governance.kill-switch` and `POST /api/admin/governance/kill-switch` stop the next factory step in this process. They do not delete a judgment already stored.
@@ -47,10 +48,12 @@ These are the switches the earlier lessons depend on. The shipped values are in 
 - `factory.tests.run.enabled` and `factory.tests.run.timeout` govern the checkout runner. The spec server uses the checkout's wrapper or the build tool on `PATH`. Delivery uses Maven `verify` or Gradle `check`, preserving the client's configured coverage checks. Deployed Cloud Foundry defaults to off; `ops/local/run.sh` defaults to on unless `FACTORY_TESTS_RUN_ENABLED=false`. A disabled or missing runner leaves verification unavailable, even if a person reviewed the RED artifacts. A client's build executes its own code on this host.
 - `factory.canary.enabled` is true on every profile except `local`, so the live models replay the golden cases. A model that misses one is taken out of routing for every agent until a later check passes it, and a step whose models are all out fails with `no-model-available`. On `local` no live model replays them.
 - `factory.admin.token` is empty on `local`, which leaves the admin API open, screen overrides included, until an inbox sends notices outside the process: then the factory does not start without a token. `factory.admin.people.<name>` gives each person a token of their own, so an answer or a screen override they make records `person:<name>`. The shared token records `person:admin`. While the API is open, an answer records `person:local` and an override records the name its request gives, which nothing checks.
+- `factory.runs.token` is empty on `local`, which leaves `/api/runs`, `/api/intake` and `/a2a` open. Outside `local` the factory does not start without it.
+- `factory.metrics.token` is optional. Outside `local`, `/actuator/metrics` and `/actuator/prometheus` require a bearer token: this one, or an admin token. Health and info stay open.
 
 ## Alerts that start a run
 
-[ops/prometheus/rules/guardrails.yml](../ops/prometheus/rules/guardrails.yml) holds six alert rules on the factory's meters, each a warning. `prometheus.yml` loads them, and `guardrails.test.yml` beside them is promtool's test of them.
+[ops/prometheus/rules/guardrails.yml](../ops/prometheus/rules/guardrails.yml) holds nine alert rules on the factory's meters. Eight are warnings. `SecurityReviewBlocked` is critical. `prometheus.yml` loads them, and `guardrails.test.yml` beside them is promtool's test of them.
 
 | Alert | Reads | Fires on |
 | --- | --- | --- |
@@ -60,6 +63,9 @@ These are the switches the earlier lessons depend on. The shipped values are in 
 | `McpCallsFailing` | `app_ai_mcp_call_total`, by step and tool | more than a fifth of the calls that reached the server failing over 15 minutes, held for 5 minutes |
 | `SchemaRetriesExhausted` | `app_ai_schema_retry_total` | more than 0.1 repair rounds a second over 15 minutes, held for 5 minutes |
 | `RequirementsBacklogStuck` | the gauge `app_ai_requirements_pending_evaluation` | a value above 0, held for 30 minutes |
+| `JudgeUnavailable` | `app_ai_unjudged_total` with outcome `judge-unavailable`, by step | any such outcome in the last 5 minutes, held for 1 minute |
+| `SecurityReviewBlocked` | `app_ai_security_review_total` with outcome `blocked`, by checkpoint | a critical finding in the last 5 minutes, held for 1 minute |
+| `RuntimeViolationHigh` | `app_ai_violation_total` with outcome `high`, by step | more than 0.1 a second over 15 minutes, held for 5 minutes |
 
 A `tool-max` series counts the calls a pack's `tool-maximums` refused, so `ToolLimitHitRepeatedly` stays quiet until a pack sets one, and the shipped packs set none. The gauge counts the works whose runs wait for answers, from an index the instances that share a board store share.
 

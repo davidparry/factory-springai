@@ -14,6 +14,7 @@ import com.davidparry.factory.domain.agent.AskCondition;
 import com.davidparry.factory.domain.agent.AskKind;
 import com.davidparry.factory.domain.agent.AskRule;
 import com.davidparry.factory.domain.agent.HumanOutcome;
+import com.davidparry.factory.domain.agent.HumanPage;
 import com.davidparry.factory.domain.agent.HumanRulebook;
 import com.davidparry.factory.domain.agent.HumanRules;
 import com.davidparry.factory.domain.agent.PageValues;
@@ -53,6 +54,14 @@ public final class HumanGate {
 
     /** Why a run whose catalog no person may confirm stops before design. */
     static final String UNCONFIRMED = "unconfirmed-catalog";
+
+    private static final AskRule PROPOSAL_RULE = new AskRule(1, new AskCondition.Always(),
+            new HumanPage(
+                    "A critical security proposal waits for a person before later requirements proceed.\n\n{{reason}}",
+                    values -> "<p>A critical security proposal waits for a person before later requirements proceed.</p>"
+                            + "<p>" + values.reason() + "</p>",
+                    AskKind.REVIEW.outcomes(), "{\"type\":\"object\"}", "{}"),
+            List.of());
 
     private final HumanRulebook rules;
 
@@ -176,6 +185,18 @@ public final class HumanGate {
     public Stop confirm(RunBoard board, AgentId agent, StepKey step, String reason, long attempt) {
         return this.rules.rules(agent).confirm().map(rule -> open(board, agent, step, rule, reason, 0, "", attempt))
                 .orElseGet(() -> Stop.of(RunStatus.ESCALATED, UNCONFIRMED, step.value()));
+    }
+
+    /**
+     * A critical security proposal waits for a person when auto-approve is off. The request names
+     * the checkpoint's success at {@code attempt}. A gate with no tokens escalates with
+     * {@code security-proposal}.
+     */
+    public Stop proposal(RunBoard board, AgentId agent, StepKey step, String reason, long attempt) {
+        if (this.tokens == null) {
+            return Stop.of(RunStatus.ESCALATED, "security-proposal", step.value());
+        }
+        return open(board, agent, step, PROPOSAL_RULE, reason, 0, "", attempt);
     }
 
     /**

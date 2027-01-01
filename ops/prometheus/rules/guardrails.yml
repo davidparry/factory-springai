@@ -62,3 +62,31 @@ groups:
           severity: warning
         annotations:
           summary: 'Requirements have been pending evaluation for 30 minutes'
+
+      # A judge that cannot score fails the step closed. Any such outcome is a fault, not a
+      # rejection the author can fix.
+      - alert: JudgeUnavailable
+        expr: sum by (step) (rate(app_ai_unjudged_total{outcome="judge-unavailable"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'The judge for step {{ $labels.step }} is unavailable, so the step fails closed'
+
+      # An open critical finding holds the run. The alert names the checkpoint that found it.
+      - alert: SecurityReviewBlocked
+        expr: sum by (step) (rate(app_ai_security_review_total{outcome="blocked"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 'A critical security finding blocks checkpoint {{ $labels.step }}'
+
+      # A high-severity runtime check that keeps firing means a step is leaving its contract.
+      - alert: RuntimeViolationHigh
+        expr: sum by (step) (rate(app_ai_violation_total{outcome="high"}[15m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: 'Step {{ $labels.step }} keeps recording a high-severity runtime violation'

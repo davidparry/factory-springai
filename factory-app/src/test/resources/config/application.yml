@@ -9,6 +9,8 @@ spring:
 factory:
   improvement:
     enabled: false
+  assurance:
+    enabled: false
   # The canary's checks would take the scripted replies of the run under test; ReadinessCanaryTest
   # checks it on its own, and CloudFoundryProfileTest that the application turns it on.
   canary:
@@ -20,3 +22,15 @@ factory:
     owner: test-owner
   requirements:
     directory: target/requirements
+  models:
+    # ScriptedModels holds Anthropic and Ollama only. Review stays on the scripted design model.
+    review:
+      provider: anthropic
+      model: claude-sonnet-5-5
+      effort: medium
+      max-tokens: 16000
+      prompt-cache: conversation
+      fallbacks:
+        - provider: ollama
+          model: "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
+          max-tokens: 4096

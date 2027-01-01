@@ -4,7 +4,7 @@ Package `com.davidparry.factory.domain.run`. Source: [factory-core/src/main/java
 
 ## The type
 
-One pass of a work's run at a time, across every instance that shares the board store: a pass that starts while another pass of its work runs waits for that one to end, then runs on what the board holds by then. Passes of different works do not wait for each other. Each work's turn is kept on a lease board of its own, `pass-lease-<sha256 of the work id>`, so the run's board holds none of it. Run intake refuses work ids with this prefix.
+One pass of a work's run at a time, across every instance that shares the board store: a pass that starts while another pass of its work runs waits for that one to end, then runs on what the board holds by then. Passes of different works do not wait for each other. Each work's renewable lease is kept on a board of its own, `pass-lease-<sha256 of the work id>`. The work board can also carry a fence that prevents a displaced graph pass from writing at a newer head. Reentering the same work on the holding thread shares the outer owner's turn.
 
 Public surface:
 

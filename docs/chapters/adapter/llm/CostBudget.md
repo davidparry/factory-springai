@@ -22,4 +22,4 @@ Public surface:
 
 1. US dollars one model may spend over a rolling minute, day and month, by every agent together, counted at the prices in its profile.
 2. `limitMicros`, `requirePriced`.
-3. `limitsAreCountedInMicroDollars` in [factory-core/src/test/java/com/davidparry/factory/adapter/llm/CostBudgetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/llm/CostBudgetTest.java) is the first test of `CostBudget`. It exercises the behavior named by that method: limits are counted in micro dollars. Other tests in that file: `refusesALimitOfNothingOrLess`, `aBudgetNeedsAModelWithPrices`.
+3. `limitsAreCountedInMicroDollars` in [factory-core/src/test/java/com/davidparry/factory/adapter/llm/CostBudgetTest.java](../../../../factory-core/src/test/java/com/davidparry/factory/adapter/llm/CostBudgetTest.java) is the first test of `CostBudget`. It exercises the behavior named by that method: limits are counted in micro dollars. Other tests in that file: `refusesALimitOfNothingOrLess`, `aBudgetNeedsAModelWithPrices`, `anAgentBudgetNeedsAPricedModel`.

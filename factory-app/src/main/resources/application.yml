@@ -16,8 +16,8 @@ spring:
       read-timeout: 120s
   ai:
     # spring.ai.model.chat is deliberately unset. Pinning it to one provider switches the other
-    # provider auto-configurations off, and the design and decision steps are meant to run on
-    # different models. The model each agent uses comes from factory.models below via its
+    # provider auto-configurations off, and the design, review and decision steps are meant to run
+    # on different models. The model each agent uses comes from factory.models below via its
     # ModelRole, applied as default ChatOptions per agent, not from spring.ai.<provider>.chat.options.
     # Never set temperature, top-p or top-k there: they would reach models that reject them, so
     # startup refuses them for such models.
@@ -33,13 +33,19 @@ spring:
         max-interval: 8s
     openai:
       api-key: ${OPENAI_API_KEY:not-set}
-      # The OpenAI SDK appends chat/completions to this as it is, so it ends in the API version.
+      # The OpenAI SDK appends the chat path to this as it is, so it ends in the API version.
+      # Responses uses /responses; Chat Completions uses /chat/completions.
       base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}
       timeout: 120s
       # The official SDK retries 408, 409, 429 and 5xx itself. Once is enough: a model that is still
       # failing hands the call to the next model in its category (factory.models.<category>.fallbacks),
       # and the step's own retries sit above that. More SDK retries only delay the fallback.
       max-retries: 1
+      chat:
+        # gpt-6.1-sol reasons and calls tools only on /v1/responses. Chat Completions answers that
+        # combination with HTTP 400. An OpenAI-compatible endpoint that speaks only Chat Completions
+        # sets this to chat-completions.
+        api: responses
     anthropic:
       api-key: ${ANTHROPIC_API_KEY:not-set}
       timeout: 120s
@@ -73,6 +79,13 @@ spring:
         on-limit-exceeded: return_error_response
 
 factory:
+  # Judging and the security checkpoints. Off, a run keeps the route it had before them.
+  assurance:
+    enabled: true
+    rounds: 2
+    budget: 40000
+    security-review:
+      auto-approve: true
   # The backend each component uses. Its own key wins, then the shared one, then the default:
   # factory.memory.backend moves every memory part, factory.memory.locks.backend only the locks.
   # Messages, archive and secrets read factory.<component>.backend, then factory.cloud. A backend
@@ -92,6 +105,13 @@ factory:
   # Checkouts for a session live here, one directory per repository: <root>/<session id>/<name>.
   sandbox:
     root: ${FACTORY_SANDBOX_ROOT:target/agent-sandbox}
+  # Local directories a run may name. Empty allows the process temp directory. The sandbox is
+  # always allowed. A public clone is stopped after clone-timeout, and the cache keeps cache-size
+  # trees.
+  applications:
+    roots: []
+    clone-timeout: 60s
+    cache-size: 32
   # A checkout's requirements/ file that holds this many requirements, asks and derived ones
   # together, takes no new ask. The catalog step has the spec server include a new file for the
   # request's business area, and records the ask there.
@@ -100,29 +120,26 @@ factory:
   # The spec MCP server, factory-spec-mcp: one per checkout, started on the java the factory runs
   # on when a step first asks for that checkout's tools, and stopped once it has been idle this
   # long, to start again on the next call. It is the only writer of a catalog. Its requirement and
-  # spec tools are given to the catalog and design agents, for reading and for writing, with `by`
-  # pinned to automatic, so no agent can relay a person's approval. The factory writes what a reply
-  # holds that an agent did not write, through the same server, includes new files with it,
-  # validates the catalog after the catalog and technical steps, and sends `by: user` only when a
+  # spec tools are given to the catalog and design agents, for reading, with `by` pinned to
+  # automatic, so no agent can relay a person's approval. The factory writes each reply through
+  # the same server, includes new files with it, validates the catalog after the catalog and
+  # technical steps, and sends `by: user` only when a
   # person approves the catalog before design. The factory's jar carries the server's, so no launch
   # sets anything; SPEC_MCP_JAR names another build of it.
   spec:
     jar: ${SPEC_MCP_JAR:classpath:spec/factory-spec-mcp.jar}
     idle: 10m
   # The testing steps after the technical design run each unit's tests through its checkout's spec
-  # server, on this host: with the command the server's build definitions give, the wrapper first,
-  # with only the variables a build tool needs, and stopped with every process it started after the
-  # timeout, which has to end inside runs.step-deadline. With runs off, or no JDK or build tool on
-  # the host, the unit step's run is unverified and a person confirms the tests.
+  # server: with the command the server's build definitions give, the wrapper first, in a hardened
+  # container unless sandbox is host, with only the variables a build tool needs, and stopped with
+  # every process it started after the timeout, which has to end inside runs.step-deadline. With
+  # runs off, without Docker, or with host execution and no JDK or build tool, the unit step's run
+  # is unverified and a person confirms the tests.
   tests:
     run:
       enabled: true
       timeout: 4m
-  # One command server per session, rooted at <sandbox>/<server session id>. Empty until a launch
-  # exports the java command and the factory-cli-mcp jar. The factory starts that process itself.
-  cli:
-    command: ${CLI_MCP_COMMAND:}
-    jar: ${CLI_MCP_JAR:}
+      sandbox: docker
   # The catalog step asks a person when this directory cannot be created. The notice stays in
   # this process until an environment names a channel of its own.
   hitl:
@@ -136,8 +153,6 @@ factory:
   requirements:
     directory: target/requirements
     project: Application
-  secrets:
-    name: factory-model-key
   # The replay of every finished pass. memory keeps it in this process; jdbc keeps it in Postgres.
   # The worker judges pending passes on its own thread. An accepted pack, code, or configuration
   # edit is committed to a local improve/ branch without checking it out, and the diff is stored
@@ -150,7 +165,7 @@ factory:
     git:
       enabled: false
       repository: davidparry/factory-springai
-      base: main
+      base: trunk
       token-secret: factory-github-token
       workspace: ""
   # The readiness canary replays the golden cases, and a renumbered copy of each, on a board of its
@@ -241,6 +256,21 @@ factory:
       # one with the smallest window that holds the fixed prompt, the task and the reserved reply,
       # so a small request stays local and a big one moves up to Claude. A model the request does
       # not fit, and for cheapest one without prices, goes last; a cooling model always does.
+      strategy: ordered
+    # Reviewers and architecture judges. gpt-6.1-sol rejects sampling, so no temperature is set;
+    # ModelRole leaves REVIEW as DESIGN leaves it. Its thinking counts against max-tokens. A missing
+    # OpenAI key does not fail startup: the client is built with the placeholder key, and a call
+    # that the key refuses moves to the Ollama fallback. Leave this block unset to run review on
+    # the design model.
+    review:
+      provider: openai
+      model: gpt-6.1-sol
+      # Its thinking counts against max-tokens, so 4096 could leave nothing for the answer.
+      max-tokens: 16000
+      fallbacks:
+        - provider: ollama
+          model: "qwen3.6:35b-a3b-coding-mtp-q4_K_M"
+          max-tokens: 4096
       strategy: ordered
     # The judge. Small, local, and deterministic: ModelRole pins its temperature to 0 in code. It
     # runs inside this JVM, on the CPU, so java needs --add-modules=jdk.incubator.vector and
@@ -505,16 +535,17 @@ factory:
     # in this process, a poller here drains that queue.
     enabled: false
   runs:
-    # Bearer token for /api/runs, /api/intake and /a2a. Empty leaves them open, as an empty admin
-    # token does.
+    # Bearer token for /api/runs, /api/intake and /a2a. Required when the local profile is not
+    # active. Empty on local leaves them open, as an empty admin token does.
     token: ""
     # Distinct steps one run may start; each round counts separately. Allow 22 steps for the
     # survey through the initial RED review, 4 for delivery, and room for two further delivery
     # rounds (4 each) with scenario, unit-test and RED-review rework (3 each).
     max-steps: 40
     # Prompt and completion tokens over every attempt of every step, including the pessimistic
-    # estimate on the call in progress. 600000 includes room for implementation, review and rework.
-    max-tokens: 600000
+    # estimate on the call in progress. An assured live run spent 599041 tokens and stopped at
+    # tests.unit, before implementation. 1200000 leaves room for that path, delivery and rework.
+    max-tokens: 1200000
     # Wall time from a run's first start, waiting for answers included.
     max-duration: 30m
     # Readiness rounds before a run that still needs answers is escalated.
@@ -548,6 +579,10 @@ factory:
     # One pass of a work runs at a time, on any instance; another pass of the work waits for it.
     # A live pass renews its turn every third of this, and one whose instance died frees it within it.
     lease: 30s
+  metrics:
+    # Optional bearer token for /actuator/metrics and /actuator/prometheus outside the local
+    # profile. Those endpoints also take an admin token. Health and info stay open.
+    token: ${FACTORY_METRICS_TOKEN:}
   prometheus:
     # The Prometheus tab reads stored samples and alerts from this server. Empty means none is
     # configured. Both laptop run scripts point it at the Prometheus in the Cloud Foundry compose

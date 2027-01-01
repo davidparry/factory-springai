@@ -2,8 +2,8 @@
 # Starts the factory on this machine the way the cloud deployment runs it, and leaves the admin
 # UI up so you can look at it.
 #
-#   ops/local/run.sh              Postgres, Redis, Kafka, Prometheus, the request page, Mailpit, the app, the admin UI, then one requirements event
-#   ops/local/run.sh --no-smoke   the same, without that event
+#   ops/local/run.sh              Postgres, Redis, Kafka, Prometheus, the request page, Mailpit, the app, the admin UI, then the Playwright pet-adoption smoke
+#   ops/local/run.sh --no-smoke   start the same services without submitting a workflow
 #   ops/local/run.sh down         stop the app, the admin UI, and both local Docker stacks, keeping their data
 #   ops/local/run.sh down -v      stop them and delete the data
 #
@@ -15,10 +15,10 @@
 # VCAP_SERVICES, the same bindings a Cloud Foundry foundation injects. This repo has no Spring Cloud Config server.
 # The local profile is on as well. This script gives that process an admin token and prints it
 # here, and only here, so it can be pasted into the Admin token box. A cloud deploy does not print it.
-# Once the admin UI is answering, the script prints its URL, before the requirements event.
+# Once the admin UI is answering, the script prints its URL and runs live-ui.sh against it.
 #
-# The requirements event is one JSON record on factory-runs, the same shape as Giving it work.
-# It checks that the board accepted the work. It does not wait for a model to finish.
+# The smoke submits CL:smoke-client in the browser, answers workflow requests and waits for
+# delivery. The app and UI stay up on success or failure; the launcher returns the smoke result.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -154,7 +154,7 @@ if (echo >/dev/tcp/127.0.0.1/5173) >/dev/null 2>&1; then
 fi
 
 echo "Building the jar with jdbc, redis and kafka"
-(cd "$root" && mvn -B -q package -pl factory-app,factory-git-mcp,factory-client-mcp,factory-cli-mcp -am -DskipTests -DskipITs -Dchapters.skip=true \
+(cd "$root" && mvn -B -q package -pl factory-app,factory-git-mcp,factory-client-mcp -am -DskipTests -DskipITs -Dchapters.skip=true \
   -Dwithout-aws -Dwithout-gcp -Dwithout-modeljars -Dwith-redis -Dwith-kafka)
 version=$(awk '
   /<artifactId>factory-springai<\/artifactId>/ { found = 1; next }
@@ -174,12 +174,27 @@ fi
 echo "Building the request page"
 (cd "$root/factory-hitl-ui" && { [[ -d node_modules ]] || npm ci --no-audit --no-fund; } && npm run build)
 
+mkdir -p "$run_dir"
+if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
+  if [[ -s $run_dir/admin.token ]]; then
+    FACTORY_ADMIN_TOKEN=$(cat "$run_dir/admin.token")
+  else
+    FACTORY_ADMIN_TOKEN=$(openssl rand -hex 16)
+    printf '%s' "$FACTORY_ADMIN_TOKEN" >"$run_dir/admin.token"
+    chmod 600 "$run_dir/admin.token"
+  fi
+fi
+export FACTORY_ADMIN_TOKEN
+# The local profile leaves metrics open; Prometheus still needs the credentials file the compose
+# mount names.
+printf '%s' "${FACTORY_METRICS_TOKEN:-$FACTORY_ADMIN_TOKEN}" >"$cloud/metrics-token"
+chmod 644 "$cloud/metrics-token"
+export FACTORY_METRICS_TOKEN_FILE="$cloud/metrics-token"
+
 echo "Starting Postgres, Redis, Kafka, Prometheus, the request page and Mailpit"
 "${compose[@]}" up -d --wait
 source "$cloud/services.sh"
 configure_local_services "$cloud/vcap-services.json" "${compose[@]}"
-
-mkdir -p "$run_dir"
 export VCAP_APPLICATION='{"application_name": "factory-springai", "space_name": "local"}'
 sandbox="${FACTORY_SANDBOX_ROOT:-/Users/davidparry/code/docker_mnt/agent-sandbox}"
 mkdir -p "$sandbox"
@@ -199,27 +214,10 @@ if [[ ! -f $client_jar ]]; then
   exit 1
 fi
 export CLIENT_MCP_JAR="$client_jar"
-export CLI_MCP_COMMAND="${JAVA_HOME}/bin/java"
-cli_jar="$root/factory-cli-mcp/target/factory-cli-mcp-${version}.jar"
-if [[ ! -f $cli_jar ]]; then
-  echo "run: the build did not produce ${cli_jar}" >&2
-  exit 1
-fi
-export CLI_MCP_JAR="$cli_jar"
 export SPRING_PROFILES_ACTIVE=jdbc,redis,cloudfoundry,local,git-mcp,client-mcp
 # This launcher runs with a JDK and build tools; deployed Cloud Foundry still defaults to off.
 export FACTORY_TESTS_RUN_ENABLED="${FACTORY_TESTS_RUN_ENABLED:-true}"
 export FACTORY_GOVERNANCE_OWNER=local
-if [[ -z ${FACTORY_ADMIN_TOKEN:-} ]]; then
-  if [[ -s $run_dir/admin.token ]]; then
-    FACTORY_ADMIN_TOKEN=$(cat "$run_dir/admin.token")
-  else
-    FACTORY_ADMIN_TOKEN=$(openssl rand -hex 16)
-    printf '%s' "$FACTORY_ADMIN_TOKEN" >"$run_dir/admin.token"
-    chmod 600 "$run_dir/admin.token"
-  fi
-fi
-export FACTORY_ADMIN_TOKEN
 
 print_admin_token() {
   if [[ ",${SPRING_PROFILES_ACTIVE}," == *,local,* ]]; then
@@ -286,48 +284,10 @@ fi
 
 echo "Admin: ${ui_url}"
 
+smoke_status=0
 if [[ $smoke -eq 1 ]]; then
-  work="smoke-$(date +%Y%m%d%H%M%S)"
-  payload=$(printf '%s\n' \
-    "{\"work\":{\"value\":\"${work}\"},\"kind\":\"START\",\"text\":\"Invoices are issued in EUR and kept for 90 days.\",\"contexts\":[\"product:billing\"],\"owner\":\"local\",\"riskTier\":\"low\"}")
-  kafka=$("${compose[@]}" ps -q kafka)
-  echo "Sending a requirements event for ${work}"
-  # The app creates factory-runs as it starts. Wait until the broker has that topic, so the
-  # producer does not land on a cluster that has never heard of it.
-  topic_ready=0
-  for _ in $(seq 1 30); do
-    if docker exec "$kafka" \
-        /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list 2>/dev/null \
-        | grep -qx factory-runs; then
-      topic_ready=1
-      break
-    fi
-    sleep 1
-  done
-  if [[ $topic_ready -ne 1 ]]; then
-    echo "run: Kafka has no factory-runs topic. The factory did not create it. Log: ${run_dir}/app.log" >&2
-    exit 1
-  fi
-  printf '%s\n' "$payload" | docker exec -i "$kafka" \
-    /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic factory-runs
-  accepted=0
-  for _ in $(seq 1 30); do
-    if curl -sf "${app_url}/api/runs/${work}" >/dev/null; then
-      accepted=1
-      break
-    fi
-    sleep 2
-  done
-  if [[ $accepted -ne 1 ]]; then
-    echo "run: the requirements event was sent, but ${work} is not on the board yet." >&2
-    echo "The app and the UI are still running. Log: ${run_dir}/app.log" >&2
-    print_admin_token
-    exit 1
-  fi
-  echo "Requirements accepted: ${ui_url}/works/${work}"
-  if command -v open >/dev/null; then
-    open "${ui_url}/works/${work}"
-  fi
+  echo "Running the pet-adoption smoke in Playwright"
+  "$here/live-ui.sh" || smoke_status=$?
 else
   echo "Smoke test skipped."
   if command -v open >/dev/null; then
@@ -341,3 +301,4 @@ echo "Requests: http://127.0.0.1:5174/r, from a request's link; mail on ${mailpi
 print_admin_token
 echo "Logs:     ${run_dir}/app.log and ${run_dir}/ui.log"
 echo "Stop:     ops/local/run.sh down"
+exit "$smoke_status"

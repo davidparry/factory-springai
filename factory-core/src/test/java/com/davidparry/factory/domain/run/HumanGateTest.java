@@ -1481,6 +1481,23 @@ class HumanGateTest {
     }
 
     @Test
+    void aCriticalProposalOpensARequestAndAGateWithoutTokensEscalates() {
+        RunBoard board = board();
+        HumanGate.Stop opened = gate().proposal(board, AgentId.SECURITY_REVIEW,
+                new StepKey("security.review.baseline#1"), "Drop the card from the log.", 4L);
+
+        assertThat(opened.status()).isEqualTo(RunStatus.WAITING);
+        assertThat(opened.request().reason()).isEqualTo("Drop the card from the log.");
+        assertThat(opened.request().attempt()).isEqualTo(4L);
+        assertThat(board.humanRequests()).hasSize(1);
+
+        HumanGate.Stop none = HumanGate.none(this.clock).proposal(board, AgentId.SECURITY_REVIEW,
+                new StepKey("security.review.baseline#1"), "Drop the card from the log.", 4L);
+        assertThat(none.status()).isEqualTo(RunStatus.ESCALATED);
+        assertThat(none.reason()).isEqualTo("security-proposal");
+    }
+
+    @Test
     void outcomesNameTheirCodesAndSides() {
         assertThat(HumanOutcome.of("needs-info")).contains(HumanOutcome.NEEDS_INFO);
         assertThat(HumanOutcome.of("maybe")).isEmpty();

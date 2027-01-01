@@ -25,6 +25,17 @@ public record TechnicalDesign(Application application, List<Change> changes, Lis
         design = design == null ? "" : design;
     }
 
+    /** Formats a criterion without repeating a clause's keyword when the draft supplied it. */
+    public static String criterion(String given, String when, String then) {
+        return "Given " + bare(given, "given") + ", when " + bare(when, "when") + ", then " + bare(then, "then");
+    }
+
+    private static String bare(String part, String keyword) {
+        String text = part.strip();
+        return text.regionMatches(true, 0, keyword + " ", 0, keyword.length() + 1)
+                ? text.substring(keyword.length() + 1).strip() : text;
+    }
+
     /** The application the survey found: its name, language, build, and what is already there. */
     public record Application(String name, String language, String build, String present) {
 

@@ -32,7 +32,7 @@ export function PrometheusPage() {
     ...metricGroups.map(({ id, label }) => ({ id, label, count: grouped.get(id)?.size ?? 0 })),
   ];
   const tab = useTab(tabs, "group");
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -41,6 +41,7 @@ export function PrometheusPage() {
   const shownGroups = metricGroups.filter(({ id }) => (tab === "all" || tab === id) && grouped.has(id));
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="Prometheus"
         help={fields.prometheus}

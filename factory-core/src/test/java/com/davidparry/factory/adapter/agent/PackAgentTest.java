@@ -19,6 +19,7 @@ import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentObserver;
 import com.davidparry.factory.domain.agent.AgentSession;
+import com.davidparry.factory.domain.agent.AgentOptions;
 import com.davidparry.factory.domain.agent.AgentSpec;
 import com.davidparry.factory.domain.agent.ModelRole;
 import com.davidparry.factory.domain.agent.OutputGuard;
@@ -50,6 +51,24 @@ class PackAgentTest {
     private final JsonMemoryCodec codec = JsonFixtures.codec();
 
     private final InMemoryMemoryStore memory = new InMemoryMemoryStore(Clock.systemUTC());
+
+    @Test
+    void aFactoryRecordedReplyIsNotWrittenAndARejectedEvidenceCheckFailsTheCall() {
+        AgentSpec<String, Answer> recorded = probe().writeMemories(MemoryId.DECISIONS)
+                .options(AgentOptions.recordedByFactory()).build();
+        ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
+        assertThat(agent(recorded, model).run("ok", new AgentSession(WORK)).status()).isEqualTo("READY");
+        assertThat(this.memory.head(WORK)).isZero();
+
+        AgentSpec<String, Answer> checked = probe().options(AgentOptions.checked((input, output) -> {
+            throw new IllegalArgumentException("the citation is missing");
+        })).build();
+        ScriptedChatModel again = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}")
+                .respondsWith("{\"status\":\"READY\"}").respondsWith("{\"status\":\"READY\"}")
+                .respondsWith("{\"status\":\"READY\"}");
+        assertThatThrownBy(() -> agent(checked, again).run("ok", Sessions.fresh()))
+                .isInstanceOf(StepFailureException.class);
+    }
 
     @Test
     void mapsTypedInputOntoTheUserMessageAndStructuredOutputOntoTheReturnType() {
@@ -91,6 +110,16 @@ class PackAgentTest {
         Agent<String, String> agent = agent(spec, model);
 
         assertThat(agent.run("ping", new AgentSession(WORK))).isEqualTo("pong");
+        ScriptedChatModel retrying = ScriptedChatModel.scripted().respondsWith("first").respondsWith("second");
+        PackAgent<String, String> gated = (PackAgent<String, String>) agent(spec, retrying);
+        gated.gated(new OutputGate() {
+            @Override
+            public <O> OutputGate.Passed<O> pass(AgentSpec<?, O> ignored, String task, AgentSession session, O output,
+                    java.util.function.Function<String, O> again) {
+                return new OutputGate.Passed<>(again.apply("again"), List.of());
+            }
+        });
+        assertThat(gated.run("ping", new AgentSession(WORK))).isEqualTo("second");
         assertThat(agent.id()).isEqualTo(new AgentId("echo"));
         assertThat(agent.inputType()).isEqualTo(String.class);
         assertThat(agent.outputType()).isEqualTo(String.class);
@@ -162,7 +191,7 @@ class PackAgentTest {
     void evidenceGatedAgentsReturnTheirCandidateWithoutPublishingMemories(String id) {
         AgentSpec<String, Answer> spec = AgentSpec.of(new AgentId(id), String.class, Answer.class)
                 .modelRole(ModelRole.DECISION).systemPrompt("Judge.").userMessage(input -> input)
-                .writeMemories(MemoryId.DECISIONS).build();
+                .writeMemories(MemoryId.DECISIONS).options(AgentOptions.recordedByFactory()).build();
         ScriptedChatModel model = ScriptedChatModel.scripted().respondsWith("{\"status\":\"READY\"}");
 
         assertThat(agent(spec, model).run("Candidate evidence", new AgentSession(WORK))).isEqualTo(new Answer("READY"));

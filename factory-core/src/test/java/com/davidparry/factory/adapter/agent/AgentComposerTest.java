@@ -10,6 +10,7 @@ import org.springframework.core.io.DefaultResourceLoader;
 
 import com.davidparry.factory.domain.agent.Agent;
 import com.davidparry.factory.domain.agent.AgentBinding;
+import com.davidparry.factory.domain.agent.AgentOptions;
 import com.davidparry.factory.domain.agent.AgentId;
 import com.davidparry.factory.domain.agent.AgentPack;
 import com.davidparry.factory.domain.agent.AgentSession;
@@ -26,6 +27,12 @@ import com.davidparry.factory.domain.agent.RuleKind;
 import com.davidparry.factory.domain.delivery.DeliveryBrief;
 import com.davidparry.factory.domain.delivery.DeliveryReview;
 import com.davidparry.factory.domain.delivery.DevelopmentDraft;
+import com.davidparry.factory.domain.assurance.Assessment;
+import com.davidparry.factory.domain.assurance.JudgeBrief;
+import com.davidparry.factory.domain.assurance.OptionBrief;
+import com.davidparry.factory.domain.assurance.OptionScores;
+import com.davidparry.factory.domain.assurance.SecurityBrief;
+import com.davidparry.factory.domain.assurance.SecurityReview;
 import com.davidparry.factory.domain.design.ComponentBrief;
 import com.davidparry.factory.domain.design.ComponentDraft;
 import com.davidparry.factory.domain.design.DesignGuard;
@@ -170,7 +177,8 @@ class AgentComposerTest {
                 AgentBinding.of(AgentId.DESIGN_TASK_PLAN, TaskPlanBrief.class, TaskPlan.class,
                         TaskPlanBrief::render, new TaskPlanGuard(codec)),
                 AgentBinding.of(AgentId.TRACEABILITY, RequirementsAndDraft.class, TraceabilityReport.class,
-                        RequirementsAndDraft::render, new TraceabilityGuard(codec)),
+                        RequirementsAndDraft::render, new TraceabilityGuard(codec))
+                        .with(AgentOptions.computedBy(brief -> TraceabilityReport.of(brief.draft()))),
                 AgentBinding.of(AgentId.ARCHITECTURE_DESIGN_REVIEW, DesignReviewBrief.class, DesignReview.class,
                         DesignReviewBrief::render, new DesignReviewGuard(codec)),
                 AgentBinding.of(AgentId.DESIGN_TECHNICAL, RequirementsAndDraft.class, TechnicalDesign.class,
@@ -189,9 +197,19 @@ class AgentComposerTest {
                 AgentBinding.of(AgentId.DEVELOPMENT_IMPLEMENT, DeliveryBrief.class, DevelopmentDraft.class,
                         DeliveryBrief::render),
                 AgentBinding.of(AgentId.DEVELOPMENT_VALIDATE, DeliveryBrief.class, DeliveryReview.class,
-                        DeliveryBrief::render),
+                        DeliveryBrief::render).with(AgentOptions.checked((brief, review) -> {
+                            if (brief.evidence() != null) {
+                                com.davidparry.factory.domain.delivery.DeliveryChecks.review(brief, brief.evidence(),
+                                        review);
+                            }
+                        })),
                 AgentBinding.of(AgentId.ARCHITECTURE_DELIVERY_REVIEW, DeliveryBrief.class, DeliveryReview.class,
                         DeliveryBrief::render),
+                AgentBinding.of(AgentId.QUALITY_JUDGE, JudgeBrief.class, Assessment.class, JudgeBrief::render),
+                AgentBinding.of(AgentId.SECURITY_REVIEW, SecurityBrief.class, SecurityReview.class,
+                        SecurityBrief::render),
+                AgentBinding.of(AgentId.ARCHITECTURE_SELECT, OptionBrief.class, OptionScores.class,
+                        OptionBrief::render),
                 AgentBinding.of(AgentId.MEMORY_SELECTOR, MemorySelectionRequest.class, ContextSelection.class,
                         MemorySelectionRequest::render));
     }

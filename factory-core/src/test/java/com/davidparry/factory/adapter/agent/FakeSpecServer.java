@@ -51,12 +51,12 @@ final class FakeSpecServer {
             "requirement_delete", "requirement_decide", "validate_spec", "refine_requirement", "include_add",
             "project_inspect", "step_definitions_find", "test_setup_apply", "feature_create", "scenario_add",
             "test_source_write", "stub_write", "run_tests", "source_outline", "source_read", "stub_methods_add",
-            "command_run" };
+            "security_inspect", "command_run" };
 
     /** The project tools, which answer over the checkout's files rather than its catalog. */
     private static final Set<String> PROJECT = Set.of("project_inspect", "step_definitions_find", "test_setup_apply",
             "feature_create", "scenario_add", "test_source_write", "stub_write", "stub_methods_add", "run_tests",
-            "source_outline");
+            "source_outline", "security_inspect");
 
     /** A Maven checkout with one unit at its root that runs JUnit and lacks Cucumber. */
     static final String INSPECTION = """
@@ -85,6 +85,8 @@ final class FakeSpecServer {
     private String run = "{\"status\":\"passed\",\"compiled\":true,\"exitCode\":0,\"tests\":1,\"outcomes\":[]}";
 
     private String outline = "{\"unit\":\".\",\"conventions\":{},\"files\":[],\"omitted\":0}";
+
+    private String security = "{\"summary\":\"Scanned 1 files. Found 0 findings (0 critical, 0 high, 0 medium, 0 info).\",\"findings\":[]}";
 
     private final List<String> calls = new ArrayList<>();
 
@@ -144,6 +146,11 @@ final class FakeSpecServer {
         this.outline = reply;
     }
 
+    /** {@code security_inspect} answers with {@code reply} from now on. */
+    void security(String reply) {
+        this.security = reply;
+    }
+
     /** Calls {@code tool} as an agent's own tool call does, and answers with the server's reply. */
     String call(String tool, Map<String, Object> arguments) {
         CallToolResult result = this.client.callTool(new CallToolRequest(tool, arguments));
@@ -197,6 +204,9 @@ final class FakeSpecServer {
             }
             case "source_outline" -> {
                 return this.outline;
+            }
+            case "security_inspect" -> {
+                return this.security;
             }
             case "test_setup_apply" -> setup(arguments.get("recipe").toString(), reply);
             case "feature_create" -> {

@@ -58,6 +58,8 @@ class ModelsPropertiesTest {
         ModelsProperties properties = properties(List.of(), CLAUDE, LOCAL_JUDGE);
 
         assertThat(properties.forRole(ModelRole.DESIGN).provider()).isEqualTo(ModelProvider.ANTHROPIC);
+        assertThat(properties.forRole(ModelRole.REVIEW).provider()).as("unset review uses the design model")
+                .isEqualTo(ModelProvider.ANTHROPIC);
         assertThat(properties.forRole(ModelRole.DECISION).provider()).isEqualTo(ModelProvider.OLLAMA);
         assertThat(properties.category(ModelRole.DECISION).settings().model())
                 .isEqualTo("qwen3:4b-thinking-2507-q4_K_M");
@@ -148,6 +150,7 @@ class ModelsPropertiesTest {
         assertThatIllegalStateException().isThrownBy(() -> properties.requireAllowed("claude-opus-5-5"))
                 .withMessageContaining("claude-opus-5-5")
                 .withMessageContaining("factory.models.allowed");
+        assertThatCode(() -> properties.requireAllowed("qwen3:4b-thinking-2507-q4_K_M")).doesNotThrowAnyException();
     }
 
     @Test
@@ -186,9 +189,53 @@ class ModelsPropertiesTest {
         assertThat(properties.agentCostBudgets()).isEmpty();
         assertThat(properties.strategies()).as("as configured unless a category says otherwise")
                 .containsEntry(ModelRole.DESIGN, RoutingStrategy.ORDERED)
+                .containsEntry(ModelRole.REVIEW, RoutingStrategy.ORDERED)
                 .containsEntry(ModelRole.DECISION, RoutingStrategy.ORDERED);
         assertThat(properties.agents()).isEmpty();
         assertThat(properties.fallbacksFor(ModelRole.DESIGN)).isEmpty();
+        assertThat(properties.fallbacksFor(ModelRole.REVIEW)).as("unset review uses design's fallbacks").isEmpty();
+    }
+
+    @Test
+    void reviewUsesItsOwnModelWhenConfiguredAndDesignOtherwise() {
+        ModelsProperties inherited = properties(List.of(), CLAUDE, LOCAL_JUDGE);
+        ModelsProperties.Role gpt = new ModelsProperties.Role(ModelProvider.OPENAI, "gpt-6.1-sol", null, null, null,
+                null, 16000, null, null, null, null, null,
+                List.of(Models.ollama("qwen3.6:35b-a3b-coding-mtp-q4_K_M").maxTokens(4096).settings()),
+                RoutingStrategy.BEST_FIT);
+        ModelsProperties configured = new ModelsProperties(List.of(), CLAUDE, LOCAL_JUDGE, gpt, null, null, null, null,
+                null, null, null, null);
+        ModelsProperties noDesign = new ModelsProperties(List.of(), null, LOCAL_JUDGE, null, null, null, null, null,
+                null, null, null, null);
+
+        assertThat(inherited.forRole(ModelRole.REVIEW)).isEqualTo(CLAUDE);
+        assertThat(inherited.category(ModelRole.REVIEW).settings().model()).isEqualTo("claude-sonnet-5-5");
+        assertThat(configured.forRole(ModelRole.REVIEW).model()).isEqualTo("gpt-6.1-sol");
+        assertThat(configured.strategies()).containsEntry(ModelRole.REVIEW, RoutingStrategy.BEST_FIT);
+        assertThat(configured.fallbacksFor(ModelRole.REVIEW)).singleElement()
+                .satisfies(layer -> assertThat(layer.key("max-tokens"))
+                        .isEqualTo("factory.models.review.fallbacks[0].max-tokens"));
+        assertThat(configured.review()).isEqualTo(gpt);
+        assertThatIllegalStateException().isThrownBy(() -> noDesign.forRole(ModelRole.REVIEW))
+                .withMessageContaining("factory.models.review");
+    }
+
+    @Test
+    void bootBindsAnOptionalReviewCategory() {
+        this.contexts.withPropertyValues("factory.models.review.provider=openai",
+                "factory.models.review.model=gpt-6.1-sol", "factory.models.review.max-tokens=16000").run(context -> {
+                    ModelsProperties bound = context.getBean(ModelsProperties.class);
+                    assertThat(bound.forRole(ModelRole.REVIEW).provider()).isEqualTo(ModelProvider.OPENAI);
+                    assertThat(bound.forRole(ModelRole.REVIEW).model()).isEqualTo("gpt-6.1-sol");
+                    assertThat(bound.forRole(ModelRole.REVIEW).maxTokens()).isEqualTo(16000);
+                    assertThat(bound.category(ModelRole.REVIEW).key("max-tokens"))
+                            .isEqualTo("factory.models.review.max-tokens");
+                });
+        this.contexts.run(context -> {
+            ModelsProperties bound = context.getBean(ModelsProperties.class);
+            assertThat(bound.review()).isNull();
+            assertThat(bound.forRole(ModelRole.REVIEW).model()).isEqualTo("claude-sonnet-5-5");
+        });
     }
 
     @Test
@@ -217,6 +264,9 @@ class ModelsPropertiesTest {
         assertThat(properties.fallbacksFor(ModelRole.DESIGN)).singleElement()
                 .satisfies(layer -> assertThat(layer.key("max-tokens"))
                         .isEqualTo("factory.models.design.fallbacks[0].max-tokens"));
+        assertThat(properties.fallbacksFor(ModelRole.REVIEW)).as("unset review uses design's fallbacks").singleElement()
+                .satisfies(layer -> assertThat(layer.settings().model())
+                        .isEqualTo("qwen3.6:35b-a3b-coding-mtp-q4_K_M"));
         assertThat(properties.agent(AgentId.DESIGN_COMPONENTS)).get()
                 .satisfies(layer -> assertThat(layer.key("temperature"))
                         .isEqualTo("factory.models.agents.[design.components].temperature"));

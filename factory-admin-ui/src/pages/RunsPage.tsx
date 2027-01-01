@@ -28,7 +28,7 @@ function matches(run: RunSummary, filter: string): boolean {
 export function RunsPage() {
   const { data, error } = useLoad<RunSummary[]>("/api/admin/runs");
   const [filter, setFilter] = useState("");
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -37,6 +37,7 @@ export function RunsPage() {
   const shown = data.filter((run) => matches(run, filter));
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="Runs"
         help={fields.runs}

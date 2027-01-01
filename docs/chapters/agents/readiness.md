@@ -19,6 +19,7 @@ scope: >-
   software requirements for a product, such as user stories, acceptance criteria, business rules
   and constraints, or a person's answer to a question about them
 tools: []
+mcp-tools: [lookupTerm]
 skills:
   - ambiguity-default
 memories:

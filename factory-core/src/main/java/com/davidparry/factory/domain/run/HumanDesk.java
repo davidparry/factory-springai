@@ -9,11 +9,12 @@ import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import com.davidparry.factory.domain.memory.MemoryCodec;
 import com.davidparry.factory.domain.memory.MemoryConflictException;
-import com.davidparry.factory.domain.memory.MemoryId;
 import com.davidparry.factory.domain.memory.MemoryStore;
-import com.davidparry.factory.domain.memory.Producer;
 import com.davidparry.factory.domain.memory.WorkId;
 
 /**
@@ -30,6 +31,8 @@ import com.davidparry.factory.domain.memory.WorkId;
  */
 public final class HumanDesk {
 
+    private static final Logger LOG = LoggerFactory.getLogger(HumanDesk.class);
+
     private final MemoryStore memory;
 
     private final MemoryCodec codec;
@@ -37,6 +40,8 @@ public final class HumanDesk {
     private final RequestTokens tokens;
 
     private final HumanLinks links;
+
+    private final ApprovalResumeJobs resumes;
 
     private final HumanNotifier notifier;
 
@@ -52,6 +57,7 @@ public final class HumanDesk {
         this.codec = Objects.requireNonNull(codec, "codec");
         this.tokens = Objects.requireNonNull(tokens, "tokens");
         this.links = new HumanLinks(memory, codec);
+        this.resumes = new ApprovalResumeJobs(memory, codec);
         this.notifier = Objects.requireNonNull(notifier, "notifier");
         this.observer = Objects.requireNonNull(observer, "observer");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -154,13 +160,20 @@ public final class HumanDesk {
                     submission.outcome(), submission.note(), submission.answer(), this.clock.millis(),
                     submission.idempotencyKey(), submission.fingerprint(), by.apply(found));
             try {
-                this.memory.append(found.work(), found.head(), Producer.human(),
-                        List.of(this.codec.entry(MemoryId.HUMAN_DECISIONS, decision)));
+                this.resumes.record(found.work(), found.head(), decision);
             }
             catch (MemoryConflictException moved) {
                 continue;
             }
-            HumanRequest request = found.request();
+            report(found, decision);
+            return new Decided.Recorded(found, decision);
+        }
+        return new Decided.Busy();
+    }
+
+    private void report(Found found, HumanDecision decision) {
+        HumanRequest request = found.request();
+        try {
             this.observer.humanDecided(request.kind(), decision.outcome(),
                     Duration.ofMillis(Math.max(0, decision.decidedAtMillis() - request.openedAtMillis())));
             for (HumanLink link : new RunBoard(this.memory, this.codec, found.work()).currentLinks(request.id())) {
@@ -171,9 +184,10 @@ public final class HumanDesk {
                             HumanGate.inboxes(request, link.inboxName())));
                 }
             }
-            return new Decided.Recorded(found, decision);
         }
-        return new Decided.Busy();
+        catch (RuntimeException ex) {
+            LOG.warn("Could not report recorded decision: work={}, request={}", found.work(), request.id(), ex);
+        }
     }
 
     /**

@@ -416,6 +416,7 @@ class McpConformanceTest {
         assertThat(required.get("requirement_create")).isNull();
         assertThat(required.get("list_requirements")).isNull();
         assertThat(required.get("run_tests")).isNull();
+        assertThat(required.get("security_inspect")).isNull();
     }
 
     @Test

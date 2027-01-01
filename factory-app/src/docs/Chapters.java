@@ -175,6 +175,8 @@ public class Chapters {
             "domain.design", "Domain: design",
             "domain.testing", "Domain: testing",
             "domain.delivery", "Domain: delivery",
+            "domain.assurance", "Domain: assurance",
+            "domain.route", "Domain: routes",
             "domain.readiness", "Domain: readiness",
             "domain.memory", "Domain: board",
             "domain.model", "Domain: models",
@@ -182,7 +184,7 @@ public class Chapters {
             "domain.improvement", "Domain: improvement",
             "domain.episodic", "Domain: episodes",
             "adapter.agent", "Adapter: agents and Spring AI",
-            "adapter.cli", "Adapter: session commands",
+            "adapter.assurance", "Adapter: assurance",
             "adapter.graph", "Adapter: Spring AI Agent graphs",
             "adapter.readiness", "Adapter: accepted requirements",
             "adapter.improvement", "Adapter: improvement",
@@ -210,7 +212,6 @@ public class Chapters {
             "a2a", "The A2A server",
             "gitmcp", "The Git MCP server",
             "clientmcp", "The client MCP server",
-            "climcp", "The command MCP server",
             "specmcp", "The spec MCP server",
             "specmcp.catalog", "The spec MCP server: catalog files",
             "specmcp.rules", "The spec MCP server: validation and review",
@@ -633,7 +634,8 @@ public class Chapters {
                             + " and tags API, and the think switch.",
                     "org.springframework.ai.ollama."),
             library("Spring AI OpenAI client", "Spring AI",
-                    "OpenAiChatModel and OpenAiChatOptions are the OpenAI chat model and its per-call options.",
+                    "OpenAiChatModel, OpenAiChatOptions, OpenAiResponsesChatModel and OpenAiResponsesChatOptions"
+                            + " are the OpenAI chat models and their per-call options.",
                     "org.springframework.ai.openai."),
             library("Spring AI retry exceptions", "Spring AI",
                     "NonTransientAiException and TransientAiException are Spring AI's split between failures that must"
@@ -814,9 +816,10 @@ public class Chapters {
                     List.of("ops/prometheus/**")),
             new FileSection("Build and CI", "build",
                     "The GitHub workflows, the local command that runs them, who reviews a change to the code that checks"
-                            + " the factory's work, and the build tools factory-app runs on the sources as single-file Java"
-                            + " programs.",
-                    List.of(".github/workflows/*", ".github/CODEOWNERS", "ops/ci.sh", APP + "/src/*/*.java")));
+                            + " the factory's work, the SpotBugs exclude filter, and the build tools factory-app runs on"
+                            + " the sources as single-file Java programs.",
+                    List.of(".github/workflows/*", ".github/CODEOWNERS", ".github/dependabot.yml", "ops/ci.sh",
+                            "spotbugs-exclude.xml", APP + "/src/*/*.java")));
 
     /** A project file with a chapter: the section that claims it, its path, its title and its page. */
     private record ProjectFile(FileSection section, int glob, String rel, String title, String page) {
@@ -2748,6 +2751,7 @@ public class Chapters {
             case "feature" -> featureFile(file, out, here);
             case "sh" -> shellFile(file, header, here, files);
             case "json" -> jsonFile(file, out, here, files);
+            case "xml" -> xmlFile(file, out, here, files);
             case "conf" -> nginxFile(file, out, here, files);
             case CODEOWNERS -> codeownersFile(file, out, here, files);
             default -> throw new IllegalStateException(rel + " is in " + file.section().title() + ", but no chapter reads"
@@ -2781,7 +2785,8 @@ public class Chapters {
     /** What a file is and where it lives, as a chapter's first line says it. */
     private String fileKind(String rel) {
         String module = moduleOf(rel);
-        String where = "`" + (module != null ? module : rel.substring(0, rel.lastIndexOf('/'))) + "`";
+        String dir = rel.contains("/") ? rel.substring(0, rel.lastIndexOf('/')) : ".";
+        String where = "`" + (module != null ? module : dir) + "`";
         String kind = switch (format(rel)) {
             case CODEOWNERS -> "GitHub code owners file";
             case "yml", "yaml" -> rel.startsWith(".github/workflows/") ? "GitHub Actions workflow"
@@ -2791,6 +2796,7 @@ public class Chapters {
             case "feature" -> "Cucumber feature";
             case "sh" -> "Shell script";
             case "json" -> "JSON file";
+            case "xml" -> "XML file";
             case "conf" -> "nginx configuration";
             default -> "File";
         };
@@ -3194,6 +3200,30 @@ public class Chapters {
                 ? new String[] {"Which paths does `" + file.title() + "` answer?", list(locations) + "."}
                 : new String[] {"Which files does `" + file.title() + "` include?",
                     included.isEmpty() ? "None." : list(included) + "."};
+        return List.of(second, readersQuestion(file, here, files, List.of()));
+    }
+
+    /** An XML filter: the package names each Match element excludes. */
+    private List<String[]> xmlFile(ProjectFile file, List<String> out, String here, Map<String, ProjectFile> files)
+            throws IOException {
+        Document document = xml(this.root.resolve(file.rel()));
+        List<String> packages = new ArrayList<>();
+        var nodes = document.getElementsByTagName("Package");
+        for (int i = 0; i < nodes.getLength(); i++) {
+            Element element = (Element) nodes.item(i);
+            String name = element.getAttribute("name");
+            if (!name.isEmpty()) {
+                packages.add(name);
+            }
+        }
+        if (!packages.isEmpty()) {
+            out.add("Packages it matches:");
+            out.add("");
+            packages.forEach(name -> out.add("- `" + name + "`"));
+            out.add("");
+        }
+        String[] second = new String[] {"Which packages does `" + file.title() + "` match?",
+                packages.isEmpty() ? "None." : names(packages) + "."};
         return List.of(second, readersQuestion(file, here, files, List.of()));
     }
 

@@ -31,6 +31,16 @@ class GoldenCaseTest {
     }
 
     @Test
+    void aCitedCriterionIdMayBeFollowedByItsTextButMustMatchTheWholeId() {
+        GoldenCase ready = new GoldenCase("ready", "AC-1: the charge is in EUR.",
+                ReadinessStatus.READY, List.of("AC-1"));
+
+        assertThat(ready.satisfiedBy(verdict(ReadinessStatus.READY, "AC-1: the charge is in EUR"))).isTrue();
+        assertThat(ready.satisfiedBy(verdict(ReadinessStatus.READY, "AC-10: the charge is in EUR"))).isFalse();
+        assertThat(ready.satisfiedBy(verdict(ReadinessStatus.READY, "Not AC-1: the charge is in EUR"))).isFalse();
+    }
+
+    @Test
     void aRenumberedCaseMovesEveryCriterionIdItNamesAndKeepsItsStatus() {
         GoldenCase ready = new GoldenCase("ready", "Must charge in EUR. AC-1: the charge is in EUR. AC-12: a receipt."
                 + " MAC-1 and AC-1x are not ids.", ReadinessStatus.READY, List.of("AC-1", "AC-12"));

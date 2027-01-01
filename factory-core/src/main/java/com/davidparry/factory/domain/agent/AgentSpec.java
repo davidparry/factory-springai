@@ -20,12 +20,14 @@ import com.davidparry.factory.domain.memory.MemoryRead;
  * @param contract the version of the pack's contract and the checks it requires; the defaults for none
  * @param episodes how many episodes of earlier work the agent sees, or {@code null} for none
  * @param profile the profile the pack was composed with; empty for none
+ * @param mcpTools MCP tools from a server other than the factory's own that the pack lists; empty
+ *        when the pack names none
  */
 public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills,
         List<ToolId> tools, List<MemoryRead> reads, List<MemoryId> writeMemories, Class<I> inputType,
         Class<O> outputType, Function<I, String> userMessage, OutputGuard<O> guard, LongTermReference longTerm,
         LlmOptions llm, ToolContract toolContract, AgentContract contract, EpisodesReference episodes,
-        CompiledProfile profile) {
+        CompiledProfile profile, List<String> mcpTools, AgentOptions<I, O> options) {
 
     public AgentSpec {
         Objects.requireNonNull(id, "id");
@@ -41,6 +43,8 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
         tools = tools == null ? List.of() : List.copyOf(tools);
         reads = reads == null ? List.of() : List.copyOf(reads);
         writeMemories = writeMemories == null ? List.of() : List.copyOf(writeMemories);
+        mcpTools = mcpTools == null ? List.of() : List.copyOf(mcpTools);
+        options = Objects.requireNonNullElse(options, AgentOptions.defaults());
         toolContract = (toolContract == null ? ToolContract.none() : toolContract).checkedAgainst(tools);
         Objects.requireNonNull(inputType, "inputType");
         Objects.requireNonNull(outputType, "outputType");
@@ -48,8 +52,28 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
         Objects.requireNonNull(guard, "guard");
         requireDistinct(id, "skill", skills.stream().map(Skill::id).toList());
         requireDistinct(id, "tool", tools);
+        requireDistinct(id, "mcp tool", mcpTools);
         requireDistinct(id, "read memory", reads.stream().map(MemoryRead::slice).toList());
         requireDistinct(id, "write memory", writeMemories);
+    }
+
+    /** A spec with the default options. */
+    public AgentSpec(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
+            List<MemoryRead> reads, List<MemoryId> writeMemories, Class<I> inputType, Class<O> outputType,
+            Function<I, String> userMessage, OutputGuard<O> guard, LongTermReference longTerm, LlmOptions llm,
+            ToolContract toolContract, AgentContract contract, EpisodesReference episodes, CompiledProfile profile,
+            List<String> mcpTools) {
+        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, inputType, outputType, userMessage,
+                guard, longTerm, llm, toolContract, contract, episodes, profile, mcpTools, null);
+    }
+
+    /** A spec without {@code mcp-tools}. */
+    public AgentSpec(AgentId id, ModelRole modelRole, String systemPrompt, List<Skill> skills, List<ToolId> tools,
+            List<MemoryRead> reads, List<MemoryId> writeMemories, Class<I> inputType, Class<O> outputType,
+            Function<I, String> userMessage, OutputGuard<O> guard, LongTermReference longTerm, LlmOptions llm,
+            ToolContract toolContract, AgentContract contract, EpisodesReference episodes, CompiledProfile profile) {
+        this(id, modelRole, systemPrompt, skills, tools, reads, writeMemories, inputType, outputType, userMessage,
+                guard, longTerm, llm, toolContract, contract, episodes, profile, null);
     }
 
     private static void requireDistinct(AgentId agentId, String kind, List<?> values) {
@@ -69,7 +93,7 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
         return new AgentSpec<>(pack.id(), pack.modelRole(), pack.systemPrompt(), pack.skills(), pack.tools(),
                 pack.reads(), pack.writeMemories(), binding.inputType(), binding.outputType(),
                 binding.userMessage(), binding.guard(), pack.longTerm(), pack.llm(), pack.toolContract(),
-                pack.contract(), pack.episodes(), pack.profile());
+                pack.contract(), pack.episodes(), pack.profile(), pack.mcpTools(), binding.options());
     }
 
     /**
@@ -122,6 +146,10 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
         private AgentContract contract;
 
         private EpisodesReference episodes;
+
+        private List<String> mcpTools = List.of();
+
+        private AgentOptions<I, O> options = AgentOptions.defaults();
 
         private Builder(AgentId id, Class<I> inputType, Class<O> outputType) {
             this.id = id;
@@ -210,13 +238,24 @@ public record AgentSpec<I, O>(AgentId id, ModelRole modelRole, String systemProm
             return this;
         }
 
+        /** MCP tools from a server other than the factory's own that this agent may call. */
+        public Builder<I, O> mcpTools(String... mcpTools) {
+            this.mcpTools = List.of(mcpTools);
+            return this;
+        }
+
+        public Builder<I, O> options(AgentOptions<I, O> options) {
+            this.options = options;
+            return this;
+        }
+
         public AgentSpec<I, O> build() {
             List<MemoryRead> reads = this.reads != null ? this.reads
                     : Stream.concat(this.latestReads.stream().map(MemoryRead::latest),
                             this.allReads.stream().map(MemoryRead::all)).toList();
             return new AgentSpec<>(this.id, this.modelRole, this.systemPrompt, this.skills, this.tools, reads,
                     this.writeMemories, this.inputType, this.outputType, this.userMessage, this.guard, this.longTerm,
-                    this.llm, this.toolContract, this.contract, this.episodes, null);
+                    this.llm, this.toolContract, this.contract, this.episodes, null, this.mcpTools, this.options);
         }
     }
 }

@@ -23,4 +23,4 @@ Public surface:
 
 1. A person's correction written to the catalog; prior design and test evidence predates it.
 2. `replacementCriteria`, `instruction`.
-3. [AnswerReader](../../adapter/human/AnswerReader.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md), [RunBoard](../run/RunBoard.md) and [SessionRepositories](../readiness/SessionRepositories.md).
+3. [AnswerReader](../../adapter/human/AnswerReader.md), [CatalogSessions](../readiness/CatalogSessions.md), [CheckoutSessions](../../adapter/agent/CheckoutSessions.md), [DeliverySteps](../../adapter/graph/DeliverySteps.md) and [RunBoard](../run/RunBoard.md).

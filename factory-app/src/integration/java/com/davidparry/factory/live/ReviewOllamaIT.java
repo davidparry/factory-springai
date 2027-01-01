@@ -109,6 +109,11 @@ class ReviewOllamaIT {
         registry.add("factory.models.design.max-tokens", () -> 4096);
         // The golden set measures these two models; a fallback would answer for a failing one.
         registry.add("factory.models.design.fallbacks", () -> "");
+        registry.add("factory.models.review.provider", () -> "ollama");
+        registry.add("factory.models.review.model", () -> DESIGN_MODEL);
+        registry.add("factory.models.review.effort", () -> "");
+        registry.add("factory.models.review.max-tokens", () -> 4096);
+        registry.add("factory.models.review.fallbacks", () -> "");
         registry.add("factory.models.verify-limits", () -> true);
     }
 

@@ -48,6 +48,10 @@ class ConfiguredJudgeTest {
                 .filter(pack -> pack.id().equals(AgentId.DEVELOPMENT_VALIDATE)).findFirst().orElseThrow();
             assertThat(validator.modelRole()).isEqualTo(ModelRole.DECISION);
             assertThat(validator.llm().isEmpty()).as("the validator inherits the environment's decision model").isTrue();
+            ResolvedModel review = context.getBean(GuardedChatClientFactory.class).resolve(ModelRole.REVIEW);
+            assertThat(review.provider()).isEqualTo(ModelProvider.OPENAI);
+            assertThat(review.model()).isEqualTo("gpt-6.1-sol");
+            assertThat(review.temperature()).as("gpt-6.1-sol rejects sampling, as REVIEW leaves it").isNull();
         }
     }
 
@@ -58,7 +62,7 @@ class ConfiguredJudgeTest {
                     .isEqualTo(ModelProvider.OLLAMA);
             ModelsProperties models = context.getBean(ModelsProperties.class);
             assertThat(models.agent(AgentId.DEVELOPMENT_VALIDATE).orElseThrow().settings().numCtx())
-                    .isEqualTo(20480);
+                    .isEqualTo(40960);
             assertThat(models.agent(AgentId.READINESS)).isEmpty();
         }
     }

@@ -2,6 +2,7 @@ package com.davidparry.factory.adapter.agent;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 
 import org.springframework.ai.converter.BeanOutputConverter;
 import tools.jackson.databind.json.JsonMapper;
@@ -48,6 +49,8 @@ public final class PackAgent<I, O> implements Agent<I, O> {
     private final BoardWriter board;
 
     private final AgentObserver observer;
+
+    private volatile OutputGate gate = OutputGate.OPEN;
 
     /** {@code candidates} are the agent's models in its configured order, the primary first. */
     public PackAgent(AgentSpec<I, O> spec, List<ModelCandidate> candidates, MemoryStore memory, MemoryCodec codec,
@@ -101,35 +104,54 @@ public final class PackAgent<I, O> implements Agent<I, O> {
                 Replay.attempt(attempt.number());
             }
             Replay.pack(this.spec.composedSystemPrompt());
-            ModelFailover.Answer<O> answer = this.failover.answer(this.spec.userMessage().apply(input), session,
-                    head);
-            verifyMcp(session);
-            OutputGuard.Checked<O> checked;
-            try {
-                checked = this.spec.guard().check(answer.output(), new BoardView(this.memory, this.codec, work));
+            String task = this.spec.userMessage().apply(input);
+            Guarded<O> first = guarded(input, task, session, head);
+            OutputGate.Passed<O> passed = this.gate.pass(this.spec, task, session, first.checked().output(),
+                    again -> guarded(input, again, session, head).checked().output());
+            if (!this.spec.options().factoryRecords()) {
+                this.board.write(passed.output(), work, head, session.attempt(), passed.records());
             }
-            catch (StepFailureException refused) {
-                ReasonCode.of(refused.failure().reason())
-                        .ifPresent(rule -> this.observer.guardrailViolated(this.spec.id(), answer.model(), rule));
-                throw refused;
-            }
-            if (!factoryRecords(this.spec.id())) {
-                this.board.write(checked.output(), work, head, session.attempt());
-            }
-            checked.corrections().forEach(rule -> this.observer.outputCorrected(this.spec.id(), answer.model(), rule));
-            this.observer.outputVerified(this.spec.id(), answer.model(), checked.output());
-            return checked.output();
+            first.checked().corrections()
+                    .forEach(rule -> this.observer.outputCorrected(this.spec.id(), first.model(), rule));
+            this.observer.outputVerified(this.spec.id(), first.model(), passed.output());
+            return passed.output();
         }
         finally {
             Replay.unnest(nested);
         }
     }
 
-    /** These replies do not become successful attempts until the factory has checked the checkout evidence. */
-    private static boolean factoryRecords(AgentId id) {
-        return AgentId.DEVELOPMENT_IMPLEMENT.equals(id) || AgentId.DEVELOPMENT_VALIDATE.equals(id)
-                || AgentId.ARCHITECTURE_DELIVERY_REVIEW.equals(id) || AgentId.TESTS_UNIT.equals(id)
-                || AgentId.ARCHITECTURE_REVIEW.equals(id) || AgentId.TESTS_RED_REVIEW.equals(id);
+    /** Has the gate judge this agent's outputs from now on. */
+    PackAgent<I, O> gated(OutputGate gate) {
+        this.gate = gate;
+        return this;
+    }
+
+    private Guarded<O> guarded(I input, String task, AgentSession session, long head) {
+        BiConsumer<I, O> check = this.spec.options().evidenceCheck();
+        ModelFailover.Answer<O> answer = this.failover.answer(task, session, head, check == null ? null : output -> {
+            verifyMcp(session);
+            try {
+                check.accept(input, output);
+            }
+            catch (IllegalArgumentException rejected) {
+                throw new StepFailureException(new StepFailure.Semantic(ReasonCode.SCHEMA_INVALID,
+                        rejected.getMessage()));
+            }
+        });
+        verifyMcp(session);
+        try {
+            return new Guarded<>(this.spec.guard().check(answer.output(),
+                    new BoardView(this.memory, this.codec, session.workId())), answer.model());
+        }
+        catch (StepFailureException refused) {
+            ReasonCode.of(refused.failure().reason())
+                    .ifPresent(rule -> this.observer.guardrailViolated(this.spec.id(), answer.model(), rule));
+            throw refused;
+        }
+    }
+
+    private record Guarded<O>(OutputGuard.Checked<O> checked, String model) {
     }
 
     /**

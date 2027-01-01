@@ -26,7 +26,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * {@code factory.admin.people} has a token of its own; {@code factory.admin.token}, when set, stands
  * for {@value #SHARED}. With neither, which the local profile ships, the API is open and names
  * nobody. The presented token is compared with every token in full, so neither which one matched
- * nor a token's length is revealed.
+ * nor a token's length is revealed. The path is the decoded, normalized one, so an encoded or
+ * path-parameter form cannot skip the check.
  */
 public class AdminTokenFilter extends OncePerRequestFilter {
 
@@ -79,8 +80,7 @@ public class AdminTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI();
-        return !path.startsWith("/api/admin");
+        return RequestPath.within(request).map(path -> !path.startsWith("/api/admin")).orElse(false);
     }
 
     @Override

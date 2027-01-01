@@ -41,4 +41,30 @@ class AdminConfigTest {
         mail.setProperty("factory.admin.people.you", "your-token");
         assertThatCode(() -> new AdminConfig().adminTokenRequired(mail).run(null)).doesNotThrowAnyException();
     }
+
+    @Test
+    void outsideTheLocalProfileTheRunTokenIsRequired() {
+        MockEnvironment cloud = new MockEnvironment();
+        cloud.setActiveProfiles("cloud");
+
+        assertThatIllegalStateException().isThrownBy(() -> new AdminConfig().runTokenRequired(cloud).run(null))
+            .withMessage("factory.runs.token is required when the local profile is not active");
+        cloud.setProperty("factory.runs.token", "secret");
+        assertThatCode(() -> new AdminConfig().runTokenRequired(cloud).run(null)).doesNotThrowAnyException();
+        assertThatCode(() -> new AdminConfig().runTokenRequired(new MockEnvironment()).run(null))
+            .doesNotThrowAnyException();
+        MockEnvironment local = new MockEnvironment();
+        local.setActiveProfiles("local");
+        assertThatCode(() -> new AdminConfig().runTokenRequired(local).run(null)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void theFiltersAreBuiltFromTheEnvironment() {
+        MockEnvironment environment = new MockEnvironment().withProperty("factory.admin.token", "admin")
+                .withProperty("factory.runs.token", "runs");
+
+        assertThatCode(() -> new AdminConfig().adminTokenFilter(environment)).doesNotThrowAnyException();
+        assertThatCode(() -> new AdminConfig().runTokenFilter(environment)).doesNotThrowAnyException();
+        assertThatCode(() -> new AdminConfig().metricsTokenFilter(environment)).doesNotThrowAnyException();
+    }
 }

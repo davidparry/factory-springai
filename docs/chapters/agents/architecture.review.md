@@ -4,13 +4,13 @@ Project prompt pack. Files: [factory-core/src/main/resources/agents/architecture
 
 ## The type
 
-Agent id `architecture.review`. Model role `design`. The loader reads `agent.md`, which must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack's are below.
+Agent id `architecture.review`. Model role `review`. The loader reads `agent.md`, which must set `id` and `model-role`, requires a non-blank `system.md`, and loads exactly the `skills/<name>.md` files `agent.md` lists. A `human` block in the front matter holds the rules that stop the run at this agent's step for a person's decision, with the page, outcomes, answer form and inboxes of each; this pack's are below.
 
 Front matter:
 
 ```yaml
 id: architecture.review
-model-role: design
+model-role: review
 # The factory does not start unless this agent's output passes these checks.
 required-checks: [architecture-review-guard]
 tools:
@@ -74,6 +74,6 @@ The message gives the requirements, after the survey's picture of the repository
 
 ### Answers
 
-1. `design`.
+1. `review`.
 2. The message gives the requirements, after the survey's picture of the repository, the requirements this run wrote with their acceptance criteria, the technical design, the project facts, the Cucumber scenarios, and the unit tests, stubs and methods written for them, with the conventions and outline of the code they touch.
 3. `ClasspathAgentPackLoader` reads every `classpath*:agents/*/agent.md`, its sibling `system.md` and the `skills/*.md` files it lists; `AgentComposer` joins each pack to its `AgentBinding` from `AgentConfig` when the agent catalog is built at startup.

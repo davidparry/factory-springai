@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import com.davidparry.factory.adapter.memory.InMemoryMemoryStore;
+import com.davidparry.factory.domain.assurance.SecurityEvidence;
 import com.davidparry.factory.domain.memory.BoardView;
 import com.davidparry.factory.domain.memory.WorkId;
 import com.davidparry.factory.domain.readiness.RepositoryUrls.Found;
@@ -32,6 +33,7 @@ class SessionRepositoriesTest {
                 .as("a checkout that reaches no client server maps no project").isEmpty();
         assertThat(SessionRepositories.NONE.existing(this.board)).as("no catalog, nothing an overlap can name")
                 .isEmpty();
+        assertThat(SessionRepositories.NONE.securityEvidence(this.board)).isEqualTo(SecurityEvidence.NONE);
     }
 
     @Test

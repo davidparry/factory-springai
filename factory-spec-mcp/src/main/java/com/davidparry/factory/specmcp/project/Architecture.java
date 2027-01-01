@@ -7,16 +7,18 @@ import java.util.Optional;
  * How code is organized in each language and test framework, read from {@code project/architecture.json}:
  * per language the conventions for where a type, a function or a method belongs, and the patterns whose
  * first group names a declaration in a language the server has no scanner for; per framework, keyed by its
- * id in {@code project/signatures.json}, the conventions for its layers and its tests. {@code source_outline}
- * reports these beside a unit's code, so a reviewer measures new code against them.
+ * id in {@code project/signatures.json}, the conventions for its layers and its tests. {@code forbidden}
+ * lists the dependency rules production code keeps. {@code source_outline} reports these beside a unit's
+ * code, so a reviewer measures new code against them.
  */
-public record Architecture(List<Language> languages, List<Framework> frameworks) {
+public record Architecture(List<Language> languages, List<Framework> frameworks, List<String> forbidden) {
 
     static final String RESOURCE = "/project/architecture.json";
 
     public Architecture {
         languages = Lists.of(languages);
         frameworks = Lists.of(frameworks);
+        forbidden = Lists.of(forbidden);
     }
 
     /** The definitions the server was built with. */

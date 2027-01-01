@@ -11,7 +11,7 @@ import { StatusBadge, toneOf } from "../ui/StatusBadge";
 
 export function WorkflowsPage() {
   const { data, error } = useLoad<WorkflowListing>("/api/admin/workflows", livePollMs);
-  if (error !== "") {
+  if (data === null && error !== "") {
     return <ErrorState error={error} />;
   }
   if (data === null) {
@@ -19,6 +19,7 @@ export function WorkflowsPage() {
   }
   return (
     <>
+      {error !== "" ? <ErrorState error={error} /> : null}
       <PageHeader
         title="Workflow"
         help={fields.workflow}
