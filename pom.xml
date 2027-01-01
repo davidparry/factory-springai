@@ -46,7 +46,7 @@
 
         <spring-ai.version>2.1.0</spring-ai.version>
         <!-- Spring AI Agent's modules are released together, each built on the Spring AI above; move the two together. -->
-        <spring-ai-agent.version>0.8.0</spring-ai-agent.version>
+        <spring-ai-agent.version>0.8.1</spring-ai-agent.version>
         <!--
             spring-ai-agent-a2a-server 0.8.0 declares the A2A SDK at 1.4.0.Final; the SDK artifacts the factory
             names are held to this release, and the rest of the SDK follows from them.
