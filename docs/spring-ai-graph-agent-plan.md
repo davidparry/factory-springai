@@ -1,6 +1,6 @@
 # Spring AI graph plan for factory-springai
 
-Instructions for factory-springai 0.0.21. The Desktop memos `Spring_AI_Graph_Agent_Review_Plan.md` and `Agent_Review_Driver.md` assumed no repository and describe a greenfield adoption. This document replaces them. The graphs, gates, and model profiles already running stay. A later change starts from the deltas below.
+Instructions for factory-springai 0.1.4. The Desktop memos `Spring_AI_Graph_Agent_Review_Plan.md` and `Agent_Review_Driver.md` assumed no repository and describe a greenfield adoption. This document replaces them. The graphs, gates, and model profiles already running stay. A later change starts from the deltas below.
 
 The gap list is [factory-gaps.md](factory-gaps.md). That note already records the move onto Spring AI Agent 0.8.0. This page is the instruction for anyone reviewing or extending the graphs.
 
@@ -33,7 +33,7 @@ The running split is:
 
 ## The run graph
 
-The run is one board-routed sequence, defined by [FactoryRoute](chapters/adapter/graph/FactoryRoute.md). After the survey and readiness, the catalog waits for a person's confirmation before design. The design review can return to components or the task plan. A testable unit then goes through setup, scenarios, unit tests and `architecture.review`, the RED review. A run with no unit to test can complete at setup; a reviewed round with no requirement to implement has no delivery work. Otherwise the route continues through `development.implement`, `development.validate`, `build.check` and `architecture.delivery-review` before `complete`. Test defects return to scenarios or unit tests for fresh RED evidence and review. A requirement blocker pauses with actionable feedback; a revision must pass catalog confirmation again before dependent steps rerun. Code and architecture defects return to implementation. The run limits bound send-backs, and unavailable verification is a non-completing outcome.
+The run is one board-routed sequence, defined by [FactoryRoute](chapters/adapter/graph/FactoryRoute.md). A caller posts the requirements. The screen reads them. After the survey, an assured run reviews the baseline, then readiness. The catalog waits for a person's confirmation before design. An assured first component draft is reviewed as alternatives and selected. The design review can return to components or the task plan. An approved design is reviewed at the design checkpoint before the technical design. A testable unit then goes through setup, scenarios, unit tests and `architecture.review`, the RED review. A run with no unit to test still takes acceptance on an assured run; a reviewed round with no requirement to implement has no delivery work. Otherwise the route continues through `development.implement`, `build.check`, the code checkpoint, `development.validate`, `architecture.delivery-review` and acceptance. A verified delivery then marks this run's requirements implemented when `complete` runs. Test defects return to scenarios or unit tests for fresh RED evidence and review. A requirement blocker pauses with actionable feedback; a revision must pass catalog confirmation again before dependent steps rerun. Code and architecture defects return to implementation. The run limits bound send-backs, and unavailable verification is a non-completing outcome.
 
 The survey reads the repository and records a hashed picture before readiness. Clarification waits for a `prior-qa` entry newer than the verdict (`await-answers`), including when a checkout refusal becomes the next readiness verdict. A person's request waits at `await-person`. `escalate` is a terminal side node, and `rounds-exhausted` handles a spent review or clarification loop. The `clarification` agent id is reserved and unused. [The factory graph and its checks](factory-graph.md) draws the route and its gates.
 
@@ -45,8 +45,9 @@ The improvement graph is the same kind of sequence: triage, prior judgments, dra
 flowchart TD
     startNode[start] --> survey[architecture.survey]
     startNode -->|no requirements| escalate
-    survey --> readiness
+    survey --> baseline[security.review baseline]
     survey -->|checkout refused| awaitAnswers[await-answers]
+    baseline --> readiness
     readiness -->|needs clarification| awaitAnswers
     awaitAnswers -->|newer answer| readiness
     awaitAnswers -->|"newer answer, survey never succeeded"| survey
@@ -55,30 +56,37 @@ flowchart TD
     readiness -->|ready| catalog[requirements.catalog]
     catalog -->|"checkout refused, or spec file changed"| awaitAnswers
     catalog --> confirmCatalog[Catalog confirmation] --> components[design.components]
-    components --> risks[design.risks]
+    components --> alternatives[security.review alternatives]
+    alternatives --> select[architecture.select]
+    select --> risks[design.risks]
     risks --> taskPlan[design.task-plan]
     taskPlan --> traceability
     traceability --> designReview[architecture.design-review]
-    designReview -->|approved| technical[design.technical]
+    designReview -->|approved| designSec[security.review design]
+    designSec --> technical[design.technical]
     designReview -->|a component finding| components
     designReview -->|task findings only| taskPlan
     designReview -->|rounds spent| roundsExhausted
     components -->|later rounds| taskPlan
     technical --> testsSetup[tests.setup]
-    testsSetup -->|no unit to test| completeNode[complete]
+    testsSetup -->|no unit to test| acceptance[security.review acceptance]
+    acceptance -->|"no unit to test, or nothing to implement"| completeNode[complete]
     testsSetup -->|a unit to test| testsScenarios[tests.scenarios]
     testsScenarios --> testsUnit[tests.unit]
     testsUnit --> review[architecture.review]
-    review -->|"no requirement to implement"| completeNode
+    review -->|"no requirement to implement"| acceptance
     review -->|a scenario finding| testsScenarios
     review -->|code findings| testsUnit
     review -->|rounds spent| roundsExhausted
     review -->|"tests approved"| implement[development.implement]
     review -->|"RED evidence unavailable"| escalate
-    implement --> validateDelivery[development.validate]
-    validateDelivery -->|accepted| buildCheck[build.check]
-    buildCheck -->|"fresh GREEN"| deliveryReview[architecture.delivery-review]
-    deliveryReview -->|"same candidate approved and requirements marked"| completeNode
+    implement --> buildCheck[build.check]
+    buildCheck -->|"fresh GREEN"| codeSec[security.review code]
+    codeSec --> validateDelivery[development.validate]
+    validateDelivery -->|accepted| deliveryReview[architecture.delivery-review]
+    deliveryReview -->|"same candidate approved"| acceptance
+    acceptance -->|"verified delivery completed"| marked[Mark verified requirements implemented]
+    marked --> completeNode
     implement -->|"scenario defect"| testsScenarios
     implement -->|"unit test defect"| testsUnit
     validateDelivery -->|"code rework"| implement
@@ -160,7 +168,7 @@ A later plan that authorizes trajectory export attaches capture beside `Checkpoi
 
 Per-agent profiles already exist. `ModelRoleCatalog.settingsFor` merges three layers, lowest first: `factory.models.<role>`, the pack's `llm` block, then `factory.models.agents.[id]`. A higher layer wins key by key. Switching provider or model drops the model keys from the layers below it, so one model's `effort` or `num-ctx` cannot land on another model.
 
-`ModelRole.DECISION` resolves temperature to 0, and `ModelSettings` refuses `temperature`, `top-p`, and `top-k` on every decision layer at startup. `ModelRole.DESIGN` defaults to 0.2 when the layer sets no temperature. The decision role covers readiness, the catalog, traceability, `development.validate`, `memory-selector`, and the improvement agents. The independent implementation judge uses the in-JVM ModelJars decision model in the default configuration; `build.check` has no model. The design role covers the survey, the component draft, risks, the task plan, and the technical design.
+`ModelRole.DECISION` resolves temperature to 0, and `ModelSettings` refuses `temperature`, `top-p`, and `top-k` on every decision layer at startup. `ModelRole.DESIGN` defaults to 0.2 when the layer sets no temperature. The decision role covers readiness, the catalog, traceability, `tests.setup`, `tests.red-review`, `development.validate`, `memory-selector`, and the improvement agents. The independent implementation judge uses the in-JVM ModelJars decision model in the default configuration; `build.check` has no model. The design role covers the survey, the component draft, risks, the task plan, the technical design, the scenarios, the unit tests, and `development.implement`. The review role covers `security.review`, `architecture.select`, `quality.judge`, and the architecture reviews. The shipped OpenAI client is the Responses API.
 
 The pinned baseline in `factory-core/src/main/resources/models/profiles.yml` is Qwen 3.6 35B-A3B for design and the live judge, and Qwen3 8B for the decision and screen path. An Ollama model is named by the most specific tag the registry publishes and by its `digest`. Startup fails an Ollama model with no digest, no tag, or the tag `latest`. `native-structured-output` stays off until a live suite has passed with it on for that model.
 

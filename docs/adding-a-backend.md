@@ -36,7 +36,7 @@ Make `backends/factory-<name>/pom.xml` with `factory-backends` as its parent. Th
 <parent>
     <groupId>com.davidparry</groupId>
     <artifactId>factory-backends</artifactId>
-    <version>0.1.3</version>
+    <version>0.1.4</version>
 </parent>
 
 <artifactId>factory-kafka</artifactId>
@@ -234,7 +234,7 @@ Run the stack locally with `mvn verify -Pe2e -Pall-modules -Dstack=<name>`. `tar
 
 ## 9. Write the docs
 
-- **Javadoc.** The chapters, the [chapters index](chapters/README.md), the book's sidebar and the catalog's project rows are generated from the code by [Chapters.java](../factory-app/src/docs/Chapters.java). Give each new type a Javadoc whose first paragraph says what it is and what it does: that paragraph is its chapter's text, and its first sentence is its catalog row. Give each public method a one-sentence Javadoc, and each test that best shows a type's behavior a Javadoc saying what it checks; the chapter's training question quotes it.
+- **Javadoc.** The chapters, the [chapters index](chapters/README.md), the book's sidebar and the catalog's project rows are generated from the code by [Chapters.java](../factory-app/src/docs/Chapters.java). Give each new type a Javadoc whose first paragraph says what it is and what it does: that paragraph is its chapter's text, and its first sentence is its catalog row. Give each public method a one-sentence Javadoc, and each test that best shows a type's behavior a Javadoc saying what it checks; the chapter's training question quotes it. The generated pages restate this tree's source comments. `FactoryRoute`'s class comment still describes the route before the assurance checkpoints; `FactoryRoute.next` is the route a run takes. A backend change does not rewrite those lessons, but a stale generated page fails `Chapters.java check`.
 - **POM and files.** The module gets a chapter of its own, which opens with the POM's `<description>` and the comment after it, so write both. Give every other file under the module's `src`, such as a `logback-test.xml`, a header comment that says what it is for: the module's chapter lists each file with that comment and the files that read it. A profile added under factory-app gets a chapter of its own, which opens with its header comment. The generator fails, naming the file, when the POM has no description, a profile has no header comment, or another file has none and nothing names it.
 - **Generator.** Add the new package and its section title to `TITLES` in Chapters.java, and the SDK to `LIBRARIES` with the label and explanation its chapters repeat. The generator fails, naming the package or the import, until both are there. Then run `mvn package`, or `java factory-app/src/docs/Chapters.java write .` from the repository root, and commit the regenerated docs.
 - **Catalog.** In the [component catalog](component-catalog.md), add a library section for the SDK and its version. The rows for the new types and the count are generated.

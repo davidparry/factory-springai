@@ -22,11 +22,11 @@ Public surface:
 
 These types belong to a library. The same explanation is repeated in every chapter that calls them.
 
-- **OpenAI Java SDK.** The OpenAI client under Spring AI's OpenAI model. OpenAiSupport reads its errors to classify a failed call and its usage details to count cache-write tokens. OpenAiSupport uses `OpenAIIoException` in this file.
+- **OpenAI Java SDK.** The OpenAI client under Spring AI's OpenAI model. The shipped surface is the Responses API. OpenAiSupport reads its errors to classify a failed call and its usage details to count cache-write tokens. Chat Completions remains the fallback for an endpoint that speaks only that API. OpenAiSupport uses `OpenAIIoException` in this file.
 - **Spring AI `Usage`.** Prompt and completion tokens the provider reported for a call. The factory records these on the attempt and in the token ledger. `OpenAiSupport.promptUsage` uses `Usage`.
 - **Spring AI `ChatModel`.** One provider's model. The factory looks up the bean for a provider and never calls the provider SDK from the domain. The `OpenAiSupport` constructor takes `ChatModel`.
 - **Spring AI `ChatOptions`.** Per-call options such as temperature, the model name, and provider-specific settings. `OpenAiSupport.options` uses `ChatOptions`.
-- **Spring AI OpenAI client.** OpenAiChatModel, OpenAiChatOptions, OpenAiResponsesChatModel and OpenAiResponsesChatOptions are the OpenAI chat models and their per-call options. OpenAiSupport uses `OpenAiChatModel` in this file.
+- **Spring AI OpenAI client.** OpenAiResponsesChatModel is the shipped OpenAI client. OpenAiChatModel is the Chat Completions fallback. Their options are OpenAiResponsesChatOptions and OpenAiChatOptions. ProviderConfig prefers the Responses model when both are configured. OpenAiSupport uses `OpenAiChatModel` in this file.
 
 ## Training
 

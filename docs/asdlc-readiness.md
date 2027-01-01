@@ -1,6 +1,6 @@
 # Judging readiness
 
-The screen has let `REQ-1` through. The requirements name acceptance criteria `AC-1` and `AC-2`. The decision model replies `READY`, and the criteria list on that reply is empty. Your job is to decide whether design starts.
+A caller posted `REQ-1`. The screen has let that text through. `architecture.survey` recorded the checkout, and an assured run reviewed that picture at baseline. The requirements name acceptance criteria `AC-1` and `AC-2`. The decision model replies `READY`, and the criteria list on that reply is empty. Your job is to decide whether the catalog starts. After `READY` the run writes the catalog, waits for a person to confirm it, and only then designs, tests, delivers, accepts and completes.
 
 ## The verdict the route is allowed to trust
 
@@ -14,8 +14,8 @@ The route reads the board in this order, after every node and on every pass:
 
 1. No requirements text: escalate with `no-requirements`.
 2. No successful `architecture.survey` yet: run it, unless the newest verdict still waits for an answer, which rule 5 handles. A checkout the git server refuses, here or later at the catalog step, is recorded as the next readiness round's verdict: `NEEDS_CLARIFICATION`, with the refusal as what is missing. The run waits for an answer as rule 5 says, and the round counts. After an answer, a survey that never succeeded runs again.
-3. No successful readiness step yet: run `readiness#1` on the requirements, with the survey's picture ahead of them, and the client id and the repositories mapped to it when the run has a client id.
-4. `READY`: leave this lesson and start the catalog step and the design sequence.
+3. An assured run with a survey and no passed baseline checkpoint runs `security.review` at `baseline` first. Then, with no successful readiness step yet, run `readiness#1` on the requirements, with the survey's picture ahead of them, and the client id and the repositories mapped to it when the run has a client id.
+4. `READY`: leave this lesson and start the catalog step. Design waits until a person confirms the catalog.
 5. `NEEDS_CLARIFICATION`: if this verdict is already on the last allowed round, escalate with `clarification-rounds`. The shipped limit is 3, so the third successful verdict that still needs clarification escalates at once. On an earlier round, a `prior-qa` entry newer than the verdict starts `readiness` at the next round. Otherwise the pass waits with reason `awaiting-answers`.
 6. A verdict whose status was left out: escalate with `unknown-verdict`.
 

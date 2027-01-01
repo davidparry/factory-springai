@@ -10,7 +10,7 @@ Guarded LLM factory with observability. JDK 25. Docker is required for the conta
 > [!NOTE]
 > **Runs on Spring AI Agent 0.8.0.** Each run's pass is a [Spring AI Agent](https://spring.io/blog/2026/12/03/spring-ai-agent-announcement) graph that saves a checkpoint after every node, the improvement pass's triage, draft and review are its subagents, and its A2A server lets another agent call the factory. [Built on Spring AI Agent](#built-on-spring-ai-agent) describes that pass.
 
-For a testable checkout, the factory goes from confirmed requirements and architect-approved RED tests to verified delivery. It applies scoped production Java changes, checks them with an independent judge, runs deterministic build and coverage checks, and requires final architecture approval of the same candidate. [Delivering a verified change](docs/asdlc-delivery.md) explains the evidence and why unavailable verification cannot complete delivery.
+A caller posts the requirements. The screen reads them, the survey records the checkout, and an assured run reviews security at baseline, alternatives, design, code and acceptance, selecting among the first component options. Readiness judges the requirements, the catalog writes them, and a person confirms them before design. For a testable checkout, the factory then goes from architect-approved RED tests to verified delivery. Delivery applies scoped production Java changes, runs deterministic build and coverage checks, reviews the applied code, checks the change with an independent judge, and requires final architecture approval of the same candidate. After acceptance, a verified delivery marks this run's requirements implemented. The finished change stays in the run's checkout. [The agentic lifecycle](docs/asdlc.md) walks that chain from the first requirement to the finished project. [Delivering a verified change](docs/asdlc-delivery.md) explains the evidence and why unavailable verification cannot complete delivery.
 
 ## Running it
 
@@ -52,7 +52,7 @@ java --add-modules=jdk.incubator.vector --enable-native-access=ALL-UNNAMED \
 
 `ops/local/compose.yaml` starts Postgres 18.1 on port 5432 (database, user and password `factory`), Redis 8.6 with append-only persistence on port 6379, MongoDB 8.2 as the replica set `rs0` on port 27017, and Kafka 4.2 on port 9092. Wait until `docker compose -f ops/local/compose.yaml ps` shows MongoDB healthy before a run that uses it; a standalone MongoDB refuses every write. The `local` profile leaves the admin API open, and `/actuator/metrics` and `/actuator/prometheus` with it. `curl -s localhost:8080/actuator/info` reports each component's backend, and `curl -s localhost:8080/actuator/health` includes `db` and `redis`.
 
-Send a requirement on the `factory-runs` topic, then read the status notices on `factory-run-status`. [Giving it work](docs/running-configurations.md#giving-it-work) has the record and the console producer. A run calls models: design uses Claude when `ANTHROPIC_API_KEY` is set and otherwise Ollama, and the judge runs inside the JVM. The first judge call downloads about 5 GB of weights.
+Send a requirement on the `factory-runs` topic, then read the status notices on `factory-run-status`. [Giving it work](docs/running-configurations.md#giving-it-work) has the record and the console producer. A run calls models: design uses Claude when `ANTHROPIC_API_KEY` is set and otherwise Ollama, reviewers use OpenAI `gpt-6.1-sol` on the Responses API when `OPENAI_API_KEY` is set, and the judge runs inside the JVM. The first judge call downloads about 5 GB of weights.
 
 The admin UI reads the same API. `ops/local/try.sh` serves it at http://localhost:5173. To start the page yourself, with the application on port 8080:
 
@@ -352,7 +352,7 @@ One command runs every job CI runs on a push, in the same order, and then increm
 ops/ci.sh
 ```
 
-That is `mvn -B -fae verify -Pall-modules -Dchapters.mode=check`, the Redis module again on Valkey and on Redis 7.0, the Cloud Foundry jar's `PackagedJarIT`, the E2E suite once per stack (`obsidian` on Valkey, `cloudfoundry` on Redis 7.0, the rest on Redis 8), then the admin UI and the request page: `npm ci`, `npm run build` and `npm test`. When all of them pass, the patch version increments in every module POM, the admin UI's package, the sample parent in [docs/adding-a-backend.md](docs/adding-a-backend.md) and the advisory line in [docs/factory-gaps.md](docs/factory-gaps.md), and the book is regenerated. Commit that tree as `Release` followed by the version the command printed, such as `Release 0.0.13`. A push whose message starts with `Release ` does not increment again. Any other push to trunk increments in CI's `release` job after the same jobs pass, and [the deploy](.github/workflows/deploy.yml) builds that commit. The release job then starts [the Pages workflow](.github/workflows/pages.yml) on the release commit, because a push made with a workflow's token starts no workflow. A production tag has to name the POM version.
+That is `mvn -B -fae verify -Pall-modules -Dchapters.mode=check`, the Redis module again on Valkey and on Redis 7.0, the Cloud Foundry jar's `PackagedJarIT`, the E2E suite once per stack (`obsidian` on Valkey, `cloudfoundry` on Redis 7.0, the rest on Redis 8), then the admin UI and the request page: `npm ci`, `npm run build` and `npm test`. When all of them pass, the patch version increments in every module POM, the admin UI's package, the sample parent in [docs/adding-a-backend.md](docs/adding-a-backend.md) and the advisory line in [docs/factory-gaps.md](docs/factory-gaps.md), and the book is regenerated. Commit that tree as `Release` followed by the version the command printed, such as `Release 0.1.4`. A push whose message starts with `Release ` does not increment again. Any other push to trunk increments in CI's `release` job after the same jobs pass, and [the deploy](.github/workflows/deploy.yml) builds that commit. The release job then starts [the Pages workflow](.github/workflows/pages.yml) on the release commit, because a push made with a workflow's token starts no workflow. A production tag has to name the POM version.
 
 ```bash
 mvn verify             # unit tests, then integration tests against containers
@@ -432,7 +432,7 @@ Each run writes a coverage report of only what the E2E suite ran to `factory-app
 
 ## Reading the docs as a book
 
-Start with the [ASDLC course](docs/asdlc.md). It teaches the two workflows this factory runs: the factory pass from intake through readiness, design, failing tests and verified delivery, and the improvement pass that judges a stopped pass on another thread. Each lesson is a worked pass, with one decision and the answer on the same page.
+Start with the [ASDLC course](docs/asdlc.md). It teaches the two workflows this factory runs: the factory pass from the posted requirement through the screen, survey, baseline security, readiness, catalog confirmation, design and selection, design review, failing tests, delivery, acceptance and completion, and the improvement pass that judges a stopped pass on another thread. Each lesson is a worked pass, with one decision and the answer on the same page.
 
 1. [One factory pass](docs/asdlc-factory-run.md)
 2. [The screen and the person accountable](docs/asdlc-screen-and-governance.md)
@@ -440,9 +440,11 @@ Start with the [ASDLC course](docs/asdlc.md). It teaches the two workflows this 
 4. [Designing from a ready verdict](docs/asdlc-design.md)
 5. [Writing failing tests](docs/asdlc-tests.md)
 6. [Delivering a verified change](docs/asdlc-delivery.md)
-7. [What the next pass is allowed to remember](docs/asdlc-memory.md)
-8. [Judging a stopped pass](docs/asdlc-improvement.md)
-9. [Operating the pass](docs/asdlc-operate.md)
+7. [Asking a person](docs/asdlc-human-review.md)
+8. [What the next pass is allowed to remember](docs/asdlc-memory.md)
+9. [Judging a stopped pass](docs/asdlc-improvement.md)
+10. [Operating the pass](docs/asdlc-operate.md)
+11. [Who checks the factory's assumptions](docs/asdlc-verification.md)
 
 The guides and the generated chapters follow that course. Together they read as a book in the browser, with a sidebar, search, previous and next links, and each source file shown in the page. The Pages workflow, [.github/workflows/pages.yml](.github/workflows/pages.yml), publishes it on every push to `trunk`, and on the commit CI's `release` job pushes, at https://davidparry.github.io/factory-springai/docs/, under a landing page built from `docs/site`. It publishes only when the committed docs match the code, then checks that the live site serves the pushed commit. To read a checkout instead, serve the repository root with the JDK's web server, then open http://127.0.0.1:8000/docs/:
 

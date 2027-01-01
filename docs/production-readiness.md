@@ -1,6 +1,6 @@
 # Production readiness of trunk
 
-This is the report for trunk `0.1.2` (`5d1146a`) after the production-readiness work. It separates what was run, what is assumed, what is recommended, and what could not be run. Nothing here is a substitute for `mvn verify`: that build fails when a test fails or coverage is short of its floor.
+This is the report for trunk `0.1.2` (`5d1146a`) after the production-readiness work. Trunk is now `0.1.4`. The checks below were run on `0.1.2` and are not a new readiness run of `0.1.4`. It separates what was run, what is assumed, what is recommended, and what could not be run. Nothing here is a substitute for `mvn verify`: that build fails when a test fails or coverage is short of its floor.
 
 JDK used for the checks below: OpenJDK 25.0.1. Date: 30 Dec 2026.
 

@@ -402,8 +402,10 @@ public class Chapters {
                             + " model can hold and do.",
                     "com.anthropic."),
             library("OpenAI Java SDK", "OpenAI Java SDK",
-                    "The OpenAI client under Spring AI's OpenAI model. OpenAiSupport reads its errors to classify a"
-                            + " failed call and its usage details to count cache-write tokens.",
+                    "The OpenAI client under Spring AI's OpenAI model. The shipped surface is the Responses API."
+                            + " OpenAiSupport reads its errors to classify a failed call and its usage details to"
+                            + " count cache-write tokens. Chat Completions remains the fallback for an endpoint"
+                            + " that speaks only that API.",
                     "com.openai."),
             library("ModelJars", "ModelJars",
                     "Marker JARs that name a GGUF model by a Maven coordinate, pin the SHA-256 of its weights and"
@@ -634,8 +636,9 @@ public class Chapters {
                             + " and tags API, and the think switch.",
                     "org.springframework.ai.ollama."),
             library("Spring AI OpenAI client", "Spring AI",
-                    "OpenAiChatModel, OpenAiChatOptions, OpenAiResponsesChatModel and OpenAiResponsesChatOptions"
-                            + " are the OpenAI chat models and their per-call options.",
+                    "OpenAiResponsesChatModel is the shipped OpenAI client. OpenAiChatModel is the Chat Completions"
+                            + " fallback. Their options are OpenAiResponsesChatOptions and OpenAiChatOptions."
+                            + " ProviderConfig prefers the Responses model when both are configured.",
                     "org.springframework.ai.openai."),
             library("Spring AI retry exceptions", "Spring AI",
                     "NonTransientAiException and TransientAiException are Spring AI's split between failures that must"

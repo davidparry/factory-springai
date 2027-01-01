@@ -102,6 +102,9 @@ or unknown-verdict`"]
 design model
 ArchitectureBriefGuard, then the screen
 reuses a picture whose source is unchanged`"]
+    baseline["`**security.review**
+baseline checkpoint, review model
+a critical proposal becomes the first requirement`"]
     readiness["`**readiness**
 one round per verdict, decision model
 repositories_for_client
@@ -128,7 +131,13 @@ server took by: user for every ask`"}}
     components["`**design.components**
 design model, board, architecture-area
 DesignGuard: each component cites a
-requirement, and every criterion is cited`"]
+requirement, and every criterion is cited
+an assured run also asks for alternatives`"]
+    alternatives["`**security.review**
+alternatives checkpoint`"]
+    select["`**architecture.select**
+review model
+chooses among the first draft's options`"]
     risks["`**design.risks**
 design model
 RiskGuard: each risk names a
@@ -141,11 +150,13 @@ an id the draft cites`"]
 decision model
 TraceabilityGuard: exactly the draft's ids`"]
     designReview["`**architecture.design-review**
-design model, board, architecture-area, the source reads
+review model, board, architecture-area, the source reads
 approves without its model when no requirement was written
 DesignReviewGuard: each finding points at a component
 or a task of the newest draft or plan, and cites a
 criterion the draft cites; then the screen on the findings`"]
+    designSec["`**security.review**
+design checkpoint`"]
     technical["`**design.technical**
 design model, board
 reads the application, and the screen reads its survey
@@ -169,7 +180,7 @@ a stub only of a new type, a method only on one
 that exists, every step defined,
 then a run that RedCheck holds RED`"]
     review["`**architecture.review**
-design model, board, source_outline, source_read
+review model, board, source_outline, source_read
 ArchitectureReviewGuard: each finding points at
 what this run wrote, and a home is a type the unit has;
 then the screen on the findings, and a send-back
@@ -178,17 +189,28 @@ takes the rounds it replaces back, newest first`"]
 proposes production Java edits or a blocker
 factory applies journaled edits in source roots
 and records the diff against the RED baseline`"]
-    validateDelivery["`**development.validate**
-read-only decision judge, in-JVM by default
-cites diff, confirmed criteria and reviewed tests`"]
     buildCheck["`**build.check**
 fixed Maven verify or Gradle check, no model
 fresh results and configured coverage gates
 every previously RED test ran and passed`"]
+    codeSec["`**security.review**
+code checkpoint, after the GREEN build`"]
+    validateDelivery["`**development.validate**
+read-only decision judge, in-JVM by default
+cites diff, confirmed criteria and reviewed tests`"]
     deliveryReview["`**architecture.delivery-review**
 read-only architecture review of the same candidate`"]
+    acceptance["`**security.review**
+acceptance checkpoint`"]
+    blockedStop["`**escalate**
+security-blocked: an unfixed or
+repeated critical finding`"]
+    proposalWait["`**await-person**
+security-proposal: a critical proposal
+when auto-approve is off`"]
     verified["`**Verified**
-mark this run's verified requirements
+after acceptance, complete marks
+this run's verified requirements
 implemented through spec MCP`"]
     unavailable["`**escalate**
 delivery-unverified: no completion`"]
@@ -199,7 +221,9 @@ adds the run to its memory contexts`"])
   startNode -->|"no requirements"| escalateNode
   startNode -->|"requirements posted"| survey
   survey -->|"a checkout refused"| awaitAnswers
-  survey -->|"a picture recorded"| readiness
+  survey -->|"a picture recorded"| baseline
+  baseline --> readiness
+  baseline -->|"critical proposal, auto-approve off"| proposalWait
   readiness -->|NEEDS_CLARIFICATION| awaitAnswers
   readiness -->|"rounds spent"| roundsExhausted
   readiness -->|"no status"| escalateNode
@@ -209,30 +233,41 @@ adds the run to its memory contexts`"])
   catalog -->|"a checkout refused, or the spec file changed"| awaitAnswers
   catalog --> confirmGate
   confirmGate -->|yes| components
-  components --> risks
+  components --> alternatives
+  alternatives --> select
+  alternatives -->|"critical proposal, auto-approve off"| proposalWait
+  select --> risks
   risks --> taskPlan
   taskPlan --> traceability
   traceability --> designReview
-  designReview -->|approved| technical
+  designReview -->|approved| designSec
+  designSec --> technical
+  designSec -->|"critical proposal, auto-approve off"| proposalWait
   designReview -->|"a component finding"| components
   designReview -->|"task findings only"| taskPlan
   designReview -->|"rounds spent, and no person approved"| roundsExhausted
   components -->|"later rounds"| taskPlan
   technical --> testsSetup
-  testsSetup -->|"no unit to test"| completeNode
+  testsSetup -->|"no unit to test"| acceptance
+  acceptance -->|"critical proposal, auto-approve off"| proposalWait
+  acceptance -->|"no unit to test, or nothing to implement"| completeNode
   testsSetup -->|"a unit to test"| testsScenarios
   testsScenarios --> testsUnit
   testsUnit --> review
-  review -->|"no requirement to implement"| completeNode
+  review -->|"no requirement to implement"| acceptance
   review -->|"a scenario finding"| testsScenarios
   review -->|"code findings"| testsUnit
   review -->|"rounds spent, and no person approved"| roundsExhausted
   review -->|"approved RED tests"| implement
   review -->|"RED evidence unavailable"| unavailable
-  implement --> validateDelivery
-  validateDelivery -->|accepted| buildCheck
-  buildCheck -->|"fresh GREEN"| deliveryReview
-  deliveryReview -->|"approved for the same candidate"| verified --> completeNode
+  implement --> buildCheck
+  buildCheck -->|"fresh GREEN"| codeSec
+  codeSec --> validateDelivery
+  codeSec -->|"critical proposal, auto-approve off"| proposalWait
+  validateDelivery -->|accepted| deliveryReview
+  deliveryReview -->|"approved for the same candidate"| acceptance
+  acceptance -->|"verified delivery completed"| verified
+  verified --> completeNode
   implement -->|"scenario defect; fresh RED required"| testsScenarios
   implement -->|"unit test defect; fresh RED required"| testsUnit
   validateDelivery -->|"code rework"| implement
@@ -243,6 +278,17 @@ adds the run to its memory contexts`"])
   validateDelivery --> roundsExhausted
   buildCheck --> roundsExhausted
   deliveryReview -->|"delivery rounds spent"| roundsExhausted
+  baseline -->|"unfixed or repeated critical finding"| blockedStop
+  alternatives -->|"unfixed or repeated critical finding"| blockedStop
+  designSec -->|"unfixed or repeated critical finding"| blockedStop
+  codeSec -->|"unfixed or repeated critical finding"| blockedStop
+  acceptance -->|"unfixed or repeated critical finding"| blockedStop
+  proposalWait -.->|"baseline proposal approved"| readiness
+  proposalWait -.->|"alternatives proposal approved"| select
+  proposalWait -.->|"design proposal approved"| technical
+  proposalWait -.->|"code proposal approved"| validateDelivery
+  proposalWait -.->|"acceptance proposal approved, verified delivery"| verified
+  proposalWait -.->|"acceptance proposal approved, nothing to implement"| completeNode
 
   subgraph around ["Around every node: PassInterceptors, outermost first"]
     killNode{"`**KillSwitch**
@@ -319,7 +365,8 @@ tests.setup: failed
 tests.unit: failed, a run this host could not make
 architecture.review: failed, and a final
 review that still asks for changes
-development.implement: requirement blocker`"]
+development.implement: requirement blocker
+security.review: a critical proposal when auto-approve is off`"]
     requirementFeedback["`**Requirement needs a decision**
 pause with the criterion and
 actionable feedback`"]
@@ -377,7 +424,7 @@ next pass resumes inside the wait`"]
   isFinal -->|no| keepCheckpoint
 
   subgraph limits ["Limits: factory.runs and the packs"]
-    limitList["`40 steps, 600,000 tokens, 30 minutes less a person's wait
+    limitList["`40 steps, 1,200,000 tokens, 30 minutes less a person's wait
 3 clarification rounds, 5 questions a round,
 2 design review rounds, 2 test and delivery review rounds
 a 5-minute step deadline, and retries 2, 2 and 1

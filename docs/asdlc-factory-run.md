@@ -13,13 +13,29 @@ The same pass starts from `POST /api/runs`, from a message on the intake queue, 
 3. If the kill switch is engaged, the pass is recorded `terminated` with reason `kill-switch`. No model call starts. The same check runs again before every later step. A call already inside a model finishes, and the next step does not start.
 4. The first start draws the run's memory contexts and compacts the board. The status is then recorded `running`.
 5. [PromptScreen](chapters/domain/run/PromptScreen.md) checks the requirements, every answer a person gave, on this board or in a context the run drew on, every note a person left with a decision, and the application survey the technical step recorded. A refusal escalates the run before any step. That path is the next lesson.
-6. After every node, [HumanGate](chapters/domain/run/HumanGate.md) and then [FactoryRoute](chapters/adapter/graph/FactoryRoute.md) read the next node from the board. The gate holds the run at a request a person has not answered yet, and the first design step waits until a person has confirmed the requirements the catalog step wrote. The graph runs that node's step, compacts the board after a success, and routes again. A wait becomes `waiting`, for answers or for a person's decision: the run is interrupted inside the wait's node, and the pass that finds the answer or the decision on the board resumes it there. An escalation becomes `escalated`. A step that fails becomes `failed`, or `terminated` when a budget or a deadline stopped it, or `escalated` with reason `consecutive-failures` after too many failures in a row. When the route has nothing left, the run is `completed`. [The factory graph and its checks](factory-graph.md) draws each of these checks.
+6. After every node, [HumanGate](chapters/domain/run/HumanGate.md) and then [FactoryRoute](chapters/adapter/graph/FactoryRoute.md) read the next node from the board. The gate holds the run at a request a person has not answered yet, including a critical security proposal when auto-approve is off, and the first design step waits until a person has confirmed the requirements the catalog step wrote. An assured run inserts the security checkpoints and `architecture.select` on that route. The graph runs that node's step, compacts the board after a success, and routes again. A wait becomes `waiting`, for answers or for a person's decision: the run is interrupted inside the wait's node, and the pass that finds the answer or the decision on the board resumes it there. An escalation becomes `escalated`. A step that fails becomes `failed`, or `terminated` when a budget or a deadline stopped it, or `escalated` with reason `consecutive-failures` after too many failures in a row. When the route has nothing left, the run is `completed`. [The factory graph and its checks](factory-graph.md) draws each of these checks.
+
+## From the posted requirement to the finished project
+
+One pass of `REQ-1` walks this chain. A wait or a send-back pauses it; the next pass continues from the board.
+
+1. The start writes the requirements text. The screen reads it.
+2. `architecture.survey` records the checkout picture.
+3. An assured run reviews that picture at the baseline checkpoint. A critical proposal becomes the first later requirement, automatically or by a person. An unfixed critical finding escalates `security-blocked`.
+4. `readiness` judges the requirements, waiting for answers when it must.
+5. `requirements.catalog` writes the catalog requirements. A person confirms them.
+6. `design.components` drafts the components and the alternatives. An assured run reviews those alternatives and runs `architecture.select`.
+7. Risks, the task plan, traceability, then `architecture.design-review`.
+8. An assured run reviews the approved design, then `design.technical` writes the technical design.
+9. The test branch sets up the unit, writes scenarios and RED tests, and `architecture.review` reads them.
+10. Delivery implements, builds, reviews the code, validates, and takes the final architecture review.
+11. An assured run takes the acceptance checkpoint. A verified delivery then marks this run's requirements implemented. The run completes. The checkout holds the finished project; nothing is pushed.
 
 Succeeded steps are not run again. A step that was failing keeps its attempt counts. That is how a `running` or `waiting` board continues after a restart, which [Retries and resume](chapters/files/features/retries-feature.md) specifies. After each node it completes, the graph keeps a checkpoint on the board's `checkpoints` slice, and the next pass resumes after that node. A waiting run's checkpoint is the node that prepared its wait, so the next pass resumes inside the wait. A board with no checkpoint, such as a run an earlier version left waiting, routes from the start and reaches the same node. A run an earlier version left waiting at a step's checkpoint resumes after that step, and the route takes it to the wait the board calls for. A final status hides the run's checkpoints, and neither the event stream nor the admin views show them.
 
 A `waiting`, `completed`, or `escalated` pass publishes a status notice: the work id, the status, and the reason. The notice carries no requirement text. A `failed` or `terminated` pass is on the board and on `app.ai.run.status`, and it does not publish that notice. Only a `completed` pass is archived, as the board snapshot.
 
-The pass stops itself when it crosses a limit in [application.yml](../factory-app/src/main/resources/application.yml): a step budget, 1200000 tokens, 30 minutes from the first start less the time the run waited for a person's decision, 3 clarification rounds, or 3 failures in a row. A limit records `terminated` with the limit's reason, except the clarification-round limit and the consecutive-failure limit, which escalate.
+The pass stops itself when it crosses a limit in [application.yml](../factory-app/src/main/resources/application.yml): a step budget, 1,200,000 tokens, 30 minutes from the first start less the time the run waited for a person's decision, 3 clarification rounds, or 3 failures in a row. A limit records `terminated` with the limit's reason, except the clarification-round limit and the consecutive-failure limit, which escalate.
 
 ## What you see
 

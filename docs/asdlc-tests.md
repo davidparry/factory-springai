@@ -1,6 +1,19 @@
 # Writing failing tests
 
-The technical design for a pet adoption request has succeeded. The run's checkout, `petstore`, is a Maven project with production code and no tests. The test branch sets up unit tests and Cucumber, writes a scenario for each acceptance criterion, and writes unit tests tied to those scenarios, with empty production stubs or methods for them to call. Every new test has to fail for the missing behavior. An architecture review reads the round against the requirements, the design, and the code. It can send the scenarios or the tests back; accepting the RED round opens [verified development](asdlc-delivery.md).
+A caller posted the pet adoption requirements. The screen let them through, the survey recorded `petstore`, an assured run reviewed that picture at baseline, readiness stored `READY`, the catalog wrote the requirements, a person confirmed them, and design selected a component option, passed the design review and the design checkpoint, and wrote the technical design. The run's checkout is a Maven project with production code and no tests.
+
+## The whole pass, in order
+
+An assured run walks this chain. This lesson is the test branch.
+
+1. A caller posts the requirements. The screen reads them. `architecture.survey` records the checkout. `security.review` at baseline reads that picture.
+2. `readiness` judges the requirements. `requirements.catalog` writes them. A person confirms the catalog.
+3. `design.components`, alternatives security, `architecture.select`, risks, the task plan, traceability, `architecture.design-review`, the design checkpoint, `design.technical`.
+4. `tests.setup`, `tests.scenarios`, `tests.unit` until RED, `architecture.review`.
+5. Delivery: `development.implement`, `build.check`, the code checkpoint, `development.validate`, `architecture.delivery-review`.
+6. Acceptance. A verified delivery then marks this run's requirements implemented. The run completes. The checkout holds the finished project.
+
+The test branch sets up unit tests and Cucumber, writes a scenario for each acceptance criterion, and writes unit tests tied to those scenarios, with empty production stubs or methods for them to call. Every new test has to fail for the missing behavior. An architecture review reads the round against the requirements, the design, and the code. It can send the scenarios or the tests back; accepting the RED round opens [verified development](asdlc-delivery.md), which implements, builds, reviews the applied code, validates, takes the delivery review, then acceptance, and only then marks the verified requirements implemented.
 
 [FactoryRoute](chapters/adapter/graph/FactoryRoute.md) runs `tests.setup` once after `design.technical`, then `tests.scenarios`, `tests.unit` and `architecture.review` in rounds the review closes, and like the design steps they wait until a person has confirmed the catalog. The agents only read. They get the spec server's reads of the requirements and of the project, `tests.unit` and the review also its reads of the code, and no tool that writes a file or runs a command. [TestingSteps](chapters/adapter/graph/TestingSteps.md) makes every write and every test run through the checkout's spec server, so a model cannot report a run that did not happen, and what a failed attempt wrote is taken back. [Test branch](chapters/files/features/test-branch-feature.md) is the specification.
 
@@ -19,7 +32,7 @@ The facts also name the recipes that close each gap, such as `maven-junit-jupite
 
 ## The setup step
 
-`tests.setup` inspects every checkout, and the screen reads the facts before any prompt does, because they come from the client's repository. Each unit the factory tests runs its tests once before anything changes: the baseline. When no unit has a gap, the step succeeds without calling the model. That is also what happens on a run with no checkout, and the route then goes straight to `complete`.
+`tests.setup` inspects every checkout, and the screen reads the facts before any prompt does, because they come from the client's repository. Each unit the factory tests runs its tests once before anything changes: the baseline. When no unit has a gap, the step succeeds without calling the model. That is also what happens on a run with no checkout. An assured run then takes the acceptance checkpoint and completes; an unassured run completes after setup.
 
 Otherwise the decision model chooses a recipe for each unit with a gap, and says whether a Spring Boot unit should get Cucumber's Spring support. It is shown the requirements and the facts, not the technical design, which has no bearing on a recipe and would only crowd the judge's small window. [TestSetupGuard](chapters/domain/testing/TestSetupGuard.md) accepts only a recipe the facts offered that unit, chosen once, and a glue package under the unit's base package, and every unit with a gap has to get a recipe. The spec server then applies the recipes. It adds the BOMs and the dependencies to the build file, at the versions the factory itself is built with, and writes the Cucumber runner and, for Spring, the context configuration.
 
@@ -85,7 +98,7 @@ When a review approves, and a design review or an earlier round of this review a
 
 ## What the steps do not check
 
-The guards check form and coverage: a scenario for every criterion, a tagged test for every requirement, and a run that fails for the missing code. The architecture review reads whether a scenario says what its criterion means and whether a unit test asserts the behavior its scenario describes, but that is a model's judgment. Its guard checks that each finding points at something this run wrote, not that the finding is right. RED is evidence that the new tests can fail, not that the behavior works. The [delivery branch](asdlc-delivery.md) is responsible for making the same tests pass and for marking only verified requirements implemented.
+The guards check form and coverage: a scenario for every criterion, a tagged test for every requirement, and a run that fails for the missing code. The architecture review reads whether a scenario says what its criterion means and whether a unit test asserts the behavior its scenario describes, but that is a model's judgment. Its guard checks that each finding points at something this run wrote, not that the finding is right. RED is evidence that the new tests can fail, not that the behavior works. The [delivery branch](asdlc-delivery.md) is responsible for making the same tests pass, reviewing the applied code, and marking only verified requirements implemented after the acceptance checkpoint.
 
 ## What you see
 
@@ -97,7 +110,7 @@ After `design.technical`, the run page shows the test branch through `architectu
 - The stubs sit under the production sources, and a method the tests call on a class that exists is in that class.
 - After a send-back by either review, `design/technical-design.md` ends with the `## Architecture review` section.
 
-A run with no checkout shows `tests.setup` succeeded with no recipe chosen, and no other testing step.
+A run with no checkout shows `tests.setup` succeeded with no recipe chosen, and no other testing step. An assured run then records the acceptance checkpoint before it completes. A testable checkout that reaches an accepted RED round continues through implement, build, the code checkpoint, validate, the delivery review and acceptance. A verified delivery then marks this run's requirements implemented. The checkout holds the finished project.
 
 ## Exercise
 

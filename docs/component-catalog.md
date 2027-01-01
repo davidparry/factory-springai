@@ -67,7 +67,7 @@ The chat stack. Project code calls these types; it does not reimplement them.
 - **SyncMcpToolCallbackProvider**. MCP tools exposed as ToolCallbacks. Called by PackAgentFactory.
 - **ToolContextToMcpMetaConverter**. Copies selected tool-context values into MCP params._meta. Called by FactoryMcpMetaConverter, McpClientConfig, McpMetaStartupCheck.
 - **AnthropicChatModel, AnthropicChatOptions, AnthropicCacheOptions, AnthropicCacheStrategy, AnthropicCacheTtl, AnthropicRateLimit**. Claude, its prompt cache, and its rate-limit headers. Called by AnthropicSupport, ProviderConfig.
-- **OpenAiChatModel and OpenAiChatOptions**. The OpenAI chat model. Called by OpenAiSupport, ProviderConfig.
+- **OpenAiResponsesChatModel, OpenAiResponsesChatOptions, OpenAiChatModel and OpenAiChatOptions**. The shipped OpenAI client is the Responses model. Chat Completions is the fallback for an endpoint that speaks only that API. Called by OpenAiSupport, ProviderConfig.
 - **OllamaChatModel, OllamaApi, OllamaChatOptions, ThinkOption**. A local Ollama model, its show/tags API, and the think switch. Called by OllamaSupport, OllamaLimitsSource, ProviderConfig.
 - **JTokkitTokenCountEstimator**. A local token count on the o200k_base encoding. Called by JTokkitTokenEstimator.
 - **NonTransientAiException and TransientAiException**. Spring AI's retry classification. Called by ProviderFailureClassifier.
