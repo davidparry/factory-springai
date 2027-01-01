@@ -16,7 +16,7 @@
 
     <properties>
         <!-- The MCP Java SDK release Spring AI's MCP client in factory-core speaks. -->
-        <mcp-sdk.version>2.2.0</mcp-sdk.version>
+        <mcp-sdk.version>2.2.1</mcp-sdk.version>
         <!-- Not in factory-app's aggregate, so this module's own check holds every line and branch. -->
         <jacoco.line.coverage>1.00</jacoco.line.coverage>
         <jacoco.branch.coverage>1.00</jacoco.branch.coverage>
